@@ -67,14 +67,21 @@ public class StepDetailService {
         paidTab.put("whatChanges", "Paid micro-steps replace the open-source how-to for this step.");
         out.put("openSource", osTab);
         out.put("paid", paidTab);
-        out.put("freeNotOpenSource", freeNotOs(content));
+        Map<String, Object> free = freeTab(content, osMin, slots);
+        out.put("free", free);
+        out.put("freeNotOpenSource", free.get("tools"));
 
         List<Map<String, Object>> tools = new ArrayList<>();
-        tools.addAll(toolMaps(listOf(contentDeep(content, pathNorm.equals("paid") ? "paid" : "open_source", "tools"))));
+        if ("paid".equals(pathNorm)) {
+            tools.addAll(toolMaps(listOf(contentDeep(content, "paid", "tools"))));
+        } else if ("free".equals(pathNorm)) {
+            tools.addAll(freeToolMaps(content));
+        } else {
+            tools.addAll(toolMaps(listOf(contentDeep(content, "open_source", "tools"))));
+        }
         out.put("tools", tools);
-        out.put("activeMicroSteps", pathNorm.equals("paid")
-                ? paidTab.get("microSteps")
-                : osTab.get("microSteps"));
+        out.put("activeMicroSteps", activeSteps(pathNorm, osTab, paidTab, free));
+        putSampleLines(out, format, slots);
         return out;
     }
 
@@ -82,6 +89,9 @@ public class StepDetailService {
     public List<String> microSteps(String format, String stepKey, String path) {
         Map<String, Object> content = contentFor(format, stepKey);
         String pathNorm = normalizePath(path);
+        if ("free".equals(pathNorm)) {
+            return freeMicroStepLines(content);
+        }
         Object block = content.get(pathNorm.equals("paid") ? "paid" : "open_source");
         if (!(block instanceof Map<?, ?> map)) {
             return List.of();
@@ -104,7 +114,7 @@ public class StepDetailService {
                 List<Map<String, Object>> focused = new ArrayList<>();
                 focused.addAll(toolMaps(listOf(contentDeep(content, "open_source", "tools"))));
                 focused.addAll(toolMaps(listOf(contentDeep(content, "paid", "tools"))));
-                focused.addAll(toolMaps(listOf(content.get("free_not_os"))));
+                focused.addAll(freeToolMaps(content));
                 if (!focused.isEmpty()) {
                     return focused;
                 }
@@ -272,8 +282,70 @@ public class StepDetailService {
         return out;
     }
 
-    private List<Map<String, Object>> freeNotOs(Map<String, Object> content) {
-        return toolMaps(listOf(content.get("free_not_os")));
+    private static void putSampleLines(Map<String, Object> out, String format, Map<String, String> slots) {
+        if (!"short_vertical".equals(format) || slots == null) {
+            return;
+        }
+        List<String> lines = new ArrayList<>();
+        for (String key : List.of("hook", "point_1", "point_2", "point_3")) {
+            String line = slots.getOrDefault(key, "");
+            if (!line.isBlank()) {
+                lines.add(line);
+            }
+        }
+        if (lines.isEmpty()) {
+            return;
+        }
+        out.put("sampleLines", lines);
+        String title = slots.getOrDefault("headline", "");
+        if (title.isBlank()) {
+            title = slots.getOrDefault("entity", "");
+        }
+        out.put("sampleTitle", title);
+    }
+
+    private Map<String, Object> freeTab(Map<String, Object> content, int minutes, Map<String, String> slots) {
+        Map<String, Object> tab = new LinkedHashMap<>();
+        tab.put("microSteps", fillAll(freeMicroStepLines(content), slots));
+        tab.put("minutes", minutes);
+        tab.put("tools", freeToolMaps(content));
+        tab.put("basis", "estimate");
+        return tab;
+    }
+
+    private List<String> freeMicroStepLines(Map<String, Object> content) {
+        Object raw = content.get("free_not_os");
+        if (raw instanceof Map<?, ?> map) {
+            return listOf(map.get("microSteps"));
+        }
+        return List.of();
+    }
+
+    private List<Map<String, Object>> freeToolMaps(Map<String, Object> content) {
+        Object raw = content.get("free_not_os");
+        if (raw instanceof Map<?, ?> map) {
+            return toolMaps(listOf(map.get("tools")));
+        }
+        return toolMaps(listOf(raw));
+    }
+
+    private static Object activeSteps(
+            String pathNorm,
+            Map<String, Object> osTab,
+            Map<String, Object> paidTab,
+            Map<String, Object> freeTab
+    ) {
+        if ("paid".equals(pathNorm)) {
+            return paidTab.get("microSteps");
+        }
+        if ("free".equals(pathNorm)) {
+            Object freeSteps = freeTab.get("microSteps");
+            if (freeSteps instanceof List<?> list && !list.isEmpty()) {
+                return freeSteps;
+            }
+            return osTab.get("microSteps");
+        }
+        return osTab.get("microSteps");
     }
 
     private List<Map<String, Object>> toolMaps(List<String> ids) {
@@ -347,8 +419,14 @@ public class StepDetailService {
 
     private static String normalizePath(String path) {
         String p = path == null ? "open_source" : path.trim().toLowerCase(Locale.ROOT);
-        if (p.equals("paid") || p.equals("mix")) {
-            return p.equals("mix") ? "open_source" : "paid";
+        if ("paid".equals(p)) {
+            return "paid";
+        }
+        if ("mix".equals(p)) {
+            return "open_source";
+        }
+        if ("free".equals(p) || "free_not_os".equals(p) || "freemium".equals(p)) {
+            return "free";
         }
         return "open_source";
     }

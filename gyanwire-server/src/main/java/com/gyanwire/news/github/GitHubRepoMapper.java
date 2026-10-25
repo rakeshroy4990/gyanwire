@@ -43,8 +43,9 @@ public final class GitHubRepoMapper {
                 language,
                 licence,
                 pushDay);
-        int score = opportunityScore(repo.stars());
+        int score = opportunityScore(repo.stars(), repo.forks());
         String title = repo.fullName().trim();
+        String signal = repo.forks() > repo.stars() / 2 && repo.forks() >= 2_000 ? "forks" : "stars";
         return new NewsRow()
                 .industry(industry)
                 .sub(sub)
@@ -58,7 +59,7 @@ public final class GitHubRepoMapper {
                 .publishedAt(when)
                 .dateEstimated(false)
                 .summary(summary)
-                .signalType("stars")
+                .signalType(signal)
                 .indiaRelevance(40)
                 .specificity(Math.min(90, 40 + (int) Math.min(50, repo.stars() / 5000)))
                 .opportunityScore(score)
@@ -69,26 +70,37 @@ public final class GitHubRepoMapper {
                 .scoredBy("github");
     }
 
-    static int opportunityScore(long stars) {
+    /** Searched (stars) plus downloaded/cloned (forks) so high-fork tools surface. */
+    static int opportunityScore(long stars, long forks) {
+        int fromStars;
         if (stars >= 100_000) {
-            return 95;
+            fromStars = 88;
+        } else if (stars >= 50_000) {
+            fromStars = 80;
+        } else if (stars >= 20_000) {
+            fromStars = 72;
+        } else if (stars >= 10_000) {
+            fromStars = 64;
+        } else if (stars >= 5_000) {
+            fromStars = 58;
+        } else if (stars >= 1_000) {
+            fromStars = 52;
+        } else {
+            fromStars = 42;
         }
-        if (stars >= 50_000) {
-            return 88;
+        int fromForks;
+        if (forks >= 50_000) {
+            fromForks = 12;
+        } else if (forks >= 10_000) {
+            fromForks = 9;
+        } else if (forks >= 2_000) {
+            fromForks = 6;
+        } else if (forks >= 500) {
+            fromForks = 3;
+        } else {
+            fromForks = 0;
         }
-        if (stars >= 20_000) {
-            return 78;
-        }
-        if (stars >= 10_000) {
-            return 70;
-        }
-        if (stars >= 5_000) {
-            return 62;
-        }
-        if (stars >= 1_000) {
-            return 55;
-        }
-        return 45;
+        return Math.min(98, fromStars + fromForks);
     }
 
     static String formatCount(long value) {

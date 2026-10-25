@@ -26,8 +26,8 @@ export function needsProfileForHomeFeed(signedIn, profile) {
 }
 
 /**
- * Industry chip for the profile-following home feed.
- * Falls back to the default pack when the profile has no catalog match.
+ * First catalog-matching profile industry, or fallback.
+ * Home/refresh uses AI directly; keep this for callers that still want profile preference.
  */
 export function homeFeedIndustry(industries, catalogNames = [], fallback = 'AI') {
   return profileInterestIndustry(industries, catalogNames) || fallback;

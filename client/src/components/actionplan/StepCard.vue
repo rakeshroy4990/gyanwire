@@ -7,6 +7,8 @@ import MicroSteps from './MicroSteps.vue';
 const props = defineProps({
   step: { type: Object, required: true },
   path: { type: String, default: 'open_source' },
+  /** False while the plan is still writing — list shows stage in-row instead. */
+  interactive: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['toggle', 'open']);
@@ -43,15 +45,25 @@ function formatStart(min) {
 }
 
 function onRowActivate() {
+  if (!props.interactive) return;
   emit('open', props.step.id);
 }
 
 function onCheck(e) {
   e.stopPropagation();
+  if (!props.interactive) {
+    e.target.checked = !!props.step.done;
+    return;
+  }
   emit('toggle', props.step.id, e.target.checked);
 }
 
 function onKey(e) {
+  if (!props.interactive) return;
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'A' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    return;
+  }
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
     onRowActivate();
@@ -61,10 +73,15 @@ function onKey(e) {
 
 <template>
   <article
-    class="step-card step-card--clickable"
-    :class="{ 'is-done': step.done }"
-    role="button"
-    tabindex="0"
+    class="step-card"
+    :class="{
+      'step-card--clickable': interactive,
+      'step-card--locked': !interactive,
+      'is-done': step.done,
+    }"
+    :role="interactive ? 'button' : undefined"
+    :tabindex="interactive ? 0 : undefined"
+    :aria-disabled="interactive ? undefined : 'true'"
     @click="onRowActivate"
     @keydown="onKey"
   >
@@ -73,6 +90,7 @@ function onKey(e) {
         <input
           type="checkbox"
           :checked="!!step.done"
+          :disabled="!interactive"
           @change="onCheck"
         />
         <span>{{ step.order }}. {{ step.title }}</span>
@@ -87,23 +105,23 @@ function onKey(e) {
       </div>
     </header>
 
-    <p class="step-card__label">Micro-steps</p>
-    <MicroSteps :steps="microSteps" />
+    <template v-if="!interactive">
+      <p class="step-card__pending">
+        <span class="step-card__pending-dot" aria-hidden="true" />
+        In progress — opens when writing finishes
+      </p>
+    </template>
+    <template v-else>
+      <p v-if="step.doneWhen" class="step-card__done">{{ step.doneWhen }}</p>
 
-    <p class="step-card__label">Input → Output</p>
-    <p>{{ step.input }} → {{ step.output }}</p>
+      <MicroSteps :steps="microSteps" compact />
 
-    <p class="step-card__label">Done when</p>
-    <p>{{ step.doneWhen }}</p>
-
-    <p class="step-card__label">Tool</p>
-    <div class="step-card__tools">
-      <ToolChip :tool="activeTool" />
-      <ToolChip v-if="path !== 'paid' && step.captionTool" :tool="step.captionTool" />
-      <ToolChip v-if="path !== 'paid' && step.altTool" :tool="step.altTool" alt />
-      <ToolChip v-if="path === 'mix' && step.paidTool" :tool="step.paidTool" alt />
-    </div>
-
-    <p v-if="step.ifStuck" class="step-card__stuck"><strong>If stuck:</strong> {{ step.ifStuck }}</p>
+      <div class="step-card__tools">
+        <ToolChip :tool="activeTool" />
+        <ToolChip v-if="path !== 'paid' && step.captionTool" :tool="step.captionTool" />
+        <ToolChip v-if="path !== 'paid' && step.altTool" :tool="step.altTool" alt />
+        <ToolChip v-if="path === 'mix' && step.paidTool" :tool="step.paidTool" alt />
+      </div>
+    </template>
   </article>
 </template>

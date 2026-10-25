@@ -3,6 +3,7 @@ package com.gyanwire.news;
 import com.gyanwire.news.github.GitHubRepo;
 import com.gyanwire.news.github.GitHubRepoMapper;
 import com.gyanwire.news.github.GitHubSearchClient;
+import com.gyanwire.news.github.GitHubSearchResult;
 import com.gyanwire.research.engine.PublishedDates;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,8 +46,10 @@ public class NewsIngestService {
     }
 
     public boolean fresh(String industry, Instant now) {
+        Instant marker = FreshnessGate.markerFor(
+                industry, store.newestFirstSeen(industry), store.newestSourceOk(industry));
         return FreshnessGate.shouldSkip(
-                store.newestFirstSeen(industry),
+                marker,
                 now,
                 Duration.ofMinutes(Math.max(properties.getIngest().getPollIntervalMinutes(), 1)));
     }
@@ -187,13 +190,27 @@ public class NewsIngestService {
             return;
         }
         String itemSub = pack.sub() != null ? pack.sub() : sub;
-        List<GitHubRepo> repos = github.search(pack.query(), itemSub);
-        if (repos.isEmpty()) {
-            store.markSourceError(source.id(), "empty_or_rate_limited");
-            store.logRun(source.id(), industry, 0, 0, 0, 0, null, "empty_or_rate_limited");
+        GitHubSearchResult result = github.searchResult(pack.query(), itemSub, pack.signalType(), now);
+        if (result.status() == GitHubSearchResult.Status.RATE_LIMITED) {
+            store.deferPack(pack.id());
+            store.markSourceError(source.id(), "rate_limited");
+            store.logRun(source.id(), industry, 0, 0, 0, 0, null, "rate_limited");
             return;
         }
+        if (result.status() == GitHubSearchResult.Status.ERROR) {
+            store.markSourceError(source.id(), "search_error");
+            store.logRun(source.id(), industry, 0, 0, 0, 0, null, "search_error");
+            return;
+        }
+        List<GitHubRepo> repos = result.repos();
+        // Empty page (hourly rotate past total_count) is a healthy miss — do not
+        // streak consecutive_failures or look like a quota burn.
         store.markSourceOk(source.id(), null, null);
+        if (repos.isEmpty()) {
+            store.logRun(source.id(), industry, 0, 0, 0, 0, "empty_page", null);
+            log.info("GitHub {} {}: empty page for pack={}", industry, source.name(), pack.query());
+            return;
+        }
         int inserted = 0;
         int refreshed = 0;
         int dropped = 0;

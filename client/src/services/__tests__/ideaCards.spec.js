@@ -9,6 +9,9 @@ import {
   scoreBars,
   testLine,
   urgencyChip,
+  offerLine,
+  faceScores,
+  ideaKey,
 } from '../ideaCards.js';
 
 const idea = {
@@ -47,5 +50,12 @@ describe('ideaCards', () => {
     expect(testLine(idea)).toBe('Publish the page. 30 signups in 7 days.');
     expect(scoreBars(idea).map((bar) => bar.label)).toEqual(['Demand', 'Effort', 'Competition']);
     expect(scoreBars(idea)[0].tip).toContain('Assumed');
+  });
+
+  it('keeps buyer, offer, test, and scores on the open face', () => {
+    expect(offerLine(idea)).toBe('');
+    expect(faceScores(idea).map((bar) => bar.label)).toEqual(['Demand', 'Effort', 'Competition']);
+    expect(faceScores({ score: 80 }).map((bar) => bar.label)).toEqual(['Fit']);
+    expect(ideaKey({ id: 'abc', title: 'T' })).toBe('abc');
   });
 });

@@ -30,7 +30,7 @@ export function useBilling() {
   async function checkout(planId, interval = 'monthly') {
     error.value = '';
     if (!isAuthenticated.value) {
-      openLoginPopup();
+      openLoginPopup('Sign in to upgrade.', () => checkout(planId, interval));
       error.value = 'Sign in to upgrade.';
       return;
     }

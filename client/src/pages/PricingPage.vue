@@ -68,7 +68,8 @@ function onSelect(planId) {
   if (planId === 'free') return;
   if (planId === 'student' && !offers.value.student) return;
   if (!isAuthenticated.value) {
-    openLoginPopup();
+    const chosen = interval.value;
+    openLoginPopup('Sign in to upgrade.', () => checkout(planId, chosen));
     return;
   }
   checkout(planId, interval.value);

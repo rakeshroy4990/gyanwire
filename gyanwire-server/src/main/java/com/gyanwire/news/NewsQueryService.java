@@ -9,8 +9,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -96,7 +98,12 @@ public class NewsQueryService {
             }
         }
         refreshRulesScores(rows, now);
-        rows = relevance.gate(industry, rows, now, hidden, Math.max(NewsRelevanceService.DEFAULT_TOP_N, pageSize * 3));
+        // GitHub browse rotates the month-long pool; capping at pageSize*3 kept only the
+        // freshest mega-repos and made githubBrowseOrder a no-op for catalog depth.
+        int gateTopN = "GitHub".equals(industry)
+                ? MAX_POOL
+                : Math.max(NewsRelevanceService.DEFAULT_TOP_N, pageSize * 3);
+        rows = relevance.gate(industry, rows, now, hidden, gateTopN);
         Prepared prepared = prepareBrowse(rows, pageNo, pageSize, now, code, !industryStocked, industry);
         String freshness = prepared.freshness();
         Map<String, Object> body = payload(
@@ -268,6 +275,58 @@ public class NewsQueryService {
         return dated;
     }
 
+    /**
+     * GitHub projects: rotate the chronological list every 3 hours and spread
+     * owners so page 1 is not locked to the same facebook/microsoft megarepos.
+     */
+    static List<NewsRow> githubBrowseOrder(List<NewsRow> rows, Instant now) {
+        List<NewsRow> dated = chronological(rows);
+        if (dated.size() < 2) {
+            return dated;
+        }
+        Instant when = now == null ? Instant.now() : now;
+        long slot = Math.max(0, when.getEpochSecond()) / 10_800L;
+        int offset = (int) Math.floorMod(slot, dated.size());
+        List<NewsRow> rotated = new ArrayList<>(dated.size());
+        rotated.addAll(dated.subList(offset, dated.size()));
+        rotated.addAll(dated.subList(0, offset));
+        return diversifyGithubOwners(rotated);
+    }
+
+    static List<NewsRow> diversifyGithubOwners(List<NewsRow> ordered) {
+        if (ordered == null || ordered.isEmpty()) {
+            return List.of();
+        }
+        List<NewsRow> first = new ArrayList<>();
+        List<NewsRow> rest = new ArrayList<>();
+        Set<String> owners = new HashSet<>();
+        for (NewsRow row : ordered) {
+            String owner = githubOwner(row == null ? null : row.title());
+            if (!owner.isEmpty() && owners.contains(owner)) {
+                rest.add(row);
+                continue;
+            }
+            if (!owner.isEmpty()) {
+                owners.add(owner);
+            }
+            first.add(row);
+        }
+        first.addAll(rest);
+        return first;
+    }
+
+    static String githubOwner(String title) {
+        if (title == null || title.isBlank()) {
+            return "";
+        }
+        String name = title.trim();
+        int slash = name.indexOf('/');
+        if (slash <= 0) {
+            return name.toLowerCase(Locale.ROOT);
+        }
+        return name.substring(0, slash).toLowerCase(Locale.ROOT);
+    }
+
     static PageSlice slice(List<NewsRow> ordered, int page, int pageSize) {
         int size = Math.max(1, pageSize);
         int pageNo = Math.max(1, page);
@@ -364,6 +423,25 @@ public class NewsQueryService {
         return new FirstPage(page, paintFirst, usedDays, FreshnessGate.labelForDays(usedDays));
     }
 
+    /**
+     * GitHub page 1 must keep the rotated/diversified order. The news 1d→7d window
+     * would collapse back to today's inserts and re-clump same-owner repos that
+     * diversifyGithubOwners had already spread apart.
+     */
+    static FirstPage githubFirstPage(List<NewsRow> ordered, int pageSize, boolean warmingAllowed) {
+        int size = Math.max(1, pageSize);
+        if (ordered == null || ordered.isEmpty()) {
+            String freshness = warmingAllowed
+                    ? "warming_up"
+                    : FreshnessGate.labelForDays(BROWSE_LOOKBACK_DAYS);
+            return new FirstPage(List.of(), 0, BROWSE_LOOKBACK_DAYS, freshness);
+        }
+        int to = Math.min(size, ordered.size());
+        List<NewsRow> page = new ArrayList<>(ordered.subList(0, to));
+        return new FirstPage(page, page.size(), BROWSE_LOOKBACK_DAYS,
+                FreshnessGate.labelForDays(BROWSE_LOOKBACK_DAYS));
+    }
+
     static List<NewsRow> withinDays(List<NewsRow> rows, int days, Instant now) {
         if (rows == null || rows.isEmpty()) {
             return List.of();
@@ -431,10 +509,12 @@ public class NewsQueryService {
             CountrySignals.ensureOption(countries, country);
         }
         List<NewsRow> scoped = github ? rows : CountrySignals.matching(rows, country);
-        List<NewsRow> ordered = chronological(scoped);
+        List<NewsRow> ordered = github ? githubBrowseOrder(scoped, now) : chronological(scoped);
         int pageNo = Math.max(1, page);
         if (pageNo == 1) {
-            FirstPage first = firstPage(ordered, pageSize, now, warmingAllowed);
+            FirstPage first = github
+                    ? githubFirstPage(ordered, pageSize, warmingAllowed)
+                    : firstPage(ordered, pageSize, now, warmingAllowed);
             String message = browseMessage(ordered.size(), industry);
             return new Prepared(
                     new NewsRanker.Ranked(first.items(), message),

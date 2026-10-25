@@ -2,16 +2,17 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useIdeas } from '../composables/useIdeas.js';
+import { useInlinePlan } from '../composables/useInlinePlan.js';
 import { useProfile } from '../composables/useProfile.js';
-import {
-  ideaSourceRouteQuery,
-  rememberIdeaSource,
-  resolveIdeaSource,
-} from '../services/ideaSource.js';
-import { isPipelineIdea } from '../services/ideaCards.js';
+import { rememberIdeaSource, resolveIdeaSource } from '../services/ideaSource.js';
+import { ideaKey, isPipelineIdea } from '../services/ideaCards.js';
+import { rateIdea } from '../services/newsIdeas.service.js';
+import { formatLabel } from '../utils/publishableDemo.js';
+import { storyFacts } from '../utils/storyFacts.js';
+import { loadWork, nextStepTitle, rememberWork } from '../utils/ideaDemoMemory.js';
 import PageSkeleton from '../components/ui/PageSkeleton.vue';
-import IdeaOpportunityCard from '../components/ideas/IdeaOpportunityCard.vue';
-import IdeaLaunchPlan from '../components/ideas/IdeaLaunchPlan.vue';
+import StoryFacts from '../components/ideas/StoryFacts.vue';
+import IdeaList from '../components/ideas/IdeaList.vue';
 import NoOpportunity from '../components/ideas/NoOpportunity.vue';
 
 const route = useRoute();
@@ -26,15 +27,43 @@ const {
   pipeline,
   emptyReason,
   stageLabel,
-  launchPlan,
-  planError,
-  planLoadingId,
   savingId,
   savedIds,
-  buildPlan,
-  closePlan,
   save: saveIdeaCard,
 } = useIdeas();
+
+const {
+  format,
+  budgetMinutes,
+  selectedKey,
+  buildError,
+  building,
+  select,
+  build,
+  openStep,
+  resetSelection,
+  plan,
+  planError,
+  buildStopped,
+  stageText,
+  activeStage,
+  isBuilding,
+  isReady,
+  path,
+  setPath,
+  pathTotals,
+  progress,
+  toggleStep,
+  timingPrompt,
+  timingMinutes,
+  timingSaving,
+  submitTiming,
+  dismissTiming,
+} = useInlinePlan();
+
+const hidden = ref([]);
+const ratingId = ref('');
+const savedWork = ref(null);
 
 const scoringLabel = computed(() => stageLabel.value || 'Scoring ideas');
 const { load, save: saveProfile, saving } = useProfile();
@@ -69,23 +98,20 @@ const pipelineMode = computed(() => pipeline.value || ideas.value.some(isPipelin
 const noOpportunity = computed(() => (
   pipelineMode.value && !ideas.value.length && gate.value && gate.value.proceed === false
 ));
-const pageTitle = computed(() => (
-  // Keep the pipeline title while scoring so the hero does not flash the classic heading.
-  !loading.value && !pipelineMode.value
-    ? 'Choose one way to act on this finding'
-    : 'Ideas you can test from this news'
-));
-
-function moneyLine(row) {
-  return row?.business_model || row?.businessModel || '';
-}
-
-function templateHint(row) {
-  const format = String(row?.format || '').toLowerCase();
-  return format.includes('template')
-    ? 'Ready-to-fill files. You make the pack once from this news, then sell each copy.'
-    : '';
-}
+const pageTitle = computed(() => 'Ideas you can test from this news');
+const story = computed(() => ({
+  url: newsUrl.value,
+  title: newsTitle.value,
+  description: newsDescription.value,
+  industry: industry.value,
+  signalType: source.value?.signalType || '',
+  whyIdea: source.value?.whyIdea || '',
+  source: source.value?.source || '',
+  newsId: source.value?.newsId || '',
+}));
+const facts = computed(() => storyFacts(story.value));
+const visibleIdeas = computed(() => ideas.value.filter((row) => !hidden.value.includes(ideaKey(row))));
+const steps = computed(() => (Array.isArray(plan.value?.steps) ? plan.value.steps : []));
 
 /** @returns {'ok' | 'missing' | 'replaced'} */
 async function hydrateSource() {
@@ -114,10 +140,6 @@ async function hydrateSource() {
 }
 
 function goBack() {
-  if (launchPlan.value) {
-    closePlan();
-    return;
-  }
   if (window.history.length > 1) {
     router.back();
     return;
@@ -125,14 +147,54 @@ function goBack() {
   router.push({ name: 'research' });
 }
 
-function planLink(ideaId) {
-  return {
-    name: 'plan',
-    query: {
-      ideaId: ideaId || '',
-      ...ideaSourceRouteQuery(source.value),
-    },
-  };
+function refreshWork() {
+  savedWork.value = loadWork(story.value);
+}
+
+function noteFor(idea) {
+  if (!savedIds.value.includes(idea.id) && savedWork.value?.ideaTitle !== idea.title) return '';
+  const work = savedWork.value;
+  if (!work || work.ideaTitle !== idea.title) return savedIds.value.includes(idea.id) ? 'Saved' : '';
+  const next = work.nextStep ? ` · Next: ${work.nextStep}` : '';
+  return `Saved · ${work.formatLabel || 'Demo'}${next}`;
+}
+
+async function onNotUseful(idea) {
+  const key = ideaKey(idea);
+  ratingId.value = idea.id || key;
+  try {
+    if (idea.id) await rateIdea(idea.id, 'not_useful');
+  } catch {
+    // Hide the card even if the rating call fails.
+  }
+  if (!hidden.value.includes(key)) hidden.value = [...hidden.value, key];
+  if (selectedKey.value === key) resetSelection();
+  ratingId.value = '';
+}
+
+async function onSave(idea) {
+  if (!idea?.id) return;
+  await saveIdeaCard(idea.id);
+  rememberWork(story.value, {
+    ideaTitle: idea.title || '',
+    format: format.value,
+    formatLabel: formatLabel(format.value),
+    planId: plan.value?.planId || '',
+    nextStep: nextStepTitle(plan.value),
+  });
+  refreshWork();
+}
+
+async function onBuild() {
+  const idea = visibleIdeas.value.find((row) => ideaKey(row) === selectedKey.value);
+  if (!idea) return;
+  await build(idea, story.value);
+  refreshWork();
+}
+
+function onToggle(stepKey, done) {
+  if (!isReady.value) return;
+  toggleStep(stepKey, done);
 }
 
 function applyProfile(data) {
@@ -180,14 +242,12 @@ async function refine() {
   }
 }
 
-function scoreLabel(value) {
-  const n = Number(value);
-  return Number.isFinite(n) ? `${Math.round(n)}%` : '—';
-}
-
 async function bootFromRoute() {
   const status = await hydrateSource();
   if (status === 'replaced') return;
+  hidden.value = [];
+  resetSelection();
+  refreshWork();
   if (!form.industries.length) {
     form.industries = [industry.value || 'AI'];
   }
@@ -207,6 +267,8 @@ watch(
   () => String(route.query.src || '') + '|' + String(route.query.url || ''),
   () => bootFromRoute(),
 );
+
+watch(plan, () => refreshWork());
 </script>
 
 <template>
@@ -235,66 +297,68 @@ watch(
     </template>
 
     <template v-else>
-      <PageSkeleton
-        v-if="loading && !ideas.length"
-        variant="ideas"
-        :rows="expectedCount"
-        :label="scoringLabel"
-      />
-
-      <p v-else-if="error && !ideas.length" class="form-error" role="alert">{{ error }}</p>
+      <StoryFacts :facts="facts" :url="newsUrl" :source="story.source" />
 
       <p v-if="limitReached" class="account-notice">
         Daily idea limit reached.
         <RouterLink to="/pricing">See plans</RouterLink>
       </p>
 
-      <template v-else-if="!loading && launchPlan">
-        <IdeaLaunchPlan :plan="launchPlan" />
-      </template>
+      <PageSkeleton
+        v-if="loading && !visibleIdeas.length && !limitReached"
+        variant="ideas"
+        :rows="expectedCount"
+        :label="scoringLabel"
+      />
+
+      <p v-else-if="error && !visibleIdeas.length && !limitReached" class="form-error" role="alert">{{ error }}</p>
 
       <NoOpportunity v-else-if="!loading && noOpportunity" :gate="gate" />
 
-      <p v-else-if="!loading && emptyReason && !ideas.length" class="account-empty">{{ emptyReason }}</p>
+      <p v-else-if="!loading && !visibleIdeas.length && !limitReached" class="account-empty">
+        {{ emptyReason || 'This story does not support a business yet.' }}
+      </p>
 
-      <template v-else-if="ideas.length">
+      <template v-else-if="visibleIdeas.length">
         <p class="idea-page__sort-note">
           {{ pipelineMode
             ? 'Social media first, then education, then other offers. Scores rank within each type.'
             : 'Each card is a different offer. Higher scores are a closer fit.' }}
         </p>
-        <p v-if="planError" class="form-error" role="alert">{{ planError }}</p>
-        <ul class="idea-options" :class="{ 'idea-options--pipeline': pipelineMode }">
-          <li v-for="(row, index) in ideas" :key="row.id || row.title">
-            <IdeaOpportunityCard
-              v-if="isPipelineIdea(row)"
-              :idea="row"
-              :best="index === 0"
-              :saving="savingId === row.id"
-              :saved="savedIds.includes(row.id)"
-              :building="planLoadingId === row.id"
-              @build="buildPlan(row.id)"
-              @save="saveIdeaCard(row.id)"
-            />
-            <article v-else class="idea-option">
-              <div class="idea-option__top">
-                <p class="idea-option__format">{{ row.format || 'Idea' }}</p>
-                <p class="idea-option__score">{{ scoreLabel(row.score) }}</p>
-              </div>
-              <h2>{{ row.title }}</h2>
-              <p>{{ row.offer || row.first_customer_path || row.whyNow || row.why }}</p>
-              <p v-if="templateHint(row)" class="auth-field__hint">{{ templateHint(row) }}</p>
-              <p v-if="row.disclaimer" class="disclaimer">{{ row.disclaimer }}</p>
-              <p class="idea-option__meta">
-                <template v-if="moneyLine(row)">{{ moneyLine(row) }} · </template>
-                ₹{{ row.capitalNeededInr ?? 0 }} to start
-              </p>
-              <RouterLink class="btn btn--ghost" :to="planLink(row.id)">Plan later</RouterLink>
-            </article>
-          </li>
-        </ul>
+        <IdeaList
+          :ideas="visibleIdeas"
+          :selected-key="selectedKey"
+          :rating-id="ratingId"
+          :saving-id="savingId"
+          :saved-ids="savedIds"
+          :saved-note="noteFor"
+          :facts="facts"
+          :format="format"
+          :budget-minutes="budgetMinutes"
+          :submitting="building"
+          :error="buildError"
+          :plan="plan"
+          :plan-error="planError"
+          :build-stopped="buildStopped"
+          :path="path"
+          :path-totals="pathTotals"
+          :progress="progress"
+          :steps="steps"
+          :building="isBuilding && !buildStopped"
+          :stage-text="stageText"
+          :stage="activeStage"
+          @use="select"
+          @not-useful="onNotUseful"
+          @save="onSave"
+          @update:format="format = $event"
+          @update:budget="budgetMinutes = $event"
+          @build="onBuild"
+          @update:path="setPath"
+          @toggle="onToggle"
+          @open-step="openStep"
+        />
         <PageSkeleton v-if="loading" variant="ideas" :rows="1" :label="scoringLabel" />
-        <p v-if="error && ideas.length" class="form-error" role="alert">{{ error }}</p>
+        <p v-if="error && visibleIdeas.length" class="form-error" role="alert">{{ error }}</p>
       </template>
 
       <section v-if="newsUrl && !limitReached" class="account-card">
@@ -351,5 +415,14 @@ watch(
         </form>
       </section>
     </template>
+
+    <div v-if="timingPrompt" class="timing-prompt" role="dialog" aria-modal="true" aria-label="How long did this take">
+      <p>How many minutes did this step take?</p>
+      <input v-model="timingMinutes" type="number" min="0" max="1440" inputmode="numeric" />
+      <button type="button" class="btn btn--primary" :disabled="timingSaving" @click="submitTiming()">
+        {{ timingSaving ? 'Saving…' : 'Save' }}
+      </button>
+      <button type="button" class="btn btn--ghost" @click="dismissTiming">Skip</button>
+    </div>
   </main>
 </template>

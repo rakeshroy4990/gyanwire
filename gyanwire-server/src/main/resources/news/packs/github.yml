@@ -11,7 +11,9 @@ deny:
     - interview questions
     - leetcode
 signals:
-  stars: [stars, starred, popular, famous]
+  stars: [stars, starred, popular, famous, searched]
+  forks: [forks, forked, downloaded, downloads, clone]
   tool: [open-source, open source, library, framework, SDK, CLI, tool, platform, engine]
   launch: [ships, released, release, launched]
   tech: [API, model, database, mobile, web, devops, AI, ML]
+  updated: [updated, active, pushed, trending]

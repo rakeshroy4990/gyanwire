@@ -216,7 +216,7 @@ public final class PlanLinter {
             if (!catalog.freeOrOpen(tier) && !"freemium".equals(tier)) {
                 errors.add("L6: default tool " + id + " is not free/open_source");
             }
-            // freemium allowed as default (CapCut free tier)
+            // freemium allowed as default (DaVinci Resolve free tier)
             if ("paid".equals(tier)) {
                 errors.add("L6: default tool " + id + " is paid");
             }

@@ -8,6 +8,14 @@ const STAGE_LABELS = {
   slots: 'Writing the steps',
 };
 
+/** Ordered build pipeline shown inside the step list while steps stay locked. */
+export const BUILD_STAGES = [
+  { id: 'brief', label: STAGE_LABELS.brief },
+  { id: 'research', label: STAGE_LABELS.research },
+  { id: 'angles', label: STAGE_LABELS.angles },
+  { id: 'slots', label: STAGE_LABELS.slots },
+];
+
 /** Module-level so navigation does not abort the in-flight stream. */
 export const sessionPlan = ref(null);
 export const sessionStage = ref('');
@@ -30,6 +38,12 @@ export function useActionPlanSession() {
 
 export function stageLabel(stage) {
   return STAGE_LABELS[stage] || '';
+}
+
+/** Index in BUILD_STAGES for the current server stage (−1 if unknown). */
+export function buildStageIndex(stage) {
+  const id = String(stage || '');
+  return BUILD_STAGES.findIndex((row) => row.id === id);
 }
 
 export function matchesPlanId(id) {

@@ -20,6 +20,20 @@ public final class FreshnessGate {
         return !newestFirstSeen.isBefore(now.minus(interval));
     }
 
+    /**
+     * GitHub often refreshes existing listings without new inserts. Prefer
+     * {@code last_ok_at} so browse does not re-hit Search every poll interval
+     * once the catalog is saturated.
+     */
+    public static Instant markerFor(String industry, Instant newestFirstSeen, Instant newestSourceOk) {
+        if (industry != null && "GitHub".equalsIgnoreCase(industry.trim())
+                && newestSourceOk != null
+                && (newestFirstSeen == null || newestSourceOk.isAfter(newestFirstSeen))) {
+            return newestSourceOk;
+        }
+        return newestFirstSeen;
+    }
+
     public static Result select(List<NewsRow> rows, int limit, int[] windows, Instant now) {
         int[] steps = windows == null || windows.length == 0 ? new int[]{14, 30, 60} : windows;
         List<NewsRow> dated = new ArrayList<>();

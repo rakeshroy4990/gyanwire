@@ -4,6 +4,7 @@ import { useProfileStore } from '../stores/profile.store.js';
 import { useUiStore } from '../stores/ui.store.js';
 import { apiUrl } from './apiBase.js';
 import { requestGoogleSignInAccessToken } from './googleSignIn.service.js';
+import { setLoginContinue } from './loginContinue.js';
 
 async function parseJson(res) {
   try {
@@ -174,7 +175,8 @@ export async function logoutUser() {
   useProfileStore().setProfile(null);
 }
 
-export function openLoginPopup(infoMessage = '') {
+export function openLoginPopup(infoMessage = '', continueTo = undefined) {
+  if (continueTo) setLoginContinue(continueTo);
   const authForm = useAuthFormStore();
   const ui = useUiStore();
   authForm.resetLoginForm({

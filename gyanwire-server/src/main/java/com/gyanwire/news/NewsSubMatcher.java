@@ -225,8 +225,9 @@ final class NewsSubMatcher {
     );
 
     private static final Map<String, String[]> GITHUB = Map.of(
-            "Stars", terms("stars", "starred", "most starred", "famous"),
-            "Trending", terms("trending", "recently active", "last push"),
+            "Stars", terms("stars", "starred", "most starred", "famous", "searched"),
+            "Downloads", terms("forks", "forked", "downloaded", "downloads", "clone"),
+            "Trending", terms("trending", "recently active", "last push", "updated"),
             "AI", terms(
                     "machine learning", "llm", "generative", "neural", "pytorch",
                     "tensorflow", "transformers", "ai ", " ml"),

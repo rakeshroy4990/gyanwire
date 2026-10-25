@@ -112,3 +112,21 @@ export function testLine(idea) {
   if (action && metric) return `${action}. ${metric}.`;
   return action || metric;
 }
+
+export function offerLine(idea) {
+  return String(idea?.oneLiner || idea?.offer || idea?.first_customer_path || '').trim();
+}
+
+/** Pipeline bars, or one fit bar from a 0–100 classic score. */
+export function faceScores(idea) {
+  const bars = scoreBars(idea);
+  if (bars.length) return bars;
+  const n = Number(idea?.score);
+  if (!Number.isFinite(n) || n <= 0) return [];
+  const score = n <= 5 ? Math.round(n) : Math.max(1, Math.min(5, Math.round(n / 20)));
+  return [{ key: 'fit', label: 'Fit', score, tip: 'Closer fit ranks higher.' }];
+}
+
+export function ideaKey(idea) {
+  return String(idea?.id || idea?.title || '');
+}

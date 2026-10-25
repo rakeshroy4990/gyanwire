@@ -35,9 +35,27 @@ export function useActionPlan() {
   const buildStatus = computed(() => String(plan.value?.buildStatus || 'ready'));
   const isBuilding = computed(() => buildStatus.value === 'building');
   const isReady = computed(() => buildStatus.value === 'ready' || !plan.value?.buildStatus);
-  const stageText = computed(() => stageLabel(stage.value) || stageLabel(sessionStage.value));
+  const activeStage = computed(() => stage.value || sessionStage.value || '');
+  const stageText = computed(() => {
+    const labeled = stageLabel(activeStage.value);
+    if (labeled) return labeled;
+    if (isBuilding.value) return 'Building your plan';
+    return '';
+  });
 
   const progress = computed(() => {
+    if (isBuilding.value && !buildStopped.value) {
+      const label = stageText.value
+        ? `${stageText.value}… · steps unlock when ready`
+        : 'Building your plan… · steps unlock when ready';
+      return {
+        done: 0,
+        total: steps.value.length,
+        remainingMin: 0,
+        label,
+        building: true,
+      };
+    }
     const total = steps.value.length;
     const done = doneCount.value;
     const usePaid = path.value === 'paid';
@@ -54,6 +72,7 @@ export function useActionPlan() {
       total,
       remainingMin,
       label: total ? `${done} of ${total} steps · ${formatMinutes(remainingMin)} left` : '',
+      building: false,
     };
   });
 
@@ -217,6 +236,7 @@ export function useActionPlan() {
     limitReached,
     buildStopped,
     stage,
+    activeStage,
     stageText,
     isBuilding,
     isReady,

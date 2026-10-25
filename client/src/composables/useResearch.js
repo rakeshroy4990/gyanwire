@@ -9,18 +9,14 @@ import { loadResearchIndustries } from '../services/industries.service.js';
 import { withoutFyiNews } from '../services/newsFyi.js';
 import { fetchDefaultNews, fetchIndustryNewsChunks, PAGE_SIZE } from '../services/news.service.js';
 import { dismissNews, hideNewsSource } from '../services/product.service.js';
-import { fetchProfile } from '../services/profile.service.js';
 import {
   clearResearchReturn,
   consumeResearchHome,
   loadResearchWorkspace,
   saveResearchWorkspace,
 } from '../services/researchWorkspace.js';
+import { feedPausedForLogin } from '../services/loginContinue.js';
 import { useAuth } from './useAuth.js';
-import {
-  homeFeedIndustry,
-  needsProfileForHomeFeed,
-} from './profileIndustry.js';
 import { useUsage } from './useUsage.js';
 
 const ALL_INDUSTRY = 'All';
@@ -221,8 +217,8 @@ export function useResearch() {
   const profileStore = useProfileStore();
   const usage = useUsage();
   const savedWorkspace = consumeResearchHome() ? null : loadResearchWorkspace();
-  /** False after the user picks an industry chip. Home follows the profile industry (AI fallback) while this stays true. */
-  const followProfile = ref(savedWorkspace ? savedWorkspace.followProfile : true);
+  /** False after the user picks an industry chip. Home/refresh stays on AI while this is true. */
+  const followProfile = ref(savedWorkspace?.followProfile ?? true);
   const catalog = ref(FALLBACK_CATALOG);
   const industry = ref(
     savedWorkspace && !savedWorkspace.followProfile
@@ -329,20 +325,6 @@ export function useResearch() {
     });
   }
 
-  async function resolveHomeIndustry() {
-    let profile = profileStore.profile;
-    if (needsProfileForHomeFeed(isAuthenticated.value, profile)) {
-      try {
-        profile = await fetchProfile();
-        profileStore.setProfile(profile);
-      } catch {
-        profile = null;
-      }
-    }
-    const catalogNames = catalog.value.map((item) => item.name);
-    return homeFeedIndustry(profile?.industries, catalogNames, HOME_INDUSTRY);
-  }
-
   async function applyHomeFeed() {
     if (hasThread.value) return;
     const fromQuery = industryFromQuery();
@@ -354,11 +336,9 @@ export function useResearch() {
       return;
     }
     if (!followProfile.value) return;
-    const homeIndustry = await resolveHomeIndustry();
-    if (!followProfile.value || hasThread.value) return;
-    industry.value = homeIndustry;
+    industry.value = HOME_INDUSTRY;
     subcategory.value = null;
-    await loadNewsFeed({ industryName: homeIndustry, page: 1 });
+    await loadNewsFeed({ industryName: HOME_INDUSTRY, page: 1 });
   }
 
   function applyBrowsePaging(data) {
@@ -814,6 +794,7 @@ export function useResearch() {
     } else if (!wasSignedIn) {
       followProfile.value = true;
     }
+    if (feedPausedForLogin()) return;
     if (followProfile.value && !hasThread.value) await applyHomeFeed();
   });
 

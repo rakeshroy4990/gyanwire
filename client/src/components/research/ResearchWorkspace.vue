@@ -89,49 +89,55 @@ function scopedIndustryFor(item) {
     : (item?.industry || '');
 }
 
-async function openFullIdeaPage(item) {
-  if (!item) return;
-  rememberResearchReturn(item, window.scrollY);
+async function ideaLocation(item) {
   const scopedIndustry = scopedIndustryFor(item);
-  const src = await rememberIdeaSource({
+  const payload = {
     url: item.url || '',
     title: item.title || '',
-    description: item.whyIdea || item.description || item.why || '',
+    description: item.description || item.why || '',
     industry: scopedIndustry,
     ideaCount: item.ideaCount,
     signalType: item.signalType || '',
     whyIdea: item.whyIdea || '',
-  });
-  router.push({
-    name: 'idea',
-    query: src ? { src } : {
-      url: item.url || '',
-      title: item.title || '',
-      description: (item.description || item.why || '').slice(0, 1500),
-      industry: scopedIndustry,
-      ideaCount: item.ideaCount ? String(item.ideaCount) : '',
-    },
-  });
-}
-
-async function onIdea(item) {
-  if (!isAuthenticated.value) {
-    openLoginPopup();
-    return;
+    source: item.source || '',
+    newsId: item.id || '',
+  };
+  const src = await rememberIdeaSource(payload);
+  if (!item.id) {
+    return {
+      name: 'idea',
+      query: src ? { src } : {
+        url: payload.url,
+        title: payload.title,
+        description: payload.description.slice(0, 1500),
+        industry: scopedIndustry,
+        ideaCount: item.ideaCount ? String(item.ideaCount) : '',
+      },
+    };
   }
-  rememberResearchReturn(item, window.scrollY);
-  if (!item?.id) {
-    await openFullIdeaPage(item);
-    return;
-  }
-  router.push({
+  return {
     name: 'news-ideas',
     params: { id: item.id },
     query: {
-      ...(item.title ? { title: item.title } : {}),
-      ...(item.url ? { url: item.url } : {}),
+      ...(src ? { src } : {}),
+      ...(payload.title ? { title: payload.title } : {}),
+      ...(payload.url ? { url: payload.url } : {}),
     },
-  });
+  };
+}
+
+async function onIdea(item) {
+  if (!item) return;
+  const location = await ideaLocation(item);
+  const go = () => {
+    rememberResearchReturn(item, window.scrollY);
+    return router.push(location);
+  };
+  if (!isAuthenticated.value) {
+    openLoginPopup('', go);
+    return;
+  }
+  await go();
 }
 
 async function onFeedback(body) {

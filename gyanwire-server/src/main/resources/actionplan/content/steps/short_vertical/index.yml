@@ -98,7 +98,7 @@ steps:
       tools: [canva_pro]
       minutes: 20
       giveUp: Subscription; template look-alike risk.
-    free_not_os: [canva_free, capcut]
+    free_not_os: [canva_free]
   s6:
     goal: Assemble ≤55 s with captions.
     commonMistakes: Loud music; captions covering lower 20%.
@@ -115,7 +115,15 @@ steps:
       tools: [descript, premiere]
       minutes: 25
       giveUp: Subscription; export watermark risks on free tiers.
-    free_not_os: [capcut, davinci_resolve]
+    free_not_os:
+      tools: [davinci_resolve]
+      microSteps:
+        - "Download DaVinci Resolve Free from Blackmagic. Edit on a computer: record the voice on your phone, then open Resolve on Mac or Windows. Linux Free cannot encode H.264."
+        - "Download captions.srt and the title-card PNGs from the demo on this page. If the demo is missing, type the hook and three points as the on-screen lines."
+        - New timeline at 1080×1920, 30 fps.
+        - Import the title PNGs and voiceover.wav. Lay each card over the matching spoken line.
+        - Import captions.srt onto a subtitle track. Do not use Create Subtitles from Audio — that is Studio.
+        - Skip Studio effects (they preview with a watermark). Deliver page: H.264, 1080×1920. Export short_draft.mp4 ≤55 s.
   s7:
     goal: Message clear with sound off.
     commonMistakes: Ignoring safe-zone overlap with platform UI.

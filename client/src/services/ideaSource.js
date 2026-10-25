@@ -46,6 +46,8 @@ function normalize(source = {}) {
     ideaCount: Number.isFinite(ideaCount) && ideaCount > 0 ? Math.min(8, Math.round(ideaCount)) : 0,
     signalType: String(source.signalType || '').trim(),
     whyIdea: String(source.whyIdea || '').trim(),
+    source: String(source.source || '').trim(),
+    newsId: String(source.newsId || '').trim(),
   };
 }
 
@@ -87,6 +89,8 @@ export function resolveIdeaSource(query = {}) {
         ideaCount: query.ideaCount,
         signalType: query.signalType,
         whyIdea: query.whyIdea,
+        source: query.source,
+        newsId: query.newsId,
       }),
     };
   }

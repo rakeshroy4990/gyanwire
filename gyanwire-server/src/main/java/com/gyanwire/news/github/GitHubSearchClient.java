@@ -17,9 +17,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Live GitHub repository search. Uses {@code GITHUB_TOKEN} when configured.
+ * Pack {@code signal_type} picks sort (stars / forks / updated); page rotates hourly.
  */
 @Component
 public class GitHubSearchClient {
@@ -46,14 +48,27 @@ public class GitHubSearchClient {
     }
 
     public List<GitHubRepo> search(String query, String sub) {
+        return searchResult(query, sub, "stars", Instant.now()).repos();
+    }
+
+    public List<GitHubRepo> search(String query, String sub, String signalType, Instant now) {
+        return searchResult(query, sub, signalType, now).repos();
+    }
+
+    public GitHubSearchResult searchResult(String query, String sub, String signalType, Instant now) {
         String q = prepareQuery(query, sub);
         if (q.isBlank()) {
-            return List.of();
+            return GitHubSearchResult.ok(List.of());
         }
+        String sort = resolveSort(signalType);
+        int page = rotatePage(now == null ? Instant.now() : now, properties.getMaxPage());
         String encoded = URLEncoder.encode(q, StandardCharsets.UTF_8);
         String url = properties.getApiBase().replaceAll("/$", "")
                 + "/search/repositories?q=" + encoded
-                + "&sort=stars&order=desc&per_page=" + properties.getPerPage();
+                + "&sort=" + sort
+                + "&order=desc"
+                + "&per_page=" + properties.getPerPage()
+                + "&page=" + page;
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofMillis(Math.max(properties.getReadTimeoutMs(), 2000)))
@@ -67,17 +82,20 @@ public class GitHubSearchClient {
             HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() == 403 || response.statusCode() == 429) {
                 log.info("GitHub search rate-limited: {}", response.statusCode());
-                return List.of();
+                return GitHubSearchResult.rateLimited();
             }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 log.info("GitHub search failed: status={} body={}", response.statusCode(),
                         truncate(response.body(), 200));
-                return List.of();
+                return GitHubSearchResult.error();
             }
-            return parse(response.body());
+            List<GitHubRepo> repos = parse(response.body());
+            log.info("GitHub search sort={} page={} fetched={} query={}",
+                    sort, page, repos.size(), truncate(q, 80));
+            return GitHubSearchResult.ok(repos);
         } catch (Exception ex) {
             log.info("GitHub search error: {}", ex.getMessage());
-            return List.of();
+            return GitHubSearchResult.error();
         }
     }
 
@@ -85,6 +103,25 @@ public class GitHubSearchClient {
     static String prepareQuery(String query, String sub) {
         String q = query == null ? "" : query.trim();
         return q.isBlank() ? "" : q;
+    }
+
+    /** stars = searched, forks = downloaded/cloned, updated = recently active. */
+    static String resolveSort(String signalType) {
+        String raw = signalType == null ? "" : signalType.trim().toLowerCase(Locale.ROOT);
+        if (raw.contains("fork") || raw.contains("download")) {
+            return "forks";
+        }
+        if (raw.contains("updat") || raw.contains("trend")) {
+            return "updated";
+        }
+        return "stars";
+    }
+
+    /** Hourly bucket across 1..maxPage so the same pack keeps surfacing new rows. */
+    static int rotatePage(Instant now, int maxPage) {
+        int pages = Math.max(1, maxPage);
+        long hours = Math.max(0, now.getEpochSecond()) / 3600L;
+        return (int) (hours % pages) + 1;
     }
 
     List<GitHubRepo> parse(String body) throws Exception {

@@ -12,7 +12,10 @@ public class GitHubProperties {
     private String apiBase = "https://api.github.com";
     private int connectTimeoutMs = 5000;
     private int readTimeoutMs = 12000;
-    private int perPage = 30;
+    /** Results per search page (GitHub max 100). */
+    private int perPage = 50;
+    /** Rotate across pages 1..maxPage so the same query does not always return page 1. */
+    private int maxPage = 3;
 
     public String getToken() {
         return token;
@@ -52,5 +55,13 @@ public class GitHubProperties {
 
     public void setPerPage(int perPage) {
         this.perPage = Math.max(1, Math.min(perPage, 100));
+    }
+
+    public int getMaxPage() {
+        return maxPage;
+    }
+
+    public void setMaxPage(int maxPage) {
+        this.maxPage = Math.max(1, Math.min(maxPage, 10));
     }
 }

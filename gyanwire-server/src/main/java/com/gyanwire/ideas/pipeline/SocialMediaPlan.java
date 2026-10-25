@@ -56,7 +56,7 @@ public final class SocialMediaPlan {
                             "GPL-3.0", 5834,
                             "Full timeline editor when the cut needs titles, layers, or more than a quick trim.",
                             "Titles + layers",
-                            "Multi-track titles and effects when CapCut templates are not enough.")),
+                            "Multi-track titles and effects when one timeline is not enough.")),
             "automation", List.of(
                     tool("Huginn", "huginn/huginn", "https://github.com/huginn/huginn",
                             "MIT", 50041,
@@ -89,10 +89,10 @@ public final class SocialMediaPlan {
                             "Records camera and mic as separate tracks so the edit starts clean.")),
             "edit", List.of(
                     paid("CapCut", "https://www.capcut.com",
-                            "Templates, auto-captions, and vertical export for Shorts and Reels.",
-                            "Free CapCut covers basic cuts. Listed as paid for Pro templates, cloud projects, and watermark-free pro effects used on polished Shorts.",
+                            "Optional paid editor for templates, cloud projects, and auto-captions.",
+                            "This plan finishes the free cut in DaVinci Resolve. CapCut is listed as paid for Pro templates and cloud projects, not as the free editor.",
                             "Auto-captions + export",
-                            "Templates and auto-captions cut vertical polish time to under an hour."),
+                            "Templates and auto-captions when you choose a paid editor."),
                     paid("Adobe Premiere", "https://www.adobe.com/products/premiere.html",
                             "Pro timeline editor for multi-track cuts, color, and broadcast-style export.",
                             "Premiere is Creative Cloud subscription software; there is no free full editor for this workflow.",
@@ -298,7 +298,7 @@ public final class SocialMediaPlan {
     private static String howToCreateDemo(String platformId, String subject) {
         return switch (platformId) {
             case "instagram" -> "1) Write the 3 on-screen lines first. 2) Record the click path with ShareX or OBS in 9:16. "
-                    + "3) Keep only the 20–30 seconds that prove \"" + subject + "\". 4) Drop that clip into CapCut between hook and CTA.";
+                    + "3) Keep only the 20–30 seconds that prove \"" + subject + "\". 4) Drop that clip into DaVinci Resolve Free between hook and CTA, and import an SRT for captions. Auto captions are Studio only.";
             case "linkedin" -> "1) Script the talking points. 2) Capture the workflow with OBS or annotated screenshots. "
                     + "3) Export 6–8 frames (problem → steps → result). 4) Record a 2–3 minute voiceover over those frames.";
             default -> "1) Outline hook → problem → steps → result in ThiefMD. 2) Capture the full flow with OBS (clean data, large UI). "

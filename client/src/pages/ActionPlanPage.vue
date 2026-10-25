@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useActionPlan } from '../composables/useActionPlan.js';
 import PlanStepList from '../components/actionplan/PlanStepList.vue';
@@ -7,6 +7,9 @@ import PlanProgress from '../components/actionplan/PlanProgress.vue';
 import PlanCard from '../components/actionplan/PlanCard.vue';
 import PathSwitch from '../components/actionplan/PathSwitch.vue';
 import PageSkeleton from '../components/ui/PageSkeleton.vue';
+import PublishableDemo from '../components/ideas/PublishableDemo.vue';
+import { loadDemo } from '../utils/ideaDemoMemory.js';
+import { demoFromPlan } from '../utils/publishableDemo.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -16,6 +19,7 @@ const {
   error,
   buildStopped,
   stageText,
+  activeStage,
   isBuilding,
   isReady,
   progress,
@@ -30,6 +34,9 @@ const {
   submitTiming,
   dismissTiming,
 } = useActionPlan();
+
+const demo = computed(() => loadDemo(String(route.params.id || '')) || demoFromPlan(plan.value));
+
 onMounted(() => {
   if (route.params.id) {
     load(route.params.id).catch(() => {});
@@ -79,18 +86,19 @@ function goBack() {
     <p v-else-if="error" class="error">{{ error }}</p>
 
     <template v-else-if="plan">
+      <PublishableDemo v-if="demo" compact :snapshot="demo" />
       <PlanCard :plan="plan" />
-      <p v-if="isBuilding && stageText" class="action-plan-page__stage" aria-live="polite">
-        {{ stageText }}…
-      </p>
-      <p v-else-if="buildStopped || plan.buildStatus === 'failed'" class="action-plan-page__stage">
-        This build stopped. Go back to the idea and choose Plan later — we search related articles when the original page is blocked.
+      <p v-if="buildStopped || plan.buildStatus === 'failed'" class="action-plan-page__stage">
+        This build stopped. Go back to the idea and choose Make a plan — we search related articles when the original page is blocked.
       </p>
       <PathSwitch :model-value="path" @update:model-value="onPath" />
       <PlanProgress :progress="progress" :path-totals="pathTotals" />
       <PlanStepList
         :steps="plan.steps || []"
         :path="path"
+        :building="isBuilding && !buildStopped"
+        :stage-text="stageText"
+        :stage="activeStage"
         @toggle="onToggle"
         @open="onOpen"
       />

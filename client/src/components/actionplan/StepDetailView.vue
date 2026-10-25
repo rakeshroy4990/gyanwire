@@ -11,12 +11,19 @@ const props = defineProps({
   path: { type: String, default: 'open_source' },
 });
 
+const emit = defineEmits(['update:path']);
+
 const toolTab = ref(normalizePath(props.path));
 
 const microSteps = computed(() => {
   if (!props.detail) return [];
   if (toolTab.value === 'paid') {
     return props.detail.paid?.microSteps || props.detail.activeMicroSteps || [];
+  }
+  if (toolTab.value === 'free') {
+    const freeSteps = props.detail.free?.microSteps || [];
+    if (freeSteps.length) return freeSteps;
+    return props.detail.openSource?.microSteps || props.detail.activeMicroSteps || [];
   }
   return props.detail.openSource?.microSteps || props.detail.activeMicroSteps || [];
 });
@@ -38,7 +45,17 @@ watch(
 
 function normalizePath(path) {
   const p = String(path || 'open_source').toLowerCase();
-  return p === 'paid' ? 'paid' : 'open_source';
+  if (p === 'paid') return 'paid';
+  if (p === 'free' || p === 'free_not_os' || p === 'freemium') return 'free';
+  return 'open_source';
+}
+
+function onToolTab(tab) {
+  toolTab.value = tab;
+  const next = normalizePath(tab);
+  if (next !== normalizePath(props.path)) {
+    emit('update:path', next);
+  }
 }
 </script>
 
@@ -48,27 +65,34 @@ function normalizePath(path) {
     <p v-else-if="error" class="error">{{ error }}</p>
 
     <template v-else-if="detail">
-      <p class="step-card__label">Goal</p>
-      <p>{{ detail.goal }}</p>
+      <div class="step-mission" aria-label="Step mission">
+        <div>
+          <p class="step-card__label">Goal</p>
+          <p class="step-mission__goal">{{ detail.goal }}</p>
+        </div>
+        <div v-if="detail.doneWhen">
+          <p class="step-card__label">Done when</p>
+          <p class="step-mission__done">{{ detail.doneWhen }}</p>
+        </div>
+        <p v-if="detail.input || detail.output" class="step-mission__io">
+          <span>{{ detail.input }}</span>
+          <span class="step-mission__arrow" aria-hidden="true">→</span>
+          <span>{{ detail.output }}</span>
+        </p>
+      </div>
 
-      <p class="step-card__label">Input → Output</p>
-      <p>{{ detail.input }} → {{ detail.output }}</p>
-
-      <p class="step-card__label">Done when</p>
-      <p>{{ detail.doneWhen }}</p>
-
-      <p class="step-card__label">Micro-steps</p>
       <MicroSteps :steps="microSteps" />
 
-      <template v-if="detail.commonMistakes">
-        <p class="step-card__label">Common mistakes</p>
-        <p>{{ detail.commonMistakes }}</p>
-      </template>
-
-      <template v-if="detail.ifStuck">
-        <p class="step-card__label">If stuck</p>
-        <p>{{ detail.ifStuck }}</p>
-      </template>
+      <div v-if="detail.commonMistakes || detail.ifStuck" class="step-side-notes">
+        <details v-if="detail.commonMistakes" class="step-side-notes__item">
+          <summary>Common mistakes</summary>
+          <p>{{ detail.commonMistakes }}</p>
+        </details>
+        <details v-if="detail.ifStuck" class="step-side-notes__item">
+          <summary>If stuck</summary>
+          <p>{{ detail.ifStuck }}</p>
+        </details>
+      </div>
 
       <p class="step-card__label">Tools</p>
       <ToolTabs
@@ -76,7 +100,7 @@ function normalizePath(path) {
         :paid-tools="detail.paid?.tools || []"
         :free-tools="detail.freeNotOpenSource || []"
         :initial-tab="toolTab"
-        @update:tab="toolTab = $event"
+        @update:tab="onToolTab"
       />
 
       <PaidBenefit

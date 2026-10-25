@@ -8,6 +8,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -17,6 +18,13 @@ import java.util.UUID;
 
 @Repository
 public class NewsStore {
+
+    /**
+     * Re-stamp {@code published_at} on GitHub refresh only when the row is older
+     * than this — near the edge of the 30-day browse lookback — so known repos
+     * can re-enter without bumping every poll (which stuck megas on page 1).
+     */
+    static final int LOOKBACK_REENTRY_DAYS = 25;
 
     public record SourceRow(
             UUID id,
@@ -116,6 +124,28 @@ public class NewsStore {
             return null;
         }
         return rows.get(0);
+    }
+
+    /** Latest successful source poll for the industry (includes refresh-only GitHub runs). */
+    public Instant newestSourceOk(String industry) {
+        List<Instant> rows = jdbc.query("""
+                SELECT max(last_ok_at) FROM news_sources WHERE industry = ? AND enabled = TRUE
+                """, (rs, i) -> rs.getTimestamp(1) == null ? null : rs.getTimestamp(1).toInstant(), industry);
+        if (rows.isEmpty()) {
+            return null;
+        }
+        return rows.get(0);
+    }
+
+    /**
+     * Undo {@link #claimPack} after a Search rate-limit so the pack stays at the
+     * front of rotation instead of burning through every pack during a quota outage.
+     */
+    public void deferPack(UUID packId) {
+        if (packId == null) {
+            return;
+        }
+        jdbc.update("UPDATE news_query_packs SET last_used_at = NULL WHERE id = ?", packId);
     }
 
     public boolean hasRealRows(String industry) {
@@ -221,17 +251,22 @@ public class NewsStore {
     }
 
     /**
-     * Refresh a GitHub listing so famous repos stay inside the browse lookback
-     * and star/summary fields stay current.
+     * Refresh star/fork summary on an existing GitHub listing. Keep
+     * {@code published_at} stable on frequent polls (avoids mega stickiness),
+     * but re-stamp when the stored date is older than {@link #LOOKBACK_REENTRY_DAYS}
+     * so the row can re-enter the 30-day browse lookback instead of aging out forever.
      */
     public void refreshListing(NewsRow row) {
         if (row == null || row.url() == null || row.url().isBlank()) {
             return;
         }
+        Instant now = row.publishedAt() != null ? row.publishedAt() : Instant.now();
+        Instant reentryCutoff = now.minus(Duration.ofDays(LOOKBACK_REENTRY_DAYS));
         jdbc.update("""
                 UPDATE news_items
                 SET title = ?, summary = ?, signal_type = ?, india_relevance = ?, specificity = ?,
-                    opportunity_score = ?, why_idea = ?, scored_by = ?, published_at = ?,
+                    opportunity_score = ?, why_idea = ?, scored_by = ?,
+                    published_at = CASE WHEN published_at < ? THEN ? ELSE published_at END,
                     date_estimated = FALSE, sub = COALESCE(?, sub), source_id = COALESCE(?, source_id)
                 WHERE url = ?
                 """,
@@ -243,10 +278,23 @@ public class NewsStore {
                 row.opportunityScore(),
                 row.whyIdea(),
                 row.scoredBy(),
-                Timestamp.from(row.publishedAt() == null ? Instant.now() : row.publishedAt()),
+                Timestamp.from(reentryCutoff),
+                Timestamp.from(now),
                 row.sub(),
                 row.sourceId(),
                 row.url());
+    }
+
+    /**
+     * Policy mirror of the refreshListing published_at CASE (for unit tests).
+     * Null stored date is treated as needing a stamp.
+     */
+    static Instant publishedAtAfterRefresh(Instant stored, Instant now) {
+        Instant when = now == null ? Instant.now() : now;
+        if (stored == null || stored.isBefore(when.minus(Duration.ofDays(LOOKBACK_REENTRY_DAYS)))) {
+            return when;
+        }
+        return stored;
     }
 
     public void appendCoveredBy(String url, String sourceName) {

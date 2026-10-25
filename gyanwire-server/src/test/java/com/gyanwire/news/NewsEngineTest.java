@@ -200,6 +200,71 @@ class NewsEngineTest {
     }
 
     @Test
+    void githubRefreshReentersLookbackOnlyWhenAgedPastThreshold() {
+        Instant now = Instant.parse("2026-10-23T12:00:00Z");
+        Instant fresh = now.minus(Duration.ofDays(10));
+        Instant edge = now.minus(Duration.ofDays(NewsStore.LOOKBACK_REENTRY_DAYS));
+        Instant aged = now.minus(Duration.ofDays(NewsStore.LOOKBACK_REENTRY_DAYS + 1));
+        Instant pastLookback = now.minus(Duration.ofDays(NewsQueryService.BROWSE_LOOKBACK_DAYS + 5));
+        // Frequent poll: keep stamp so megas do not stick on page 1.
+        assertThat(NewsStore.publishedAtAfterRefresh(fresh, now)).isEqualTo(fresh);
+        assertThat(NewsStore.publishedAtAfterRefresh(edge, now)).isEqualTo(edge);
+        // Older than ~25d: bump so the row re-enters the 30-day eligible window.
+        assertThat(NewsStore.publishedAtAfterRefresh(aged, now)).isEqualTo(now);
+        assertThat(NewsStore.publishedAtAfterRefresh(pastLookback, now)).isEqualTo(now);
+        assertThat(NewsStore.publishedAtAfterRefresh(null, now)).isEqualTo(now);
+    }
+
+    @Test
+    void githubBrowseOrderRotatesAndSpreadsOwners() {
+        Instant t0 = Instant.parse("2026-10-23T00:00:00Z");
+        Instant t1 = Instant.parse("2026-10-23T01:00:00Z");
+        Instant t2 = Instant.parse("2026-10-23T02:00:00Z");
+        NewsRow fb1 = new NewsRow().title("facebook/react").publishedAt(t2).dateEstimated(false);
+        NewsRow fb2 = new NewsRow().title("facebook/jest").publishedAt(t1).dateEstimated(false);
+        NewsRow ms = new NewsRow().title("microsoft/vscode").publishedAt(t0).dateEstimated(false);
+        List<NewsRow> ordered = NewsQueryService.githubBrowseOrder(List.of(fb1, fb2, ms), t0);
+        assertThat(ordered).hasSize(3);
+        assertThat(ordered.get(0).title()).isNotEqualTo(ordered.get(1).title());
+        // Same owner should not occupy the first two slots when another owner exists.
+        assertThat(NewsQueryService.githubOwner(ordered.get(0).title()))
+                .isNotEqualTo(NewsQueryService.githubOwner(ordered.get(1).title()));
+        List<NewsRow> later = NewsQueryService.githubBrowseOrder(List.of(fb1, fb2, ms), t0.plusSeconds(10_800));
+        assertThat(later.get(0).title()).isNotEqualTo(ordered.get(0).title());
+    }
+
+    @Test
+    void githubFirstPageKeepsRotatedOrderInsteadOfTodayWindow() {
+        Instant now = Instant.parse("2026-10-23T12:00:00Z");
+        NewsRow todayFb = new NewsRow().title("facebook/react").publishedAt(now.minus(Duration.ofHours(2))).dateEstimated(false);
+        NewsRow todayFb2 = new NewsRow().title("facebook/jest").publishedAt(now.minus(Duration.ofHours(3))).dateEstimated(false);
+        NewsRow weekMs = new NewsRow().title("microsoft/vscode").publishedAt(now.minus(Duration.ofDays(5))).dateEstimated(false);
+        NewsRow monthGo = new NewsRow().title("golang/go").publishedAt(now.minus(Duration.ofDays(20))).dateEstimated(false);
+        List<NewsRow> ordered = NewsQueryService.githubBrowseOrder(
+                List.of(todayFb, todayFb2, weekMs, monthGo), now.plusSeconds(10_800));
+        // News firstPage would paint only today's facebook/* and re-clump owners.
+        NewsQueryService.FirstPage newsStyle = NewsQueryService.firstPage(ordered, 3, now);
+        assertThat(NewsQueryService.githubOwner(newsStyle.items().get(0).title()))
+                .isEqualTo(NewsQueryService.githubOwner(newsStyle.items().get(1).title()));
+        NewsQueryService.FirstPage github = NewsQueryService.githubFirstPage(ordered, 3, true);
+        assertThat(github.items()).extracting(NewsRow::title)
+                .containsExactly(ordered.get(0).title(), ordered.get(1).title(), ordered.get(2).title());
+        assertThat(NewsQueryService.githubOwner(github.items().get(0).title()))
+                .isNotEqualTo(NewsQueryService.githubOwner(github.items().get(1).title()));
+        assertThat(github.windowDays()).isEqualTo(NewsQueryService.BROWSE_LOOKBACK_DAYS);
+    }
+
+    @Test
+    void rankerDiversifiesGithubByOwnerNotDomain() {
+        assertThat(NewsRanker.diversityKey(new NewsRow().domain("github.com").title("facebook/react")))
+                .isEqualTo("gh:facebook");
+        assertThat(NewsRanker.diversityKey(new NewsRow().domain("github.com").title("vercel/next.js")))
+                .isEqualTo("gh:vercel");
+        assertThat(NewsRanker.diversityKey(new NewsRow().domain("techcrunch.com").title("A launch")))
+                .isEqualTo("techcrunch.com");
+    }
+
+    @Test
     void anthropicChipKeepsClaudeLaunchesOnly() {
         NewsRow gpt = new NewsRow().title("OpenAI rolls out GPT-6 Intelligent UI");
         NewsRow claude = new NewsRow().title("Anthropic launches Claude Haiku 5.5");
@@ -233,6 +298,19 @@ class NewsEngineTest {
         assertThat(FreshnessGate.shouldSkip(now.minus(Duration.ofMinutes(10)), now, Duration.ofMinutes(30))).isTrue();
         assertThat(FreshnessGate.shouldSkip(now.minus(Duration.ofMinutes(45)), now, Duration.ofMinutes(30))).isFalse();
         assertThat(FreshnessGate.shouldSkip(null, now, Duration.ofMinutes(30))).isFalse();
+    }
+
+    @Test
+    void githubFreshnessPrefersLastOkOverStaleFirstSeen() {
+        Instant firstSeen = Instant.parse("2026-10-01T00:00:00Z");
+        Instant lastOk = Instant.parse("2026-10-23T12:00:00Z");
+        assertThat(FreshnessGate.markerFor("GitHub", firstSeen, lastOk)).isEqualTo(lastOk);
+        assertThat(FreshnessGate.markerFor("GitHub", firstSeen, null)).isEqualTo(firstSeen);
+        assertThat(FreshnessGate.markerFor("AI", firstSeen, lastOk)).isEqualTo(firstSeen);
+        Instant now = lastOk.plus(Duration.ofMinutes(5));
+        assertThat(FreshnessGate.shouldSkip(
+                FreshnessGate.markerFor("GitHub", firstSeen, lastOk), now, Duration.ofMinutes(30)))
+                .isTrue();
     }
 
     @Test

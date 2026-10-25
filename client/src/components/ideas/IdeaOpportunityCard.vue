@@ -85,7 +85,7 @@ const hasDetails = computed(() => Boolean(
 
     <div class="idea-card__actions">
       <button type="button" class="btn btn--ghost" :disabled="building" @click="$emit('build')">
-        {{ building ? 'Building…' : 'Plan later' }}
+        {{ building ? 'Building…' : 'Make a plan' }}
       </button>
       <button type="button" class="btn btn--ghost" :disabled="saving || saved" @click="$emit('save')">
         {{ saved ? 'Saved' : saving ? 'Saving…' : 'Save' }}

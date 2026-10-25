@@ -158,4 +158,39 @@ class StepDetailServiceTest {
         assertEquals(true, whisper.get("openSource"));
         assertTrue(String.valueOf(whisper.get("url")).contains("whisper.cpp"));
     }
+
+    @Test
+    void freePathOnShortAssembleUsesResolve() {
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        Map<String, Object> plan = Map.of(
+                "format", "short_vertical",
+                "slots", Map.of(
+                        "headline", "Funding watch",
+                        "hook", "The round closed",
+                        "point_1", "Who is buying"),
+                "steps", List.of(Map.of(
+                        "id", "s6",
+                        "order", 6,
+                        "title", "Assemble and cut",
+                        "durationMin", 40,
+                        "paidDurationMin", 25)));
+        Map<String, Object> detail = service.build(plan, "s6", "free_not_os");
+        assertEquals("free", detail.get("path"));
+        @SuppressWarnings("unchecked")
+        List<String> micro = (List<String>) detail.get("activeMicroSteps");
+        assertFalse(micro.isEmpty());
+        assertTrue(micro.stream().anyMatch(line -> line.contains("DaVinci Resolve")));
+        assertTrue(micro.stream().anyMatch(line -> line.contains("captions.srt")));
+        assertTrue(micro.stream().noneMatch(line -> line.toLowerCase().contains("capcut")));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> tools = (List<Map<String, Object>>) detail.get("freeNotOpenSource");
+        assertEquals(1, tools.size());
+        assertEquals("davinci_resolve", tools.get(0).get("id"));
+        assertTrue(service.microSteps("short_vertical", "s6", "free").stream()
+                .noneMatch(line -> line.toLowerCase().contains("capcut")));
+        @SuppressWarnings("unchecked")
+        List<String> sampleLines = (List<String>) detail.get("sampleLines");
+        assertEquals(List.of("The round closed", "Who is buying"), sampleLines);
+        assertEquals("Funding watch", detail.get("sampleTitle"));
+    }
 }

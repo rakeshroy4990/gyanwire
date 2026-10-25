@@ -95,7 +95,7 @@ public final class NewsRanker {
             if (nearTitle(picked, row)) {
                 continue;
             }
-            String domain = row.domain() == null ? "" : row.domain();
+            String domain = diversityKey(row);
             String signal = row.signalType() == null ? "other" : row.signalType();
             String country = row.country() == null ? "" : row.country();
             boolean countryCrowded = !country.isEmpty() && countries.getOrDefault(country, 0) >= countryCap;
@@ -175,6 +175,23 @@ public final class NewsRanker {
             }
         }
         return false;
+    }
+
+    /**
+     * All GitHub projects share domain github.com — diversify by owner (org/user)
+     * so page fills are not two facebook/* rows then the rest in the skip pile.
+     */
+    static String diversityKey(NewsRow row) {
+        String domain = row == null || row.domain() == null ? "" : row.domain().trim().toLowerCase(Locale.ROOT);
+        if ("github.com".equals(domain)) {
+            String title = row.title() == null ? "" : row.title().trim();
+            int slash = title.indexOf('/');
+            if (slash > 0) {
+                return "gh:" + title.substring(0, slash).toLowerCase(Locale.ROOT);
+            }
+            return "gh:" + title.toLowerCase(Locale.ROOT);
+        }
+        return domain;
     }
 
     private static boolean isFyiRow(NewsRow row) {

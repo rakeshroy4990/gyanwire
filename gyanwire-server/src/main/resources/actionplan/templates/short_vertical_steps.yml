@@ -96,7 +96,7 @@ steps:
     output: "short_draft.mp4"
     doneWhen: "Length ≤55 s, captions on"
     toolId: shotcut
-    altToolId: capcut
+    altToolId: davinci_resolve
     captionToolId: whisper_cpp
     ifStuck: "Drop cards on a single timeline over the voice-over. Skip fancy transitions."
     platforms: [all]

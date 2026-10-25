@@ -97,7 +97,7 @@ function factKey(fact) {
         {{ rating ? 'Saving…' : 'Not useful' }}
       </button>
       <button type="button" class="btn btn--ghost" @click="$emit('make-plan', idea)">
-        Plan later
+        Make a plan
       </button>
     </div>
   </article>

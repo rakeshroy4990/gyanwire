@@ -49,8 +49,8 @@
   covers: [edit_short, captions, export_vertical, visuals]
   platforms: [desktop, mobile]
   url: https://www.capcut.com
-  freeLimit: Free tier is enough for a 45 s vertical short
-  lastVerified: 2026-10-16
+  freeLimit: Kept so older plans still open. The free cut uses DaVinci Resolve. CapCut Pro templates and cloud projects are paid.
+  lastVerified: 2026-10-25
 
 - id: canva_free
   name: Canva Free
@@ -67,8 +67,8 @@
   covers: [edit_short, export_vertical, captions]
   platforms: [desktop]
   url: https://www.blackmagicdesign.com/products/davinciresolve
-  freeLimit: Free edition covers cut, captions, and 1080x1920 export
-  lastVerified: 2026-10-16
+  freeLimit: Free on Mac or Windows cuts a 45 s short, imports an SRT, and exports 1080x1920 H.264 with no watermark. Auto captions are Studio. Linux Free cannot encode H.264.
+  lastVerified: 2026-10-25
 
 - id: obs_studio
   name: OBS Studio
