@@ -3,6 +3,10 @@ import { computed, reactive } from 'vue';
 import { isGitHubFinding } from '../../services/githubFinding.js';
 import { safeHttpUrl } from '../../utils/safeUrl.js';
 import FindingsSkeleton from './FindingsSkeleton.vue';
+import NewsFilterBar from '../news/NewsFilterBar.vue';
+import { badgeLabel, coverageLabel } from '../../services/newsBadges.js';
+
+const TOP_STRIP_SIZE = 3;
 
 const props = defineProps({
   results: { type: Array, default: () => [] },
@@ -29,9 +33,25 @@ const props = defineProps({
   ideaLimitReached: { type: Boolean, default: false },
   ideaButtonLabel: { type: String, default: 'Get an idea' },
   upgradeUrl: { type: String, default: '/pricing' },
+  /** Browse sort and filters. Null hides the filter bar (chat findings). */
+  browse: { type: Object, default: null },
 });
 
-const emit = defineEmits(['idea', 'feedback', 'dismiss', 'hide-source', 'select-country', 'page', 'retry']);
+const emit = defineEmits([
+  'idea', 'feedback', 'dismiss', 'hide-source', 'select-country', 'page', 'retry', 'update:browse', 'reset-browse',
+]);
+
+/** Page 1 of the Top sort leads with the strongest stories in a larger strip. */
+const showTopStrip = computed(() => !props.embedded
+  && props.browse?.sort === 'top'
+  && props.page === 1
+  && props.results.length > TOP_STRIP_SIZE);
+const topStories = computed(() => (showTopStrip.value ? props.results.slice(0, TOP_STRIP_SIZE) : []));
+const listStories = computed(() => (showTopStrip.value ? props.results.slice(TOP_STRIP_SIZE) : props.results));
+const listOffset = computed(() => (showTopStrip.value ? TOP_STRIP_SIZE : 0));
+/** Not loading the first card and not showing the empty state. */
+const showList = computed(() => !(props.isLoading && props.results.length === 0)
+  && !(props.showEmpty && props.freshness !== 'warming_up'));
 
 const feedFailed = computed(() => props.failed || /fail|fetch|network|unable|timed out|unavailable/i.test(String(props.emptyMessage || '')));
 const emptyCopy = computed(() => {
@@ -95,7 +115,11 @@ function worthIdea(item) {
 function freshnessText(value) {
   if (value === 'warming_up') return 'Fetching the latest news…';
   if (value === 'fresh') return "Showing today's news first, then widening the window.";
-  if (value === 'last 30 days') return 'Showing news from the last 30 days, newest first.';
+  if (value === 'last 30 days') {
+    return props.browse && props.browse.sort !== 'newest'
+      ? 'Showing the strongest news from the last 30 days.'
+      : 'Showing news from the last 30 days, newest first.';
+  }
   if (value === 'last 7 days') return 'Showing the last 7 days; older coverage loads next.';
   if (value === 'older — few recent items') return 'Few recent items — showing older coverage.';
   return '';
@@ -186,6 +210,13 @@ function isReturned(item) {
           </button>
         </div>
       </div>
+      <NewsFilterBar
+        v-if="!embedded && browse"
+        :model-value="browse"
+        :disabled="isLoading && results.length === 0"
+        @update:model-value="emit('update:browse', $event)"
+        @reset="emit('reset-browse')"
+      />
       <p v-if="freshnessText(freshness) && !resultsSub" class="results-banner">{{ freshnessText(freshness) }}</p>
       <p v-else-if="note && !resultsSub" class="results-banner">{{ note }}</p>
     </div>
@@ -215,9 +246,63 @@ function isReturned(item) {
       </button>
     </div>
 
-    <ol v-else v-show="showResults || results.length" class="results">
+    <section
+      v-if="showList && topStories.length"
+      class="top-stories"
+      aria-labelledby="topStoriesTitle"
+    >
+      <h3 id="topStoriesTitle" class="top-stories__h">Top stories</h3>
+      <ol class="top-stories__list">
+        <li
+          v-for="(item, index) in topStories"
+          :id="item.id ? `finding-${item.id}` : undefined"
+          :key="`top-${item.url}-${index}`"
+          class="top-story"
+          :class="{ 'top-story--lead': index === 0, 'result--return': isReturned(item) }"
+          :data-finding-id="item.id != null && item.id !== '' ? String(item.id) : undefined"
+          :data-finding-url="item.url || undefined"
+        >
+          <div class="result__meta">
+            <span v-if="signalLabel(item.signalType)" class="signal-chip">{{ signalLabel(item.signalType) }}</span>
+            <span
+              v-for="badge in item.badges || []"
+              :key="badge"
+              class="impact-badge"
+              :class="`impact-badge--${badge}`"
+            >{{ badgeLabel(badge) }}</span>
+            <time v-if="item.ageLabel || articleDate(item)" class="result__date" :datetime="item.publishedAt || undefined">{{ item.ageLabel || articleDate(item) }}</time>
+          </div>
+          <h4 class="top-story__title">
+            <a v-if="safeHttpUrl(item.url)" :href="safeHttpUrl(item.url)" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
+            <span v-else>{{ item.title }}</span>
+          </h4>
+          <p v-if="whyLine(item)" class="top-story__why">{{ whyLine(item) }}</p>
+          <p class="top-story__source">
+            <span v-if="item.host">{{ item.host }}</span>
+            <span v-if="coverageLabel(item)"> · {{ coverageLabel(item) }}</span>
+          </p>
+          <div class="top-story__actions">
+            <button
+              v-if="showIdeas && worthIdea(item) && !ideaLimitReached"
+              type="button"
+              class="btn btn--primary"
+              @click="emit('idea', item)"
+            >{{ ideaButtonLabel }}</button>
+            <a v-if="safeHttpUrl(item.url)" class="btn btn--ghost" :href="safeHttpUrl(item.url)" target="_blank" rel="noopener noreferrer">Open</a>
+            <button
+              v-if="allowDismiss"
+              type="button"
+              class="result__textbtn"
+              @click="dismiss(item)"
+            >Remove</button>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <ol v-if="showList" v-show="showResults || listStories.length" class="results" :start="listOffset + 1">
       <li
-        v-for="(item, index) in results"
+        v-for="(item, index) in listStories"
         :id="item.id ? `finding-${item.id}` : undefined"
         :key="item.url + index"
         class="result"
@@ -230,8 +315,15 @@ function isReturned(item) {
           <div class="result__meta">
             <time v-if="item.ageLabel || articleDate(item)" class="result__date" :datetime="item.publishedAt || undefined">{{ item.ageLabel || articleDate(item) }}</time>
             <span v-if="signalLabel(item.signalType)" class="signal-chip">{{ signalLabel(item.signalType) }}</span>
+            <span
+              v-for="badge in item.badges || []"
+              :key="badge"
+              class="impact-badge"
+              :class="`impact-badge--${badge}`"
+            >{{ badgeLabel(badge) }}</span>
             <span v-if="item.countryName" class="country-chip">{{ item.countryName }}</span>
             <span v-if="item.host" class="result__host">{{ item.host }}</span>
+            <span v-if="coverageLabel(item)" class="result__coverage">{{ coverageLabel(item) }}</span>
             <span
               class="result__worth"
               :class="{ 'result__worth--quiet': !worthIdea(item) }"

@@ -10,7 +10,6 @@ defineProps({
   savingId: { type: String, default: '' },
   savedIds: { type: Array, default: () => [] },
   savedNote: { type: Function, default: () => '' },
-  facts: { type: Array, default: () => [] },
   format: { type: String, default: 'short_vertical' },
   budgetMinutes: { type: Number, default: 240 },
   submitting: { type: Boolean, default: false },
@@ -59,7 +58,6 @@ const emit = defineEmits([
       <IdeaExpand
         v-if="selectedKey && selectedKey === ideaKey(idea)"
         :idea="idea"
-        :facts="facts"
         :format="format"
         :budget-minutes="budgetMinutes"
         :submitting="submitting"

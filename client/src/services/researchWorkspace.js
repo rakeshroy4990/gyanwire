@@ -65,6 +65,7 @@ export function loadResearchWorkspace() {
       ? saved.country.toUpperCase()
       : null,
     browseCountries: Array.isArray(saved.browseCountries) ? saved.browseCountries : [],
+    browseOptions: saved.browseOptions && typeof saved.browseOptions === 'object' ? saved.browseOptions : null,
   };
 }
 
@@ -83,6 +84,7 @@ export function saveResearchWorkspace(state = {}) {
     followProfile: state.followProfile !== false,
     country: typeof state.country === 'string' ? state.country : null,
     browseCountries: state.browseCountries || [],
+    browseOptions: state.browseOptions || null,
   });
 }
 

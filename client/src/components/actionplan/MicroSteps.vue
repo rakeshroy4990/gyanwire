@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { actionCue, buildMicroStepKit, copyText, displayNote } from '../../utils/microStepKit.js';
+import { actionCue, buildMicroStepKit, copyText, displayNote, factDuty } from '../../utils/microStepKit.js';
 
 const props = defineProps({
   steps: { type: Array, default: () => [] },
@@ -63,6 +63,10 @@ function factCopy(item, part, index) {
   };
 }
 
+function isFactList(item) {
+  return /facts/i.test(item?.label || '') && factStamps(item).length > 0;
+}
+
 function cueFor(item) {
   return actionCue(item?.fullBody || item?.raw || item?.body || '');
 }
@@ -95,7 +99,40 @@ function hasHiddenLine(item) {
       {{ copyStatus }}
     </p>
 
-    <!-- Paste board: facts are stamps. Other fields stay a label until Line. -->
+    <section v-if="kit.story.length" class="micro-kit__section">
+      <header class="micro-kit__head">
+        <p class="micro-kit__kicker">What this means</p>
+      </header>
+      <ol class="micro-kit__points">
+        <li v-for="item in kit.story" :key="item.id">
+          <p class="micro-kit__paste-label">{{ item.label }}</p>
+          <ul v-if="isFactList(item)" class="micro-kit__stamps">
+            <li v-for="(part, i) in factStamps(item)" :key="i">
+              <span class="micro-kit__stamp">{{ i + 1 }}</span>
+              <div class="micro-kit__point">
+                <p class="micro-kit__point-mean">{{ part }}</p>
+                <p class="micro-kit__point-duty">{{ factDuty(i, factStamps(item).length) }}</p>
+              </div>
+              <button
+                type="button"
+                class="micro-kit__copy"
+                :class="{ 'is-copied': copiedId === factCopy(item, part, i).id }"
+                :aria-label="`Copy fact ${i + 1}: ${part}`"
+                @click.stop="onCopy(factCopy(item, part, i))"
+              >
+                {{ copiedId === factCopy(item, part, i).id ? 'Copied' : 'Copy' }}
+              </button>
+            </li>
+          </ul>
+          <template v-else>
+            <p class="micro-kit__point-mean">{{ item.body }}</p>
+            <p v-if="item.duty" class="micro-kit__point-duty">{{ item.duty }}</p>
+          </template>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Paste board: facts show the line and what it adds. Other fields stay a label until Line. -->
     <section v-if="kit.paste.length" class="micro-kit__section">
       <header class="micro-kit__head">
         <p class="micro-kit__kicker">Paste board</p>
@@ -105,7 +142,7 @@ function hasHiddenLine(item) {
           v-for="item in kit.paste"
           :key="item.id"
           class="micro-kit__paste"
-          :class="{ 'micro-kit__paste--wide': factStamps(item).length > 0 }"
+          :class="{ 'micro-kit__paste--wide': item.wide }"
         >
           <header class="micro-kit__paste-head">
             <p class="micro-kit__paste-label">{{ item.label }}</p>
@@ -119,7 +156,7 @@ function hasHiddenLine(item) {
               {{ copiedId === item.id ? 'Copied' : 'Copy' }}
             </button>
             <button
-              v-if="!factStamps(item).length && item.body"
+              v-if="!factStamps(item).length && !item.duty && item.body"
               type="button"
               class="micro-kit__more"
               :aria-expanded="openPaste === item.id"
@@ -130,7 +167,11 @@ function hasHiddenLine(item) {
           </header>
           <ul v-if="factStamps(item).length" class="micro-kit__stamps">
             <li v-for="(part, i) in factStamps(item)" :key="i">
-              <span class="micro-kit__stamp" aria-hidden="true">{{ i + 1 }}</span>
+              <span class="micro-kit__stamp">{{ i + 1 }}</span>
+              <div class="micro-kit__point">
+                <p class="micro-kit__point-mean">{{ part }}</p>
+                <p class="micro-kit__point-duty">{{ factDuty(i, factStamps(item).length) }}</p>
+              </div>
               <button
                 type="button"
                 class="micro-kit__copy"
@@ -142,6 +183,10 @@ function hasHiddenLine(item) {
               </button>
             </li>
           </ul>
+          <template v-else-if="item.duty">
+            <p class="micro-kit__point-mean">{{ item.body }}</p>
+            <p class="micro-kit__point-duty">{{ item.duty }}</p>
+          </template>
           <p v-else-if="openPaste === item.id" class="micro-kit__line">{{ item.body }}</p>
         </article>
       </div>
@@ -202,7 +247,10 @@ function hasHiddenLine(item) {
       <ol class="micro-kit__chapters">
         <li v-for="ch in kit.outline.chapters" :key="ch.n">
           <span class="micro-kit__chapter-n">{{ ch.n }}</span>
-          <span>{{ ch.title }}</span>
+          <span class="micro-kit__chapter-copy">
+            <span>{{ ch.title }}</span>
+            <span v-if="ch.duty" class="micro-kit__point-duty">{{ ch.duty }}</span>
+          </span>
         </li>
       </ol>
       <button
@@ -236,6 +284,8 @@ function hasHiddenLine(item) {
               {{ copiedId === item.id ? 'Copied' : 'Copy' }}
             </button>
           </div>
+          <p class="micro-kit__point-mean">{{ item.body }}</p>
+          <p v-if="item.duty" class="micro-kit__point-duty">{{ item.duty }}</p>
         </li>
       </ol>
     </section>

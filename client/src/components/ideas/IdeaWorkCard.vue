@@ -94,7 +94,7 @@ const key = computed(() => ideaKey(props.idea));
         :aria-controls="open ? `idea-panel-${key}` : undefined"
         @click="emit('use', idea)"
       >
-        {{ open ? 'Hide demo' : 'Use this idea' }}
+        {{ open ? 'Close' : 'Use this idea' }}
       </button>
     </div>
   </article>

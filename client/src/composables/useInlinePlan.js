@@ -1,11 +1,9 @@
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useActionPlan } from './useActionPlan.js';
-import { buildDemo } from '../utils/publishableDemo.js';
-import { storyFacts } from '../utils/storyFacts.js';
+import { formatLabel } from '../utils/publishableDemo.js';
 import {
   nextStepTitle,
-  rememberDemo,
   rememberWork,
 } from '../utils/ideaDemoMemory.js';
 
@@ -46,7 +44,6 @@ export function useInlinePlan() {
     }
     building.value = true;
     buildError.value = '';
-    const facts = storyFacts(story);
     try {
       const plan = await planApi.generate({
         newsUrl: story.url,
@@ -59,12 +56,10 @@ export function useInlinePlan() {
         whyNow: idea?.whyNow || idea?.oneLiner || '',
       });
       if (plan?.planId) {
-        const demo = buildDemo(idea, format.value, facts);
-        rememberDemo(plan.planId, demo);
         rememberWork(story, {
           ideaTitle: idea?.title || '',
           format: format.value,
-          formatLabel: demo.formatLabel,
+          formatLabel: formatLabel(format.value),
           planId: plan.planId,
           nextStep: nextStepTitle(plan),
         });
@@ -83,7 +78,7 @@ export function useInlinePlan() {
     rememberWork(source.value, {
       ideaTitle: activeIdea.value?.title || plan.title || '',
       format: format.value,
-      formatLabel: buildDemo(activeIdea.value, format.value, storyFacts(source.value)).formatLabel,
+      formatLabel: formatLabel(format.value),
       planId: plan.planId,
       nextStep: nextStepTitle(plan),
     });

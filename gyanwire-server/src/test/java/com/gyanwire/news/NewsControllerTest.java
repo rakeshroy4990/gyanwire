@@ -30,6 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
@@ -72,6 +73,9 @@ class NewsControllerTest {
     VideoResearchService videoResearch;
 
     @MockBean
+    MustKnowService mustKnow;
+
+    @MockBean
     JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @AfterEach
@@ -81,7 +85,7 @@ class NewsControllerTest {
 
     @Test
     void defaultNewsStreamsNdjson() throws Exception {
-        when(news.defaults(eq(10), isNull(), any(NewsViewer.class), eq(1))).thenReturn(Map.of(
+        when(news.defaults(eq(10), isNull(), any(NewsViewer.class), eq(1), any(BrowseOptions.class))).thenReturn(Map.of(
                 "results", List.of(
                         Map.of("title", "First launch", "url", "https://a.example/1", "opportunityScore", 80),
                         Map.of("title", "Second launch", "url", "https://a.example/2", "opportunityScore", 70)
@@ -120,7 +124,7 @@ class NewsControllerTest {
 
     @Test
     void defaultNewsReturnsJsonWhenRequested() throws Exception {
-        when(news.defaults(eq(10), isNull(), any(NewsViewer.class), eq(2))).thenReturn(Map.of(
+        when(news.defaults(eq(10), isNull(), any(NewsViewer.class), eq(2), any(BrowseOptions.class))).thenReturn(Map.of(
                 "results", List.of(Map.of("title", "Page two", "opportunityScore", 60)),
                 "freshness", "last 30 days",
                 "page", 2,
@@ -149,7 +153,7 @@ class NewsControllerTest {
     @Test
     void emptyIndustryReportsWarmingUp() throws Exception {
         when(industries.listCatalog()).thenReturn(List.of(catalog()));
-        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), eq(30), isNull(), any(NewsViewer.class), eq(1)))
+        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), isNull(), any(NewsViewer.class), eq(1), any(BrowseOptions.class)))
                 .thenReturn(Map.of(
                         "results", List.of(),
                         "freshness", "warming_up",
@@ -168,7 +172,7 @@ class NewsControllerTest {
     @Test
     void industryNewsStreamsNdjsonWhenRequested() throws Exception {
         when(industries.listCatalog()).thenReturn(List.of(catalog()));
-        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), eq(1), isNull(), any(NewsViewer.class), eq(1)))
+        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), isNull(), any(NewsViewer.class), eq(1), argThat((BrowseOptions o) -> o != null && o.windowDays() == 1)))
                 .thenReturn(Map.of(
                         "results", List.of(Map.of("title", "Today launch", "url", "https://a.example/1", "opportunityScore", 80)),
                         "freshness", "fresh",
@@ -193,7 +197,7 @@ class NewsControllerTest {
     @Test
     void thirtyDayWindowIsDefault() throws Exception {
         when(industries.listCatalog()).thenReturn(List.of(catalog()));
-        when(news.industry(eq("Medical"), eq("Paediatrics"), eq(10), eq("products"), eq(30), isNull(), any(NewsViewer.class), eq(1)))
+        when(news.industry(eq("Medical"), eq("Paediatrics"), eq(10), eq("products"), isNull(), any(NewsViewer.class), eq(1), any(BrowseOptions.class)))
                 .thenReturn(Map.of(
                         "results", List.of(Map.of("title", "A launch", "opportunityScore", 70)),
                         "freshness", "last 30 days",
@@ -209,13 +213,13 @@ class NewsControllerTest {
                 .andExpect(jsonPath("$.data.freshness").value("last 30 days"))
                 .andExpect(jsonPath("$.data.sort").value("publishedAtDesc"))
                 .andExpect(jsonPath("$.data.results[0].opportunityScore").value(70));
-        verify(news).industry(eq("Medical"), eq("Paediatrics"), eq(10), eq("products"), eq(30), isNull(), any(NewsViewer.class), eq(1));
+        verify(news).industry(eq("Medical"), eq("Paediatrics"), eq(10), eq("products"), isNull(), any(NewsViewer.class), eq(1), any(BrowseOptions.class));
     }
 
     @Test
     void pageParamIsPassedThrough() throws Exception {
         when(industries.listCatalog()).thenReturn(List.of(catalog()));
-        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), eq(30), isNull(), any(NewsViewer.class), eq(3)))
+        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), isNull(), any(NewsViewer.class), eq(3), any(BrowseOptions.class)))
                 .thenReturn(Map.of(
                         "results", List.of(),
                         "page", 3,
@@ -248,7 +252,7 @@ class NewsControllerTest {
     @Test
     void countryFilterIsApplied() throws Exception {
         when(industries.listCatalog()).thenReturn(List.of(catalog()));
-        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), eq(30), eq("US"), any(NewsViewer.class), eq(1)))
+        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), eq("US"), any(NewsViewer.class), eq(1), any(BrowseOptions.class)))
                 .thenReturn(Map.of(
                         "results", List.of(),
                         "country", "US",
@@ -381,11 +385,111 @@ class NewsControllerTest {
     @Test
     void industryUsesThirtyDayWindowByDefault() throws Exception {
         when(industries.listCatalog()).thenReturn(List.of(catalog()));
-        when(news.industry(eq("Medical"), isNull(), anyInt(), eq("products"), eq(30), isNull(), any(NewsViewer.class), eq(1)))
+        when(news.industry(eq("Medical"), isNull(), anyInt(), eq("products"), isNull(), any(NewsViewer.class), eq(1), any(BrowseOptions.class)))
                 .thenReturn(Map.of("results", List.of(), "label", "Medical products", "freshness", "last 30 days"));
         mvc.perform(get("/api/news/Medical"))
                 .andExpect(status().isOk());
-        verify(news).industry(eq("Medical"), isNull(), anyInt(), eq("products"), eq(30), isNull(), any(NewsViewer.class), eq(1));
+        verify(news).industry(eq("Medical"), isNull(), anyInt(), eq("products"), isNull(), any(NewsViewer.class), eq(1), any(BrowseOptions.class));
+    }
+
+    @Test
+    void sortAndFiltersArePassedThrough() throws Exception {
+        when(industries.listCatalog()).thenReturn(List.of(catalog()));
+        when(news.industry(eq("Medical"), isNull(), eq(10), eq("products"), isNull(), any(NewsViewer.class), eq(1),
+                any(BrowseOptions.class)))
+                .thenReturn(Map.of("results", List.of(), "label", "Medical products", "sort", "popular"));
+        mvc.perform(get("/api/news/Medical")
+                        .param("sort", "Popular")
+                        .param("signal", "funding,launch")
+                        .param("signal", "regulation")
+                        .param("window", "7d")
+                        .param("businessOnly", "true")
+                        .param("minImpact", "40"))
+                .andExpect(status().isOk());
+        verify(news).industry(eq("Medical"), isNull(), eq(10), eq("products"), isNull(), any(NewsViewer.class), eq(1),
+                argThat((BrowseOptions o) -> o != null
+                        && "popular".equals(o.sort())
+                        && o.signals().equals(java.util.Set.of("funding", "launch", "regulation"))
+                        && o.windowDays() == 7
+                        && o.businessOnly()
+                        && o.minImpact() == 40));
+    }
+
+    @Test
+    void defaultNewsAcceptsSort() throws Exception {
+        when(news.defaults(eq(10), isNull(), any(NewsViewer.class), eq(1), any(BrowseOptions.class)))
+                .thenReturn(Map.of("results", List.of(), "label", "Top searched product news"));
+        mvc.perform(get("/api/news/default").param("sort", "business").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+        verify(news).defaults(eq(10), isNull(), any(NewsViewer.class), eq(1),
+                argThat((BrowseOptions o) -> o != null && "business".equals(o.sort())));
+    }
+
+    @Test
+    void unknownSortIsRejected() throws Exception {
+        when(industries.listCatalog()).thenReturn(List.of(catalog()));
+        mvc.perform(get("/api/news/Medical").param("sort", "loudest"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/news/default").param("sort", "loudest"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void unknownSignalIsRejected() throws Exception {
+        when(industries.listCatalog()).thenReturn(List.of(catalog()));
+        mvc.perform(get("/api/news/Medical").param("signal", "gossip"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void outOfRangeImpactAndWindowAreRejected() throws Exception {
+        when(industries.listCatalog()).thenReturn(List.of(catalog()));
+        mvc.perform(get("/api/news/Medical").param("minImpact", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/news/Medical").param("window", "14d"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void mustKnowReturnsHeroAndSections() throws Exception {
+        when(mustKnow.mustKnow(eq(3), isNull(), any(NewsViewer.class), any(BrowseOptions.class), eq(List.of())))
+                .thenReturn(Map.of(
+                        "hero", Map.of("title", "Big funding", "impactScore", 88),
+                        "sections", List.of(Map.of("category", "Medical", "items", List.of())),
+                        "sort", "top"));
+        mvc.perform(get("/api/news/must-know"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hero.title").value("Big funding"))
+                .andExpect(jsonPath("$.data.sections[0].category").value("Medical"));
+        verify(mustKnow).mustKnow(eq(3), isNull(), any(NewsViewer.class),
+                argThat((BrowseOptions o) -> o != null && o.windowDays() == 7 && "top".equals(o.sort())), eq(List.of()));
+    }
+
+    @Test
+    void mustKnowValidatesParams() throws Exception {
+        mvc.perform(get("/api/news/must-know").param("perCategory", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/news/must-know").param("perCategory", "11"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/news/must-know").param("sort", "loudest"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void mustKnowRejectsUnknownCategory() throws Exception {
+        when(mustKnow.mustKnow(anyInt(), any(), any(NewsViewer.class), any(BrowseOptions.class), eq(List.of("Nope"))))
+                .thenThrow(new IllegalArgumentException("Unknown category: Nope."));
+        mvc.perform(get("/api/news/must-know").param("categories", "Nope"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("UNKNOWN_CATEGORY"));
     }
 
     @Test

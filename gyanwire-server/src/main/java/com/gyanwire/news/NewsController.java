@@ -43,6 +43,7 @@ public class NewsController {
     private final ObjectMapper mapper;
     private final NewsIdeasService newsIdeas;
     private final VideoResearchService videoResearch;
+    private final MustKnowService mustKnow;
 
     public NewsController(
             NewsQueryService news,
@@ -50,7 +51,8 @@ public class NewsController {
             ResearchIndustryService industries,
             ObjectMapper mapper,
             NewsIdeasService newsIdeas,
-            VideoResearchService videoResearch
+            VideoResearchService videoResearch,
+            MustKnowService mustKnow
     ) {
         this.news = news;
         this.store = store;
@@ -58,6 +60,35 @@ public class NewsController {
         this.mapper = mapper;
         this.newsIdeas = newsIdeas;
         this.videoResearch = videoResearch;
+        this.mustKnow = mustKnow;
+    }
+
+    @GetMapping("/api/news/must-know")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> mustKnow(
+            @RequestParam(value = "perCategory", defaultValue = "3") int perCategory,
+            @RequestParam(value = "country", required = false) String country,
+            @RequestParam(value = "sort", required = false) String sort,
+            @RequestParam(value = "signal", required = false) List<String> signal,
+            @RequestParam(value = "window", required = false) String window,
+            @RequestParam(value = "businessOnly", required = false) Boolean businessOnly,
+            @RequestParam(value = "minImpact", required = false) Integer minImpact,
+            @RequestParam(value = "categories", required = false) List<String> categories,
+            HttpServletRequest request
+    ) {
+        if (perCategory < 1 || perCategory > MustKnowService.MAX_PER_CATEGORY) {
+            throw new ResearchException("perCategory must be between 1 and " + MustKnowService.MAX_PER_CATEGORY + ".",
+                    "VALIDATION_ERROR", 400);
+        }
+        String code = countryCode(country);
+        BrowseOptions options = browseOptions(sort, signal, window, businessOnly, minImpact, 7);
+        List<String> names = splitCsv(categories);
+        Map<String, Object> data;
+        try {
+            data = mustKnow.mustKnow(perCategory, code, viewer(request), options, names);
+        } catch (IllegalArgumentException ex) {
+            throw new ResearchException(ex.getMessage(), "UNKNOWN_CATEGORY", 400);
+        }
+        return ResponseEntity.ok(StandardApiResponse.success("Must-know news.", data));
     }
 
     @GetMapping(value = "/api/news/default", produces = {"application/json", "application/x-ndjson"})
@@ -65,15 +96,21 @@ public class NewsController {
             @RequestParam(value = "limit", defaultValue = "10") int limit,
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "country", required = false) String country,
+            @RequestParam(value = "sort", required = false) String sort,
+            @RequestParam(value = "signal", required = false) List<String> signal,
+            @RequestParam(value = "window", required = false) String window,
+            @RequestParam(value = "businessOnly", required = false) Boolean businessOnly,
+            @RequestParam(value = "minImpact", required = false) Integer minImpact,
             HttpServletRequest request,
             HttpServletResponse response
     ) throws IOException {
         String code = countryCode(country);
+        BrowseOptions options = browseOptions(sort, signal, window, businessOnly, minImpact, 7);
         NewsViewer who = viewer(request);
         String accept = request.getHeader("Accept");
         boolean wantJson = accept != null && accept.contains("application/json") && !accept.contains("application/x-ndjson");
         if (wantJson || page > 1) {
-            Map<String, Object> data = new LinkedHashMap<>(news.defaults(limit, code, who, page));
+            Map<String, Object> data = new LinkedHashMap<>(news.defaults(limit, code, who, page, options));
             data.put("intent", "products");
             data.put("engine", "gyanwire");
             data.put("usedLlm", false);
@@ -91,7 +128,7 @@ public class NewsController {
         response.setHeader("X-Accel-Buffering", "no");
         response.setHeader("Cache-Control", "no-cache, no-transform");
         response.setHeader("X-Content-Type-Options", "nosniff");
-        NewsNdjson.writeDefault(response.getOutputStream(), mapper, () -> news.defaults(limit, code, who, page), () -> {
+        NewsNdjson.writeDefault(response.getOutputStream(), mapper, () -> news.defaults(limit, code, who, page, options), () -> {
             try {
                 response.flushBuffer();
             } catch (IOException ex) {
@@ -109,6 +146,10 @@ public class NewsController {
             @RequestParam(value = "intent", defaultValue = "products") String intent,
             @RequestParam(value = "window", required = false) String window,
             @RequestParam(value = "country", required = false) String country,
+            @RequestParam(value = "sort", required = false) String sort,
+            @RequestParam(value = "signal", required = false) List<String> signal,
+            @RequestParam(value = "businessOnly", required = false) Boolean businessOnly,
+            @RequestParam(value = "minImpact", required = false) Integer minImpact,
             HttpServletRequest request,
             HttpServletResponse response
     ) throws IOException {
@@ -143,13 +184,13 @@ public class NewsController {
         if (page < 1) {
             throw new ResearchException("Pick a page of 1 or greater.", "VALIDATION_ERROR", 400);
         }
-        int days = NewsTexts.windowToken(window, NewsQueryService.BROWSE_LOOKBACK_DAYS);
+        BrowseOptions options = browseOptions(sort, signal, window, businessOnly, minImpact, 7);
         String code = countryCode(country);
         NewsViewer who = viewer(request);
         String accept = request.getHeader("Accept");
         boolean wantStream = page == 1 && accept != null && accept.contains("application/x-ndjson");
         if (!wantStream) {
-            Map<String, Object> data = industryBody(canonical, subTrim, limit, page, intent, days, code, who, subs);
+            Map<String, Object> data = industryBody(canonical, subTrim, limit, page, intent, options, code, who, subs);
             response.setStatus(HttpServletResponse.SC_OK);
             response.setContentType("application/json");
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
@@ -166,7 +207,7 @@ public class NewsController {
         response.setHeader("X-Content-Type-Options", "nosniff");
         List<String> subList = subs;
         NewsNdjson.writeDefault(response.getOutputStream(), mapper, () -> industryBody(
-                canonical, subTrim, limit, page, intent, days, code, who, subList), () -> {
+                canonical, subTrim, limit, page, intent, options, code, who, subList), () -> {
             try {
                 response.flushBuffer();
             } catch (IOException ex) {
@@ -181,13 +222,13 @@ public class NewsController {
             int limit,
             int page,
             String intent,
-            int days,
+            BrowseOptions options,
             String country,
             NewsViewer who,
             List<String> subs
     ) {
         Map<String, Object> data = new LinkedHashMap<>(
-                news.industry(industry, sub, limit, intent, days, country, who, page));
+                news.industry(industry, sub, limit, intent, country, who, page, options));
         data.put("intent", intent);
         data.put("engine", "gyanwire");
         data.put("usedLlm", false);
@@ -315,6 +356,7 @@ public class NewsController {
         NewsViewer who = viewer(request);
         store.saveDismissal(itemId, url, who.userId(), who.anonHash(), industry);
         news.invalidateViewer(who);
+        mustKnow.invalidateViewer(who);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("dismissed", true);
         if (itemId != null) {
@@ -344,7 +386,9 @@ public class NewsController {
             throw new ResearchException("Send a sourceId or itemId.", "VALIDATION_ERROR", 400);
         }
         store.hideSource(userId, sourceId);
-        news.invalidateViewer(viewer(request));
+        NewsViewer who = viewer(request);
+        news.invalidateViewer(who);
+        mustKnow.invalidateViewer(who);
         return ResponseEntity.ok(StandardApiResponse.success("Source hidden.", Map.of(
                 "hidden", true,
                 "sourceId", sourceId.toString())));
@@ -377,6 +421,39 @@ public class NewsController {
             return UUID.fromString(rawId);
         } catch (IllegalArgumentException ex) {
             throw new ResearchException("Send a news item id.", "VALIDATION_ERROR", 400);
+        }
+    }
+
+    private static List<String> splitCsv(List<String> raw) {
+        List<String> out = new java.util.ArrayList<>();
+        if (raw == null) {
+            return out;
+        }
+        for (String value : raw) {
+            if (value == null) {
+                continue;
+            }
+            for (String part : value.split(",")) {
+                if (!part.isBlank()) {
+                    out.add(part.trim());
+                }
+            }
+        }
+        return out;
+    }
+
+    private static BrowseOptions browseOptions(
+            String sort,
+            List<String> signals,
+            String window,
+            Boolean businessOnly,
+            Integer minImpact,
+            int defaultWindowDays
+    ) {
+        try {
+            return BrowseOptions.parse(sort, signals, window, businessOnly, minImpact, defaultWindowDays);
+        } catch (IllegalArgumentException ex) {
+            throw new ResearchException(ex.getMessage(), "VALIDATION_ERROR", 400);
         }
     }
 

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useActionPlan } from '../composables/useActionPlan.js';
 import PlanStepList from '../components/actionplan/PlanStepList.vue';
@@ -7,9 +7,6 @@ import PlanProgress from '../components/actionplan/PlanProgress.vue';
 import PlanCard from '../components/actionplan/PlanCard.vue';
 import PathSwitch from '../components/actionplan/PathSwitch.vue';
 import PageSkeleton from '../components/ui/PageSkeleton.vue';
-import PublishableDemo from '../components/ideas/PublishableDemo.vue';
-import { loadDemo } from '../utils/ideaDemoMemory.js';
-import { demoFromPlan } from '../utils/publishableDemo.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -34,8 +31,6 @@ const {
   submitTiming,
   dismissTiming,
 } = useActionPlan();
-
-const demo = computed(() => loadDemo(String(route.params.id || '')) || demoFromPlan(plan.value));
 
 onMounted(() => {
   if (route.params.id) {
@@ -86,7 +81,6 @@ function goBack() {
     <p v-else-if="error" class="error">{{ error }}</p>
 
     <template v-else-if="plan">
-      <PublishableDemo v-if="demo" compact :snapshot="demo" />
       <PlanCard :plan="plan" />
       <p v-if="buildStopped || plan.buildStatus === 'failed'" class="action-plan-page__stage">
         This build stopped. Go back to the idea and choose Make a plan — we search related articles when the original page is blocked.

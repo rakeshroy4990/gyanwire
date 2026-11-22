@@ -1,13 +1,19 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useUiStore } from '../stores/ui.store.js';
 import { useProfileStore } from '../stores/profile.store.js';
 import { apiUrl } from '../services/apiBase.js';
 import { isGitHubFinding, presentGitHubFinding } from '../services/githubFinding.js';
 import { loadResearchIndustries } from '../services/industries.service.js';
 import { withoutFyiNews } from '../services/newsFyi.js';
-import { fetchDefaultNews, fetchIndustryNewsChunks, PAGE_SIZE } from '../services/news.service.js';
+import { DEFAULT_BROWSE, fetchDefaultNews, fetchIndustryNewsChunks, PAGE_SIZE } from '../services/news.service.js';
+import {
+  browseFromQuery,
+  hasBrowseQuery,
+  mergeBrowseQuery,
+  normalizeBrowse,
+} from '../services/newsBrowseQuery.js';
 import { dismissNews, hideNewsSource } from '../services/product.service.js';
 import {
   clearResearchReturn,
@@ -130,6 +136,21 @@ function windowScopeLabel(data) {
   return 'last 30 days';
 }
 
+function emptyBrowseMessage(place, chip, windowDays) {
+  const who = place || chip;
+  const days = Number(windowDays);
+  if (who && days === 1) {
+    return `No stories for ${who} in the last 24 hours — try 7 days.`;
+  }
+  if (who && days === 7) {
+    return `No stories for ${who} in the last 7 days — try 30 days.`;
+  }
+  if (who) {
+    return `No stories for ${who} yet.`;
+  }
+  return 'No stories yet.';
+}
+
 /** Browse feed: keep server order (newest first within the active window chunk). */
 function mapBrowseResults(payload) {
   const list = Array.isArray(payload?.results)
@@ -212,6 +233,7 @@ function makeId() {
 export function useResearch() {
   const ui = useUiStore();
   const route = useRoute();
+  const router = useRouter();
   const { homeNonce } = storeToRefs(ui);
   const { isAuthenticated } = useAuth();
   const profileStore = useProfileStore();
@@ -244,6 +266,12 @@ export function useResearch() {
   const browseFailed = ref(false);
   /** Null means worldwide, with India still ranked first. */
   const country = ref(savedWorkspace?.country || null);
+  /** Sort and filters for browse. A shared link wins over the saved workspace. */
+  const browseOptions = ref(
+    hasBrowseQuery(route.query)
+      ? browseFromQuery(route.query)
+      : normalizeBrowse(savedWorkspace?.browseOptions || DEFAULT_BROWSE),
+  );
   const emptyMessage = ref(
     savedWorkspace?.emptyMessage || 'Pick an industry. Stories worth an idea show up here.',
   );
@@ -381,11 +409,7 @@ export function useResearch() {
     const chip = sub || scoped;
     emptyMessage.value = browseResults.value.length
       ? 'Pick an industry. Stories worth an idea show up here.'
-      : place
-        ? `No stories for ${place} yet.`
-        : chip
-          ? `No stories for ${chip} yet.`
-          : 'No stories yet.';
+      : emptyBrowseMessage(place, chip, browseOptions.value?.windowDays);
   }
 
   async function loadNewsFeed({ industryName = null, sub = null, page = 1 } = {}) {
@@ -420,6 +444,7 @@ export function useResearch() {
           country: scoped === 'GitHub' ? null : country.value,
           page: browsePage.value,
           limit: PAGE_SIZE,
+          browse: browseOptions.value,
           signal: controller.signal,
           onItem: async (item) => {
             if (requestId !== newsRequestId) return;
@@ -459,6 +484,7 @@ export function useResearch() {
           country: country.value,
           page: browsePage.value,
           limit: PAGE_SIZE,
+          browse: browseOptions.value,
           signal: controller.signal,
           onItem: async (item) => {
             if (requestId !== newsRequestId) return;
@@ -584,6 +610,41 @@ export function useResearch() {
       });
     }
   }
+
+  function syncBrowseQuery() {
+    const next = mergeBrowseQuery(route.query, browseOptions.value);
+    if (JSON.stringify(next) === JSON.stringify(route.query)) return;
+    router.replace({ query: next }).catch(() => {});
+  }
+
+  /** Apply sort or filters and reload page 1. */
+  function setBrowseOptions(next) {
+    const clean = normalizeBrowse({ ...browseOptions.value, ...next });
+    if (JSON.stringify(clean) === JSON.stringify(browseOptions.value)) return;
+    browseOptions.value = clean;
+    syncBrowseQuery();
+    if (!hasThread.value) {
+      loadNewsFeed({
+        industryName: industry.value,
+        sub: isAllIndustry.value ? null : subcategory.value,
+        page: 1,
+      });
+    }
+  }
+
+  function resetBrowseOptions() {
+    setBrowseOptions({ ...DEFAULT_BROWSE });
+  }
+
+  watch(
+    () => [route.query.sort, route.query.signal, route.query.window, route.query.business, route.query.minImpact],
+    () => {
+      if (!hasBrowseQuery(route.query)) return;
+      const fromQuery = browseFromQuery(route.query);
+      if (JSON.stringify(fromQuery) === JSON.stringify(browseOptions.value)) return;
+      setBrowseOptions(fromQuery);
+    },
+  );
 
   function selectSub(name) {
     followProfile.value = false;
@@ -721,6 +782,7 @@ export function useResearch() {
       browseNote: browseNote.value,
       browseCountries: browseCountries.value,
       country: country.value,
+      browseOptions: browseOptions.value,
       emptyMessage: emptyMessage.value,
       showEmpty: showEmpty.value,
       followProfile: followProfile.value,
@@ -760,7 +822,7 @@ export function useResearch() {
   });
 
   watch(
-    [industry, subcategory, thoughts, thread, browseResults, browseSub, browseFreshness, browseNote, browseCountries, country, emptyMessage, showEmpty, followProfile],
+    [industry, subcategory, thoughts, thread, browseResults, browseSub, browseFreshness, browseNote, browseCountries, country, browseOptions, emptyMessage, showEmpty, followProfile],
     persistWorkspace,
     { deep: true },
   );
@@ -826,6 +888,9 @@ export function useResearch() {
     selectIndustry,
     selectSub,
     selectCountry,
+    browseOptions,
+    setBrowseOptions,
+    resetBrowseOptions,
     goBrowsePage,
     reloadFeed,
     dismissBrowseItem,

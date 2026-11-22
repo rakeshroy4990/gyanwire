@@ -3,11 +3,6 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { fetchStepDetail } from '../services/actionPlan.service.js';
 import StepDetailView from '../components/actionplan/StepDetailView.vue';
-import PublishableDemo from '../components/ideas/PublishableDemo.vue';
-import { loadDemo } from '../utils/ideaDemoMemory.js';
-import { buildMicroStepKit } from '../utils/microStepKit.js';
-import { verticalSnapshot, withCurrentTool } from '../utils/publishableDemo.js';
-import { spokenLines } from '../utils/talkingStage.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -25,33 +20,6 @@ const path = computed(() => {
   return 'open_source';
 });
 
-function stepLines(row, pathName) {
-  if (!row) return [];
-  if (pathName === 'paid') return row.paid?.microSteps || row.activeMicroSteps || [];
-  if (pathName === 'free') {
-    const freeSteps = row.free?.microSteps || [];
-    if (freeSteps.length) return freeSteps;
-  }
-  return row.openSource?.microSteps || row.activeMicroSteps || [];
-}
-
-const demo = computed(() => {
-  const saved = loadDemo(planId.value);
-  const sample = verticalSnapshot({
-    title: detail.value?.sampleTitle,
-    lines: detail.value?.sampleLines,
-  });
-  const base = withCurrentTool(saved || sample);
-  const primary = Array.isArray(base?.lines) ? base.lines : [];
-  const story = buildMicroStepKit(stepLines(detail.value, path.value)).story.map((item) => item.body);
-  const lines = spokenLines(primary, story);
-  if (!lines.length) return null;
-  if (primary.some((line) => String(line || '').trim())) return base;
-  return verticalSnapshot({
-    title: detail.value?.sampleTitle || detail.value?.title || 'Idea',
-    lines,
-  });
-});
 const pageTitle = computed(() => detail.value?.title || 'Step');
 const pageKicker = computed(() => (
   detail.value?.order ? `Step ${detail.value.order}` : 'Plan step'
@@ -109,7 +77,6 @@ watch(
     </header>
 
     <div class="step-detail-layout">
-      <PublishableDemo v-if="demo" compact :snapshot="demo" />
       <StepDetailView
         :detail="detail"
         :loading="loading"

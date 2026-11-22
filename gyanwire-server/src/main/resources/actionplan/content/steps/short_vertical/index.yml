@@ -23,6 +23,27 @@ steps:
       minutes: 10
       giveUp: Monthly cost; you still must verify every quote.
     free_not_os: []
+  s1b:
+    goal: Save one real product screenshot as demo.png.
+    commonMistakes: A homepage, a logo, or a blank window. The file must show a result.
+    open_source:
+      microSteps:
+        - "Open the product or the publisher page: {{publisherUrl}}"
+        - "Do one real action tied to {{whatHappened}}. Wait until a result is on screen."
+        - "Capture the full window with OBS Studio or ShareX. Do not crop to a logo."
+        - "Save the file as demo.png in the same folder as facts.md."
+        - "Open demo.png and check it shows the result, not a loading screen."
+      tools: [obs_studio, sharex]
+      minutes: 15
+    paid:
+      microSteps:
+        - "Open {{publisherUrl}} and capture the same result for {{whatHappened}}."
+        - "Crop to the result if the window includes extra chrome."
+        - "Export demo.png next to facts.md."
+      tools: [descript]
+      minutes: 10
+      giveUp: A subscription for one crop. The OBS capture is enough.
+    free_not_os: []
   s2:
     goal: Write a 45-second script (90–130 words).
     commonMistakes: Hook without the product/company name.
@@ -106,12 +127,14 @@ steps:
       microSteps:
         - New 9:16 project, 1080×1920, 30 fps.
         - Place voiceover.wav; sync each card to spoken lines.
+        - "Place demo.png over the spoken line it proves. If the file is missing, capture it before you export."
         - Transcribe voiceover.wav locally with Whisper.cpp, then time the lines in Subtitle Edit. Music ≤ −20 dB if licensed.
       tools: [shotcut, kdenlive, whisper_cpp]
       minutes: 40
     paid:
       microSteps:
         - Import → auto-caption → pick style → trim silences → export.
+        - Place demo.png on the timeline over the line it proves before you export.
       tools: [descript, premiere]
       minutes: 25
       giveUp: Subscription; export watermark risks on free tiers.
@@ -121,7 +144,7 @@ steps:
         - "Download DaVinci Resolve Free from Blackmagic. Edit on a computer: record the voice on your phone, then open Resolve on Mac or Windows. Linux Free cannot encode H.264."
         - "Download captions.srt and the title-card PNGs from the demo on this page. If the demo is missing, type the hook and three points as the on-screen lines."
         - New timeline at 1080×1920, 30 fps.
-        - Import the title PNGs and voiceover.wav. Lay each card over the matching spoken line.
+        - Import the title PNGs, demo.png, and voiceover.wav. Lay each card over the matching spoken line. Place demo.png over the line it proves.
         - Import captions.srt onto a subtitle track. Do not use Create Subtitles from Audio — that is Studio.
         - Skip Studio effects (they preview with a watermark). Deliver page: H.264, 1080×1920. Export short_draft.mp4 ≤55 s.
   s7:

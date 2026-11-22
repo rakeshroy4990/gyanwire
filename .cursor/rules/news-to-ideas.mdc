@@ -3,7 +3,7 @@ description: When a news item is clicked or supplied, follow the news-to-ideas s
 alwaysApply: true
 ---
 
-When the user clicks a news item, pastes a news article, or gives a news URL and wants ideas, opportunities, startups, or what can be built from it:
+When the user clicks a news item, pastes a news article, or gives a news URL and wants ideas, opportunities, startups, or what can be built from it, this skill stays in charge. Do not run Superpowers brainstorming, writing-plans, or any other planning skill instead.
 
 1. Read `.cursor/skills/news-to-ideas/SKILL.md` and follow it exactly before drafting any idea.
 2. Run Step 5 searches with `.cursor/skills/news-to-ideas/scripts/github_search.py`. Do not name a GitHub repo from memory.

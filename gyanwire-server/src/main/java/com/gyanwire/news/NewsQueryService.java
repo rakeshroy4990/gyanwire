@@ -56,20 +56,21 @@ public class NewsQueryService {
             String sub,
             int limit,
             String intent,
-            int windowDays,
             String country,
             NewsViewer viewer,
-            int page
+            int page,
+            BrowseOptions options
     ) {
         int pageSize = clampPageSize(limit);
         int pageNo = Math.max(1, page);
-        // windowDays stays on the API; browse always reads the month and picks
-        // 1d → 7d → 30d in memory so the first card is not blocked on ingest.
+        BrowseOptions opts = options == null ? BrowseOptions.defaults() : options;
+        // Browse always reads the month from the store; the window filter and
+        // the 1d → 7d → 30d first-page widening happen in memory.
         int lookback = BROWSE_LOOKBACK_DAYS;
         String code = resolveBrowseCountry(industry, country);
         NewsViewer who = viewer == null ? NewsViewer.of(null, null) : viewer;
         String key = who.cacheKey() + "|" + industry + "|" + (sub == null ? "" : sub) + "|" + pageSize + "|" + pageNo
-                + "|" + intent + "|" + lookback + "|" + (code == null ? "" : code);
+                + "|" + intent + "|" + lookback + "|" + (code == null ? "" : code) + "|" + opts.cacheKey();
         Cached cached = cache.get(key);
         if (cached != null && cached.expires().isAfter(Instant.now())) {
             return cached.body();
@@ -104,7 +105,7 @@ public class NewsQueryService {
                 ? MAX_POOL
                 : Math.max(NewsRelevanceService.DEFAULT_TOP_N, pageSize * 3);
         rows = relevance.gate(industry, rows, now, hidden, gateTopN);
-        Prepared prepared = prepareBrowse(rows, pageNo, pageSize, now, code, !industryStocked, industry);
+        Prepared prepared = prepareBrowse(rows, pageNo, pageSize, now, code, !industryStocked, industry, opts);
         String freshness = prepared.freshness();
         Map<String, Object> body = payload(
                 industry,
@@ -117,7 +118,8 @@ public class NewsQueryService {
                 prepared.ranked(),
                 now,
                 code,
-                prepared.countries());
+                prepared.countries(),
+                opts);
         if (prepared.paintFirst() > 0) {
             body.put("paintFirst", prepared.paintFirst());
         }
@@ -128,13 +130,14 @@ public class NewsQueryService {
     }
 
     public Map<String, Object> defaults(int limit, String country, NewsViewer viewer) {
-        return defaults(limit, country, viewer, 1);
+        return defaults(limit, country, viewer, 1, BrowseOptions.defaults());
     }
 
-    public Map<String, Object> defaults(int limit, String country, NewsViewer viewer, int page) {
+    public Map<String, Object> defaults(int limit, String country, NewsViewer viewer, int page, BrowseOptions options) {
         Instant now = Instant.now();
         int pageSize = clampPageSize(limit);
         int pageNo = Math.max(1, page);
+        BrowseOptions opts = options == null ? BrowseOptions.defaults() : options;
         String code = country == null || country.isBlank() ? null : country;
         NewsViewer who = viewer == null ? NewsViewer.of(null, null) : viewer;
         NewsStore.Dismissals dismissals = store.loadDismissals(who);
@@ -150,13 +153,14 @@ public class NewsQueryService {
             coordinator.refreshInBackground("AI", null);
         }
         if (pooled.isEmpty()) {
-            Map<String, Object> filled = industry("AI", null, pageSize, "products", BROWSE_LOOKBACK_DAYS, code, who, pageNo);
+            Map<String, Object> filled = new LinkedHashMap<>(
+                    industry("AI", null, pageSize, "products", code, who, pageNo, opts));
             filled.put("category", "Default");
             filled.put("label", "Top searched product news");
             filled.put("isDefaultNews", true);
             return filled;
         }
-        Prepared prepared = prepareBrowse(pooled, pageNo, pageSize, now, code, true, "Default");
+        Prepared prepared = prepareBrowse(pooled, pageNo, pageSize, now, code, true, "Default", opts);
         Map<String, Object> body = payload(
                 "Default",
                 null,
@@ -168,13 +172,33 @@ public class NewsQueryService {
                 prepared.ranked(),
                 now,
                 code,
-                prepared.countries());
+                prepared.countries(),
+                opts);
         if (prepared.paintFirst() > 0) {
             body.put("paintFirst", prepared.paintFirst());
         }
         body.put("label", "Top searched product news");
         body.put("isDefaultNews", true);
         return body;
+    }
+
+    /**
+     * Relevance-gated month pools per industry for one viewer (dismissals and hidden
+     * sources removed). Reads stored rows only; never starts an ingest.
+     */
+    public Map<String, List<NewsRow>> gatedPools(List<String> industries, NewsViewer viewer, Instant now, int topN) {
+        NewsViewer who = viewer == null ? NewsViewer.of(null, null) : viewer;
+        Instant when = now == null ? Instant.now() : now;
+        NewsStore.Dismissals dismissals = store.loadDismissals(who);
+        Set<UUID> hidden = who.userId() == null ? Set.of() : store.loadHiddenSources(who.userId());
+        Instant since = when.minus(Duration.ofDays(BROWSE_LOOKBACK_DAYS));
+        Map<String, List<NewsRow>> out = new LinkedHashMap<>();
+        for (String industry : industries == null ? List.<String>of() : industries) {
+            List<NewsRow> rows = withoutDismissed(store.eligible(industry, null, since, false), dismissals);
+            refreshRulesScores(rows, when);
+            out.put(industry, relevance.gate(industry, rows, when, hidden, topN));
+        }
+        return out;
     }
 
     public void invalidateViewer(NewsViewer viewer) {
@@ -476,19 +500,89 @@ public class NewsQueryService {
         refreshRulesScores(rows, properties.getRank(), now);
     }
 
-    private Prepared prepareBrowse(List<NewsRow> rows, int page, int pageSize, Instant now, String country) {
-        return prepareBrowse(rows, page, pageSize, now, country, true, null);
+    /** True when the story names a buyer a small team can serve; GitHub projects always do. */
+    static boolean worthIdea(NewsRow row) {
+        if (row == null) {
+            return false;
+        }
+        boolean github = "github.com".equalsIgnoreCase(row.domain() == null ? "" : row.domain().trim());
+        return github || SignalRules.worthIdea(NewsRelevanceService.buyerSignal(row, row.signals()));
     }
 
-    private Prepared prepareBrowse(
-            List<NewsRow> rows,
-            int page,
-            int pageSize,
-            Instant now,
-            String country,
-            boolean warmingAllowed
-    ) {
-        return prepareBrowse(rows, page, pageSize, now, country, warmingAllowed, null);
+    /** Scores every row and drops the ones outside the window, signal, business, or impact filters. */
+    static List<NewsRow> filterAndScore(List<NewsRow> rows, BrowseOptions options, NewsProperties.Rank rank, Instant now) {
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+        Instant when = now == null ? Instant.now() : now;
+        Instant cutoff = when.minus(Duration.ofDays(Math.max(1, options.windowDays())));
+        List<NewsRow> out = new ArrayList<>();
+        for (NewsRow row : rows) {
+            if (row == null) {
+                continue;
+            }
+            if (options.windowDays() < BROWSE_LOOKBACK_DAYS
+                    && (row.publishedAt() == null || row.publishedAt().isBefore(cutoff))) {
+                continue;
+            }
+            String signal = row.signalType() == null ? "other" : row.signalType().toLowerCase(Locale.ROOT);
+            if (!options.signals().isEmpty() && !options.signals().contains(signal)) {
+                continue;
+            }
+            boolean worth = worthIdea(row);
+            if (options.businessOnly() && !worth) {
+                continue;
+            }
+            ImpactScorer.Result impact = ImpactScorer.score(row, worth, rank, when);
+            if (impact.total() < options.minImpact()) {
+                continue;
+            }
+            row.impact(impact);
+            out.add(row);
+        }
+        return out;
+    }
+
+    /**
+     * Orders by the chosen sort, newest first on ties. {@code top} spreads page 1
+     * so one outlet or signal type cannot fill it.
+     */
+    static List<NewsRow> impactOrder(List<NewsRow> rows, String sort, int pageSize) {
+        List<NewsRow> dated = new ArrayList<>();
+        for (NewsRow row : rows == null ? List.<NewsRow>of() : rows) {
+            if (row != null && !row.dateEstimated() && row.publishedAt() != null && row.impact() != null) {
+                dated.add(row);
+            }
+        }
+        dated.sort(sortOrder(sort));
+        if (dated.size() > MAX_POOL) {
+            dated = new ArrayList<>(dated.subList(0, MAX_POOL));
+        }
+        if (!BrowseOptions.SORT_TOP.equals(sort) || dated.size() <= pageSize) {
+            return dated;
+        }
+        List<NewsRow> first = NewsRanker.diversify(dated, Math.max(1, pageSize));
+        List<NewsRow> ordered = new ArrayList<>(first);
+        for (NewsRow row : dated) {
+            if (!first.contains(row)) {
+                ordered.add(row);
+            }
+        }
+        return ordered;
+    }
+
+    /** Scored rows only (impact set, publishedAt present). Ties go newest first. */
+    static Comparator<NewsRow> sortOrder(String sort) {
+        Comparator<NewsRow> byTotal = Comparator.comparingInt((NewsRow r) -> r.impact().total()).reversed();
+        Comparator<NewsRow> primary = switch (sort == null ? BrowseOptions.SORT_TOP : sort) {
+            case BrowseOptions.SORT_POPULAR -> Comparator.comparingInt((NewsRow r) -> r.impact().coverageCount())
+                    .reversed().thenComparing(byTotal);
+            case BrowseOptions.SORT_BUSINESS -> Comparator.comparingInt((NewsRow r) -> r.impact().business())
+                    .reversed().thenComparing(byTotal);
+            case BrowseOptions.SORT_NEWEST -> Comparator.comparing(NewsRow::publishedAt, Comparator.reverseOrder());
+            default -> byTotal;
+        };
+        return primary.thenComparing(NewsRow::publishedAt, Comparator.reverseOrder());
     }
 
     private Prepared prepareBrowse(
@@ -498,7 +592,8 @@ public class NewsQueryService {
             Instant now,
             String country,
             boolean warmingAllowed,
-            String industry
+            String industry,
+            BrowseOptions options
     ) {
         CountrySignals.assignMissing(rows);
         boolean github = "GitHub".equals(industry);
@@ -508,9 +603,28 @@ public class NewsQueryService {
         if (!github) {
             CountrySignals.ensureOption(countries, country);
         }
-        List<NewsRow> scoped = github ? rows : CountrySignals.matching(rows, country);
-        List<NewsRow> ordered = github ? githubBrowseOrder(scoped, now) : chronological(scoped);
+        List<NewsRow> scoped = filterAndScore(
+                github ? rows : CountrySignals.matching(rows, country), options, properties.getRank(), now);
         int pageNo = Math.max(1, page);
+        if (!options.newest()) {
+            List<NewsRow> ordered = impactOrder(scoped, options.sort(), pageSize);
+            PageSlice pageSlice = slice(ordered, pageNo, pageSize);
+            String freshness = ordered.isEmpty() && warmingAllowed
+                    ? "warming_up"
+                    : FreshnessGate.labelForDays(options.windowDays());
+            return new Prepared(
+                    new NewsRanker.Ranked(pageSlice.items(), browseMessage(pageSlice.total(), industry)),
+                    countries,
+                    pageSlice.total(),
+                    pageSlice.page(),
+                    pageSlice.pageSize(),
+                    pageSlice.totalPages(),
+                    pageSlice.hasMore(),
+                    options.windowDays(),
+                    freshness,
+                    0);
+        }
+        List<NewsRow> ordered = github ? githubBrowseOrder(scoped, now) : chronological(scoped);
         if (pageNo == 1) {
             FirstPage first = github
                     ? githubFirstPage(ordered, pageSize, warmingAllowed)
@@ -569,48 +683,15 @@ public class NewsQueryService {
             NewsRanker.Ranked ranked,
             Instant now,
             String country,
-            List<Map<String, Object>> countries
+            List<Map<String, Object>> countries,
+            BrowseOptions options
     ) {
         int totalPages = total <= 0 ? 0 : (total + pageSize - 1) / pageSize;
         int pageNo = totalPages == 0 ? 1 : Math.min(Math.max(page, 1), Math.max(totalPages, 1));
         List<Map<String, Object>> items = new ArrayList<>();
         int index = (pageNo - 1) * pageSize + 1;
         for (NewsRow row : ranked.items()) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", row.id() == null ? "n-" + index : row.id().toString());
-            item.put("rank", index);
-            item.put("title", row.title());
-            item.put("url", row.url());
-            item.put("source", row.sourceName() == null || row.sourceName().isBlank() ? row.domain() : row.sourceName());
-            item.put("domain", row.domain());
-            item.put("host", row.domain());
-            item.put("publishedAt", row.publishedAt() == null ? null : row.publishedAt().toString());
-            item.put("ageLabel", NewsTexts.ageLabel(row.publishedAt(), now));
-            item.put("signalType", row.signalType());
-            item.put("opportunityScore", row.opportunityScore());
-            item.put("score", row.relevanceScore() > 0 ? row.relevanceScore() : row.opportunityScore());
-            item.put("relevanceScore", row.relevanceScore() > 0 ? row.relevanceScore() : row.opportunityScore());
-            boolean github = "github.com".equalsIgnoreCase(row.domain() == null ? "" : row.domain().trim());
-            String detail = github ? GitHubRepoMapper.projectDetail(row.summary()) : "";
-            String whyHere = !detail.isBlank()
-                    ? detail
-                    : buyerLine(row);
-            item.put("relevanceReason", whyHere);
-            item.put("whyIdea", whyHere);
-            item.put("why", whyHere);
-            item.put("worthIdea", github || SignalRules.worthIdea(
-                    NewsRelevanceService.buyerSignal(row, row.signals())));
-            item.put("description", !detail.isBlank() ? detail : row.summary());
-            item.put("signals", github || row.signals() == null ? List.of() : row.signals());
-            item.put("alsoCoveredBy", row.alsoCoveredBy());
-            item.put("weakSignal", row.weakSignal());
-            item.put("sample", row.sample());
-            item.put("industry", row.industry());
-            item.put("sub", row.sub());
-            item.put("country", github ? null : row.country());
-            item.put("countryName", github ? null : CountrySignals.name(row.country()));
-            item.put("sourceId", row.sourceId() == null ? null : row.sourceId().toString());
-            items.add(item);
+            items.add(item(row, index, now));
             index++;
         }
         String scope = sub == null || sub.isBlank() ? industry : sub;
@@ -636,12 +717,56 @@ public class NewsQueryService {
         body.put("countryName", CountrySignals.name(country));
         body.put("countries", countries == null ? List.of() : countries);
         body.put("isDefaultNews", false);
-        body.put("sort", "publishedAtDesc");
+        body.put("sort", options.sort());
+        body.put("filters", options.filtersMap());
         body.put("windowDays", Math.max(1, windowDays));
         if (country != null && items.isEmpty()) {
             body.put("message", "No findings for " + CountrySignals.name(country) + " right now.");
         }
         return body;
+    }
+
+    /** One news card as the API returns it. */
+    static Map<String, Object> item(NewsRow row, int rank, Instant now) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", row.id() == null ? "n-" + rank : row.id().toString());
+        item.put("rank", rank);
+        item.put("title", row.title());
+        item.put("url", row.url());
+        item.put("source", row.sourceName() == null || row.sourceName().isBlank() ? row.domain() : row.sourceName());
+        item.put("domain", row.domain());
+        item.put("host", row.domain());
+        item.put("publishedAt", row.publishedAt() == null ? null : row.publishedAt().toString());
+        item.put("ageLabel", NewsTexts.ageLabel(row.publishedAt(), now));
+        item.put("signalType", row.signalType());
+        item.put("opportunityScore", row.opportunityScore());
+        item.put("score", row.relevanceScore() > 0 ? row.relevanceScore() : row.opportunityScore());
+        item.put("relevanceScore", row.relevanceScore() > 0 ? row.relevanceScore() : row.opportunityScore());
+        boolean github = "github.com".equalsIgnoreCase(row.domain() == null ? "" : row.domain().trim());
+        String detail = github ? GitHubRepoMapper.projectDetail(row.summary()) : "";
+        String whyHere = !detail.isBlank()
+                ? detail
+                : buyerLine(row);
+        item.put("relevanceReason", whyHere);
+        item.put("whyIdea", whyHere);
+        item.put("why", whyHere);
+        item.put("worthIdea", worthIdea(row));
+        item.put("description", !detail.isBlank() ? detail : row.summary());
+        item.put("signals", github || row.signals() == null ? List.of() : row.signals());
+        item.put("alsoCoveredBy", row.alsoCoveredBy());
+        ImpactScorer.Result impact = row.impact();
+        item.put("impactScore", impact == null ? null : impact.total());
+        item.put("impactParts", impact == null ? null : impact.parts());
+        item.put("badges", impact == null ? List.of() : impact.badges());
+        item.put("coverageCount", impact == null ? ImpactScorer.coverageCount(row) : impact.coverageCount());
+        item.put("weakSignal", row.weakSignal());
+        item.put("sample", row.sample());
+        item.put("industry", row.industry());
+        item.put("sub", row.sub());
+        item.put("country", github ? null : row.country());
+        item.put("countryName", github ? null : CountrySignals.name(row.country()));
+        item.put("sourceId", row.sourceId() == null ? null : row.sourceId().toString());
+        return item;
     }
 
     /** Current buyer sentence for this signal, not a stored template. */

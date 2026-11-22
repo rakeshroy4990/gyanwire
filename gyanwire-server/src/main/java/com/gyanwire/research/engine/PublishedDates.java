@@ -43,7 +43,33 @@ public final class PublishedDates {
         try {
             return ZonedDateTime.parse(value, DateTimeFormatter.ofPattern("EEE, d MMM yyyy HH:mm:ss Z", Locale.ENGLISH)).toInstant();
         } catch (DateTimeParseException ignored) {}
+        String numeric = withNumericZone(value);
+        if (numeric != null) {
+            try {
+                return ZonedDateTime.parse(numeric, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+            } catch (DateTimeParseException ignored) {}
+        }
         return null;
+    }
+
+    /**
+     * RFC 822 lets feeds end a pubDate with a US zone name or "Z" (e.g. "EST"), which
+     * RFC_1123_DATE_TIME rejects. Each name is a fixed offset, not a DST-aware region.
+     */
+    private static final Map<String, String> RFC822_ZONES = Map.of(
+            "UT", "+0000", "Z", "+0000",
+            "EST", "-0500", "EDT", "-0400",
+            "CST", "-0600", "CDT", "-0500",
+            "MST", "-0700", "MDT", "-0600",
+            "PST", "-0800", "PDT", "-0700");
+
+    private static String withNumericZone(String value) {
+        int space = value.lastIndexOf(' ');
+        if (space < 0) {
+            return null;
+        }
+        String offset = RFC822_ZONES.get(value.substring(space + 1).toUpperCase(Locale.ROOT));
+        return offset == null ? null : value.substring(0, space + 1) + offset;
     }
 
     public static Instant fromDocument(Document doc) {

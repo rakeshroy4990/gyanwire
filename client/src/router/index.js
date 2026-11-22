@@ -14,12 +14,14 @@ import OutlinePage from '../pages/OutlinePage.vue';
 import ProjectsPage from '../pages/ProjectsPage.vue';
 import LlmSpendPage from '../pages/LlmSpendPage.vue';
 import LegalPage from '../pages/LegalPage.vue';
+import MustKnowPage from '../pages/MustKnowPage.vue';
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'research', component: ResearchPage },
     { path: '/research', redirect: { name: 'research' } },
+    { path: '/must-know', name: 'must-know', component: MustKnowPage },
     { path: '/pricing', name: 'pricing', component: PricingPage },
     { path: '/billing/success', name: 'billing-success', component: BillingSuccessPage },
     { path: '/profile', name: 'profile', component: ProfilePage },

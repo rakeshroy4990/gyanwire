@@ -122,8 +122,17 @@ public class NewsIngestService {
                 reasons.merge("language", 1, Integer::sum);
                 continue;
             }
+            Instant published = PublishedDates.parse(item.publishedRaw());
+            boolean estimated = published == null;
+            if (estimated) {
+                published = now;
+            }
             NewsRow near = nearOf(recent, title);
             if (near != null) {
+                if (!estimated) {
+                    store.confirmPublishedAt(near.id(), published);
+                    near.publishedAt(published).dateEstimated(false);
+                }
                 if (near.sourceWeight() >= source.weight()) {
                     store.appendCoveredBy(near.url(), source.name());
                 } else {
@@ -137,11 +146,6 @@ public class NewsIngestService {
                 continue;
             }
             RedirectResolver.Resolved link = redirects.resolve(item.link());
-            Instant published = PublishedDates.parse(item.publishedRaw());
-            boolean estimated = published == null;
-            if (estimated) {
-                published = now;
-            }
             NewsRow row = new NewsRow()
                     .industry(industry)
                     .sub(itemSub)
@@ -163,6 +167,9 @@ public class NewsIngestService {
                     source.region(),
                     row.domain()));
             if (!store.insert(row)) {
+                if (!estimated) {
+                    store.confirmPublishedAt(link.url(), published);
+                }
                 store.appendCoveredBy(link.url(), source.name());
                 deduped++;
                 continue;

@@ -9,3 +9,6 @@ lab/
 # break-audit local artifacts
 probe-findings.json
 break-audit-run.json
+
+# Voice clone recordings (never commit)
+audio/

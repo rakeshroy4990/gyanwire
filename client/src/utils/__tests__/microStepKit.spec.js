@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { actionCue, buildMicroStepKit, displayNote, factParts, parseMicroStep, shortenUrls } from '../microStepKit.js';
+import {
+  actionCue,
+  buildMicroStepKit,
+  chapterDuty,
+  displayNote,
+  factDuty,
+  factParts,
+  parseMicroStep,
+  pointDuty,
+  shortenUrls,
+  storyDuty,
+} from '../microStepKit.js';
 
 const sampleSteps = [
   'Story summary: Omaxe The Resort unveiled its sample flat during Navratri.',
@@ -204,6 +215,41 @@ describe('factParts', () => {
     expect(kit.paste[0].label).toBe('Facts');
     expect(kit.paste[0].parts).toEqual(['Alpha line', 'Beta line', 'Gamma line']);
     expect(kit.paste[0].wide).toBe(true);
+    expect(kit.paste[0].duty).toMatch(/most surprising/i);
+    expect(factDuty(0, 3)).toMatch(/card 1 of 3/);
+    expect(factDuty(1, 3)).toMatch(/Otherwise a point/);
+    expect(factDuty(0, 1)).toMatch(/This fact is the hook/);
+  });
+});
+
+describe('demo duties', () => {
+  it('says what a story line, a script beat, and a chapter add to the demo', () => {
+    const kit = buildMicroStepKit([
+      'Story summary: Omaxe unveiled a sample flat.',
+      'Why it matters: Buyers show up when the launch is a festival.',
+      'Hook (≤3 s): The sample flat opened at midnight.',
+      'Point 1 (≤15 words): Five hundred guests came.',
+      'CTA: Follow for the walkthrough. Count words (90–130).',
+      'Chapter outline (save outline.md): 1) Hook 2) What happened 3) Why / stakes 4) Live demo 5) Tips + CTA. Put the name in the hook.',
+      '[0:00–0:03] Hook — say exactly: The sample flat opened at midnight.',
+    ]);
+    expect(kit.story.map((row) => row.duty)).toEqual([
+      storyDuty('What happened'),
+      storyDuty('Why it matters'),
+    ]);
+    expect(kit.story[0].duty).toMatch(/event the short is about/i);
+    expect(kit.paste.find((row) => row.label === 'Hook').duty).toBe(pointDuty('Hook'));
+    expect(kit.paste.find((row) => row.label === 'Point 1').duty).toMatch(/point 1/i);
+    expect(kit.paste.find((row) => row.label === 'CTA').duty).toMatch(/the ask/i);
+    expect(kit.outline.chapters.map((ch) => ch.duty)).toEqual([
+      chapterDuty('Hook'),
+      chapterDuty('What happened'),
+      chapterDuty('Why / stakes'),
+      chapterDuty('Live demo'),
+      chapterDuty('Tips + CTA'),
+    ]);
+    expect(kit.speaks[0].duty).toMatch(/0:00–0:03/);
+    expect(kit.speaks[0].body).toBe('The sample flat opened at midnight.');
   });
 });
 

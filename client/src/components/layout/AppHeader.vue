@@ -67,6 +67,7 @@ async function onCancel() {
         <span class="site-header__rule" aria-hidden="true" />
 
         <nav class="site-header__nav" aria-label="Primary">
+          <RouterLink class="site-header__nav-link" :to="{ name: 'must-know' }">Must-know</RouterLink>
           <RouterLink class="site-header__nav-link" to="/pricing">Pricing</RouterLink>
         </nav>
       </div>

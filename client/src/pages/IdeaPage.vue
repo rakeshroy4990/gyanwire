@@ -156,7 +156,7 @@ function noteFor(idea) {
   const work = savedWork.value;
   if (!work || work.ideaTitle !== idea.title) return savedIds.value.includes(idea.id) ? 'Saved' : '';
   const next = work.nextStep ? ` · Next: ${work.nextStep}` : '';
-  return `Saved · ${work.formatLabel || 'Demo'}${next}`;
+  return `Saved · ${work.formatLabel || 'Short vertical'}${next}`;
 }
 
 async function onNotUseful(idea) {
@@ -332,7 +332,6 @@ watch(plan, () => refreshWork());
           :saving-id="savingId"
           :saved-ids="savedIds"
           :saved-note="noteFor"
-          :facts="facts"
           :format="format"
           :budget-minutes="budgetMinutes"
           :submitting="building"

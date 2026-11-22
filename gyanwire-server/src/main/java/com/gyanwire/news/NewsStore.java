@@ -310,6 +310,34 @@ public class NewsStore {
                 """, sourceName, url);
     }
 
+    /**
+     * When a feed re-sends a known story with a real pubDate (e.g. after we learn to
+     * parse EST), replace a guessed or stale stamp so 24h/7d windows stay honest.
+     */
+    public void confirmPublishedAt(UUID id, Instant published) {
+        if (id == null || published == null) {
+            return;
+        }
+        jdbc.update("""
+                UPDATE news_items
+                SET published_at = ?, date_estimated = FALSE
+                WHERE id = ?
+                  AND (date_estimated = TRUE OR published_at IS DISTINCT FROM ?)
+                """, Timestamp.from(published), id, Timestamp.from(published));
+    }
+
+    public void confirmPublishedAt(String url, Instant published) {
+        if (url == null || url.isBlank() || published == null) {
+            return;
+        }
+        jdbc.update("""
+                UPDATE news_items
+                SET published_at = ?, date_estimated = FALSE
+                WHERE url = ?
+                  AND (date_estimated = TRUE OR published_at IS DISTINCT FROM ?)
+                """, Timestamp.from(published), url, Timestamp.from(published));
+    }
+
     public void logRun(UUID sourceId, String industry, int fetched, int inserted, int deduped, int dropped, String reasons, String error) {
         jdbc.update("""
                 INSERT INTO news_ingest_runs (id, source_id, industry, fetched, inserted, deduped, dropped, drop_reasons, error)

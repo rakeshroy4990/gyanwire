@@ -152,6 +152,11 @@ public class NewsProperties {
         private int intentDemote = 12;
         private int cacheSeconds = 60;
         private String windows = "1,7,30";
+        private final Impact impact = new Impact();
+
+        public Impact getImpact() {
+            return impact;
+        }
 
         public int getRecency() {
             return recency;
@@ -265,6 +270,91 @@ public class NewsProperties {
                 out[i] = Integer.parseInt(parts[i].trim().replaceAll("[^0-9]", ""));
             }
             return out;
+        }
+    }
+
+    /** Must-know impact weights (any scale; normalised by their sum) and badge thresholds. */
+    public static class Impact {
+        private int popularity = 35;
+        private int business = 30;
+        private int mustKnow = 25;
+        private int freshness = 10;
+        private int fullCoverage = 5;
+        private int worthIdeaBonus = 15;
+        private int trendingSources = 3;
+        private int mustKnowMin = 70;
+        private int businessReadyMin = 60;
+
+        public int getPopularity() {
+            return popularity;
+        }
+
+        public void setPopularity(int popularity) {
+            this.popularity = popularity;
+        }
+
+        public int getBusiness() {
+            return business;
+        }
+
+        public void setBusiness(int business) {
+            this.business = business;
+        }
+
+        public int getMustKnow() {
+            return mustKnow;
+        }
+
+        public void setMustKnow(int mustKnow) {
+            this.mustKnow = mustKnow;
+        }
+
+        public int getFreshness() {
+            return freshness;
+        }
+
+        public void setFreshness(int freshness) {
+            this.freshness = freshness;
+        }
+
+        public int getFullCoverage() {
+            return fullCoverage;
+        }
+
+        public void setFullCoverage(int fullCoverage) {
+            this.fullCoverage = fullCoverage;
+        }
+
+        public int getWorthIdeaBonus() {
+            return worthIdeaBonus;
+        }
+
+        public void setWorthIdeaBonus(int worthIdeaBonus) {
+            this.worthIdeaBonus = worthIdeaBonus;
+        }
+
+        public int getTrendingSources() {
+            return trendingSources;
+        }
+
+        public void setTrendingSources(int trendingSources) {
+            this.trendingSources = trendingSources;
+        }
+
+        public int getMustKnowMin() {
+            return mustKnowMin;
+        }
+
+        public void setMustKnowMin(int mustKnowMin) {
+            this.mustKnowMin = mustKnowMin;
+        }
+
+        public int getBusinessReadyMin() {
+            return businessReadyMin;
+        }
+
+        public void setBusinessReadyMin(int businessReadyMin) {
+            this.businessReadyMin = businessReadyMin;
         }
     }
 

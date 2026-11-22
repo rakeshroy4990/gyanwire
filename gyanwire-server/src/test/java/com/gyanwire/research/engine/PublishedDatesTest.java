@@ -18,6 +18,31 @@ class PublishedDatesTest {
     }
 
     @Test
+    void parsesRssPubDateWithUsZoneAbbreviation() {
+        assertThat(PublishedDates.parse("Sat, 21 Nov 2026 15:00:01 EST"))
+                .isEqualTo(Instant.parse("2026-11-21T20:00:01Z"));
+        assertThat(PublishedDates.parse("Tue, 07 Jul 2026 09:30:00 EDT"))
+                .isEqualTo(Instant.parse("2026-07-07T13:30:00Z"));
+        assertThat(PublishedDates.parse("Mon, 2 Mar 2026 08:00:00 PST"))
+                .isEqualTo(Instant.parse("2026-03-02T16:00:00Z"));
+        assertThat(PublishedDates.parse("Mon, 02 Mar 2026 08:00:00 UT"))
+                .isEqualTo(Instant.parse("2026-03-02T08:00:00Z"));
+        assertThat(PublishedDates.parse("Sat, 10 Oct 2026 07:49:45 Z"))
+                .isEqualTo(Instant.parse("2026-10-10T07:49:45Z"));
+    }
+
+    @Test
+    void parsesRssPubDateWithoutWeekday() {
+        assertThat(PublishedDates.parse("22 Nov 2026 10:00:06 +0530"))
+                .isEqualTo(Instant.parse("2026-11-22T04:30:06Z"));
+    }
+
+    @Test
+    void rejectsUnknownZoneAbbreviation() {
+        assertThat(PublishedDates.parse("Sat, 21 Nov 2026 15:00:01 XYZ")).isNull();
+    }
+
+    @Test
     void appliesAgeDays() {
         Map<String, Object> row = new HashMap<>();
         PublishedDates.apply(row, Instant.parse("2026-10-08T00:00:00Z"));

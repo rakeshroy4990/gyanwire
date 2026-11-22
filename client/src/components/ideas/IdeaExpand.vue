@@ -7,7 +7,6 @@ import { ideaKey } from '../../services/ideaCards.js';
 
 const props = defineProps({
   idea: { type: Object, required: true },
-  facts: { type: Array, default: () => [] },
   format: { type: String, default: 'short_vertical' },
   budgetMinutes: { type: Number, default: 240 },
   submitting: { type: Boolean, default: false },
@@ -39,8 +38,6 @@ const panelId = `idea-panel-${ideaKey(props.idea)}`;
 <template>
   <div :id="panelId" class="idea-expand">
     <PublishableDemo
-      :idea="idea"
-      :facts="facts"
       :format="format"
       :budget-minutes="budgetMinutes"
       :submitting="submitting"

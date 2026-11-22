@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { useAuth } from '../../composables/useAuth.js';
 import { useResearch } from '../../composables/useResearch.js';
 import { useProduct } from '../../composables/useProduct.js';
-import { rememberIdeaSource } from '../../services/ideaSource.js';
+import { ideaLocationFor } from '../../services/newsIdeaLocation.js';
 import {
   clearResearchReturn,
   findingElement,
@@ -48,6 +48,9 @@ const {
   selectIndustry,
   selectSub,
   selectCountry,
+  browseOptions,
+  setBrowseOptions,
+  resetBrowseOptions,
   goBrowsePage,
   reloadFeed,
   dismissBrowseItem,
@@ -89,46 +92,9 @@ function scopedIndustryFor(item) {
     : (item?.industry || '');
 }
 
-async function ideaLocation(item) {
-  const scopedIndustry = scopedIndustryFor(item);
-  const payload = {
-    url: item.url || '',
-    title: item.title || '',
-    description: item.description || item.why || '',
-    industry: scopedIndustry,
-    ideaCount: item.ideaCount,
-    signalType: item.signalType || '',
-    whyIdea: item.whyIdea || '',
-    source: item.source || '',
-    newsId: item.id || '',
-  };
-  const src = await rememberIdeaSource(payload);
-  if (!item.id) {
-    return {
-      name: 'idea',
-      query: src ? { src } : {
-        url: payload.url,
-        title: payload.title,
-        description: payload.description.slice(0, 1500),
-        industry: scopedIndustry,
-        ideaCount: item.ideaCount ? String(item.ideaCount) : '',
-      },
-    };
-  }
-  return {
-    name: 'news-ideas',
-    params: { id: item.id },
-    query: {
-      ...(src ? { src } : {}),
-      ...(payload.title ? { title: payload.title } : {}),
-      ...(payload.url ? { url: payload.url } : {}),
-    },
-  };
-}
-
 async function onIdea(item) {
   if (!item) return;
-  const location = await ideaLocation(item);
+  const location = await ideaLocationFor(item, scopedIndustryFor(item));
   const go = () => {
     rememberResearchReturn(item, window.scrollY);
     return router.push(location);
@@ -209,8 +175,11 @@ async function onClaim(sentence) {
       :idea-limit-reached="ideaLimitReached"
       :idea-button-label="ideaButtonLabel"
       :upgrade-url="upgradeUrl"
+      :browse="browseOptions"
       show-ideas
       allow-dismiss
+      @update:browse="setBrowseOptions"
+      @reset-browse="resetBrowseOptions"
       @idea="onIdea"
       @feedback="onFeedback"
       @dismiss="dismissBrowseItem"

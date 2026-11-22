@@ -53,7 +53,7 @@ function onThoughtsKeydown(event) {
     <header class="search-hero">
       <p v-if="greetingName" class="search-hero__hello">Welcome back, {{ greetingName }}.</p>
       <h1 class="search-section__title">Pick a story. Leave with an idea.</h1>
-      <p class="search-hero__lede">Story, then a business, then a demo you can see.</p>
+      <p class="search-hero__lede">Story, then a business, then a plan you can follow.</p>
     </header>
 
     <div class="filter-bar">

@@ -198,6 +198,65 @@ export function factParts(body) {
 }
 
 /**
+ * What one sourced fact must contribute to the demo.
+ * Position does not decide the hook — the most surprising fact does.
+ */
+export function factDuty(index, count) {
+  const n = Number(index) + 1;
+  const total = Number(count) || n;
+  if (total <= 1) {
+    return 'Adds to the demo: the one card and the one spoken line. This fact is the hook.';
+  }
+  return `Adds to the demo: card ${n} of ${total}. The hook if this is the most surprising fact. Otherwise a point.`;
+}
+
+/** What a story line must contribute to the demo. */
+export function storyDuty(label) {
+  const l = String(label || '').toLowerCase();
+  if (l === 'what happened') {
+    return 'Adds to the demo: the event the short is about. Every card and spoken line must stay inside this.';
+  }
+  if (l === 'why it matters') {
+    return 'Adds to the demo: the stake. The short must make the viewer feel why this event matters.';
+  }
+  if (l === 'key facts') {
+    return 'Adds to the demo: the sourced lines the cards and the voiceover are built from.';
+  }
+  return 'Adds to the demo: context the short must not contradict.';
+}
+
+/** What a script paste field must contribute to the demo. Empty when the field is not a beat. */
+export function pointDuty(label) {
+  const l = String(label || '').toLowerCase();
+  if (l === 'hook') return 'Adds to the demo: the opening. First card on screen and the first line said.';
+  const point = l.match(/^point\s*(\d+)/);
+  if (point) return `Adds to the demo: point ${point[1]}. One card and one spoken line after the hook.`;
+  if (l === 'cta') return 'Adds to the demo: the close. The last line, and the ask the viewer should take.';
+  if (l === 'facts' || l === 'key facts') {
+    return 'Adds to the demo: the sourced lines. The most surprising one is the hook. The rest are points.';
+  }
+  return '';
+}
+
+/** What a chapter title must contribute to the demo. */
+export function chapterDuty(title) {
+  const t = String(title || '');
+  if (/hook/i.test(t)) return 'Adds to the demo: the opening. First thing on screen and the first line said.';
+  if (/what happened/i.test(t)) return 'Adds to the demo: the event, before the short explains it.';
+  if (/why|stakes/i.test(t)) return 'Adds to the demo: the stake. This is why the viewer stays.';
+  if (/live demo|\bdemo\b/i.test(t)) return 'Adds to the demo: the proof. Show the thing, do not only describe it.';
+  if (/cta|ask|tips/i.test(t)) return 'Adds to the demo: the close. A takeaway and the ask.';
+  return 'Adds to the demo: a beat the short must include.';
+}
+
+/** What a spoken block must contribute to the demo. */
+export function speakDuty(range) {
+  const when = String(range || '').trim();
+  if (!when) return 'Adds to the demo: a line said out loud. It must match the card on screen.';
+  return `Adds to the demo: said during ${when}. It must match the card on screen.`;
+}
+
+/**
  * Collapse long URLs in on-screen notes so cite lines do not force a wall of link text.
  * Copy paths keep the original string; this is display-only.
  */
@@ -407,22 +466,42 @@ export function buildMicroStepKit(steps) {
       const parts = /facts/i.test(p.label) ? factParts(p.body) : [];
       return {
         ...p,
-        wide: isWidePaste(p),
         parts: parts.length > 1 ? parts : [],
+        duty: pointDuty(p.label),
+        wide: isWidePaste(p) || Boolean(pointDuty(p.label)),
       };
     })
     .sort((a, b) => pasteRank(a.label) - pasteRank(b.label));
   const thumbText = items.find((i) => i.kind === 'thumbText') || null;
   const thumbBrief = items.find((i) => i.kind === 'thumbBrief') || null;
-  const outline = items.find((i) => i.kind === 'outline') || null;
-  const speaks = items.filter((i) => i.kind === 'speak');
+  const outlineItem = items.find((i) => i.kind === 'outline') || null;
+  const outline = outlineItem
+    ? {
+      ...outlineItem,
+      chapters: (outlineItem.chapters || []).map((ch) => ({
+        ...ch,
+        duty: chapterDuty(ch.title),
+      })),
+    }
+    : null;
+  const speaks = items
+    .filter((i) => i.kind === 'speak')
+    .map((s) => ({
+      ...s,
+      duty: speakDuty(s.range),
+    }));
   const dos = items.filter((i) => i.kind === 'do');
   const story = items
     .filter((i) => i.kind === 'story')
-    .map((s) => ({
-      ...s,
-      long: String(s.body || '').length > 140,
-    }));
+    .map((s) => {
+      const parts = /facts/i.test(s.label) ? factParts(s.body) : [];
+      return {
+        ...s,
+        long: String(s.body || '').length > 140,
+        duty: storyDuty(s.label),
+        parts: parts.length > 1 ? parts : [],
+      };
+    });
 
   // Story is reference, not paste — keep compact counts honest for scan → copy → do.
   const pasteCount = paste.length + (thumbText ? 1 : 0);

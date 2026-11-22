@@ -6,7 +6,34 @@ const PAGE_SIZE = 10;
 const INDUSTRY_WINDOWS = [1, 7, 30];
 const WARMING_RETRY_MS = 1500;
 
-function buildQuery({ limit = PAGE_SIZE, page = 1, sub = null, country = null, windowDays = 30 } = {}) {
+const SORTS = ['top', 'popular', 'business', 'newest'];
+const SIGNAL_TYPES = ['launch', 'funding', 'approval', 'regulation', 'pricing', 'shortage', 'research', 'opinion'];
+const WINDOWS = [1, 7, 30];
+const DEFAULT_BROWSE = Object.freeze({
+  sort: 'top',
+  signals: [],
+  windowDays: 7,
+  businessOnly: false,
+  minImpact: 0,
+});
+
+/** Sort and filters shared by browse and must-know. Defaults are left off the URL. */
+function appendBrowseParams(params, browse = {}) {
+  const sort = SORTS.includes(browse.sort) ? browse.sort : DEFAULT_BROWSE.sort;
+  params.set('sort', sort);
+  const signals = Array.isArray(browse.signals) ? browse.signals.filter((s) => SIGNAL_TYPES.includes(s)) : [];
+  if (signals.length) params.set('signal', signals.join(','));
+  if (browse.businessOnly) params.set('businessOnly', 'true');
+  const minImpact = Number(browse.minImpact) || 0;
+  if (minImpact > 0) params.set('minImpact', String(Math.min(100, minImpact)));
+}
+
+function browseWindow(browse = {}, fallback = 7) {
+  const days = Number(browse.windowDays);
+  return WINDOWS.includes(days) ? days : fallback;
+}
+
+function buildQuery({ limit = PAGE_SIZE, page = 1, sub = null, country = null, windowDays = 7, browse = {} } = {}) {
   const params = new URLSearchParams();
   params.set('limit', String(limit));
   params.set('page', String(page));
@@ -14,6 +41,7 @@ function buildQuery({ limit = PAGE_SIZE, page = 1, sub = null, country = null, w
   params.set('window', `${windowDays}d`);
   if (sub) params.set('sub', sub);
   if (country) params.set('country', country);
+  appendBrowseParams(params, browse);
   return params.toString();
 }
 
@@ -82,11 +110,12 @@ export async function fetchIndustryNews({
   country = null,
   page = 1,
   limit = PAGE_SIZE,
-  windowDays = 30,
+  windowDays = 7,
+  browse = {},
   signal,
   onItem,
 } = {}) {
-  const qs = buildQuery({ limit, page, sub, country, windowDays });
+  const qs = buildQuery({ limit, page, sub, country, windowDays, browse });
   const wantStream = page === 1 && typeof onItem === 'function';
   const res = await fetch(apiUrl(`/api/news/${encodeURIComponent(industry)}?${qs}`), {
     credentials: 'include',
@@ -98,7 +127,7 @@ export async function fetchIndustryNews({
 }
 
 /**
- * Page 1: one 30d request (server widens 1d → 7d → 30d in memory).
+ * Page 1: one request for the selected window (default 7 days).
  * Retries once when the feed is still warming up with no rows.
  */
 export async function fetchIndustryNewsChunks({
@@ -107,10 +136,12 @@ export async function fetchIndustryNewsChunks({
   country = null,
   page = 1,
   limit = PAGE_SIZE,
+  browse = {},
   signal,
   onItem,
   onChunk,
 } = {}) {
+  const windowDays = browseWindow(browse);
   if (page > 1) {
     return fetchIndustryNews({
       industry,
@@ -118,7 +149,8 @@ export async function fetchIndustryNewsChunks({
       country,
       page,
       limit,
-      windowDays: 30,
+      windowDays,
+      browse,
       signal,
     });
   }
@@ -129,7 +161,8 @@ export async function fetchIndustryNewsChunks({
     country,
     page: 1,
     limit,
-    windowDays: 30,
+    windowDays,
+    browse,
     signal,
     onItem,
   });
@@ -138,24 +171,25 @@ export async function fetchIndustryNewsChunks({
   if (data?.freshness === 'warming_up' && resultCount(data) === 0 && !signal?.aborted) {
     // Let the UI show the fetching banner once, then retry after ingest has a moment.
     if (typeof onChunk === 'function') {
-      await onChunk(data, Number(data.windowDays) || 30);
+      await onChunk(data, Number(data.windowDays) || windowDays);
     }
     await sleep(WARMING_RETRY_MS, signal);
     data = await load();
   }
 
-  // Still empty after retry: settle as a real empty month, not perpetual "fetching".
+  // Still empty after retry: settle as a real empty window, not perpetual "fetching".
   if (data?.freshness === 'warming_up' && resultCount(data) === 0) {
+    const days = Number(data.windowDays) > 0 ? Number(data.windowDays) : windowDays;
     data = {
       ...data,
-      freshness: 'last 30 days',
-      windowDays: Number(data.windowDays) > 0 ? Number(data.windowDays) : 30,
+      freshness: days === 1 ? 'last 24 hours' : `last ${days} days`,
+      windowDays: days,
       message: data.message || 'No product news yet.',
     };
   }
 
   if (typeof onChunk === 'function') {
-    await onChunk(data, Number(data.windowDays) || 30);
+    await onChunk(data, Number(data.windowDays) || windowDays);
   }
   return data;
 }
@@ -165,6 +199,7 @@ export async function fetchDefaultNews({
   country = null,
   page = 1,
   limit = PAGE_SIZE,
+  browse = {},
   signal,
   onItem,
 } = {}) {
@@ -172,7 +207,9 @@ export async function fetchDefaultNews({
   params.set('limit', String(limit));
   params.set('page', String(page));
   params.set('intent', 'products');
+  params.set('window', `${browseWindow(browse)}d`);
   if (country) params.set('country', country);
+  appendBrowseParams(params, browse);
 
   const wantStream = page === 1 && typeof onItem === 'function';
   const res = await fetch(apiUrl(`/api/news/default?${params}`), {
@@ -184,4 +221,42 @@ export async function fetchDefaultNews({
   return readNewsResponse(res, { wantStream, onItem });
 }
 
-export { PAGE_SIZE, INDUSTRY_WINDOWS, WARMING_RETRY_MS };
+/** Must-know page: one hero story plus the top stories per category. Window defaults to 7 days. */
+export async function fetchMustKnow({
+  perCategory = 3,
+  country = null,
+  categories = [],
+  browse = {},
+  signal,
+} = {}) {
+  const params = new URLSearchParams();
+  params.set('perCategory', String(perCategory));
+  params.set('window', `${browseWindow(browse, 7)}d`);
+  if (country) params.set('country', country);
+  if (Array.isArray(categories) && categories.length) params.set('categories', categories.join(','));
+  appendBrowseParams(params, browse);
+  const res = await fetch(apiUrl(`/api/news/must-know?${params}`), {
+    credentials: 'include',
+    cache: 'no-store',
+    signal,
+    headers: { Accept: 'application/json' },
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || payload.success === false) {
+    const error = new Error(payload.message || 'Could not load must-know news.');
+    error.status = res.status;
+    error.code = payload.errorCode;
+    throw error;
+  }
+  return payload.data || {};
+}
+
+export {
+  PAGE_SIZE,
+  INDUSTRY_WINDOWS,
+  WARMING_RETRY_MS,
+  SORTS,
+  SIGNAL_TYPES,
+  WINDOWS,
+  DEFAULT_BROWSE,
+};

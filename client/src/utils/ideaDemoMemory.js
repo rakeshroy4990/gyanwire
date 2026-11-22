@@ -1,4 +1,3 @@
-const DEMO_KEY = 'gyanwire.ideaDemo.v1';
 const WORK_KEY = 'gyanwire.ideaWork.v1';
 
 function read(key) {
@@ -16,20 +15,8 @@ function write(key, value) {
   try {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Private mode or quota. The open page still shows the demo.
+    // Private mode or quota. The open page still shows the plan.
   }
-}
-
-export function rememberDemo(planId, demo) {
-  if (!planId || !demo) return;
-  const all = read(DEMO_KEY);
-  all[String(planId)] = demo;
-  write(DEMO_KEY, all);
-}
-
-export function loadDemo(planId) {
-  if (!planId) return null;
-  return read(DEMO_KEY)[String(planId)] || null;
 }
 
 export function workKey(source) {

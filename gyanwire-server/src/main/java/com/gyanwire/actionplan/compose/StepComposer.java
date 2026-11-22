@@ -234,7 +234,9 @@ public class StepComposer {
         demo.put("title", "Open the product and capture one screenshot");
         demo.put("startMin", 15);
         demo.put("durationMin", 15);
-        demo.put("action", "Open the product, run one prompt, and screenshot the result for the short.");
+        demo.put("action", "Open {{publisherUrl}}, do one action that shows a result for {{whatHappened}}, and save the window as demo.png next to facts.md.");
+        demo.put("paidDurationMin", 10);
+        demo.put("paidToolId", "descript");
         demo.put("input", "facts.md (from s1)");
         demo.put("output", "demo.png");
         demo.put("doneWhen", "One screenshot showing a real result");

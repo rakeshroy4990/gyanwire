@@ -37,6 +37,7 @@ public final class NewsRow {
     private int relevanceScore;
     private String relevanceReason;
     private List<String> signals = new ArrayList<>();
+    private ImpactScorer.Result impact;
 
     public UUID id() { return id; }
     public NewsRow id(UUID id) { this.id = id; return this; }
@@ -101,6 +102,8 @@ public final class NewsRow {
     public NewsRow relevanceScore(int relevanceScore) { this.relevanceScore = relevanceScore; return this; }
     public String relevanceReason() { return relevanceReason; }
     public NewsRow relevanceReason(String relevanceReason) { this.relevanceReason = relevanceReason; return this; }
+    public ImpactScorer.Result impact() { return impact; }
+    public NewsRow impact(ImpactScorer.Result impact) { this.impact = impact; return this; }
     public List<String> signals() { return signals; }
     public NewsRow signals(List<String> signals) {
         this.signals = signals == null ? new ArrayList<>() : new ArrayList<>(signals);

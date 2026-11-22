@@ -46,6 +46,41 @@ class StepDetailServiceTest {
     }
 
     @Test
+    void shortVerticalDemoStepTellsYouToSaveDemoPng() {
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        Map<String, Object> plan = Map.of(
+                "format", "short_vertical",
+                "slots", Map.of(
+                        "publisherUrl", "https://news.example/a",
+                        "whatHappened", "The model answers a coding prompt on screen."),
+                "steps", List.of(Map.of(
+                        "id", "s1b",
+                        "order", 2,
+                        "title", "Open the product and capture one screenshot",
+                        "durationMin", 15,
+                        "input", "facts.md (from s1)",
+                        "output", "demo.png",
+                        "doneWhen", "One screenshot showing a real result",
+                        "ifStuck", "Skip the live demo and keep the short as a news explainer.")));
+        Map<String, Object> detail = service.build(plan, "s1b", "open_source");
+        assertEquals("Save one real product screenshot as demo.png.", detail.get("goal"));
+        @SuppressWarnings("unchecked")
+        List<String> micro = (List<String>) ((Map<?, ?>) detail.get("openSource")).get("microSteps");
+        assertTrue(micro.stream().anyMatch(line -> line.contains("https://news.example/a")));
+        assertTrue(micro.stream().anyMatch(line -> line.contains("The model answers a coding prompt on screen.")));
+        assertTrue(micro.stream().anyMatch(line -> line.contains("Save the file as demo.png")));
+        assertTrue(micro.stream().noneMatch(line -> line.contains("{{")));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> tools = (List<Map<String, Object>>) ((Map<?, ?>) detail.get("openSource")).get("tools");
+        assertTrue(tools.stream().anyMatch(tool -> "obs_studio".equals(tool.get("id"))));
+        assertTrue(tools.stream().anyMatch(tool -> "sharex".equals(tool.get("id"))));
+        @SuppressWarnings("unchecked")
+        List<String> paid = (List<String>) ((Map<?, ?>) detail.get("paid")).get("microSteps");
+        assertFalse(paid.isEmpty());
+        assertTrue(paid.stream().anyMatch(line -> line.contains("demo.png")));
+    }
+
+    @Test
     void youtubeLongOutlineStepUsesResearchSummary() {
         StepDetailService service = new StepDetailService(new KnowledgeCatalog());
         Map<String, Object> plan = Map.of(
