@@ -130,6 +130,100 @@ export function sceneIndexForWeek(scenes, weekNo) {
   return list.findIndex((scene) => scene.weekNo === weekNo);
 }
 
+/**
+ * Subject of a week goal, with the leading verb and trailing tool name removed.
+ * "Practice online course on rates in Notion" becomes "online course on rates".
+ */
+export function weekTopic(goal, toolName = '') {
+  let text = String(goal || '').replace(/\s+/g, ' ').trim().replace(/\.+$/, '');
+  if (!text) return 'this idea';
+  const original = text;
+  text = text
+    .replace(/^Write the offer for\s+/i, '')
+    .replace(/^Practice\s+/i, '')
+    .replace(/^Ship a small piece of\s+/i, '')
+    .replace(/^Show\s+/i, '')
+    .replace(/^Decide if someone would pay for\s+/i, '')
+    .replace(/^Decide if\s+/i, '')
+    .replace(/^Decide what to practice next on\s+/i, '')
+    .replace(/\s+to one person$/i, '')
+    .replace(/\s+is a piece you can show for a job$/i, '')
+    .trim();
+  const tool = String(toolName || '').trim();
+  if (tool) {
+    const escaped = tool.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`\\s+in\\s+${escaped}$`, 'i'), '').trim();
+  }
+  return text || original;
+}
+
+function sampleSentence(text) {
+  const clean = String(text || '').trim().replace(/\.+$/, '');
+  if (!clean) return '';
+  return `${clean.charAt(0).toUpperCase()}${clean.slice(1)}.`;
+}
+
+/**
+ * Two examples of the finished work for one week. Copy stays tied to that week's
+ * goal, tool, and done-when line.
+ */
+export function weekOutputSamples(week) {
+  if (!week) return [];
+  const topic = weekTopic(week.goal, week.toolName);
+  const named = sampleSentence(topic);
+  const tool = String(week.toolName || '').trim() || 'your notes';
+  const metric = String(week.metric || '').trim().replace(/\.+$/, '');
+  const done = metric ? ` Done when: ${metric}.` : '';
+  const phase = week.phase || 'build';
+
+  if (phase === 'learn') {
+    return [
+      {
+        label: 'Sample offer',
+        text: `${named} For people who already do this work, with one result they can use this week.`,
+      },
+      {
+        label: 'Sample buyer line',
+        text: `Who pays: someone already spending time on ${topic}. What they get: a version they can use without a walkthrough.${done}`,
+      },
+    ];
+  }
+  if (phase === 'prove') {
+    return [
+      {
+        label: 'Sample message',
+        text: `I made a first version of ${topic}. Would you use it? A yes or no is enough.`,
+      },
+      {
+        label: 'Sample log',
+        text: `Asked one person. They have seen ${topic}.${done}`,
+      },
+    ];
+  }
+  if (phase === 'decide') {
+    return [
+      {
+        label: 'Sample: continue',
+        text: `Continue. ${named} It still matches the offer from week 1.${done}`,
+      },
+      {
+        label: 'Sample: stop',
+        text: `Stop. What shipped does not match the offer. Reason: nobody asked for the next version of ${topic}.`,
+      },
+    ];
+  }
+  return [
+    {
+      label: 'Sample artifact',
+      text: `${named} Saved in ${tool}, so someone else can open it without a walkthrough.`,
+    },
+    {
+      label: 'Sample note',
+      text: `${metric ? `${sampleSentence(metric)} ` : ''}Named, saved in ${tool}, and ready to show.`.trim(),
+    },
+  ];
+}
+
 /** Tool chips for the strip. Catalog lines win; otherwise the first time each week tool appears. */
 export function storyTools(plan) {
   const lines = Array.isArray(plan?.lines) ? plan.lines : [];

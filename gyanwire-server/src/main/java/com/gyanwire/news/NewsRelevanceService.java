@@ -136,6 +136,13 @@ public class NewsRelevanceService {
             }
             points = Math.max(points, 20);
         }
+        // Packs that require platform/topic keywords (e.g. Social Media) still need a
+        // floor so a week-old Instagram/TikTok update is not dropped for score < 15
+        // when the headline never says launches/raises.
+        if (pack.requireKeywords() != null && !pack.requireKeywords().isEmpty()
+                && pack.requireMatched(blob)) {
+            points = Math.max(points, MIN_SIGNAL_SCORE);
+        }
         points += freshnessPoints(row.publishedAt(), now);
         points = Math.min(100, Math.max(0, points));
         String signal = buyerSignal(row, hit);
@@ -181,10 +188,12 @@ public class NewsRelevanceService {
 
     static List<NewsRow> dedupeTitles(List<NewsRow> rows) {
         List<NewsRow> out = new ArrayList<>();
+        List<NewsTexts.StoryKey> seen = new ArrayList<>();
         for (NewsRow row : rows) {
+            NewsTexts.StoryKey key = NewsTexts.storyKey(row == null ? null : row.title());
             boolean dup = false;
-            for (NewsRow existing : out) {
-                if (NewsTexts.nearDuplicate(existing.title(), row.title())) {
+            for (NewsTexts.StoryKey existing : seen) {
+                if (NewsTexts.nearDuplicate(existing, key)) {
                     dup = true;
                     break;
                 }
@@ -193,6 +202,7 @@ public class NewsRelevanceService {
                 continue;
             }
             out.add(row);
+            seen.add(key);
         }
         return out;
     }

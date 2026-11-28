@@ -93,6 +93,7 @@ public class UsageService {
         plan.put("dailySearchLimit", ((Number) plan.get("dailySearchLimit")).intValue() + bonus);
         if (isAdmin(userId)) {
             plan.put("dailyIdeaLimit", UNLIMITED);
+            plan.put("dailyActionPlanLimit", UNLIMITED);
         }
         return plan;
     }

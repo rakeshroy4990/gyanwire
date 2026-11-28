@@ -35,6 +35,8 @@ import java.util.UUID;
 @RestController
 public class ActionPlanController {
 
+    private static final java.util.Set<String> STEP_PATHS = java.util.Set.of("open_source", "paid", "free", "mix");
+
     private final ActionPlanPipeline pipeline;
     private final ActionPlanStore store;
     private final StepDetailService stepDetails;
@@ -149,6 +151,29 @@ public class ActionPlanController {
             throw new ResearchException("Sign in to continue.", "AUTH_UNAUTHORIZED", 401);
         }
         return principal;
+    }
+
+    @GetMapping("/api/action-plans/{id}/steps")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> stepDetails(
+            @PathVariable UUID id,
+            @RequestParam(name = "path", defaultValue = "open_source") String path
+    ) {
+        String pathNorm = path == null ? "" : path.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!STEP_PATHS.contains(pathNorm)) {
+            throw new ResearchException("Path must be open_source, paid, free or mix.", "VALIDATION_ERROR", 400);
+        }
+        UUID userId = optionalUserId();
+        Map<String, Object> plan = store.findPlan(id, userId);
+        if (plan == null && userId != null) {
+            plan = store.findPlan(id, null);
+        }
+        if (plan == null) {
+            throw new ResearchException("Plan not found.", "NOT_FOUND", 404);
+        }
+        return ResponseEntity.ok(StandardApiResponse.success("OK", Map.of(
+                "planId", id.toString(),
+                "path", pathNorm,
+                "steps", stepDetails.buildAll(plan, pathNorm))));
     }
 
     @GetMapping("/api/action-plans/{id}/steps/{stepKey}")

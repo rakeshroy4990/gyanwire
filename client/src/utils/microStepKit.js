@@ -189,6 +189,137 @@ function isWidePaste(item) {
   return String(item.body || '').length > 160;
 }
 
+function claimWords(text) {
+  return new Set(
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length > 3),
+  );
+}
+
+/** True when two sentences are the same claim, including a shortened copy. */
+export function sameClaim(a, b) {
+  const left = claimWords(a);
+  const right = claimWords(b);
+  if (!left.size || !right.size) return false;
+  let shared = 0;
+  for (const word of left) if (right.has(word)) shared += 1;
+  return shared / Math.min(left.size, right.size) >= 0.55;
+}
+
+/** One sentence per claim. A later copy of the same claim is dropped. */
+export function distinctClaims(texts, limit = 4) {
+  const kept = [];
+  for (const text of texts) {
+    const bits = String(text || '').split(/(?<=[.!?;])\s+/);
+    for (let bit of bits) {
+      bit = bit.replace(/\s+/g, ' ').trim();
+      const finished = /[.!?]$/.test(bit);
+      bit = bit.replace(/[;.\s]+$/, '').trim();
+      if (!finished) {
+        const cut = bit.lastIndexOf(',');
+        if (cut >= 40) bit = bit.slice(0, cut).trim();
+      }
+      if (bit.length < 20) continue;
+      if (kept.some((have) => sameClaim(have, bit))) continue;
+      kept.push(bit.length > 180 ? `${bit.slice(0, 177).trim()}…` : bit);
+      if (kept.length >= limit) return kept;
+    }
+  }
+  return kept;
+}
+
+function isNewsRow(item) {
+  return item?.kind === 'story' || (item?.kind === 'paste' && /facts/i.test(item.label || ''));
+}
+
+/**
+ * When the checklist prints the article more than once, keep one fact list
+ * and leave the actions in the list.
+ */
+export function foldRepeatedNews(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const news = list.filter(isNewsRow);
+  if (news.length < 2) return list;
+  const claims = distinctClaims(news.map((row) => row.fullBody || row.full || row.body || ''));
+  if (!claims.length) return list;
+  const card = {
+    id: 'from-article',
+    kind: 'claims',
+    label: 'From the article',
+    claims,
+    body: claims.join('\n'),
+    full: claims.join('\n'),
+    copyText: claims.join('\n'),
+    copyable: true,
+  };
+  return [card, ...list.filter((row) => !isNewsRow(row))];
+}
+
+/**
+ * In depth adds a line only when that sentence is not already on the step.
+ * If every line repeats the step, the caller shows the source links alone.
+ */
+const HEADLINE_STOP = new Set([
+  'the', 'and', 'for', 'with', 'this', 'that', 'from', 'your', 'their', 'into', 'over',
+  'after', 'under', 'than', 'them', 'they', 'have', 'has', 'was', 'were', 'are', 'not',
+  'but', 'you', 'its', 'who', 'what', 'when', 'how', 'any', 'all', 'new', 'about',
+]);
+
+function headlineWords(text) {
+  return [...new Set(
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((word) => word.length >= 3 && !HEADLINE_STOP.has(word)),
+  )];
+}
+
+/** A scraped line that mostly repeats the headline the page already shows. */
+export function repeatsHeadline(sentence, headline) {
+  const keys = headlineWords(headline);
+  if (keys.length < 3) return false;
+  const words = headlineWords(sentence);
+  const hit = keys.filter((key) => words.some((word) => word === key || word.startsWith(key))).length;
+  return hit >= 3;
+}
+
+/** Bylines, clocks, image credits, and site promos are not a new fact. */
+export function chromeSentence(text) {
+  const line = String(text || '');
+  return /image credits?/i.test(line)
+    || /\b\d{1,2}:\d{2}\s*(am|pm)\b/i.test(line)
+    || /view bio|techcrunch disrupt|startup battlefield|newsletter|subscribe/i.test(line);
+}
+
+function sharesWord(word, story) {
+  if (story.has(word)) return true;
+  if (word.endsWith('s') && story.has(word.slice(0, -1))) return true;
+  return story.has(`${word}s`);
+}
+
+function aboutThisStory(sentence, known, headline) {
+  const story = new Set(headlineWords(`${headline} ${(known || []).join(' ')}`));
+  const hits = headlineWords(sentence).filter((word) => sharesWord(word, story));
+  return hits.length >= 2;
+}
+
+export function novelBrief(lines, known, headline = '') {
+  const list = Array.isArray(lines) ? lines : [];
+  const knownTexts = (Array.isArray(known) ? known : []).map((text) => String(text || ''));
+  const fresh = list.filter((line) => {
+    const text = String(line?.sentence || line?.text || '');
+    if (!text || chromeSentence(text) || repeatsHeadline(text, headline)) return false;
+    if (!aboutThisStory(text, knownTexts, headline)) return false;
+    return !knownTexts.some((have) => sameClaim(text, have));
+  });
+  const sources = [...new Set(list.map((line) => String(line?.url || '').trim()).filter(Boolean))];
+  return { fresh, sources, repeated: list.length > 0 && fresh.length === 0 };
+}
+
 /** Split "a; b; c." fact blobs into scannable chips (display only). */
 export function factParts(body) {
   return String(body || '')
@@ -273,6 +404,22 @@ export function shortenUrls(text) {
       return url.length > 28 ? `${url.slice(0, 26)}…` : url;
     }
   });
+}
+
+/**
+ * What happened stays a finished sentence on screen.
+ * A longer summary is restricted: the caller shows "..." to read the rest.
+ */
+export function summaryReveal(text) {
+  const full = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!full) return { preview: '', full: '', restricted: false };
+  const parts = full.split(/(?<=[.!?])\s+/).map((part) => part.trim()).filter(Boolean);
+  if (parts.length <= 1) return { preview: full, full, restricted: false };
+  let count = 1;
+  const two = `${parts[0]} ${parts[1]}`;
+  if (parts[0].length < 80 && two.length <= 320) count = 2;
+  const preview = parts.slice(0, count).join(' ');
+  return { preview, full, restricted: preview.length < full.length };
 }
 
 /** Soft display cap for reference notes (outline cite lines, thumb briefs). */

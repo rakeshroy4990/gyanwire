@@ -91,10 +91,35 @@ class SignalRulesTest {
         assertThat(SignalRules.actionability("fyi")).isZero();
         assertThat(SignalRules.whyIdea("fyi", "Share Market")).contains("News only");
         assertThat(SignalRules.whyIdea("funding", "AI", "Karta AI Raises $3 Mn"))
-                .contains("Karta AI Raises $3")
+                .contains("Karta AI could pay")
+                .doesNotContain("Raises")
                 .doesNotContain("the funded company");
         assertThat(SignalRules.worthIdea("funding")).isTrue();
         assertThat(SignalRules.worthIdea("fyi")).isFalse();
         assertThat(SignalRules.worthIdea("research")).isFalse();
+    }
+
+    @Test
+    void whyLinesNeverEmbedHalfAHeadline() {
+        assertThat(SignalRules.whyIdea("regulation", "AI", "Want to buy your kid an AI toy this Christmas? Not in New York"))
+                .isEqualTo("Compliance leads could pay for a one-page brief on what this rule changes.");
+        assertThat(SignalRules.whyIdea("funding", "AI", "Maple raises $5.3M to build AI products"))
+                .startsWith("Suppliers and rivals of Maple could pay");
+        assertThat(SignalRules.whyIdea("launch", "AI", "UK financial watchdog delivers AI warning"))
+                .startsWith("Early users of this launch could pay");
+        assertThat(SignalRules.whyIdea("funding", "AI", "Sarvam's Token Factory Raises India's AI Inference Stakes"))
+                .contains("rivals of Sarvam could pay");
+        assertThat(SignalRules.whyIdea("pricing", "Medical", "Exclusive: Bewakoof Cofounder Launches AI Assistant"))
+                .isEqualTo("Buyers comparing these prices could pay for a simple price tracker. Education, admin, or logistics only.");
+    }
+
+    @Test
+    void entityTipReadsNamesOnly() {
+        assertThat(SignalRules.entityTip("David Fincher is being dragged for AI use")).isEqualTo("David Fincher");
+        assertThat(SignalRules.entityTip("Exclusive: Bewakoof Cofounder Prabhkiran Singh Launches")).isEqualTo("Bewakoof");
+        assertThat(SignalRules.entityTip("Scaler Cofounder Anshuman Singh Unveils Arcfront")).isEqualTo("Scaler");
+        assertThat(SignalRules.entityTip("How to file taxes")).isEmpty();
+        assertThat(SignalRules.entityTip("India approves new rules")).isEmpty();
+        assertThat(SignalRules.entityTip(null)).isEmpty();
     }
 }

@@ -46,6 +46,24 @@ class StepDetailServiceTest {
     }
 
     @Test
+    void buildAllReturnsEveryStepInPlanOrder() {
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        Map<String, Object> plan = Map.of(
+                "format", "linkedin_post",
+                "steps", List.of(
+                        Map.of("id", "s1", "order", 1, "title", "Pick 3 facts", "durationMin", 15,
+                                "action", "Copy three facts", "microSteps", List.of("Open the story")),
+                        Map.of("id", "s2", "order", 2, "title", "Write the post", "durationMin", 30),
+                        Map.of("order", 3, "title", "No key")));
+        List<Map<String, Object>> all = service.buildAll(plan, "paid");
+        assertEquals(2, all.size());
+        assertEquals("s1", all.get(0).get("stepKey"));
+        assertEquals("s2", all.get(1).get("stepKey"));
+        assertEquals("paid", all.get(0).get("path"));
+        assertTrue(service.buildAll(Map.of("format", "short_vertical"), "open_source").isEmpty());
+    }
+
+    @Test
     void shortVerticalDemoStepTellsYouToSaveDemoPng() {
         StepDetailService service = new StepDetailService(new KnowledgeCatalog());
         Map<String, Object> plan = Map.of(
@@ -227,5 +245,62 @@ class StepDetailServiceTest {
         List<String> sampleLines = (List<String>) detail.get("sampleLines");
         assertEquals(List.of("The round closed", "Who is buying"), sampleLines);
         assertEquals("Funding watch", detail.get("sampleTitle"));
+    }
+
+    @Test
+    void storySummaryRestoresTheSentencesCutOffTheWhatHappenedSlot() {
+        String opening = "Early screenings of David Fincher's latest film are raising questions about whether the director used generative AI.";
+        String rest = "People have claimed that the movie is chock-full of uncanny, inconsistent visuals that make it feel more like slop than the sort of cinema Fincher usually makes.";
+        String full = opening + " " + rest;
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        Map<String, Object> plan = Map.of(
+                "format", "short_vertical",
+                "slots", Map.of(
+                        "publisherUrl", "https://news.example/fincher",
+                        "whatHappened", firstWords(full, 40)),
+                "newsBrief", Map.of(
+                        "headline", "Fincher film",
+                        "publisherUrl", "https://news.example/fincher",
+                        "facts", List.of(
+                                Map.of("text", opening),
+                                Map.of("text", rest))),
+                "steps", List.of(
+                        Map.of(
+                                "id", "s1",
+                                "order", 1,
+                                "title", "Pick 3 facts",
+                                "durationMin", 15),
+                        Map.of(
+                                "id", "s1b",
+                                "order", 2,
+                                "title", "Open the product and capture one screenshot",
+                                "durationMin", 15)));
+        Map<String, Object> detail = service.build(plan, "s1", "open_source");
+        @SuppressWarnings("unchecked")
+        List<String> micro = (List<String>) ((Map<?, ?>) detail.get("openSource")).get("microSteps");
+        String story = micro.stream()
+                .filter(line -> line.toLowerCase().startsWith("story summary"))
+                .findFirst()
+                .orElse("");
+        assertTrue(story.contains("cinema Fincher usually makes."), story);
+        assertFalse(story.endsWith("sort of"), story);
+        Map<String, Object> demo = service.build(plan, "s1b", "open_source");
+        @SuppressWarnings("unchecked")
+        List<String> demoLines = (List<String>) ((Map<?, ?>) demo.get("openSource")).get("microSteps");
+        String action = demoLines.stream().filter(line -> line.contains("real action")).findFirst().orElse("");
+        assertTrue(action.contains("makes. Wait"), action);
+        assertFalse(action.contains(".."), action);
+    }
+
+    private static String firstWords(String text, int max) {
+        String[] parts = text.trim().split("\\s+");
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < Math.min(max, parts.length); i++) {
+            if (i > 0) {
+                out.append(' ');
+            }
+            out.append(parts[i]);
+        }
+        return out.toString();
     }
 }

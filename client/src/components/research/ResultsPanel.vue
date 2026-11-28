@@ -1,10 +1,8 @@
 <script setup>
 import { computed, reactive } from 'vue';
-import { isGitHubFinding } from '../../services/githubFinding.js';
-import { safeHttpUrl } from '../../utils/safeUrl.js';
 import FindingsSkeleton from './FindingsSkeleton.vue';
-import NewsFilterBar from '../news/NewsFilterBar.vue';
-import { badgeLabel, coverageLabel } from '../../services/newsBadges.js';
+import NewsFilters from '../news/NewsFilters.vue';
+import NewsCard from '../news/NewsCard.vue';
 
 const TOP_STRIP_SIZE = 3;
 
@@ -38,7 +36,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits([
-  'idea', 'feedback', 'dismiss', 'hide-source', 'select-country', 'page', 'retry', 'update:browse', 'reset-browse',
+  'idea', 'limit', 'feedback', 'dismiss', 'hide-source', 'select-country', 'page', 'retry', 'update:browse', 'reset-browse',
 ]);
 
 /** Page 1 of the Top sort leads with the strongest stories in a larger strip. */
@@ -63,53 +61,10 @@ const emptyCopy = computed(() => {
 });
 const votes = reactive({});
 
-function vote(item, value, reason) {
-  const key = item.id || item.url;
-  votes[key] = reason || value;
-  emit('feedback', {
-    url: item.url,
-    vote: value,
-    reason: reason || undefined,
-    itemId: item.id,
-    signalType: item.signalType,
-    industry: item.industry,
-  });
-}
-
-function signalLabel(signal) {
-  const labels = {
-    launch: 'Launch',
-    funding: 'Funding',
-    approval: 'Approval',
-    regulation: 'Regulation',
-    pricing: 'Price',
-    shortage: 'Shortage',
-    research: 'Research',
-    opinion: 'Opinion',
-    fyi: 'FYI',
-    stars: 'Stars',
-    tool: 'Tool',
-    tech: 'Tech',
-  };
-  return labels[signal] || '';
-}
-
-const WORTH_SIGNALS = new Set([
-  'launch',
-  'funding',
-  'approval',
-  'regulation',
-  'pricing',
-  'shortage',
-  'stars',
-  'tool',
-  'tech',
-]);
-
-function worthIdea(item) {
-  if (typeof item?.worthIdea === 'boolean') return item.worthIdea;
-  if (isGitHubFinding(item)) return true;
-  return WORTH_SIGNALS.has(String(item?.signalType || '').toLowerCase());
+function onFeedback(payload) {
+  const key = payload.itemId || payload.url;
+  votes[key] = payload.reason || payload.vote;
+  emit('feedback', payload);
 }
 
 function freshnessText(value) {
@@ -139,24 +94,6 @@ function hideSource(item) {
   emit('hide-source', item);
 }
 
-function whyLine(item) {
-  return item.relevanceReason || item.whyIdea || item.why || item.description || '';
-}
-
-function articleDate(item) {
-  if (item?.publishedLabel) return item.publishedLabel;
-  if (!item?.publishedAt) return '';
-  const parsed = new Date(item.publishedAt);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-/** Distinct idea formats for this finding. The server picks the count from the news. */
-function ideaCount(item) {
-  const n = Number(item?.ideaCount);
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
-}
-
 function isReturned(item) {
   const key = props.returnKey;
   if (!key) return false;
@@ -176,10 +113,6 @@ function isReturned(item) {
           {{ heading }}
         </h2>
         <p v-if="resultsSub" class="results-sub">{{ resultsSub }}</p>
-        <p v-if="ideaLimitReached && showIdeas" class="results-limit">
-          Daily idea limit reached.
-          <a :href="upgradeUrl">See plans</a>
-        </p>
       </div>
       <div v-if="!embedded && countries.length" class="findings-countries">
         <div class="industry-label" id="country-filters-label">Country</div>
@@ -210,7 +143,7 @@ function isReturned(item) {
           </button>
         </div>
       </div>
-      <NewsFilterBar
+      <NewsFilters
         v-if="!embedded && browse"
         :model-value="browse"
         :disabled="isLoading && results.length === 0"
@@ -257,45 +190,24 @@ function isReturned(item) {
           v-for="(item, index) in topStories"
           :id="item.id ? `finding-${item.id}` : undefined"
           :key="`top-${item.url}-${index}`"
-          class="top-story"
-          :class="{ 'top-story--lead': index === 0, 'result--return': isReturned(item) }"
+          class="top-stories__item"
           :data-finding-id="item.id != null && item.id !== '' ? String(item.id) : undefined"
           :data-finding-url="item.url || undefined"
         >
-          <div class="result__meta">
-            <span v-if="signalLabel(item.signalType)" class="signal-chip">{{ signalLabel(item.signalType) }}</span>
-            <span
-              v-for="badge in item.badges || []"
-              :key="badge"
-              class="impact-badge"
-              :class="`impact-badge--${badge}`"
-            >{{ badgeLabel(badge) }}</span>
-            <time v-if="item.ageLabel || articleDate(item)" class="result__date" :datetime="item.publishedAt || undefined">{{ item.ageLabel || articleDate(item) }}</time>
-          </div>
-          <h4 class="top-story__title">
-            <a v-if="safeHttpUrl(item.url)" :href="safeHttpUrl(item.url)" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
-            <span v-else>{{ item.title }}</span>
-          </h4>
-          <p v-if="whyLine(item)" class="top-story__why">{{ whyLine(item) }}</p>
-          <p class="top-story__source">
-            <span v-if="item.host">{{ item.host }}</span>
-            <span v-if="coverageLabel(item)"> · {{ coverageLabel(item) }}</span>
-          </p>
-          <div class="top-story__actions">
-            <button
-              v-if="showIdeas && worthIdea(item) && !ideaLimitReached"
-              type="button"
-              class="btn btn--primary"
-              @click="emit('idea', item)"
-            >{{ ideaButtonLabel }}</button>
-            <a v-if="safeHttpUrl(item.url)" class="btn btn--ghost" :href="safeHttpUrl(item.url)" target="_blank" rel="noopener noreferrer">Open</a>
-            <button
-              v-if="allowDismiss"
-              type="button"
-              class="result__textbtn"
-              @click="dismiss(item)"
-            >Remove</button>
-          </div>
+          <NewsCard
+            :item="item"
+            :variant="index === 0 ? 'lead' : 'top'"
+            :heading-level="4"
+            :show-idea="showIdeas"
+            :idea-label="ideaButtonLabel"
+            :limit-reached="ideaLimitReached"
+            :allow-dismiss="allowDismiss"
+            :returned="isReturned(item)"
+            @idea="emit('idea', $event)"
+            @limit="emit('limit', $event)"
+            @dismiss="dismiss"
+            @hide-source="hideSource"
+          />
         </li>
       </ol>
     </section>
@@ -305,102 +217,27 @@ function isReturned(item) {
         v-for="(item, index) in listStories"
         :id="item.id ? `finding-${item.id}` : undefined"
         :key="item.url + index"
-        class="result"
-        :class="{ 'result--return': isReturned(item) }"
+        class="results__item"
         :data-finding-id="item.id != null && item.id !== '' ? String(item.id) : undefined"
         :data-finding-url="item.url || undefined"
-        :style="{ animationDelay: `${index * 45}ms` }"
+        :style="{ animationDelay: `${Math.min(index, 8) * 40}ms` }"
       >
-        <div class="result__body">
-          <div class="result__meta">
-            <time v-if="item.ageLabel || articleDate(item)" class="result__date" :datetime="item.publishedAt || undefined">{{ item.ageLabel || articleDate(item) }}</time>
-            <span v-if="signalLabel(item.signalType)" class="signal-chip">{{ signalLabel(item.signalType) }}</span>
-            <span
-              v-for="badge in item.badges || []"
-              :key="badge"
-              class="impact-badge"
-              :class="`impact-badge--${badge}`"
-            >{{ badgeLabel(badge) }}</span>
-            <span v-if="item.countryName" class="country-chip">{{ item.countryName }}</span>
-            <span v-if="item.host" class="result__host">{{ item.host }}</span>
-            <span v-if="coverageLabel(item)" class="result__coverage">{{ coverageLabel(item) }}</span>
-            <span
-              class="result__worth"
-              :class="{ 'result__worth--quiet': !worthIdea(item) }"
-            >{{ worthIdea(item) ? 'Worth an idea' : 'News only' }}</span>
-            <button
-              v-if="allowDismiss"
-              type="button"
-              class="result__dismiss"
-              aria-label="Remove from list"
-              title="Remove from list"
-              @click="dismiss(item)"
-            >
-              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-                <path
-                  d="M3.5 3.5l9 9m0-9l-9 9"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </button>
-          </div>
-          <h3 class="result__title">
-            <a v-if="safeHttpUrl(item.url)" :href="safeHttpUrl(item.url)" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
-            <span v-else>{{ item.title }}</span>
-          </h3>
-          <p v-if="whyLine(item)" class="result__why">{{ whyLine(item) }}</p>
-          <p v-if="item.sample" class="result__flag">Sample data</p>
-          <p v-if="item.weakSignal" class="result__flag">Weak signal</p>
-          <p v-if="item.trust" class="trust-badge">
-            {{ item.trust.domainTier }} trust
-            <span v-if="item.trust.https"> · HTTPS</span>
-            <span v-if="item.trust.primarySource"> · primary</span>
-          </p>
-          <div class="result__actions">
-            <button
-              v-if="showIdeas && worthIdea(item) && !ideaLimitReached"
-              type="button"
-              class="btn btn--primary"
-              @click="emit('idea', item)"
-            >{{ ideaButtonLabel }}</button>
-            <a v-if="safeHttpUrl(item.url)" class="btn btn--ghost" :href="safeHttpUrl(item.url)" target="_blank" rel="noopener noreferrer">Open</a>
-            <button
-              v-if="allowDismiss && (item.sourceId || item.id)"
-              type="button"
-              class="result__textbtn"
-              @click="hideSource(item)"
-            >Hide source</button>
-            <span v-if="showIdeas && ideaCount(item)" class="result__idea-count">{{ ideaCount(item) }} {{ ideaCount(item) === 1 ? 'idea' : 'ideas' }}</span>
-            <div class="result__votes" role="group" aria-label="Was this finding useful?">
-              <span class="result__votes-label">Was this useful?</span>
-              <button
-                type="button"
-                class="vote"
-                :class="{ 'is-selected': votes[item.id || item.url] === 1 }"
-                :aria-pressed="votes[item.id || item.url] === 1"
-                @click="vote(item, 1)"
-              >Yes</button>
-              <button
-                type="button"
-                class="vote"
-                :class="{ 'is-selected': votes[item.id || item.url] === -1 }"
-                :aria-pressed="votes[item.id || item.url] === -1"
-                @click="vote(item, -1)"
-              >No</button>
-              <button
-                v-if="item.signalType"
-                type="button"
-                class="vote"
-                :class="{ 'is-selected': votes[item.id || item.url] === 'not_relevant' }"
-                :aria-pressed="votes[item.id || item.url] === 'not_relevant'"
-                @click="vote(item, -1, 'not_relevant')"
-              >Not my industry</button>
-            </div>
-          </div>
-        </div>
+        <NewsCard
+          :item="item"
+          :variant="embedded ? 'compact' : 'list'"
+          :show-idea="showIdeas"
+          :idea-label="ideaButtonLabel"
+          :limit-reached="ideaLimitReached"
+          :allow-dismiss="allowDismiss"
+          :allow-feedback="!embedded"
+          :vote="votes[item.id || item.url] ?? null"
+          :returned="isReturned(item)"
+          @idea="emit('idea', $event)"
+          @limit="emit('limit', $event)"
+          @dismiss="dismiss"
+          @hide-source="hideSource"
+          @feedback="onFeedback"
+        />
       </li>
     </ol>
     <FindingsSkeleton

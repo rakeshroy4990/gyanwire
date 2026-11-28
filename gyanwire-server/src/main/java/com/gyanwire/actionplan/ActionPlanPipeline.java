@@ -391,6 +391,10 @@ public class ActionPlanPipeline {
         return budgetMinutes == null || budgetMinutes <= 0 ? 240 : budgetMinutes;
     }
 
+    public void rememberIdea(UUID planId, UUID ideaId) {
+        store.rememberIdea(planId, ideaId);
+    }
+
     /** Used by LaunchPlanStage for social ideas. */
     public Map<String, Object> generateForIdea(
             UUID userId,
@@ -519,6 +523,9 @@ public class ActionPlanPipeline {
         int limit = plan.get("dailyActionPlanLimit") instanceof Number n
                 ? n.intValue()
                 : ((Number) plan.getOrDefault("dailySearchLimit", 5)).intValue();
+        if (limit >= UsageService.UNLIMITED) {
+            return;
+        }
         if (userId == null) {
             limit = Math.min(limit, UsageService.ANON_DAILY_SEARCH_LIMIT);
         }

@@ -103,20 +103,34 @@ public final class NewsTexts {
         return Long.bitCount(left ^ right);
     }
 
+    /**
+     * Template key, tokens, and simhash for one title. Browse dedupe compares
+     * these so a full industry pool does not re-parse every pair.
+     */
+    public record StoryKey(String key, List<String> tokens, long simhash) {
+    }
+
+    public static StoryKey storyKey(String title) {
+        String key = templateKey(title);
+        return new StoryKey(key, tokens(key), simhash(key));
+    }
+
     public static boolean nearDuplicate(String left, String right) {
-        String a = templateKey(left);
-        String b = templateKey(right);
-        if (a.isBlank() || b.isBlank()) {
+        return nearDuplicate(storyKey(left), storyKey(right));
+    }
+
+    public static boolean nearDuplicate(StoryKey left, StoryKey right) {
+        if (left == null || right == null || left.key.isBlank() || right.key.isBlank()) {
             return false;
         }
-        if (a.equals(b)) {
+        if (left.key.equals(right.key)) {
             return true;
         }
-        double jaccard = jaccard(tokens(a), tokens(b));
-        if (jaccard >= 0.72) {
+        double overlap = jaccard(left.tokens, right.tokens);
+        if (overlap >= 0.72) {
             return true;
         }
-        return jaccard >= 0.45 && hamming(simhash(a), simhash(b)) <= 8;
+        return overlap >= 0.45 && hamming(left.simhash, right.simhash) <= 8;
     }
 
     public static String languageOf(String title) {

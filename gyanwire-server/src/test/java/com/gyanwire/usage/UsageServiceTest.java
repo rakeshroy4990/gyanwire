@@ -54,6 +54,7 @@ class UsageServiceTest {
         when(free.getName()).thenReturn("Free");
         when(free.getDailySearchLimit()).thenReturn(5);
         when(free.getDailyIdeaLimit()).thenReturn(3);
+        when(free.getDailyActionPlanLimit()).thenReturn(5);
         when(free.getSeats()).thenReturn(1);
         when(free.getDailyBriefLimit()).thenReturn(1);
         UserEntity admin = new UserEntity();
@@ -68,6 +69,7 @@ class UsageServiceTest {
         Map<String, Object> plan = usageService.resolveUserPlan(userId);
 
         assertThat(plan.get("dailyIdeaLimit")).isEqualTo(UsageService.UNLIMITED);
+        assertThat(plan.get("dailyActionPlanLimit")).isEqualTo(UsageService.UNLIMITED);
         assertThat(plan.get("allowsHighModel")).isEqualTo(false);
     }
 

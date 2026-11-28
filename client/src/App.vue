@@ -1,22 +1,23 @@
 <script setup>
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppHeader from './components/layout/AppHeader.vue';
-import ThemeSwitch from './components/layout/ThemeSwitch.vue';
 import LoginModal from './components/auth/LoginModal.vue';
 import RegisterModal from './components/auth/RegisterModal.vue';
+import AppToast from './components/ui/AppToast.vue';
+import LimitDialog from './components/usage/LimitDialog.vue';
+import OnboardingModal from './components/profile/OnboardingModal.vue';
 import { useAuth } from './composables/useAuth.js';
 import { clearLoginContinue, hasLoginContinue, resumeLoginContinue } from './services/loginContinue.js';
 
 const route = useRoute();
 const router = useRouter();
-const showChrome = computed(() => route.meta.bare !== true);
+const showFooter = computed(() => route.meta.bare !== true);
 const {
   isAnyPopupOpen,
   isLoginOpen,
   isRegisterOpen,
   isAuthenticated,
-  closePopup,
 } = useAuth();
 
 watch(isAnyPopupOpen, (open) => {
@@ -24,8 +25,12 @@ watch(isAnyPopupOpen, (open) => {
 }, { immediate: true });
 
 watch(isAuthenticated, async (signedIn, wasSignedIn) => {
-  if (!signedIn || wasSignedIn || !hasLoginContinue()) return;
-  await resumeLoginContinue(router);
+  if (!signedIn || wasSignedIn) return;
+  if (hasLoginContinue()) {
+    await resumeLoginContinue(router);
+  } else if (route.name === 'home') {
+    await router.replace({ name: 'research' });
+  }
 });
 
 watch([isLoginOpen, isRegisterOpen], () => {
@@ -34,25 +39,16 @@ watch([isLoginOpen, isRegisterOpen], () => {
   }
 });
 
-function onKeydown(event) {
-  if (event.key === 'Escape' && isAnyPopupOpen.value) {
-    closePopup();
-  }
-}
-
-onMounted(() => window.addEventListener('keydown', onKeydown));
-onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-  <AppHeader v-if="showChrome" />
-  <ThemeSwitch v-else class="theme-switch--landing" />
+  <AppHeader />
   <RouterView v-slot="{ Component }">
     <KeepAlive include="ResearchPage">
       <component :is="Component" />
     </KeepAlive>
   </RouterView>
-  <footer v-if="showChrome" class="site-footer">
+  <footer v-if="showFooter" class="site-footer">
     <RouterLink to="/terms">Terms</RouterLink>
     <RouterLink to="/privacy">Privacy</RouterLink>
     <RouterLink to="/refund">Refunds</RouterLink>
@@ -60,4 +56,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
   </footer>
   <LoginModal />
   <RegisterModal />
+  <LimitDialog />
+  <OnboardingModal />
+  <AppToast />
 </template>

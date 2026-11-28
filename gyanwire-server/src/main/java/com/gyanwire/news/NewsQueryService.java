@@ -16,7 +16,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @Service
 public class NewsQueryService {
@@ -33,7 +37,15 @@ public class NewsQueryService {
     private final NewsProperties properties;
     private final Environment environment;
     private final NewsRelevanceService relevance;
+    private final ExecutorService browsePools;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
+    private static final List<String[]> DEFAULT_POOLS = List.of(
+            new String[]{"AI", null},
+            new String[]{"Share Market", "IT"},
+            new String[]{"Share Market", "EV"},
+            new String[]{"Medical", "Cardiology"},
+            new String[]{"Medical", "Gynecology"}
+    );
 
     public NewsQueryService(
             NewsStore store,
@@ -49,6 +61,11 @@ public class NewsQueryService {
         this.properties = properties;
         this.environment = environment;
         this.relevance = relevance;
+        this.browsePools = Executors.newFixedThreadPool(DEFAULT_POOLS.size(), runnable -> {
+            Thread thread = new Thread(runnable, "news-browse");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     public Map<String, Object> industry(
@@ -140,15 +157,25 @@ public class NewsQueryService {
         BrowseOptions opts = options == null ? BrowseOptions.defaults() : options;
         String code = country == null || country.isBlank() ? null : country;
         NewsViewer who = viewer == null ? NewsViewer.of(null, null) : viewer;
+        String key = who.cacheKey() + "|default|" + pageSize + "|" + pageNo
+                + "|" + (code == null ? "" : code) + "|" + opts.cacheKey();
+        Cached cached = cache.get(key);
+        if (cached != null && cached.expires().isAfter(now)) {
+            return cached.body();
+        }
         NewsStore.Dismissals dismissals = store.loadDismissals(who);
         Set<UUID> hidden = who.userId() == null ? Set.of() : store.loadHiddenSources(who.userId());
         Instant since = now.minus(Duration.ofDays(BROWSE_LOOKBACK_DAYS));
+        List<CompletableFuture<List<NewsRow>>> pending = new ArrayList<>();
+        for (String[] pool : DEFAULT_POOLS) {
+            pending.add(CompletableFuture.supplyAsync(
+                    () -> gateIndustry(pool[0], pool[1], since, dismissals, hidden, now),
+                    browsePools));
+        }
         List<NewsRow> pooled = new ArrayList<>();
-        pooled.addAll(gateIndustry("AI", null, since, dismissals, hidden, now));
-        pooled.addAll(gateIndustry("Share Market", "IT", since, dismissals, hidden, now));
-        pooled.addAll(gateIndustry("Share Market", "EV", since, dismissals, hidden, now));
-        pooled.addAll(gateIndustry("Medical", "Cardiology", since, dismissals, hidden, now));
-        pooled.addAll(gateIndustry("Medical", "Gynecology", since, dismissals, hidden, now));
+        for (CompletableFuture<List<NewsRow>> job : pending) {
+            pooled.addAll(awaitPool(job));
+        }
         if (pageNo == 1 && properties.getIngest().isEnabled()) {
             coordinator.refreshInBackground("AI", null);
         }
@@ -179,6 +206,9 @@ public class NewsQueryService {
         }
         body.put("label", "Top searched product news");
         body.put("isDefaultNews", true);
+        if (!"warming_up".equals(prepared.freshness()) && !prepared.ranked().items().isEmpty()) {
+            cache.put(key, new Cached(body, now.plusSeconds(Math.max(properties.getRank().getCacheSeconds(), 1))));
+        }
         return body;
     }
 
@@ -481,6 +511,21 @@ public class NewsQueryService {
             }
         }
         return out;
+    }
+
+    private static List<NewsRow> awaitPool(CompletableFuture<List<NewsRow>> job) {
+        try {
+            return job.join();
+        } catch (CompletionException ex) {
+            Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw ex;
+        }
     }
 
     private List<NewsRow> gateIndustry(

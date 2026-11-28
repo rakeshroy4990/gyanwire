@@ -1,38 +1,51 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { hasResearchReturn } from '../services/researchWorkspace.js';
+import { recordNavigation } from '../utils/pageTrail.js';
 import ResearchPage from '../pages/ResearchPage.vue';
-import PricingPage from '../pages/PricingPage.vue';
-import BillingSuccessPage from '../pages/BillingSuccessPage.vue';
-import ProfilePage from '../pages/ProfilePage.vue';
-import IdeaPage from '../pages/IdeaPage.vue';
-import NewsIdeasPage from '../pages/NewsIdeasPage.vue';
-import PlanPage from '../pages/PlanPage.vue';
-import ActionPlanPage from '../pages/ActionPlanPage.vue';
-import StepDetailPage from '../pages/StepDetailPage.vue';
-import RoadmapPage from '../pages/RoadmapPage.vue';
-import OutlinePage from '../pages/OutlinePage.vue';
-import ProjectsPage from '../pages/ProjectsPage.vue';
-import LlmSpendPage from '../pages/LlmSpendPage.vue';
-import LegalPage from '../pages/LegalPage.vue';
-import MustKnowPage from '../pages/MustKnowPage.vue';
+import LandingPage from '../pages/LandingPage.vue';
+import { useAuthSessionStore } from '../stores/authSession.store.js';
+
+const PricingPage = () => import('../pages/PricingPage.vue');
+const BillingSuccessPage = () => import('../pages/BillingSuccessPage.vue');
+const ProfilePage = () => import('../pages/ProfilePage.vue');
+const IdeaStudioPage = () => import('../pages/IdeaStudioPage.vue');
+const PlanPage = () => import('../pages/PlanPage.vue');
+const ActionPlanPage = () => import('../pages/ActionPlanPage.vue');
+const RoadmapPage = () => import('../pages/RoadmapPage.vue');
+const OutlinePage = () => import('../pages/OutlinePage.vue');
+const ProjectsPage = () => import('../pages/ProjectsPage.vue');
+const LlmSpendPage = () => import('../pages/LlmSpendPage.vue');
+const LegalPage = () => import('../pages/LegalPage.vue');
+const MustKnowPage = () => import('../pages/MustKnowPage.vue');
+const MyIdeasPage = () => import('../pages/MyIdeasPage.vue');
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', name: 'research', component: ResearchPage },
-    { path: '/research', redirect: { name: 'research' } },
+    { path: '/', name: 'home', component: LandingPage, meta: { bare: true } },
+    { path: '/news', name: 'research', component: ResearchPage },
+    { path: '/research', redirect: (to) => ({ name: 'research', query: to.query }) },
     { path: '/must-know', name: 'must-know', component: MustKnowPage },
     { path: '/pricing', name: 'pricing', component: PricingPage },
     { path: '/billing/success', name: 'billing-success', component: BillingSuccessPage },
     { path: '/profile', name: 'profile', component: ProfilePage },
-    { path: '/idea', name: 'idea', component: IdeaPage },
-    { path: '/news/:id/ideas', name: 'news-ideas', component: NewsIdeasPage },
+    { path: '/idea', name: 'idea', component: IdeaStudioPage },
+    { path: '/news/:id/ideas', name: 'news-ideas', component: IdeaStudioPage },
     { path: '/plan', name: 'plan', component: PlanPage },
     { path: '/action-plan/:id', name: 'action-plan', component: ActionPlanPage },
-    { path: '/action-plan/:id/steps/:stepKey', name: 'action-plan-step', component: StepDetailPage },
+    {
+      path: '/action-plan/:id/steps/:stepKey',
+      name: 'action-plan-step',
+      redirect: (to) => ({
+        name: 'action-plan',
+        params: { id: to.params.id },
+        query: { ...to.query, step: to.params.stepKey },
+      }),
+    },
     { path: '/roadmap', name: 'roadmap', component: RoadmapPage },
     { path: '/outline', name: 'outline', component: OutlinePage },
     { path: '/projects', name: 'projects', component: ProjectsPage },
+    { path: '/ideas', name: 'my-ideas', component: MyIdeasPage },
     { path: '/admin/llm', name: 'llm-spend', component: LlmSpendPage },
     { path: '/terms', name: 'terms', component: LegalPage, meta: { page: 'terms' } },
     { path: '/privacy', name: 'privacy', component: LegalPage, meta: { page: 'privacy' } },
@@ -41,7 +54,20 @@ export const router = createRouter({
   ],
   scrollBehavior(to, from, savedPosition) {
     if (to.name === 'research' && hasResearchReturn()) return false;
+    if (to.name === 'action-plan' && from.name === 'action-plan' && to.params.id === from.params.id) return false;
     if (savedPosition) return savedPosition;
     return { top: 0 };
   },
+});
+
+router.afterEach((to, from) => {
+  recordNavigation(to, from);
+});
+
+/** Signed-in people skip the landing; signed-out people can still open the feed at /news. */
+router.beforeEach((to) => {
+  if (to.name === 'home' && useAuthSessionStore().isAuthenticated) {
+    return { name: 'research', query: to.query };
+  }
+  return true;
 });

@@ -13,8 +13,10 @@ import {
 } from '../../services/researchWorkspace.js';
 import ResearchPanel from './ResearchPanel.vue';
 import ResultsPanel from './ResultsPanel.vue';
+import { useUiStore } from '../../stores/ui.store.js';
 
 const router = useRouter();
+const ui = useUiStore();
 const { isAuthenticated, greetingName, openLoginPopup } = useAuth();
 const product = useProduct();
 const claim = ref('');
@@ -100,11 +102,19 @@ async function onIdea(item) {
     return router.push(location);
   };
   if (!isAuthenticated.value) {
-    openLoginPopup('', go);
+    openLoginPopup('', go, { storyTitle: item.title });
     return;
   }
   await go();
 }
+
+function onLimit() {
+  ui.openLimit('idea');
+}
+
+watch(limitReached, (reached) => {
+  if (reached) ui.openLimit('search', { message: limitMessage.value });
+});
 
 async function onFeedback(body) {
   if (body?.signalType) {
@@ -151,6 +161,7 @@ async function onClaim(sentence) {
       @search="runSearch"
       @clear="clearForm"
       @idea="onIdea"
+      @limit="onLimit"
       @feedback="onFeedback"
       @claim="onClaim"
     >
@@ -181,6 +192,7 @@ async function onClaim(sentence) {
       @update:browse="setBrowseOptions"
       @reset-browse="resetBrowseOptions"
       @idea="onIdea"
+      @limit="onLimit"
       @feedback="onFeedback"
       @dismiss="dismissBrowseItem"
       @hide-source="hideBrowseSource"

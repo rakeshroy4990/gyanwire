@@ -75,7 +75,7 @@ public class IdeaService {
         IdeaSink out = sink == null ? IdeaSink.noop() : sink;
         Map<String, Object> plan = usage.resolveUserPlan(userId);
         int limit = ((Number) plan.getOrDefault("dailyIdeaLimit", 3)).intValue();
-        usage.reserveOrThrow(userId, null, "idea", limit, "Daily idea limit reached.");
+        Runnable charge = () -> usage.reserveOrThrow(userId, null, "idea", limit, "Daily idea limit reached.");
         String url = String.valueOf(body.getOrDefault("url", "")).trim();
         String title = String.valueOf(body.getOrDefault("title", "News")).trim();
         String description = String.valueOf(body.getOrDefault("description", "")).trim();
@@ -102,7 +102,7 @@ public class IdeaService {
         String urlHash = DigestDeduper.urlHash(url);
         if (pipelineProperties.isPipelineEnabled()) {
             log.info("ideas.fromNews path=pipeline force={} title={}", force, shortTitle(title));
-            return opportunityPipeline.fromNews(userId, body, profile, out);
+            return opportunityPipeline.fromNews(userId, body, profile, out, charge);
         }
         String persona = String.valueOf(profile.getOrDefault("persona", "working"));
         String key = userId + ":" + urlHash + ":" + PROMPT_VERSION + ":" + persona
@@ -123,6 +123,7 @@ public class IdeaService {
             IdeaNdjson.emitMap(out, hit);
             return hit;
         }
+        charge.run();
         log.info(
                 "ideas.fromNews path=classic cached=false force={} title={}",
                 force, shortTitle(title));

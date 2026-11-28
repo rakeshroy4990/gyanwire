@@ -34,6 +34,7 @@ public class LearningPlanService {
     private final ObjectMapper mapper;
     private final ObjectProvider<com.gyanwire.llm.LlmService> tiered;
     private final ObjectProvider<PlanDraftService> drafts;
+    private final StoryBriefStore storyBriefs;
 
     public LearningPlanService(
             FlowStore store,
@@ -42,7 +43,8 @@ public class LearningPlanService {
             LlmClient llmClient,
             ObjectMapper mapper,
             ObjectProvider<com.gyanwire.llm.LlmService> tiered,
-            ObjectProvider<PlanDraftService> drafts
+            ObjectProvider<PlanDraftService> drafts,
+            StoryBriefStore storyBriefs
     ) {
         this.store = store;
         this.profiles = profiles;
@@ -51,14 +53,17 @@ public class LearningPlanService {
         this.mapper = mapper;
         this.tiered = tiered;
         this.drafts = drafts;
+        this.storyBriefs = storyBriefs;
     }
 
     public Map<String, Object> skillPlan(UUID userId, UUID ideaId) {
         SkillBudgetPlanner.Path path = computedPath(userId, ideaId, false);
+        List<StoryBriefLines.Line> sourced = storyBriefs.linesFor(userId, ideaId, path.newsTitle());
+        List<SkillBudgetPlanner.WeekStep> weeks = StoryBriefPlan.retitle(path.weeks(), sourced);
         SkillBudgetPlanner.Plan plan = path.budget();
         PlanDraftService draft = drafts.getIfAvailable();
         if (draft != null) {
-            draft.stageA(userId, path.newsTitle(), "general");
+            draft.stageA(userId, newsInput(path.newsTitle(), sourced), "general");
         }
         String explanation = "This path finishes \"" + path.ideaTitle() + "\" from the news \"" + path.newsTitle()
                 + "\". Each week has one goal and the tool to use. This month's budget is ₹" + plan.skillBudgetMonth()
@@ -70,7 +75,7 @@ public class LearningPlanService {
                     "newsTitle", path.newsTitle(),
                     "skillBudgetMonth", plan.skillBudgetMonth(),
                     "total", plan.total(),
-                    "weeks", path.weeks()
+                    "weeks", weeks
             )));
             if (node != null && !node.path("explanation").asText("").isBlank()) {
                 explanation = node.path("explanation").asText();
@@ -90,7 +95,7 @@ public class LearningPlanService {
         out.put("monthsToGoal", plan.monthsToGoal());
         out.put("split", SkillBudgetPlanner.split(String.valueOf(profiles.requireProfile(userId).get("goal90d"))));
         out.put("lines", plan.lines());
-        out.put("weeks", path.weeks());
+        out.put("weeks", weeks);
         out.put("explanation", explanation);
         out.put("amountSource", "plan");
         out.put("hoursPerWeek", hoursFromProfile(userId));
@@ -101,9 +106,11 @@ public class LearningPlanService {
     public Map<String, Object> weekly(UUID userId, UUID ideaId) {
         requireRoadmap(userId);
         SkillBudgetPlanner.Path path = computedPath(userId, ideaId, false);
-        int hours = path.weeks().isEmpty() ? 5 : hoursFromProfile(userId);
+        List<StoryBriefLines.Line> sourced = storyBriefs.linesFor(userId, ideaId, path.newsTitle());
+        List<SkillBudgetPlanner.WeekStep> weeks = StoryBriefPlan.retitle(path.weeks(), sourced);
+        int hours = weeks.isEmpty() ? 5 : hoursFromProfile(userId);
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (SkillBudgetPlanner.WeekStep week : path.weeks()) {
+        for (SkillBudgetPlanner.WeekStep week : weeks) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("weekNo", week.weekNo());
             row.put("outcome", week.goal());
@@ -124,7 +131,7 @@ public class LearningPlanService {
             }
             rows.add(row);
         }
-        overlayStageB(userId, path, rows);
+        overlayStageB(userId, path, rows, sourced);
         try {
             store.saveWeekly(userId, ideaId, hours, false, rows);
         } catch (Exception ignored) {
@@ -133,13 +140,18 @@ public class LearningPlanService {
         return Map.of("weeks", rows, "hoursPerWeek", hours, "lighter", false, "goal", path.goal());
     }
 
-    private void overlayStageB(UUID userId, SkillBudgetPlanner.Path path, List<Map<String, Object>> rows) {
+    private void overlayStageB(
+            UUID userId,
+            SkillBudgetPlanner.Path path,
+            List<Map<String, Object>> rows,
+            List<StoryBriefLines.Line> sourced
+    ) {
         PlanDraftService draft = drafts.getIfAvailable();
         if (draft == null) {
             return;
         }
         try {
-            var shared = draft.stageA(userId, path.newsTitle(), "general");
+            var shared = draft.stageA(userId, newsInput(path.newsTitle(), sourced), "general");
             if (shared == null) {
                 return;
             }
@@ -189,7 +201,8 @@ public class LearningPlanService {
         requireRoadmap(userId);
         Map<String, Object> skill = skillPlan(userId, ideaId);
         int cost = ((Number) skill.getOrDefault("total", 0)).intValue();
-        Map<String, Object> content = OutlineDraft.template("Idea outline", cost, 0);
+        List<StoryBriefLines.Line> sourced = storyBriefs.linesFor(userId, ideaId, String.valueOf(skill.getOrDefault("newsTitle", "")));
+        Map<String, Object> content = StoryBriefPlan.fillOutline(OutlineDraft.template("Idea outline", cost, 0), sourced);
         try {
             var node = complete(userId, "outline", "outline.v1", LlmService.prompt("outline.v1.txt"), mapper.writeValueAsString(content));
             if (node != null && node.isObject()) {
@@ -298,6 +311,14 @@ public class LearningPlanService {
                 offer,
                 path.weeks()
         );
+    }
+
+    private static String newsInput(String newsTitle, List<StoryBriefLines.Line> sourced) {
+        String block = StoryBriefPlan.sourceBlock(sourced);
+        if (block.isBlank()) {
+            return newsTitle == null ? "" : newsTitle;
+        }
+        return (newsTitle == null ? "" : newsTitle) + "\n" + block;
     }
 
     private int hoursFromProfile(UUID userId) {

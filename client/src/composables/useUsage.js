@@ -1,4 +1,4 @@
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onActivated, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useAuthSessionStore } from '../stores/authSession.store.js';
 import { fetchUsage } from '../services/usage.service.js';
@@ -135,6 +135,10 @@ export function useUsage() {
     refreshUsage();
   });
 
+  onActivated(() => {
+    if (usageReady.value) refreshUsage();
+  });
+
   return {
     planName,
     searchesToday,
@@ -150,6 +154,7 @@ export function useUsage() {
     limitReached,
     limitMessage,
     isLoadingUsage,
+    usageReady,
     refreshUsage,
     applySearchUsage,
     handleLimitError,

@@ -153,6 +153,14 @@ export async function registerAccount() {
       authForm.registerError = payload?.message || 'Registration failed.';
       return false;
     }
+    const login = await apiPost('/api/auth/login', { EmailId: email, Password: password });
+    if (login.res.ok && login.payload?.success) {
+      finalizeLoginSession(login.payload.data || {}, email, { authMethod: 'password' });
+      authForm.resetRegisterForm();
+      ui.closePopup();
+      ui.requestOnboarding();
+      return true;
+    }
     authForm.prepareLoginAfterRegister(email, payload.message);
     ui.openLoginPopup();
     return true;
@@ -175,7 +183,7 @@ export async function logoutUser() {
   useProfileStore().setProfile(null);
 }
 
-export function openLoginPopup(infoMessage = '', continueTo = undefined) {
+export function openLoginPopup(infoMessage = '', continueTo = undefined, context = undefined) {
   if (continueTo) setLoginContinue(continueTo);
   const authForm = useAuthFormStore();
   const ui = useUiStore();
@@ -183,12 +191,12 @@ export function openLoginPopup(infoMessage = '', continueTo = undefined) {
     keepIdentity: Boolean(authForm.identity),
     infoMessage,
   });
-  ui.openLoginPopup();
+  ui.openLoginPopup(context);
 }
 
-export function openRegisterPopup() {
+export function openRegisterPopup(context = undefined) {
   const authForm = useAuthFormStore();
   const ui = useUiStore();
   authForm.resetRegisterForm();
-  ui.openRegisterPopup();
+  ui.openRegisterPopup(context);
 }

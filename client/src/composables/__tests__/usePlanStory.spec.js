@@ -4,7 +4,9 @@ import {
   sceneIndexForWeek,
   storyTools,
   weekDetail,
+  weekOutputSamples,
   weekRailLabel,
+  weekTopic,
 } from '../usePlanStory.js';
 
 const weeks = [
@@ -156,6 +158,54 @@ describe('weekRailLabel', () => {
     expect(weekRailLabel(buildA, weeks[0])).toBe('VS Code');
     expect(weekRailLabel(buildB, buildA)).toBe('');
     expect(weekRailLabel(weeks[3], buildB)).toBe('Community');
+  });
+});
+
+describe('weekTopic', () => {
+  it('keeps the subject and drops the leading verb and tool', () => {
+    expect(weekTopic('Write the offer for online course on settlement rules')).toBe('online course on settlement rules');
+    expect(weekTopic('Practice online course on settlement rules in Notion', 'Notion')).toBe('online course on settlement rules');
+    expect(weekTopic('Show online course on settlement rules to one person')).toBe('online course on settlement rules');
+    expect(weekTopic('Decide if someone would pay for online course on settlement rules')).toBe('online course on settlement rules');
+    expect(weekTopic('')).toBe('this idea');
+  });
+});
+
+describe('weekOutputSamples', () => {
+  it('returns an offer and a buyer line for a learn week', () => {
+    const samples = weekOutputSamples({
+      ...weeks[0],
+      goal: 'Write the offer for online course on settlement rules',
+    });
+    expect(samples.map((sample) => sample.label)).toEqual(['Sample offer', 'Sample buyer line']);
+    expect(samples[0].text).toMatch(/online course on settlement rules/i);
+    expect(samples[1].text).toMatch(/Who pays/);
+    expect(samples[1].text).toMatch(/Offer written in one sentence/);
+  });
+
+  it('returns a saved artifact for a build week', () => {
+    const samples = weekOutputSamples(weeks[1]);
+    expect(samples.map((sample) => sample.label)).toEqual(['Sample artifact', 'Sample note']);
+    expect(samples[0].text).toMatch(/VS Code/);
+    expect(samples[1].text).toMatch(/One artifact saved/);
+  });
+
+  it('returns a message and a log for a prove week', () => {
+    const samples = weekOutputSamples(weeks[2]);
+    expect(samples[0].label).toBe('Sample message');
+    expect(samples[0].text).toMatch(/Would you use it/);
+    expect(samples[1].text).toMatch(/One person has seen it/);
+  });
+
+  it('returns continue and stop notes for a decide week', () => {
+    const samples = weekOutputSamples(weeks[3]);
+    expect(samples.map((sample) => sample.label)).toEqual(['Sample: continue', 'Sample: stop']);
+    expect(samples[0].text).toMatch(/^Continue\./);
+    expect(samples[1].text).toMatch(/^Stop\./);
+  });
+
+  it('returns nothing when the week is missing', () => {
+    expect(weekOutputSamples(null)).toEqual([]);
   });
 });
 

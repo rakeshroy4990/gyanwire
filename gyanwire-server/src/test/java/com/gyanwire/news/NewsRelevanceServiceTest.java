@@ -3,6 +3,7 @@ package com.gyanwire.news;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -60,7 +61,7 @@ class NewsRelevanceServiceTest {
         NewsPackRegistry.Pack pack = packs.pack("Social Media").get();
         Map<String, List<String>> signals = pack.signals();
         assertTrue(signals.containsKey("launch"));
-        assertTrue(pack.requireSignalMatch());
+        assertFalse(pack.requireSignalMatch());
         assertFalse(pack.requireKeywords().isEmpty());
     }
 
@@ -108,7 +109,7 @@ class NewsRelevanceServiceTest {
         NewsPackRegistry packs = new NewsPackRegistry();
         NewsRelevanceService service = new NewsRelevanceService(packs, null);
         Instant now = Instant.parse("2026-10-16T12:00:00Z");
-        assertTrue(packs.pack("Social Media").get().requireSignalMatch());
+        assertFalse(packs.pack("Social Media").get().requireSignalMatch());
 
         NewsRow instagram = new NewsRow()
                 .id(UUID.randomUUID())
@@ -124,6 +125,21 @@ class NewsRelevanceServiceTest {
                 .domain("theverge.com")
                 .summary("Creator fund policy update")
                 .publishedAt(now.minusSeconds(4000));
+        NewsRow quietUpdate = new NewsRow()
+                .id(UUID.randomUUID())
+                .industry("Social Media")
+                .title("Instagram now lets you edit your stories after you post them")
+                .domain("theverge.com")
+                .summary("A small product change for Stories")
+                .publishedAt(now.minusSeconds(4200));
+        // 5 days old, no launch/funding wording — still a platform story.
+        NewsRow weekOld = new NewsRow()
+                .id(UUID.randomUUID())
+                .industry("Social Media")
+                .title("TikTok is testing a new inbox for shoppers")
+                .domain("theverge.com")
+                .summary("A small product experiment")
+                .publishedAt(now.minusSeconds(5 * 24 * 3600L));
         NewsRow mercedes = new NewsRow()
                 .id(UUID.randomUUID())
                 .industry("Social Media")
@@ -141,12 +157,14 @@ class NewsRelevanceServiceTest {
 
         List<NewsRow> gated = service.gate(
                 "Social Media",
-                List.of(instagram, youtube, mercedes, muskLawsuit),
+                List.of(instagram, youtube, quietUpdate, weekOld, mercedes, muskLawsuit),
                 now,
                 Set.of());
-        assertEquals(2, gated.size());
-        assertTrue(gated.stream().anyMatch(row -> row.title().contains("Instagram")));
+        assertEquals(4, gated.size());
+        assertTrue(gated.stream().anyMatch(row -> row.title().contains("Instagram launches")));
         assertTrue(gated.stream().anyMatch(row -> row.title().contains("YouTube")));
+        assertTrue(gated.stream().anyMatch(row -> row.title().contains("edit your stories")));
+        assertTrue(gated.stream().anyMatch(row -> row.title().contains("TikTok")));
         assertFalse(gated.stream().anyMatch(row -> row.title().toLowerCase().contains("mercedes")));
         assertFalse(gated.stream().anyMatch(row -> row.title().toLowerCase().contains("musk")));
     }
@@ -338,5 +356,31 @@ class NewsRelevanceServiceTest {
         assertTrue(gated.stream().anyMatch(row -> row.title().contains("Zerodha")));
         assertEquals(1, gated.stream().filter(row -> row.title().toLowerCase().contains("petrol")).count());
         assertFalse(gated.stream().anyMatch(row -> row.title().toLowerCase().contains("gold")));
+    }
+
+    @Test
+    void dedupeTitlesKeepsTheFirstTemplateVariant() {
+        NewsRow goldA = new NewsRow().title(
+                "Today's Gold Rate in India October 16: Gold prices steady in Coimbatore, Nagpur, Visakhapatnam, Surat, Jaipur");
+        NewsRow goldB = new NewsRow().title(
+                "Today's Gold Rate in India October 16: Gold prices steady in Delhi, Mumbai, Kolkata, Chennai, Bengaluru");
+        NewsRow launch = new NewsRow().title("Zerodha launches a new mutual fund screener for retail investors");
+        List<NewsRow> out = NewsRelevanceService.dedupeTitles(List.of(goldA, goldB, launch));
+        assertEquals(2, out.size());
+        assertEquals(goldA.title(), out.get(0).title());
+        assertEquals(launch.title(), out.get(1).title());
+    }
+
+    @Test
+    void dedupeTitlesStaysFastForAFullIndustryPool() {
+        List<NewsRow> rows = new ArrayList<>();
+        for (int i = 0; i < 400; i++) {
+            rows.add(new NewsRow().title("Zeta" + i + " quark" + i + " nebula" + i + " orbit" + i));
+        }
+        long start = System.nanoTime();
+        List<NewsRow> out = NewsRelevanceService.dedupeTitles(rows);
+        long ms = (System.nanoTime() - start) / 1_000_000L;
+        assertEquals(400, out.size());
+        assertTrue(ms < 250, "dedupe of 400 titles took " + ms + "ms");
     }
 }

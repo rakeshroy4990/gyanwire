@@ -25,9 +25,15 @@ export function applyTheme(theme) {
 export const useUiStore = defineStore('ui', {
   state: () => ({
     activePopup: null, // 'login' | 'register' | null
+    /** Headline the visitor clicked before the auth popup opened. */
+    authStory: '',
     /** Bumped when the header brand asks to return to the home workspace. */
     homeNonce: 0,
     theme: 'dark',
+    /** Daily-limit dialog: { kind: 'idea' | 'search' | 'plan', message?, resetsAt? } or null. */
+    limit: null,
+    /** Set right after a new account signs in so the onboarding questions show once. */
+    onboardingDue: false,
   }),
 
   getters: {
@@ -37,14 +43,29 @@ export const useUiStore = defineStore('ui', {
   },
 
   actions: {
-    openLoginPopup() {
+    openLoginPopup(context) {
+      if (context) this.authStory = context.storyTitle || '';
       this.activePopup = 'login';
     },
-    openRegisterPopup() {
+    openRegisterPopup(context) {
+      if (context) this.authStory = context.storyTitle || '';
       this.activePopup = 'register';
     },
     closePopup() {
       this.activePopup = null;
+      this.authStory = '';
+    },
+    requestOnboarding() {
+      this.onboardingDue = true;
+    },
+    finishOnboarding() {
+      this.onboardingDue = false;
+    },
+    openLimit(kind = 'idea', detail = {}) {
+      this.limit = { kind, ...detail };
+    },
+    closeLimit() {
+      this.limit = null;
     },
     requestHome() {
       this.closePopup();

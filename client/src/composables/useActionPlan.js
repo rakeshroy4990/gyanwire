@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue';
 import {
   fetchActionPlan,
+  fetchStepDetails,
   postTiming,
   toggleActionPlanStep,
 } from '../services/actionPlan.service.js';
@@ -14,6 +15,7 @@ import {
   stageLabel,
   startCreate,
 } from './actionPlanSession.js';
+import { showStepDone } from './stepDoneToast.js';
 
 export function useActionPlan() {
   const plan = ref(null);
@@ -25,9 +27,10 @@ export function useActionPlan() {
   const stage = ref('');
 
   const path = ref('open_source');
-  const timingPrompt = ref(null);
-  const timingMinutes = ref('');
-  const timingSaving = ref(false);
+  /** `${planId}|${path}` → { stepKey → detail } */
+  const detailCache = ref({});
+  const detailsLoading = ref(false);
+  const detailsError = ref('');
 
   const steps = computed(() => (Array.isArray(plan.value?.steps) ? plan.value.steps : []));
   const doneCount = computed(() => steps.value.filter((s) => s.done).length);
@@ -189,43 +192,79 @@ export function useActionPlan() {
       };
     }
     if (done && options.promptTiming !== false) {
-      timingMinutes.value = '';
-      timingPrompt.value = { stepKey };
-    } else if (!done) {
-      dismissTiming();
+      announceDone(stepKey);
     }
   }
 
-  async function submitTiming(toolId) {
-    if (!plan.value?.planId || !timingPrompt.value?.stepKey) return;
-    const minutes = Number(timingMinutes.value);
-    if (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440) {
-      return;
-    }
-    timingSaving.value = true;
-    try {
-      await postTiming(plan.value.planId, timingPrompt.value.stepKey, {
-        minutes: Math.round(minutes),
-        ...(toolId ? { toolId } : {}),
-      });
-      dismissTiming();
-    } finally {
-      timingSaving.value = false;
-    }
+  function announceDone(stepKey) {
+    const list = steps.value;
+    const index = list.findIndex((s) => s.id === stepKey);
+    const step = list[index];
+    const usePaid = path.value === 'paid';
+    const paid = Number(step?.paidDurationMin);
+    const plannedMin = usePaid && Number.isFinite(paid) ? paid : Number(step?.durationMin) || 0;
+    const planId = plan.value?.planId;
+    showStepDone({
+      title: index >= 0 ? `Step ${index + 1} done` : 'Step done',
+      detail: `${doneCount.value} of ${list.length} steps done`,
+      plannedMin,
+      onUndo: () => toggleStep(stepKey, false),
+      onMinutes: planId ? (minutes) => submitTiming(stepKey, minutes) : null,
+    });
   }
 
-  function dismissTiming() {
-    timingPrompt.value = null;
-    timingMinutes.value = '';
+  async function submitTiming(stepKey, minutes, toolId) {
+    if (!plan.value?.planId || !stepKey) return;
+    const n = Number(minutes);
+    if (!Number.isFinite(n) || n < 0 || n > 1440) return;
+    await postTiming(plan.value.planId, stepKey, {
+      minutes: Math.round(n),
+      ...(toolId ? { toolId } : {}),
+    });
   }
 
   function setPlan(value) {
     plan.value = value;
   }
 
+  function detailPath(value = path.value) {
+    if (value === 'paid') return 'paid';
+    if (value === 'free') return 'free';
+    return 'open_source';
+  }
+
+  const details = computed(() => {
+    const id = plan.value?.planId;
+    return id ? detailCache.value[`${id}|${detailPath()}`] || null : null;
+  });
+
+  /** One request per plan and path; the board reads every step from this cache. */
+  async function loadDetails(force = false) {
+    const id = plan.value?.planId;
+    if (!id || !isReady.value) return null;
+    const key = `${id}|${detailPath()}`;
+    if (!force && detailCache.value[key]) return detailCache.value[key];
+    detailsLoading.value = true;
+    detailsError.value = '';
+    try {
+      const data = await fetchStepDetails(id, detailPath());
+      const byKey = {};
+      for (const row of data?.steps || []) {
+        if (row?.stepKey) byKey[row.stepKey] = row;
+      }
+      detailCache.value = { ...detailCache.value, [key]: byKey };
+      return byKey;
+    } catch (err) {
+      detailsError.value = err.message || 'Could not load step details.';
+      return null;
+    } finally {
+      detailsLoading.value = false;
+    }
+  }
+
   function setPath(value) {
     const next = String(value || 'open_source');
-    path.value = ['open_source', 'paid', 'mix'].includes(next) ? next : 'open_source';
+    path.value = ['open_source', 'paid', 'free'].includes(next) ? next : 'open_source';
   }
 
   return {
@@ -243,9 +282,6 @@ export function useActionPlan() {
     buildStatus,
     path,
     setPath,
-    timingPrompt,
-    timingMinutes,
-    timingSaving,
     steps,
     pathTotals,
     progress,
@@ -253,9 +289,12 @@ export function useActionPlan() {
     load,
     toggleStep,
     submitTiming,
-    dismissTiming,
     setPlan,
     clearSession,
+    details,
+    detailsLoading,
+    detailsError,
+    loadDetails,
   };
 }
 

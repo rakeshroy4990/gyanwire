@@ -25,6 +25,7 @@ defineProps({
 });
 
 const emit = defineEmits([
+  'limit',
   'update:thoughts',
   'select-industry',
   'select-sub',
@@ -207,6 +208,7 @@ function onThoughtsKeydown(event) {
                 :idea-button-label="ideaButtonLabel"
                 :upgrade-url="upgradeUrl"
                 @idea="emit('idea', $event)"
+                @limit="emit('limit', $event)"
                 @feedback="emit('feedback', $event)"
               />
               <CitedBrief v-if="turn.brief?.summary" :brief="turn.brief" @claim="emit('claim', $event)" />

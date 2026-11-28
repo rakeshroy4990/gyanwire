@@ -136,9 +136,13 @@ function windowScopeLabel(data) {
   return 'last 30 days';
 }
 
-function emptyBrowseMessage(place, chip, windowDays) {
+function emptyBrowseMessage(place, chip, windowDays, signals = []) {
   const who = place || chip;
   const days = Number(windowDays);
+  const activeSignals = Array.isArray(signals) ? signals.filter(Boolean) : [];
+  if (who && activeSignals.length) {
+    return `No stories for ${who} match the selected signal filters — clear filters or pick another signal.`;
+  }
   if (who && days === 1) {
     return `No stories for ${who} in the last 24 hours — try 7 days.`;
   }
@@ -409,7 +413,7 @@ export function useResearch() {
     const chip = sub || scoped;
     emptyMessage.value = browseResults.value.length
       ? 'Pick an industry. Stories worth an idea show up here.'
-      : emptyBrowseMessage(place, chip, browseOptions.value?.windowDays);
+      : emptyBrowseMessage(place, chip, browseOptions.value?.windowDays, browseOptions.value?.signals);
   }
 
   async function loadNewsFeed({ industryName = null, sub = null, page = 1 } = {}) {
@@ -431,8 +435,13 @@ export function useResearch() {
     browseNote.value = '';
     showEmpty.value = false;
     // GitHub has no country — drop India (or any chip) so the empty state never fires on it.
+    // Drop news-signal filters too: GitHub rows use stars/forks, not launch/funding/….
     if (scoped === 'GitHub') {
       country.value = null;
+      if (browseOptions.value.signals?.length) {
+        browseOptions.value = normalizeBrowse({ ...browseOptions.value, signals: [] });
+        syncBrowseQuery();
+      }
     }
 
     try {
@@ -591,8 +600,13 @@ export function useResearch() {
     industry.value = name;
     subcategory.value = null;
     // GitHub projects are worldwide — drop any country chip (e.g. India).
+    // News signal chips (funding, launch, …) never match GitHub's stars/forks rows.
     if (name === 'GitHub') {
       country.value = null;
+      if (browseOptions.value.signals?.length) {
+        browseOptions.value = normalizeBrowse({ ...browseOptions.value, signals: [] });
+        syncBrowseQuery();
+      }
     }
     formError.value = '';
     if (!hasThread.value) loadNewsFeed({ industryName: name, page: 1 });

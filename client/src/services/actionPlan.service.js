@@ -91,6 +91,11 @@ export function fetchStepDetail(planId, stepKey, path = 'open_source') {
   );
 }
 
+export function fetchStepDetails(planId, path = 'open_source') {
+  const q = new URLSearchParams({ path: path === 'mix' ? 'open_source' : path || 'open_source' });
+  return send(`/api/action-plans/${planId}/steps?${q}`);
+}
+
 export function postTiming(planId, stepKey, body) {
   return send(`/api/action-plans/${planId}/steps/${encodeURIComponent(stepKey)}/timing`, {
     method: 'POST',
@@ -100,4 +105,14 @@ export function postTiming(planId, stepKey, body) {
 
 export function listMyActionPlans() {
   return send('/api/action-plans?mine=true');
+}
+
+export function requestStoryBrief({ ideaId, headline }) {
+  return send('/api/story-briefs', {
+    method: 'POST',
+    body: JSON.stringify({
+      headline,
+      ideaId: ideaId || null,
+    }),
+  });
 }

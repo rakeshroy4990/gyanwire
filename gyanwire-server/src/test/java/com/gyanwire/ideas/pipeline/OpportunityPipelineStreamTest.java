@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.actionplan.ActionPlanPipeline;
 import com.gyanwire.ideas.IdeaSink;
 import com.gyanwire.persistence.FlowStore;
-import com.gyanwire.usage.UsageService;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -13,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,7 +29,6 @@ class OpportunityPipelineStreamTest {
     @Test
     void socialItemIsEmittedBeforeAngleOrBuildClientRuns() throws Exception {
         FlowStore store = mock(FlowStore.class);
-        UsageService usage = mock(UsageService.class);
         ActionPlanPipeline actionPlans = mock(ActionPlanPipeline.class);
         when(store.findIdeaRun(anyString())).thenReturn(null);
 
@@ -67,7 +66,7 @@ class OpportunityPipelineStreamTest {
             }
         };
 
-        OpportunityPipeline pipeline = new OpportunityPipeline(store, usage, client, mapper, actionPlans);
+        OpportunityPipeline pipeline = new OpportunityPipeline(store, client, mapper, actionPlans);
         UUID userId = UUID.randomUUID();
         Map<String, Object> body = Map.of(
                 "url", "https://news.example/prepaid-fuel",
@@ -76,12 +75,16 @@ class OpportunityPipelineStreamTest {
                 "industry", "AI"
         );
 
+        AtomicInteger charged = new AtomicInteger();
         Map<String, Object> result = pipeline.fromNews(
                 userId,
                 body,
                 Map.of("persona", "working", "incomeBand", "0", "hoursPerWeek", 10),
-                sink
+                sink,
+                charged::incrementAndGet
         );
+
+        assertThat(charged.get()).as("a new run costs exactly one idea credit").isEqualTo(1);
 
         assertThat(itemAngles.get(0)).isEqualTo("comparison_content");
         assertThat(itemAngles.stream().filter("comparison_content"::equals).count()).isEqualTo(1);
@@ -90,6 +93,28 @@ class OpportunityPipelineStreamTest {
         assertThat(result.get("ideas")).asList().hasSize(1);
         verify(store).insertIdeaRun(any(), any(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
         verify(store, never()).deleteIdeasForRun(any(), any());
+    }
+
+    @Test
+    void cachedRunDoesNotChargeAnIdeaCredit() {
+        FlowStore store = mock(FlowStore.class);
+        UUID runId = UUID.randomUUID();
+        when(store.findIdeaRun(anyString())).thenReturn(runId);
+        IdeaStageClient client = (userId, promptVersion, feature, system, user, tier) -> {
+            throw new IllegalStateException("cached run must not call the model: " + feature);
+        };
+        OpportunityPipeline pipeline = new OpportunityPipeline(store, client, mapper, mock(ActionPlanPipeline.class));
+        AtomicInteger charged = new AtomicInteger();
+
+        pipeline.fromNews(
+                UUID.randomUUID(),
+                Map.of("url", "https://news.example/a", "title", "HPCL fuel card for fleets", "industry", "AI"),
+                Map.of("persona", "working"),
+                IdeaSink.noop(),
+                charged::incrementAndGet);
+
+        assertThat(charged.get()).isZero();
+        verify(store, never()).insertIdeaRun(any(), any(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
     }
 
     private JsonNode jsonFor(String feature) throws Exception {

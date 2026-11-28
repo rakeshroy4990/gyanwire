@@ -87,11 +87,11 @@ export function useInlinePlan() {
   function openStep(stepKey) {
     const id = planApi.plan.value?.planId;
     if (!id || !stepKey || !planApi.isReady.value) return;
-    const path = planApi.path.value === 'mix' ? 'open_source' : planApi.path.value;
+    const path = planApi.path.value;
     router.push({
-      name: 'action-plan-step',
-      params: { id, stepKey },
-      query: path && path !== 'open_source' ? { path } : {},
+      name: 'action-plan',
+      params: { id },
+      query: { step: stepKey, ...(path && path !== 'open_source' ? { path } : {}) },
     });
   }
 
@@ -125,10 +125,6 @@ export function useInlinePlan() {
     pathTotals: planApi.pathTotals,
     progress: planApi.progress,
     toggleStep: planApi.toggleStep,
-    timingPrompt: planApi.timingPrompt,
-    timingMinutes: planApi.timingMinutes,
-    timingSaving: planApi.timingSaving,
-    submitTiming: planApi.submitTiming,
-    dismissTiming: planApi.dismissTiming,
+    planLimitReached: planApi.limitReached,
   };
 }

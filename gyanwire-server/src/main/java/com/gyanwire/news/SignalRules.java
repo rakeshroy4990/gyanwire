@@ -169,39 +169,92 @@ public final class SignalRules {
 
     public static String whyIdea(String signal, String industry, String title) {
         String lane = lane(industry);
-        String tip = entityTip(title);
-        return switch (signal == null ? "other" : signal) {
-            case "launch" -> "Someone adopting " + tip + " could pay for a setup checklist. " + lane;
-            case "funding" -> "Operators near " + tip + " could pay for a short watchlist of who is buying. " + lane;
-            case "approval" -> "Teams waiting on " + tip + " could pay for a plain-language checklist of what changed. " + lane;
-            case "regulation" -> "Compliance leads covering " + tip + " could pay for a one-page brief of the new rule. " + lane;
-            case "pricing" -> "Buyers comparing cost around " + tip + " could pay for a simple price tracker. " + lane;
-            case "shortage" -> "Ops leads hit by " + tip + " could pay for a substitute and stock alert. " + lane;
-            case "stars", "tool", "tech" -> "Builders could use " + tip + " as the base for a product. " + lane;
-            case "research" -> "News only — a study about " + tip + ", with no buyer who has to act today.";
-            case "opinion" -> "News only — commentary on " + tip + ", with no buyer who has to act.";
-            case "fyi" -> "News only — no specific buyer or buying moment around " + tip + ".";
-            default -> "News only — no specific buyer or buying moment around " + tip + ".";
+        String who = entityTip(title);
+        boolean named = !who.isEmpty();
+        String line = switch (signal == null ? "other" : signal) {
+            case "launch" -> "Early users of " + (named ? who : "this launch") + " could pay for a setup checklist.";
+            case "funding" -> "Suppliers and rivals of " + (named ? who : "the funded company")
+                    + " could pay for a watchlist of who is buying.";
+            case "approval" -> "Teams waiting on this approval could pay for a plain-language checklist of what changed.";
+            case "regulation" -> "Compliance leads could pay for a one-page brief on what this rule changes.";
+            case "pricing" -> "Buyers comparing these prices could pay for a simple price tracker.";
+            case "shortage" -> "Ops leads hit by this shortage could pay for a substitute and stock alert.";
+            case "stars", "tool", "tech" -> "Builders could use " + (named ? who : "this project") + " as the base for a product.";
+            case "research" -> "News only — a study" + (named ? " about " + who : "") + ", with no buyer who has to act today.";
+            case "opinion" -> "News only — commentary" + (named ? " on " + who : "") + ", with no buyer who has to act.";
+            default -> "News only — no specific buyer or buying moment" + (named ? " around " + who : "") + ".";
         };
+        return lane.isEmpty() ? line : line + " " + lane;
     }
 
-    /** Short entity/topic from the headline so blurbs are not identical across cards. */
+    private static final java.util.Set<String> LEAD_WORDS = java.util.Set.of(
+            "want", "how", "why", "what", "when", "where", "who", "which", "is", "are", "can", "could",
+            "should", "will", "would", "do", "does", "did", "here", "inside", "meet", "watch", "explained",
+            "opinion", "analysis", "live", "breaking", "exclusive", "update");
+    private static final java.util.Set<String> VERBS = java.util.Set.of(
+            "raises", "raised", "launches", "launched", "launch", "unveils", "unveiled", "announces", "announced",
+            "gets", "got", "wins", "won", "says", "said", "plans", "files", "filed", "hits", "cuts", "opens",
+            "opened", "adds", "buys", "bought", "acquires", "acquired", "secures", "secured", "bags", "partners",
+            "signs", "signed", "rolls", "introduces", "debuts", "reveals", "releases", "released", "expands",
+            "enters", "sees", "posts", "reports", "reported", "clears", "cleared", "approves", "approved", "bans",
+            "banned", "delivers", "warns", "faces", "sues", "sued", "drops", "falls", "jumps", "rises", "soars",
+            "slashes", "hikes", "to", "is", "are", "was", "will", "set", "eyes", "taps", "picks", "backs", "leads",
+            "joins", "makes", "takes", "gives", "offers", "tells", "asks", "being", "in", "on", "for", "at", "with",
+            "and", "vs", "after", "amid", "over", "as", "by", "of", "from");
+    private static final java.util.Set<String> ROLES = java.util.Set.of(
+            "cofounder", "founder", "founders", "ceo", "cto", "cfo", "coo", "chief", "chairman", "chair",
+            "president", "md", "boss", "head", "exec", "executive");
+    private static final java.util.Set<String> GENERIC = java.util.Set.of(
+            "india", "indian", "uk", "us", "usa", "eu", "china", "global", "govt", "government", "new", "top",
+            "the", "a", "an", "this", "these", "big", "first", "report", "study");
+
+    /**
+     * The headline's subject when it reads as a name ("Maple", "Karta AI"), else empty.
+     * Templates fall back to a generic noun so a half-sentence never leaks into the card.
+     */
     static String entityTip(String title) {
         if (title == null || title.isBlank()) {
-            return "this story";
+            return "";
         }
         String cleaned = title.replaceAll("\\s+", " ").trim();
-        String[] parts = cleaned.split("\\s+");
-        int n = Math.min(4, parts.length);
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < n; i++) {
-            if (i > 0) {
-                out.append(' ');
-            }
-            out.append(parts[i].replaceAll("[,:;]+$", ""));
+        int colon = cleaned.indexOf(": ");
+        if (colon > 0 && colon < 24 && cleaned.substring(0, colon).split(" ").length <= 2) {
+            cleaned = cleaned.substring(colon + 2);
         }
-        String tip = out.toString().trim();
-        return tip.isEmpty() ? "this story" : tip;
+        String[] parts = cleaned.split(" ");
+        int start = 0;
+        if (parts.length > 0 && java.util.Set.of("the", "a", "an").contains(parts[0].toLowerCase(Locale.ROOT))) {
+            start = 1;
+        }
+        if (start >= parts.length || LEAD_WORDS.contains(bare(parts[start]))) {
+            return "";
+        }
+        java.util.List<String> words = new java.util.ArrayList<>();
+        for (int i = start; i < parts.length && words.size() < 3; i++) {
+            String word = parts[i].replaceAll("[,:;!?\"“”]+$", "");
+            if (word.isEmpty() || !Character.isUpperCase(word.codePointAt(0)) && !Character.isDigit(word.codePointAt(0))) {
+                break;
+            }
+            if (VERBS.contains(bare(word)) || ROLES.contains(bare(word))) {
+                break;
+            }
+            words.add(word);
+            if (word.endsWith("'s") || word.endsWith("’s")) {
+                break;
+            }
+        }
+        if (words.isEmpty()) {
+            return "";
+        }
+        String tip = String.join(" ", words).replaceAll("['’]s$", "");
+        if (words.size() == 1 && GENERIC.contains(bare(tip))) {
+            return "";
+        }
+        return tip;
+    }
+
+    private static String bare(String word) {
+        return word.toLowerCase(Locale.ROOT).replaceAll("['’]s$", "").replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
     private static String lane(String industry) {

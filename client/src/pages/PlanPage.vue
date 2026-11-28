@@ -23,9 +23,11 @@ import ValueOfTimeInput from '../components/plan/whatif/ValueOfTimeInput.vue';
 import ShareVariantCard from '../components/plan/whatif/ShareVariantCard.vue';
 import PageSkeleton from '../components/ui/PageSkeleton.vue';
 import { fetchWhatIfText } from '../services/llm.service.js';
+import { usePageNav } from '../composables/usePageNav.js';
 
 const route = useRoute();
 const router = useRouter();
+const { goPrevious } = usePageNav();
 const plan = ref(null);
 const loading = ref(true);
 const activeWeekNo = ref(null);
@@ -138,11 +140,7 @@ function goBack() {
     router.push({ name: 'idea', query: ideaReturnQuery.value });
     return;
   }
-  if (window.history.length > 1) {
-    router.back();
-    return;
-  }
-  router.push({ name: 'research' });
+  goPrevious();
 }
 
 async function load() {

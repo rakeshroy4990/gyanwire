@@ -2,14 +2,18 @@
 import { computed } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useAuth } from '../composables/useAuth.js';
+import { useUsage } from '../composables/useUsage.js';
 import { MUST_KNOW_DEFAULTS, seeAllLocation, useMustKnow } from '../composables/useMustKnow.js';
 import { ideaLocationFor } from '../services/newsIdeaLocation.js';
+import { useUiStore } from '../stores/ui.store.js';
 import FindingsSkeleton from '../components/research/FindingsSkeleton.vue';
-import MustKnowCard from '../components/news/MustKnowCard.vue';
-import NewsFilterBar from '../components/news/NewsFilterBar.vue';
+import NewsCard from '../components/news/NewsCard.vue';
+import NewsFilters from '../components/news/NewsFilters.vue';
 
 const router = useRouter();
+const ui = useUiStore();
 const { isAuthenticated, openLoginPopup } = useAuth();
+const { ideaLimitReached, ideaButtonLabel } = useUsage();
 const {
   browse,
   selectedCategories,
@@ -37,10 +41,14 @@ async function onIdea(item) {
   const location = await ideaLocationFor(item, item.industry || '');
   const go = () => router.push(location);
   if (!isAuthenticated.value) {
-    openLoginPopup('', go);
+    openLoginPopup('', go, { storyTitle: item.title });
     return;
   }
   await go();
+}
+
+function onLimit() {
+  ui.openLimit('idea');
 }
 </script>
 
@@ -55,7 +63,7 @@ async function onIdea(item) {
       </p>
     </header>
 
-    <NewsFilterBar
+    <NewsFilters
       :model-value="browse"
       :defaults="MUST_KNOW_DEFAULTS"
       :categories="catalog"
@@ -76,7 +84,17 @@ async function onIdea(item) {
       <div v-if="firstLoad" class="must-know__hero-skeleton">
         <FindingsSkeleton :rows="1" :show-head="false" />
       </div>
-      <MustKnowCard v-else-if="hero" :item="hero" hero @idea="onIdea" />
+      <NewsCard
+        v-else-if="hero"
+        :item="hero"
+        variant="lead"
+        :heading-level="2"
+        :eyebrow="`${hero.industry} · Story of the moment`"
+        :idea-label="ideaButtonLabel"
+        :limit-reached="ideaLimitReached"
+        @idea="onIdea"
+        @limit="onLimit"
+      />
 
       <div v-if="nothingAtAll" class="empty">
         <p class="empty__title">Nothing matches these filters</p>
@@ -104,7 +122,17 @@ async function onIdea(item) {
             </RouterLink>
           </div>
           <div v-if="section.items?.length" class="must-know__cards">
-            <MustKnowCard v-for="item in section.items" :key="item.id || item.url" :item="item" @idea="onIdea" />
+            <NewsCard
+              v-for="item in section.items"
+              :key="item.id || item.url"
+              :item="item"
+              variant="compact"
+              :show-country="false"
+              idea-label="Get an idea"
+              :limit-reached="ideaLimitReached"
+              @idea="onIdea"
+              @limit="onLimit"
+            />
           </div>
           <p v-else-if="hero && hero.industry === section.category" class="must-know__empty">
             The story at the top is the only {{ section.category }} match in {{ windowLabel }}.

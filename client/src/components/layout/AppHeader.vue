@@ -1,9 +1,10 @@
 <script setup>
 import { ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { useAuth } from '../../composables/useAuth.js';
 import { useBilling } from '../../composables/useBilling.js';
-import { useUiStore } from '../../stores/ui.store.js';
+import { usePageNav } from '../../composables/usePageNav.js';
+import { setLoginContinue } from '../../services/loginContinue.js';
 import ThemeSwitch from './ThemeSwitch.vue';
 
 const {
@@ -16,18 +17,24 @@ const {
   logoutUser,
 } = useAuth();
 
-const router = useRouter();
+const route = useRoute();
 const { cancel, loadStatus, status, isBusy, error } = useBilling();
 const menuOpen = ref(false);
-const ui = useUiStore();
+const { homeTo, goHome: leaveForHome, goPrevious: leaveForPrevious } = usePageNav();
 
 async function goHome() {
   menuOpen.value = false;
-  ui.requestHome();
-  if (router.currentRoute.value.name !== 'research') {
-    await router.push({ name: 'research' });
-  }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  await leaveForHome();
+}
+
+async function goPrevious() {
+  menuOpen.value = false;
+  await leaveForPrevious();
+}
+
+function onSignIn() {
+  if (route.name === 'home') setLoginContinue({ name: 'research' });
+  openLoginPopup();
 }
 
 async function toggleMenu() {
@@ -67,8 +74,13 @@ async function onCancel() {
         <span class="site-header__rule" aria-hidden="true" />
 
         <nav class="site-header__nav" aria-label="Primary">
-          <RouterLink class="site-header__nav-link" :to="{ name: 'must-know' }">Must-know</RouterLink>
-          <RouterLink class="site-header__nav-link" to="/pricing">Pricing</RouterLink>
+          <button type="button" class="site-header__nav-link" @click="goPrevious">Previous</button>
+          <RouterLink class="site-header__nav-link" :to="homeTo" @click.prevent="goHome">Home</RouterLink>
+          <a v-if="route.name === 'home'" class="site-header__nav-link" href="#how">How it works</a>
+          <RouterLink class="site-header__nav-link" :to="{ name: 'research' }">News</RouterLink>
+          <RouterLink class="site-header__nav-link" :class="{ 'site-header__nav-link--wide': isAuthenticated }" :to="{ name: 'must-know' }">Must-know</RouterLink>
+          <RouterLink v-if="isAuthenticated" class="site-header__nav-link" :to="{ name: 'my-ideas' }">My ideas</RouterLink>
+          <RouterLink class="site-header__nav-link" :class="{ 'site-header__nav-link--wide': isAuthenticated }" to="/pricing">Pricing</RouterLink>
         </nav>
       </div>
 
@@ -78,7 +90,7 @@ async function onCancel() {
           v-if="!isAuthenticated"
           type="button"
           class="btn btn--ghost auth-chrome__signin"
-          @click="openLoginPopup()"
+          @click="onSignIn"
         >
           Sign in
         </button>
@@ -106,6 +118,14 @@ async function onCancel() {
                 <span v-if="status.cancelAtPeriodEnd"> (cancels at period end)</span>
               </p>
               <p v-if="error" class="form-error">{{ error }}</p>
+              <RouterLink class="account-menu__link account-menu__link--narrow" :to="{ name: 'must-know' }" @click="menuOpen = false">
+                <span class="account-menu__title">Must-know</span>
+                <span class="account-menu__hint">The stories that matter this week</span>
+              </RouterLink>
+              <RouterLink class="account-menu__link account-menu__link--narrow" to="/pricing" @click="menuOpen = false">
+                <span class="account-menu__title">Pricing</span>
+                <span class="account-menu__hint">Free and Pro plans</span>
+              </RouterLink>
               <RouterLink class="account-menu__link" to="/profile" @click="menuOpen = false">
                 <span class="account-menu__title">Profile</span>
                 <span class="account-menu__hint">Persona, goals, and referral</span>

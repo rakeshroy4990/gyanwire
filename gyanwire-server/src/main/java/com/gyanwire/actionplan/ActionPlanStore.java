@@ -146,6 +146,25 @@ public class ActionPlanStore {
         }
     }
 
+    public void rememberIdea(UUID planId, UUID ideaId) {
+        if (planId == null || ideaId == null) {
+            return;
+        }
+        Map<String, Object> plan = findPlan(planId, null);
+        if (plan == null) {
+            return;
+        }
+        plan.put("ideaId", ideaId.toString());
+        try {
+            jdbc.update(
+                    "UPDATE action_plans SET plan_json = ?::jsonb WHERE id = ?",
+                    mapper.writeValueAsString(plan),
+                    planId);
+        } catch (Exception ignored) {
+            // The response still carries the idea id for this visit.
+        }
+    }
+
     public Map<String, Object> findPlan(UUID id, UUID userId) {
         try {
             List<Map<String, Object>> rows = jdbc.query("""

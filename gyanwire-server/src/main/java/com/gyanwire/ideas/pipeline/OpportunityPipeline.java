@@ -9,7 +9,6 @@ import com.gyanwire.ideas.IdeaSink;
 import com.gyanwire.news.SignalRules;
 import com.gyanwire.persistence.FlowStore;
 import com.gyanwire.research.ResearchException;
-import com.gyanwire.usage.UsageService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -37,7 +36,6 @@ public class OpportunityPipeline {
     static final String VERSION = "idea-pipeline.v2";
 
     private final FlowStore store;
-    private final UsageService usage;
     private final IdeaStageClient client;
     private final ObjectMapper mapper;
     private final IdeaScoreWeights weights;
@@ -45,13 +43,11 @@ public class OpportunityPipeline {
 
     public OpportunityPipeline(
             FlowStore store,
-            UsageService usage,
             IdeaStageClient client,
             ObjectMapper mapper,
             ActionPlanPipeline actionPlans
     ) {
         this.store = store;
-        this.usage = usage;
         this.client = client;
         this.actionPlans = actionPlans;
         this.mapper = mapper;
@@ -67,6 +63,17 @@ public class OpportunityPipeline {
             Map<String, Object> body,
             Map<String, Object> profile,
             IdeaSink sink
+    ) {
+        return fromNews(userId, body, profile, sink, () -> { });
+    }
+
+    /** {@code chargeOnMiss} runs once, only when a new run is built (not for cached or FYI results). */
+    public Map<String, Object> fromNews(
+            UUID userId,
+            Map<String, Object> body,
+            Map<String, Object> profile,
+            IdeaSink sink,
+            Runnable chargeOnMiss
     ) {
         IdeaSink out = sink == null ? IdeaSink.noop() : sink;
         String url = String.valueOf(body.getOrDefault("url", "")).trim();
@@ -103,6 +110,7 @@ public class OpportunityPipeline {
             IdeaNdjson.emitMap(out, hit);
             return hit;
         }
+        chargeOnMiss.run();
 
         UUID runId = existing == null ? UUID.randomUUID() : existing;
         if (existing != null) {
@@ -170,7 +178,6 @@ public class OpportunityPipeline {
     ) {
         String emptyReason = rows.isEmpty() ? "No idea was specific enough to show." : "";
         store.updateIdeaRunSignals(userId, runId, writePayload(signals, gate, removed));
-        usage.recordUsage(userId, null, "idea", java.math.BigDecimal.ZERO);
         PipelineLog.done(runId, rows.size(), false, emptyReason);
         Map<String, Object> body = response(runId, rows, false, gate, removed, emptyReason);
         // Meta may already have been sent with the gate; refresh emptyReason and removed.
@@ -273,13 +280,21 @@ public class OpportunityPipeline {
             plan = new LaunchPlanStage(mapper).run(
                     client, userId, idea, String.valueOf(found.getOrDefault("newsTitle", "")));
         }
+        plan.put("ideaId", ideaId.toString());
+        Object planId = plan.get("planId");
+        if (planId != null) {
+            try {
+                actionPlans.rememberIdea(UUID.fromString(String.valueOf(planId)), ideaId);
+            } catch (IllegalArgumentException ignored) {
+                // A plan without a saved id still returns the idea id for this visit.
+            }
+        }
         body.put("launchPlan", plan);
         try {
             store.updateIdeaBody(userId, ideaId, mapper.writeValueAsString(body));
         } catch (Exception ignored) {
             // The response still shows the plan if the write fails.
         }
-        plan.put("ideaId", ideaId.toString());
         PipelineLog.launchPlan(ideaId, false, true);
         return plan;
     }

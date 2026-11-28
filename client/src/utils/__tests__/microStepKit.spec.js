@@ -5,6 +5,11 @@ import {
   chapterDuty,
   displayNote,
   factDuty,
+  distinctClaims,
+  foldRepeatedNews,
+  novelBrief,
+  sameClaim,
+  summaryReveal,
   factParts,
   parseMicroStep,
   pointDuty,
@@ -275,5 +280,108 @@ describe('display notes', () => {
 
   it('keeps short host paths readable', () => {
     expect(shortenUrls('Cite https://example.com/a.')).toBe('Cite example.com/a.');
+  });
+});
+
+describe('summaryReveal', () => {
+  const opening = 'Early screenings of David Fincher’s latest film are raising questions about whether the director used generative AI.';
+  const rest = 'People have claimed that the movie is chock-full of uncanny, inconsistent visuals that make it feel more like slop than the sort of cinema Fincher usually makes.';
+
+  it('keeps a finished sentence and marks the rest for the three dots', () => {
+    const full = `${opening} ${rest}`;
+    const reveal = summaryReveal(full);
+    expect(reveal.full).toBe(full);
+    expect(reveal.restricted).toBe(true);
+    expect(reveal.preview).toBe(opening);
+    expect(reveal.preview.endsWith('.')).toBe(true);
+    expect(reveal.preview).not.toMatch(/sort of$/);
+  });
+
+  it('shows a short summary with no restriction', () => {
+    const full = 'Anthropic asked lawmakers for AI rules.';
+    expect(summaryReveal(full)).toEqual({ preview: full, full, restricted: false });
+  });
+});
+
+describe('foldRepeatedNews', () => {
+  const happened = 'Gov. Kathy Hochul this week signed a bill banning the manufacture, distribution, and sale of such toys in New York for the next five years.';
+  const matters = 'About a quarter of American parents with kids under eight either own an AI toy or are considering one this holiday season.';
+  const facts = `${happened.replace(/\.$/, '')}; ${matters.replace(/\.$/, '')}.`;
+
+  it('keeps one fact list when the article is printed three times', () => {
+    const rows = [
+      parseMicroStep(`Story summary: ${happened}`, 0),
+      parseMicroStep(`Why it matters: ${matters}`, 1),
+      parseMicroStep(`Confirm or copy these facts: ${facts}`, 2),
+      parseMicroStep('Paste into facts.md, one line each with the article URL.', 3),
+    ];
+    const folded = foldRepeatedNews(rows);
+    expect(folded.filter((row) => row.kind === 'claims')).toHaveLength(1);
+    expect(folded[0].claims).toHaveLength(2);
+    expect(folded.some((row) => row.kind === 'story')).toBe(false);
+    expect(folded.some((row) => /facts/i.test(row.label || ''))).toBe(false);
+    expect(folded.some((row) => row.kind === 'do')).toBe(true);
+  });
+
+  it('cuts a dangling tail so a fact ends on a clause', () => {
+    expect(distinctClaims([
+      'Apparently, about a quarter of parents are considering an AI toy this holiday season, according to a new',
+    ])).toEqual([
+      'Apparently, about a quarter of parents are considering an AI toy this holiday season',
+    ]);
+  });
+
+  it('leaves a single fact line alone', () => {
+    const rows = [parseMicroStep(`Confirm or copy these facts: ${happened}`, 0)];
+    expect(foldRepeatedNews(rows)).toEqual(rows);
+  });
+});
+
+describe('novelBrief', () => {
+  const known = 'Gov. Kathy Hochul this week signed a bill banning the manufacture of AI toys in New York.';
+
+  it('drops a web sentence that repeats a step fact', () => {
+    expect(sameClaim(known, 'Kathy Hochul signed a bill banning the manufacture of AI toys in New York this week.')).toBe(true);
+    const view = novelBrief(
+      [{ field: 'whatHappened', sentence: known, url: 'https://example.com/a' }],
+      [`Story summary: ${known}`],
+    );
+    expect(view.fresh).toEqual([]);
+    expect(view.repeated).toBe(true);
+    expect(view.sources).toEqual(['https://example.com/a']);
+  });
+
+  it('keeps a web sentence the step does not already say', () => {
+    const view = novelBrief(
+      [{ field: 'whoPays', sentence: 'Toy makers would lose the New York holiday shelf for five years.', url: 'https://example.com/b' }],
+      [known],
+    );
+    expect(view.fresh).toHaveLength(1);
+    expect(view.repeated).toBe(false);
+  });
+
+  it('hides a byline and a headline echo, and keeps a new fact', () => {
+    const view = novelBrief(
+      [
+        { field: 'whatHappened', sentence: 'Image Credits:Getty Images Want to buy your kid an AI toy this Christmas?', url: 'https://techcrunch.com/toy' },
+        { field: 'numbers', sentence: 'Not in New York Rebecca Bellan 10:11 AM PST · November 25, 2026 Santa will not be delivering toys.', url: 'https://techcrunch.com/toy' },
+        { field: 'constraint', sentence: 'The bill makes New York the second state after California to institute a ban on AI toys.', url: 'https://techcrunch.com/toy' },
+      ],
+      [known],
+      'Want to buy your kid an AI toy this Christmas? Not in New York',
+    );
+    expect(view.fresh.map((line) => line.field)).toEqual(['constraint']);
+  });
+
+  it('hides a site promo that is not about the story', () => {
+    const view = novelBrief(
+      [
+        { field: 'numbers', sentence: 'View Bio 2027 San Francisco Get an Early Peek at the Next TechCrunch Disrupt.', url: 'https://techcrunch.com/toy' },
+        { field: 'constraint', sentence: 'The bill makes New York the second state after California to institute a ban on AI toys.', url: 'https://techcrunch.com/toy' },
+      ],
+      [known],
+      'Want to buy your kid an AI toy this Christmas? Not in New York',
+    );
+    expect(view.fresh.map((line) => line.field)).toEqual(['constraint']);
   });
 });

@@ -11,6 +11,7 @@ allow_domains:
   - blog.linkedin.com
   - blog.x.com
 # Must name a platform or social product — blocks cars, lawsuits, and general tech on shared domains.
+# No require_signal_match: product updates like "Instagram now lets you…" rarely say launches/raises.
 require_keywords:
   - social media
   - social network
@@ -47,7 +48,7 @@ require_keywords:
   - shorts
   - meta
   - x corp
-require_signal_match: true
+require_signal_match: false
 deny:
   domains: []
   keywords:

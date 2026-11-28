@@ -85,6 +85,26 @@ public class StepDetailService {
         return out;
     }
 
+    /** Every step's detail in plan order, so the plan board can show any step without another request. */
+    public List<Map<String, Object>> buildAll(Map<String, Object> plan, String path) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (!(plan.get("steps") instanceof List<?> list)) {
+            return out;
+        }
+        for (Object row : list) {
+            if (row instanceof Map<?, ?> step) {
+                String key = str(step.get("id"));
+                if (key.isBlank()) {
+                    key = str(step.get("stepKey"));
+                }
+                if (!key.isBlank()) {
+                    out.add(build(plan, key, path));
+                }
+            }
+        }
+        return out;
+    }
+
     /** Raw micro-steps for a format/step/path, before slot fill. Empty when unknown. */
     public List<String> microSteps(String format, String stepKey, String path) {
         Map<String, Object> content = contentFor(format, stepKey);
@@ -206,6 +226,11 @@ public class StepDetailService {
                 if (!story.isBlank()) {
                     slots.putIfAbsent("whatHappened", story);
                 }
+                String briefStory = briefStory(list);
+                String current = slots.getOrDefault("whatHappened", "");
+                if (!briefStory.isBlank() && (current.isBlank() || isTrimmedPrefix(current, briefStory))) {
+                    slots.put("whatHappened", briefStory);
+                }
                 if (!slots.getOrDefault("fact_3", "").isBlank()) {
                     slots.putIfAbsent("whyItMatters", slots.get("fact_3"));
                 }
@@ -217,7 +242,7 @@ public class StepDetailService {
         if (research instanceof Map<?, ?> pack) {
             String what = str(pack.get("whatHappened"));
             String why = str(pack.get("whyItMatters"));
-            if (!what.isBlank()) {
+            if (!what.isBlank() && !isTrimmedPrefix(what, slots.getOrDefault("whatHappened", ""))) {
                 slots.put("whatHappened", what);
             }
             if (!why.isBlank()) {
@@ -279,7 +304,7 @@ public class StepDetailService {
         for (Map.Entry<String, String> e : slots.entrySet()) {
             out = out.replace("{{" + e.getKey() + "}}", e.getValue() == null ? "" : e.getValue());
         }
-        return out;
+        return out.replaceAll("(?<!\\.)\\.{2}(?!\\.)", ".");
     }
 
     private static void putSampleLines(Map<String, Object> out, String format, Map<String, String> slots) {
@@ -448,6 +473,35 @@ public class StepDetailService {
             }
         }
         return out;
+    }
+
+    /** Joined fact text from the brief, before any word cap on the saved slot. */
+    private static String briefStory(List<?> facts) {
+        String first = factText(facts, 0);
+        String second = factText(facts, 1);
+        return (first + " " + second).trim().replaceAll("\\s+", " ");
+    }
+
+    private static String factText(List<?> facts, int index) {
+        if (facts == null || index >= facts.size() || facts.get(index) == null) {
+            return "";
+        }
+        Object item = facts.get(index);
+        if (item instanceof Map<?, ?> fact) {
+            return str(fact.get("text"));
+        }
+        return String.valueOf(item).trim();
+    }
+
+    /** True when a word cap kept the start of the summary and dropped the ending. */
+    private static boolean isTrimmedPrefix(String current, String full) {
+        String cut = current == null ? "" : current.trim().replaceAll("\\s+", " ");
+        String complete = full == null ? "" : full.trim().replaceAll("\\s+", " ");
+        if (cut.isEmpty() || complete.length() <= cut.length() || !complete.startsWith(cut)) {
+            return false;
+        }
+        char last = cut.charAt(cut.length() - 1);
+        return last != '.' && last != '!' && last != '?';
     }
 
     private static String str(Object v) {

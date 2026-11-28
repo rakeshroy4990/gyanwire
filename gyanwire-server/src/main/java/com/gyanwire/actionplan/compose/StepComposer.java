@@ -265,7 +265,7 @@ public class StepComposer {
         String f1 = facts.size() > 0 ? facts.get(0).text() : brief.headline();
         String f2 = facts.size() > 1 ? facts.get(1).text() : "Who it affects is in the article.";
         String f3 = facts.size() > 2 ? facts.get(2).text() : "Here is why it matters today.";
-        String story = trimWords(String.join(" ", f1, f2).trim(), 40);
+        String story = (f1 + " " + f2).replaceAll("\\s+", " ").trim();
         if (story.isBlank()) {
             story = brief.headline() == null ? "" : brief.headline();
         }
@@ -392,7 +392,7 @@ public class StepComposer {
         if (slots == null || videoResearch == null || videoResearch.isEmpty()) {
             return;
         }
-        String what = trimWords(str(videoResearch.get("whatHappened")), 48);
+        String what = str(videoResearch.get("whatHappened"));
         String why = trimWords(str(videoResearch.get("whyItMatters")), 36);
         if (!what.isBlank()) {
             slots.put("whatHappened", what);
@@ -479,7 +479,7 @@ public class StepComposer {
         for (Map.Entry<String, String> e : slots.entrySet()) {
             out = out.replace("{{" + e.getKey() + "}}", e.getValue() == null ? "" : e.getValue());
         }
-        return out;
+        return out.replaceAll("(?<!\\.)\\.{2}(?!\\.)", ".");
     }
 
     private static String firstEntity(String headline) {

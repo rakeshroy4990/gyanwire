@@ -50,7 +50,7 @@ export function useAuth() {
     canSubmitLogin,
   } = storeToRefs(authForm);
 
-  const { isLoginOpen, isRegisterOpen, isAnyPopupOpen } = storeToRefs(ui);
+  const { isLoginOpen, isRegisterOpen, isAnyPopupOpen, authStory } = storeToRefs(ui);
 
   return {
     // session
@@ -86,6 +86,7 @@ export function useAuth() {
     isLoginOpen,
     isRegisterOpen,
     isAnyPopupOpen,
+    authStory,
     openLoginPopup,
     openRegisterPopup,
     closePopup: () => ui.closePopup(),

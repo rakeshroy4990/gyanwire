@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -115,5 +116,35 @@ class ActionPlanControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Haiku 5.5\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void bulkStepsReturnsEveryStepForThePath() throws Exception {
+        java.util.UUID id = java.util.UUID.randomUUID();
+        Map<String, Object> plan = Map.of("planId", id.toString(), "steps", List.of(Map.of("id", "s1")));
+        org.mockito.Mockito.when(store.findPlan(org.mockito.ArgumentMatchers.eq(id), any())).thenReturn(plan);
+        org.mockito.Mockito.when(stepDetails.buildAll(plan, "paid"))
+                .thenReturn(List.of(Map.of("stepKey", "s1", "path", "paid")));
+
+        MvcResult result = mvc.perform(get("/api/action-plans/" + id + "/steps").param("path", "PAID"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode data = mapper.readTree(result.getResponse().getContentAsString()).get("data");
+        assertThat(data.get("path").asText()).isEqualTo("paid");
+        assertThat(data.get("steps").get(0).get("stepKey").asText()).isEqualTo("s1");
+    }
+
+    @Test
+    void bulkStepsRejectsUnknownPath() throws Exception {
+        mvc.perform(get("/api/action-plans/" + java.util.UUID.randomUUID() + "/steps").param("path", "cheap"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void bulkStepsReturns404ForMissingPlan() throws Exception {
+        java.util.UUID id = java.util.UUID.randomUUID();
+        org.mockito.Mockito.when(store.findPlan(org.mockito.ArgumentMatchers.eq(id), any())).thenReturn(null);
+        mvc.perform(get("/api/action-plans/" + id + "/steps"))
+                .andExpect(status().isNotFound());
     }
 }
