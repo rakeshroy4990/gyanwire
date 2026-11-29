@@ -58,7 +58,8 @@ public class PointersService {
             "Real Estate", List.of("housing", "apartment", "rera", "proptech", "commercial", "construction"),
             "Social Media", List.of("instagram", "tiktok", "whatsapp", "creator", "platform"),
             "Gaming", List.of("game", "esports", "console", "steam", "multiplayer"),
-            "Astrology", List.of("horoscope", "zodiac", "vedic", "jyotish", "tarot", "vastu")
+            "Astrology", List.of("horoscope", "zodiac", "vedic", "jyotish", "tarot", "vastu"),
+            "Education", List.of("exam", "edtech", "cat", "jee", "neet", "upsc", "coaching", "admission", "campus placement")
     );
 
     public Map<String, Object> score(Map<String, Object> page, List<String> categories, String thoughts, String query, int discoveryIndex) {

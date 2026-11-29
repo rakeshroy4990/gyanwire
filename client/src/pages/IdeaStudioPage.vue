@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { toast } from 'vue-sonner';
 import { Columns3, Lock, SlidersHorizontal } from '@lucide/vue';
 import { useIdeaStudio } from '../composables/useIdeaStudio.js';
+import { useIdeaCollections } from '../composables/useIdeaCollections.js';
 import { usePageNav } from '../composables/usePageNav.js';
 import { useUsage } from '../composables/useUsage.js';
 import { useUiStore } from '../stores/ui.store.js';
@@ -26,6 +27,7 @@ const { goPrevious } = usePageNav();
 const ui = useUiStore();
 const { refreshUsage } = useUsage();
 const studio = useIdeaStudio();
+const shelf = useIdeaCollections();
 const {
   story,
   sourceMissing,
@@ -91,11 +93,24 @@ function goBack() {
 
 async function onSave(idea) {
   const ok = await studio.save(idea);
-  if (ok) {
-    toast.success('Saved to My ideas', {
-      action: { label: 'Open', onClick: () => router.push({ name: 'my-ideas' }) },
-    });
+  if (!ok) return;
+  let id = '';
+  if (story.value.url) {
+    try {
+      const result = await shelf.start(story.value);
+      id = result?.collection?.id || '';
+    } catch {
+      id = '';
+    }
   }
+  toast.success('Saved to My ideas', {
+    action: {
+      label: 'Open',
+      onClick: () => router.push(id
+        ? { name: 'idea-collection', params: { id } }
+        : { name: 'my-ideas' }),
+    },
+  });
 }
 
 async function onNotUseful(idea) {

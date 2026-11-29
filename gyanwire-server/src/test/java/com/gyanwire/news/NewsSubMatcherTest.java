@@ -35,4 +35,14 @@ class NewsSubMatcherTest {
         assertThat(NewsSubMatcher.matches("Share Market", "EV", ev)).isTrue();
         assertThat(NewsSubMatcher.matches("Share Market", "Banking", wrap)).isTrue();
     }
+
+    @Test
+    void educationExamsAndEdTechStayOnTheirOwnNews() {
+        NewsRow cat = new NewsRow().title("NTA releases the CAT admit card window for MBA aspirants");
+        NewsRow edtech = new NewsRow().title("Physics Wallah raises Series A funding for its online course app");
+        assertThat(NewsSubMatcher.matches("Education", "Exams", cat)).isTrue();
+        assertThat(NewsSubMatcher.matches("Education", "Exams", edtech)).isFalse();
+        assertThat(NewsSubMatcher.matches("Education", "EdTech", edtech)).isTrue();
+        assertThat(NewsSubMatcher.matches("Education", "EdTech", cat)).isFalse();
+    }
 }

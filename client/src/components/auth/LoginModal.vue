@@ -7,6 +7,7 @@ import GoogleButton from './GoogleButton.vue';
 const {
   isLoginOpen,
   authStory,
+  authIntent,
   identity,
   password,
   emailError,
@@ -24,9 +25,21 @@ const {
 const emailInput = ref(null);
 const showPassword = ref(false);
 
-const lede = computed(() => (authStory.value
-  ? 'Sign in and we will turn it into a business idea right away.'
-  : 'Sign in to get ideas from today’s news and keep your plans.'));
+const collecting = computed(() => authIntent.value === 'collection');
+const lede = computed(() => {
+  if (collecting.value) return 'Sign in to start a collection. This story stays in the news until you do.';
+  if (authStory.value) return 'Sign in and we will turn it into a business idea right away.';
+  return 'Sign in to get ideas from today’s news and keep your plans.';
+});
+const title = computed(() => {
+  if (!authStory.value) return 'Welcome back';
+  return collecting.value ? 'Keep this story' : 'Turn this story into an idea';
+});
+const submitLabel = computed(() => {
+  if (collecting.value) return 'Sign in and keep it';
+  if (authStory.value) return 'Sign in and get the idea';
+  return 'Sign in';
+});
 
 watch(isLoginOpen, (open) => {
   if (!open) showPassword.value = false;
@@ -41,7 +54,7 @@ async function focusFirst() {
 <template>
   <AuthShell
     :open="isLoginOpen"
-    :title="authStory ? 'Turn this story into an idea' : 'Welcome back'"
+    :title="title"
     :lede="lede"
     :story="authStory"
     @close="closePopup()"
@@ -106,7 +119,7 @@ async function focusFirst() {
         :disabled="!canSubmitLogin || isSubmitting || isGoogleSubmitting"
         :aria-busy="isSubmitting"
       >
-        <span class="btn__label">{{ authStory ? 'Sign in and get the idea' : 'Sign in' }}</span>
+        <span class="btn__label">{{ submitLabel }}</span>
         <span class="btn__spinner" aria-hidden="true" />
       </button>
     </form>

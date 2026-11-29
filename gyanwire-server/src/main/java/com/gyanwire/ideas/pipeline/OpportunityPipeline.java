@@ -583,6 +583,7 @@ public class OpportunityPipeline {
         return switch (industry) {
             case "Share Market" -> "Informational only. Not investment advice.";
             case "Real Estate" -> "Informational only. Not property, loan, or investment advice.";
+            case "Education" -> "Study context, not a promise of admission, rank, or a job.";
             case "Medical" -> "Research aid, not a diagnosis or treatment.";
             case "Astrology", "Gaming" -> "Ideas here are cultural or entertainment context, not predictions.";
             default -> "";

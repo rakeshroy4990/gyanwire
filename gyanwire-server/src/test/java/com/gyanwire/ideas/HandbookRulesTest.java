@@ -240,6 +240,14 @@ class HandbookRulesTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> estateItems = (List<Map<String, Object>>) estate.get("items");
         assertThat(estateItems.get(0).get("tag")).isEqualTo("regulation");
+        Map<String, Object> education = IndustryModes.build(
+                "Education",
+                List.of(Map.of("title", "NTA releases the CAT admit card", "url", "https://nta.ac.in/cat", "description", "notification")));
+        assertThat(education.get("mode")).isEqualTo("what-changed");
+        assertThat(education.get("disclaimer")).isEqualTo("Study context, not a promise of admission, rank, or a job.");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> educationItems = (List<Map<String, Object>>) education.get("items");
+        assertThat(educationItems.get(0).get("tag")).isEqualTo("notification");
         assertThat(EvalMetrics.ndcgAt(List.of("a"), EvalMetrics.setOf(List.of("a")), 5)).isEqualTo(1.0);
     }
 

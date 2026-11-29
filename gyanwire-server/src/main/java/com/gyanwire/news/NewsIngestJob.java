@@ -15,7 +15,7 @@ public class NewsIngestJob {
 
     private static final Logger log = LoggerFactory.getLogger(NewsIngestJob.class);
     private static final List<String> FALLBACK = List.of(
-            "AI", "Share Market", "Real Estate", "IT", "Medical", "Space", "Social Media",
+            "AI", "Education", "Share Market", "Real Estate", "IT", "Medical", "Space", "Social Media",
             "Gaming", "Astrology", "GitHub");
 
     private final NewsProperties properties;

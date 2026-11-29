@@ -33,7 +33,7 @@ const reduced = usePreferredReducedMotion();
 const motionOk = computed(() => reduced.value !== 'reduce');
 const featured = computed(() => items.value[0]);
 const { names: industries } = useIndustryNames();
-const fields = computed(() => industries.value.filter((name) => name !== 'GitHub'));
+const fields = industries;
 
 let api = null;
 let stopWires = null;

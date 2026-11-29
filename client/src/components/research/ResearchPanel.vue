@@ -1,10 +1,9 @@
 <script setup>
-import { computed } from 'vue';
 import FindingsSkeleton from './FindingsSkeleton.vue';
 import ResultsPanel from './ResultsPanel.vue';
 import CitedBrief from './CitedBrief.vue';
 
-const props = defineProps({
+defineProps({
   greetingName: { type: String, default: '' },
   catalog: { type: Array, required: true },
   industry: { type: String, default: null },
@@ -23,9 +22,9 @@ const props = defineProps({
   limitMessage: { type: String, default: '' },
   upgradeUrl: { type: String, default: '/pricing' },
   returnKey: { type: String, default: '' },
+  collectionIdFor: { type: Function, default: null },
+  collectingUrl: { type: String, default: '' },
 });
-
-const newsCatalog = computed(() => (props.catalog || []).filter((item) => item?.name !== 'GitHub'));
 
 const emit = defineEmits([
   'limit',
@@ -37,6 +36,8 @@ const emit = defineEmits([
   'idea',
   'feedback',
   'claim',
+  'collect',
+  'uncollect',
 ]);
 
 function onThoughtsKeydown(event) {
@@ -73,7 +74,7 @@ function onThoughtsKeydown(event) {
           All
         </button>
         <button
-          v-for="item in newsCatalog"
+          v-for="item in catalog"
           :key="item.name"
           type="button"
           class="category"
@@ -162,6 +163,7 @@ function onThoughtsKeydown(event) {
       </div>
 
       <p v-if="industry === 'Share Market'" class="disclaimer">Informational only. Not investment advice.</p>
+      <p v-else-if="industry === 'Education'" class="disclaimer">Study context, not a promise of admission, rank, or a job.</p>
       <p v-else-if="industry === 'Medical'" class="disclaimer">Research aid, not a diagnosis or treatment.</p>
       <p v-else-if="industry === 'Astrology'" class="disclaimer">For cultural context, not prediction.</p>
       <p v-else-if="industry === 'GitHub'" class="disclaimer">Famous open-source projects. Open one, then use Get an idea for business angles.</p>
@@ -210,9 +212,13 @@ function onThoughtsKeydown(event) {
                 :idea-limit-reached="ideaLimitReached"
                 :idea-button-label="ideaButtonLabel"
                 :upgrade-url="upgradeUrl"
+                :collection-id-for="collectionIdFor"
+                :collecting-url="collectingUrl"
                 @idea="emit('idea', $event)"
                 @limit="emit('limit', $event)"
                 @feedback="emit('feedback', $event)"
+                @collect="emit('collect', $event)"
+                @uncollect="emit('uncollect', $event)"
               />
               <CitedBrief v-if="turn.brief?.summary" :brief="turn.brief" @claim="emit('claim', $event)" />
             </template>

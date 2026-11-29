@@ -48,6 +48,7 @@ final class NewsSubMatcher {
             case "Social Media" -> SOCIAL_MEDIA;
             case "Gaming" -> GAMING;
             case "Real Estate" -> REAL_ESTATE;
+            case "Education" -> EDUCATION;
             case "Astrology" -> ASTROLOGY;
             case "GitHub" -> GITHUB;
             default -> null;
@@ -207,6 +208,24 @@ final class NewsSubMatcher {
             "RERA", terms(
                     "rera", "real estate regulator", "housing regulator", "rera registration",
                     "rera clearance", "rera penalty")
+    );
+
+    private static final Map<String, String[]> EDUCATION = Map.of(
+            "Exams", terms(
+                    " cat ", "cat ", "cat exam", "jee", "neet", "upsc", "admit card",
+                    "board exam", "answer key", "exam pattern"),
+            "EdTech", terms(
+                    "edtech", "ed tech", "unacademy", "physics wallah", "adda247",
+                    "online course", "coaching app"),
+            "Skills", terms(
+                    "apprenticeship", "skill india", "nsdc", "skill development",
+                    "short course", "skill programme", "skill program"),
+            "Higher Ed", terms(
+                    "ugc", "aicte", "nta", "nirf", "higher education",
+                    "university admission", "admission rule"),
+            "Jobs", terms(
+                    "campus placement", "campus hiring", "placement season",
+                    "hiring scheme", "job scheme")
     );
 
     private static final Map<String, String[]> ASTROLOGY = Map.of(

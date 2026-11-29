@@ -174,6 +174,10 @@ public class DiscoverService {
                 "Real Estate", List.of(
                         Map.of("title", "Magicbricks News", "url", "https://www.magicbricks.com/blog/", "description", "City project launches and buy offers", "source", "category-seed"),
                         Map.of("title", "Housing.com News", "url", "https://housing.com/news/", "description", "Residential launches, festive offers, and PropTech deals", "source", "category-seed")
+                ),
+                "Education", List.of(
+                        Map.of("title", "NTA", "url", "https://nta.ac.in/", "description", "National Testing Agency exam notifications", "source", "category-seed"),
+                        Map.of("title", "Indian Express Education", "url", "https://indianexpress.com/section/education/", "description", "Indian exam and higher-education news", "source", "category-seed")
                 )
         );
         List<Map<String, String>> pages = new ArrayList<>();

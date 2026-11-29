@@ -9,7 +9,7 @@ import { useIndustryNames } from '../../composables/useIndustryNames.js';
 import { toast } from 'vue-sonner';
 
 const DONE_KEY = 'gw-onboarded';
-const FALLBACK_INDUSTRIES = ['AI', 'IT', 'Medical', 'Share Market', 'Real Estate', 'Social Media', 'Gaming', 'Space'];
+const FALLBACK_INDUSTRIES = ['AI', 'Education', 'IT', 'Medical', 'Share Market', 'Real Estate', 'Social Media', 'Gaming', 'Space'];
 const GOALS = [
   { value: 'first_income', label: 'First income' },
   { value: 'side_income', label: 'Side income' },
@@ -36,7 +36,7 @@ const { load, save, saving, error } = useProfile();
 
 const open = ref(false);
 const existing = ref({});
-const { names: industries } = useIndustryNames({ fallback: FALLBACK_INDUSTRIES, limit: 10 });
+const { names: industries } = useIndustryNames({ fallback: FALLBACK_INDUSTRIES, limit: 12 });
 const form = reactive({ industry: 'AI', goal90d: 'side_income', hoursPerWeek: 10 });
 
 const doneKey = computed(() => `${DONE_KEY}:${userId.value || ''}`);

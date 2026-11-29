@@ -37,6 +37,7 @@ public final class IndustryModes {
         return switch (industry == null ? "" : industry) {
             case "Share Market" -> "Informational only. Not investment advice or a recommendation to buy or sell.";
             case "Real Estate" -> "Informational only. Not property, loan, or investment advice.";
+            case "Education" -> "Study context, not a promise of admission, rank, or a job.";
             case "Medical" -> "Research aid, not a diagnosis or treatment.";
             case "Astrology" -> "Cultural and educational context, not a health or financial prediction.";
             default -> "";
@@ -45,7 +46,7 @@ public final class IndustryModes {
 
     private static String mode(String industry) {
         return switch (industry == null ? "" : industry) {
-            case "Share Market", "Real Estate" -> "what-changed";
+            case "Share Market", "Real Estate", "Education" -> "what-changed";
             case "AI" -> "launches";
             case "IT" -> "compare";
             case "Medical" -> "evidence";
@@ -65,6 +66,12 @@ public final class IndustryModes {
             case "Real Estate" -> blob.contains("rera") || blob.contains("circular") || blob.contains("notification")
                     ? "regulation"
                     : blob.contains("launch") || blob.contains("booking") || blob.contains("unveil") ? "launch" : "coverage";
+            case "Education" -> blob.contains("notification") || blob.contains("guideline") || blob.contains("admit card")
+                    || blob.contains("syllabus")
+                    ? "notification"
+                    : blob.contains("launch") || blob.contains("roll") || blob.contains("unveil")
+                    || blob.contains("raises") || blob.contains("funding")
+                    ? "launch" : "coverage";
             case "Social Media" -> blob.contains("policy") || blob.contains("rule") ? "policy-change" : "note";
             case "IT" -> "source";
             case "AI" -> blob.contains("launch") || blob.contains("roll") || blob.contains("unveil") || blob.contains("feature")

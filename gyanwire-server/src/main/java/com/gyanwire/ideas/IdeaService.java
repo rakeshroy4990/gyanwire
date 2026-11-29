@@ -602,6 +602,7 @@ public class IdeaService {
         return switch (industry) {
             case "Share Market" -> "Informational only. Not investment advice.";
             case "Medical" -> "Research aid, not a diagnosis or treatment.";
+            case "Education" -> "Study context, not a promise of admission, rank, or a job.";
             case "Astrology", "Gaming" -> "Ideas here are cultural or entertainment context, not predictions.";
             default -> "";
         };

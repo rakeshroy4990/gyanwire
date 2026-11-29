@@ -611,5 +611,72 @@
         ]
       }
     ]
+  },
+  {
+    "name": "Education",
+    "label": "Education products",
+    "why": "Exam notification, course launch, or learning rule people can act on.",
+    "queries": [
+      "CAT OR JEE OR NEET OR UPSC OR board exam notification OR admit card OR syllabus India",
+      "EdTech OR online course OR coaching launches OR unveils OR rolls out OR raises India",
+      "UGC OR AICTE OR NTA OR NIRF notification OR guidelines OR approves India"
+    ],
+    "blockGeneric": [
+      "share market live",
+      "stock market today",
+      "nifty closes"
+    ],
+    "subs": [
+      {
+        "name": "Exams",
+        "label": "Exams products",
+        "why": "Entrance or board exam notification, admit card, or pattern change.",
+        "queries": [
+          "CAT OR JEE OR NEET OR UPSC OR board exam notification OR admit card India",
+          "admit card OR answer key OR exam pattern CAT OR JEE OR NEET OR UPSC India",
+          "board exam syllabus OR notification India"
+        ]
+      },
+      {
+        "name": "EdTech",
+        "label": "EdTech products",
+        "why": "Course or coaching product launch, or an EdTech funding round.",
+        "queries": [
+          "EdTech OR Unacademy OR Physics Wallah OR Adda247 OR online course launches India",
+          "EdTech OR coaching OR online course raises OR funding OR series a India",
+          "coaching app rolls out OR unveils new course India"
+        ]
+      },
+      {
+        "name": "Skills",
+        "label": "Skills products",
+        "why": "Apprenticeship, Skill India, or short-course launch.",
+        "queries": [
+          "apprenticeship OR Skill India OR NSDC OR short course launches India",
+          "skill development OR NSDC OR apprenticeship guidelines OR scheme India",
+          "short course skill programme launch India"
+        ]
+      },
+      {
+        "name": "Higher Ed",
+        "label": "Higher Ed products",
+        "why": "UGC, AICTE, NTA, or university admission rule.",
+        "queries": [
+          "UGC OR AICTE OR NTA OR university notification OR guidelines India",
+          "higher education OR admission OR NIRF notification OR guidelines India",
+          "university admission rule rolls out India"
+        ]
+      },
+      {
+        "name": "Jobs",
+        "label": "Jobs products",
+        "why": "Campus placement season or hiring-scheme launch.",
+        "queries": [
+          "campus placement OR campus hiring OR placement season launches India",
+          "hiring scheme OR job scheme OR campus placement notification India",
+          "campus hiring season starts India"
+        ]
+      }
+    ]
   }
 ]

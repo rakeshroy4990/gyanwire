@@ -35,6 +35,10 @@ const FALLBACK_CATALOG = [
     subs: ['Anthropic', 'OpenAI', 'Grok', 'Google', 'Meta', 'Microsoft'],
   },
   {
+    name: 'Education',
+    subs: ['Exams', 'EdTech', 'Skills', 'Higher Ed', 'Jobs'],
+  },
+  {
     name: 'Share Market',
     subs: ['IT', 'EV', 'Space', 'Pharma', 'Banking', 'Energy'],
   },
@@ -332,8 +336,7 @@ export function useResearch() {
     const raw = typeof route.query.industry === 'string' ? route.query.industry.trim() : '';
     if (!raw) return '';
     const names = catalog.value.map((item) => item.name);
-    const matched = names.find((name) => name.toLowerCase() === raw.toLowerCase()) || '';
-    return matched === 'GitHub' ? '' : matched;
+    return names.find((name) => name.toLowerCase() === raw.toLowerCase()) || '';
   }
 
   watch(
@@ -436,8 +439,8 @@ export function useResearch() {
     // Drop news-signal filters too: GitHub rows use stars/forks, not launch/funding/….
     if (scoped === 'GitHub') {
       country.value = null;
-      if (browseOptions.value.signals?.length) {
-        browseOptions.value = normalizeBrowse({ ...browseOptions.value, signals: [] });
+      if (browseOptions.value.signals?.length || browseOptions.value.mustKnow) {
+        browseOptions.value = normalizeBrowse({ ...browseOptions.value, signals: [], mustKnow: false });
         syncBrowseQuery();
       }
     }
@@ -628,8 +631,8 @@ export function useResearch() {
     // News signal chips (funding, launch, …) never match GitHub's stars/forks rows.
     if (name === 'GitHub') {
       country.value = null;
-      if (browseOptions.value.signals?.length) {
-        browseOptions.value = normalizeBrowse({ ...browseOptions.value, signals: [] });
+      if (browseOptions.value.signals?.length || browseOptions.value.mustKnow) {
+        browseOptions.value = normalizeBrowse({ ...browseOptions.value, signals: [], mustKnow: false });
         syncBrowseQuery();
       }
     }
@@ -876,6 +879,11 @@ export function useResearch() {
       }
     } catch {
       // keep FALLBACK_CATALOG
+    }
+    // A linked industry (home field, shared URL) wins over the last chip in this tab.
+    if (industryFromQuery()) {
+      await applyHomeFeed();
+      return;
     }
     // Manual industry picks restore; still refresh so FYI cannot stick from sessionStorage.
     if (savedWorkspace && !followProfile.value) {

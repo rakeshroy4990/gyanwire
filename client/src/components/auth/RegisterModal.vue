@@ -8,6 +8,7 @@ import GoogleButton from './GoogleButton.vue';
 const {
   isRegisterOpen,
   authStory,
+  authIntent,
   registerError,
   isSubmitting,
   isGoogleSubmitting,
@@ -21,9 +22,21 @@ const authForm = useAuthFormStore();
 const firstNameInput = ref(null);
 const showPassword = ref(false);
 
-const lede = computed(() => (authStory.value
-  ? 'Free account, 3 ideas a day. Your idea starts the moment you sign up.'
-  : 'Free account, 3 ideas a day from today’s news. Saved ideas and plans stay with you.'));
+const collecting = computed(() => authIntent.value === 'collection');
+const lede = computed(() => {
+  if (collecting.value) return 'Create a free account to keep this story as a collection.';
+  if (authStory.value) return 'Free account, 3 ideas a day. Your idea starts the moment you sign up.';
+  return 'Free account, 3 ideas a day from today’s news. Saved ideas and plans stay with you.';
+});
+const title = computed(() => {
+  if (!authStory.value) return 'Create your free account';
+  return collecting.value ? 'Keep this story' : 'Turn this story into an idea';
+});
+const submitLabel = computed(() => {
+  if (collecting.value) return 'Create account and keep it';
+  if (authStory.value) return 'Create account and get the idea';
+  return 'Create account';
+});
 
 watch(isRegisterOpen, (open) => {
   if (!open) showPassword.value = false;
@@ -38,7 +51,7 @@ async function focusFirst() {
 <template>
   <AuthShell
     :open="isRegisterOpen"
-    :title="authStory ? 'Turn this story into an idea' : 'Create your free account'"
+    :title="title"
     :lede="lede"
     :story="authStory"
     @close="closePopup()"
@@ -120,7 +133,7 @@ async function focusFirst() {
         :disabled="isSubmitting || isGoogleSubmitting"
         :aria-busy="isSubmitting"
       >
-        <span class="btn__label">{{ authStory ? 'Create account and get the idea' : 'Create account' }}</span>
+        <span class="btn__label">{{ submitLabel }}</span>
         <span class="btn__spinner" aria-hidden="true" />
       </button>
     </form>

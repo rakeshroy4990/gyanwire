@@ -5,6 +5,8 @@ import { useAuth } from '../../composables/useAuth.js';
 import { useResearch } from '../../composables/useResearch.js';
 import { useProduct } from '../../composables/useProduct.js';
 import { ideaLocationFor } from '../../services/newsIdeaLocation.js';
+import { useIdeaCollections } from '../../composables/useIdeaCollections.js';
+import { toast } from 'vue-sonner';
 import {
   clearResearchReturn,
   findingElement,
@@ -19,8 +21,10 @@ const router = useRouter();
 const ui = useUiStore();
 const { isAuthenticated, greetingName, openLoginPopup } = useAuth();
 const product = useProduct();
+const shelf = useIdeaCollections();
 const claim = ref('');
 const returnKey = ref('');
+const collectingUrl = ref('');
 
 const {
   catalog,
@@ -112,6 +116,54 @@ function onLimit() {
   ui.openLimit('idea');
 }
 
+function collectionIdFor(item) {
+  return shelf.idFor(item?.url);
+}
+
+async function onCollect(item) {
+  if (!item?.url) return;
+  const go = async () => {
+    collectingUrl.value = item.url;
+    try {
+      const result = await shelf.start(item);
+      const id = result?.collection?.id;
+      toast.success(result?.created === false ? 'Already in my ideas' : 'Collection started', {
+        action: id
+          ? { label: 'Open', onClick: () => router.push({ name: 'idea-collection', params: { id } }) }
+          : undefined,
+      });
+    } catch (err) {
+      toast.error(err.message || 'Could not start that collection.');
+    } finally {
+      collectingUrl.value = '';
+    }
+  };
+  if (!isAuthenticated.value) {
+    openLoginPopup('', go, { storyTitle: item.title, intent: 'collection' });
+    return;
+  }
+  await go();
+}
+
+async function onUncollect({ collectionId }) {
+  if (!collectionId) return;
+  try {
+    const previous = await shelf.remove(collectionId);
+    toast('Removed from my ideas', {
+      action: previous
+        ? { label: 'Undo', onClick: () => shelf.start(previous).catch(() => {}) }
+        : undefined,
+    });
+  } catch (err) {
+    toast.error(err.message || 'Could not remove that story.');
+  }
+}
+
+watch(isAuthenticated, (signedIn) => {
+  if (signedIn) shelf.load().catch(() => {});
+  else shelf.clear();
+}, { immediate: true });
+
 watch(limitReached, (reached) => {
   if (reached) ui.openLimit('search', { message: limitMessage.value });
 });
@@ -155,6 +207,8 @@ async function onClaim(sentence) {
       :limit-message="limitMessage"
       :upgrade-url="upgradeUrl"
       :return-key="returnKey"
+      :collection-id-for="collectionIdFor"
+      :collecting-url="collectingUrl"
       @update:thoughts="thoughts = $event"
       @select-industry="selectIndustry"
       @select-sub="selectSub"
@@ -164,6 +218,8 @@ async function onClaim(sentence) {
       @limit="onLimit"
       @feedback="onFeedback"
       @claim="onClaim"
+      @collect="onCollect"
+      @uncollect="onUncollect"
     >
     <ResultsPanel
       v-if="!hasThread"
@@ -187,6 +243,8 @@ async function onClaim(sentence) {
       :idea-button-label="ideaButtonLabel"
       :upgrade-url="upgradeUrl"
       :browse="browseOptions"
+      :collection-id-for="collectionIdFor"
+      :collecting-url="collectingUrl"
       show-ideas
       allow-dismiss
       @update:browse="setBrowseOptions"
@@ -199,6 +257,8 @@ async function onClaim(sentence) {
       @select-country="selectCountry"
       @page="goBrowsePage"
       @retry="reloadFeed"
+      @collect="onCollect"
+      @uncollect="onUncollect"
     />
     </ResearchPanel>
     <p v-if="claim" class="disclaimer">Claim check: {{ claim }}</p>

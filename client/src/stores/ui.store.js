@@ -27,6 +27,8 @@ export const useUiStore = defineStore('ui', {
     activePopup: null, // 'login' | 'register' | null
     /** Headline the visitor clicked before the auth popup opened. */
     authStory: '',
+    /** idea | collection | '' — why the popup opened. */
+    authIntent: '',
     /** Bumped when the header brand asks to return to the home workspace. */
     homeNonce: 0,
     theme: 'dark',
@@ -44,16 +46,23 @@ export const useUiStore = defineStore('ui', {
 
   actions: {
     openLoginPopup(context) {
-      if (context) this.authStory = context.storyTitle || '';
+      if (context) {
+        this.authStory = context.storyTitle || '';
+        this.authIntent = context.intent || (context.storyTitle ? 'idea' : '');
+      }
       this.activePopup = 'login';
     },
     openRegisterPopup(context) {
-      if (context) this.authStory = context.storyTitle || '';
+      if (context) {
+        this.authStory = context.storyTitle || '';
+        this.authIntent = context.intent || (context.storyTitle ? 'idea' : '');
+      }
       this.activePopup = 'register';
     },
     closePopup() {
       this.activePopup = null;
       this.authStory = '';
+      this.authIntent = '';
     },
     requestOnboarding() {
       this.onboardingDue = true;

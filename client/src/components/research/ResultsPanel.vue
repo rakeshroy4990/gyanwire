@@ -33,10 +33,12 @@ const props = defineProps({
   upgradeUrl: { type: String, default: '/pricing' },
   /** Browse sort and filters. Null hides the filter bar (chat findings). */
   browse: { type: Object, default: null },
+  collectionIdFor: { type: Function, default: null },
+  collectingUrl: { type: String, default: '' },
 });
 
 const emit = defineEmits([
-  'idea', 'limit', 'feedback', 'dismiss', 'hide-source', 'select-country', 'page', 'retry', 'update:browse', 'reset-browse',
+  'idea', 'limit', 'feedback', 'dismiss', 'hide-source', 'select-country', 'page', 'retry', 'update:browse', 'reset-browse', 'collect', 'uncollect',
 ]);
 
 /** Page 1 of the Top sort leads with the strongest stories in a larger strip. */
@@ -175,10 +177,14 @@ function isReturned(item) {
             :limit-reached="ideaLimitReached"
             :allow-dismiss="allowDismiss"
             :returned="isReturned(item)"
+            :collection-id="collectionIdFor ? collectionIdFor(item) : ''"
+            :collecting="collectingUrl === item.url"
             @idea="emit('idea', $event)"
             @limit="emit('limit', $event)"
             @dismiss="dismiss"
             @hide-source="hideSource"
+            @collect="emit('collect', $event)"
+            @uncollect="emit('uncollect', $event)"
           />
         </li>
       </ol>
@@ -205,11 +211,15 @@ function isReturned(item) {
           :allow-feedback="!embedded"
           :vote="votes[item.id || item.url] ?? null"
           :returned="isReturned(item)"
+          :collection-id="collectionIdFor ? collectionIdFor(item) : ''"
+          :collecting="collectingUrl === item.url"
           @idea="emit('idea', $event)"
           @limit="emit('limit', $event)"
           @dismiss="dismiss"
           @hide-source="hideSource"
           @feedback="onFeedback"
+          @collect="emit('collect', $event)"
+          @uncollect="emit('uncollect', $event)"
         />
       </li>
     </ol>

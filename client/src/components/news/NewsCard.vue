@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue';
+import { RouterLink } from 'vue-router';
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui';
 import {
-  BadgeCheck, Banknote, Cpu, Ellipsis, ExternalLink, EyeOff, FlaskConical, Info, Lock, MessageSquareQuote,
-  PackageX, Rocket, Scale, Sparkles, Star, Tag, ThumbsDown, ThumbsUp, Wrench, X,
+  BadgeCheck, Banknote, BookmarkPlus, Cpu, Ellipsis, ExternalLink, EyeOff, FlaskConical, Info, Library, Lock,
+  MessageSquareQuote, PackageX, Rocket, Scale, Sparkles, Star, Tag, ThumbsDown, ThumbsUp, Wrench, X,
 } from '@lucide/vue';
 import MetaLine from '../ui/MetaLine.vue';
 import { safeHttpUrl } from '../../utils/safeUrl.js';
@@ -38,9 +39,12 @@ const props = defineProps({
   showCountry: { type: Boolean, default: true },
   eyebrow: { type: String, default: '' },
   headingLevel: { type: Number, default: 3 },
+  /** Set when this story is already a collection. */
+  collectionId: { type: String, default: '' },
+  collecting: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['idea', 'limit', 'dismiss', 'hide-source', 'feedback']);
+const emit = defineEmits(['idea', 'limit', 'dismiss', 'hide-source', 'feedback', 'collect', 'uncollect']);
 
 const url = computed(() => safeHttpUrl(props.item.url));
 const signalKey = computed(() => String(props.item.signalType || '').toLowerCase());
@@ -51,6 +55,7 @@ const why = computed(() => whyLine(props.item));
 const worth = computed(() => worthIdea(props.item));
 const canHideSource = computed(() => props.allowDismiss && (props.item.sourceId || props.item.id));
 const hasMenu = computed(() => Boolean(url.value || canHideSource.value || props.allowDismiss
+  || props.collectionId
   || (props.allowFeedback && props.item.signalType)));
 
 function onIdea() {
@@ -92,6 +97,13 @@ function sendVote(value, reason) {
                 <ExternalLink class="ui-icon" aria-hidden="true" /> Read the article
               </a>
             </DropdownMenuItem>
+            <DropdownMenuItem
+              v-if="collectionId"
+              class="ui-menu__item"
+              @select="emit('uncollect', { item, collectionId })"
+            >
+              <X class="ui-icon" aria-hidden="true" /> Remove from my ideas
+            </DropdownMenuItem>
             <DropdownMenuItem v-if="allowFeedback && item.signalType" class="ui-menu__item" @select="sendVote(-1, 'not_relevant')">
               <X class="ui-icon" aria-hidden="true" /> Not my industry
             </DropdownMenuItem>
@@ -113,16 +125,36 @@ function sendVote(value, reason) {
     <p v-if="why" class="news-card__why">{{ why }}</p>
 
     <footer class="news-card__foot">
-      <button
-        v-if="showIdea && worth"
-        type="button"
-        class="btn btn--primary news-card__idea"
-        @click="onIdea"
-      >
-        <component :is="limitReached ? Lock : Sparkles" class="ui-icon" aria-hidden="true" />
-        <span>{{ ideaLabel }}</span>
-      </button>
-      <span v-else-if="showIdea" class="news-card__quiet">News only, no clear buyer</span>
+      <div class="news-card__actions">
+        <button
+          v-if="showIdea && worth"
+          type="button"
+          class="btn btn--primary news-card__idea"
+          @click="onIdea"
+        >
+          <component :is="limitReached ? Lock : Sparkles" class="ui-icon" aria-hidden="true" />
+          <span>{{ ideaLabel }}</span>
+        </button>
+        <span v-else-if="showIdea" class="news-card__quiet">News only, no clear buyer</span>
+        <RouterLink
+          v-if="collectionId"
+          class="btn btn--ghost news-card__keep"
+          :to="{ name: 'idea-collection', params: { id: collectionId } }"
+        >
+          <Library class="ui-icon" aria-hidden="true" />
+          In my ideas
+        </RouterLink>
+        <button
+          v-else-if="url"
+          type="button"
+          class="btn btn--ghost news-card__keep"
+          :disabled="collecting"
+          @click="emit('collect', item)"
+        >
+          <BookmarkPlus class="ui-icon" aria-hidden="true" />
+          {{ collecting ? 'Starting…' : 'Start a collection' }}
+        </button>
+      </div>
       <div v-if="allowFeedback" class="news-card__votes" role="group" aria-label="Was this story useful?">
         <button
           type="button"

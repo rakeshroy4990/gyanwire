@@ -17,6 +17,7 @@ const ProjectsPage = () => import('../pages/ProjectsPage.vue');
 const LlmSpendPage = () => import('../pages/LlmSpendPage.vue');
 const LegalPage = () => import('../pages/LegalPage.vue');
 const MyIdeasPage = () => import('../pages/MyIdeasPage.vue');
+const IdeaCollectionPage = () => import('../pages/IdeaCollectionPage.vue');
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -45,6 +46,7 @@ export const router = createRouter({
     { path: '/outline', name: 'outline', component: OutlinePage },
     { path: '/projects', name: 'projects', component: ProjectsPage },
     { path: '/ideas', name: 'my-ideas', component: MyIdeasPage },
+    { path: '/ideas/:id', name: 'idea-collection', component: IdeaCollectionPage },
     { path: '/admin/llm', name: 'llm-spend', component: LlmSpendPage },
     { path: '/terms', name: 'terms', component: LegalPage, meta: { page: 'terms' } },
     { path: '/privacy', name: 'privacy', component: LegalPage, meta: { page: 'privacy' } },

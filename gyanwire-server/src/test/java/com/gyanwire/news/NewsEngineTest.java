@@ -100,6 +100,16 @@ class NewsEngineTest {
         assertThat(NewsQueryService.labRows("Astrology", "Tarot", List.of(genericAstro, tarot)))
                 .extracting(NewsRow::title)
                 .containsExactly("New tarot reading app launches deck guides for beginners");
+
+        NewsRow genericEdu = new NewsRow().title("India learning sector outlook revised for the year");
+        NewsRow catAdmit = new NewsRow().title("NTA releases the CAT admit card window for MBA aspirants");
+        NewsRow edtechRaise = new NewsRow().title("Physics Wallah raises Series A funding for its online course app");
+        assertThat(NewsQueryService.labRows("Education", "Exams", List.of(genericEdu, edtechRaise, catAdmit)))
+                .extracting(NewsRow::title)
+                .containsExactly("NTA releases the CAT admit card window for MBA aspirants");
+        assertThat(NewsQueryService.labRows("Education", "EdTech", List.of(genericEdu, catAdmit, edtechRaise)))
+                .extracting(NewsRow::title)
+                .containsExactly("Physics Wallah raises Series A funding for its online course app");
     }
 
     @Test

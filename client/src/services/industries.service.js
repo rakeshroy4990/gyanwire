@@ -6,6 +6,7 @@ const CACHE_KEY = 'catalog';
 const CATALOG_VERSION = 4;
 
 const BASELINE_INDUSTRIES = [
+  'Education',
   'Share Market',
   'Real Estate',
   'IT',
