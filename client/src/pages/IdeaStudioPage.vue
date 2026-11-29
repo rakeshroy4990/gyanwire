@@ -75,11 +75,8 @@ const hardError = computed(() => {
 const showEmpty = computed(() => !loading.value && !limitReached.value && !noOpportunity.value
   && !visibleIdeas.value.length && !hardError.value);
 const bestKey = computed(() => {
-  let best = null;
-  for (const idea of visibleIdeas.value) {
-    if (!best || Number(idea.score || 0) > Number(best.score || 0)) best = idea;
-  }
-  return best ? ideaKey(best) : '';
+  const first = visibleIdeas.value[0];
+  return first ? ideaKey(first) : '';
 });
 const continueWork = computed(() => (savedWork.value?.planId && !launchedKey.value ? savedWork.value : null));
 const listTitle = computed(() => {
@@ -201,9 +198,7 @@ onMounted(() => studio.boot());
           <div>
             <h2 id="ideas-title" class="studio__title">{{ listTitle }}</h2>
             <p v-if="visibleIdeas.length" class="studio__note">
-              {{ pipelineMode
-                ? 'Each card is a different way to earn from this story. Quick content ideas come first; Best bet marks the strongest score.'
-                : 'Each card is a different offer. Closer fit first.' }}
+              Each card is a different offer. Start here is the one to try first.
             </p>
           </div>
           <button

@@ -30,6 +30,7 @@ const activeCount = computed(() => {
   if (b.sort && b.sort !== d.sort) n += 1;
   if (b.windowDays && b.windowDays !== d.windowDays) n += 1;
   if (b.businessOnly) n += 1;
+  if (b.mustKnow) n += 1;
   n += (b.signals || []).length;
   n += props.selectedCategories.length;
   return n;

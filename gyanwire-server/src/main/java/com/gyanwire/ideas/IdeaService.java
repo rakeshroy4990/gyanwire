@@ -88,7 +88,7 @@ public class IdeaService {
         if ("null".equals(whyIdea)) {
             whyIdea = "";
         }
-        if (!whyIdea.isBlank()) {
+        if (!whyIdea.isBlank() && !com.gyanwire.news.SignalRules.isTemplateWhy(whyIdea)) {
             description = whyIdea + "\n" + description;
         }
         boolean force = Boolean.TRUE.equals(body.get("force")) || "true".equalsIgnoreCase(String.valueOf(body.get("force")));

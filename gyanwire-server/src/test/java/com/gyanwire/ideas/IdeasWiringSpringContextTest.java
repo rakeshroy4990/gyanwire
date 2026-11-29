@@ -3,13 +3,16 @@ package com.gyanwire.ideas;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.actionplan.ActionPlanPipeline;
 import com.gyanwire.ideas.pipeline.IdeaPipelineProperties;
+import com.gyanwire.ideas.pipeline.IdeaRepoEvidence;
 import com.gyanwire.ideas.pipeline.IdeaStageClient;
 import com.gyanwire.ideas.pipeline.OpportunityPipeline;
+import com.gyanwire.news.github.GitHubSearchClient;
 import com.gyanwire.llm.LlmClient;
 import com.gyanwire.persistence.FlowStore;
 import com.gyanwire.profile.ProfileService;
 import com.gyanwire.research.engine.LlmService;
 import com.gyanwire.usage.UsageService;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -25,7 +28,7 @@ import static org.mockito.Mockito.mock;
 class IdeasWiringSpringContextTest {
 
     @Configuration
-    @Import({IdeaService.class, OpportunityPipeline.class})
+    @Import({IdeaService.class, OpportunityPipeline.class, IdeaRepoEvidence.class})
     static class Config {
         @Bean
         ObjectMapper objectMapper() {
@@ -76,14 +79,26 @@ class IdeasWiringSpringContextTest {
         ActionPlanPipeline actionPlanPipeline() {
             return mock(ActionPlanPipeline.class);
         }
+
+        @Bean
+        GitHubSearchClient gitHubSearchClient() {
+            return mock(GitHubSearchClient.class);
+        }
+
+        @Bean
+        EntityManagerFactory entityManagerFactory() {
+            return mock(EntityManagerFactory.class);
+        }
     }
 
     @Autowired IdeaService ideas;
     @Autowired OpportunityPipeline pipeline;
+    @Autowired IdeaRepoEvidence repos;
 
     @Test
     void ideaStackConstructsInSpring() {
         assertThat(ideas).isNotNull();
         assertThat(pipeline).isNotNull();
+        assertThat(repos).isNotNull();
     }
 }

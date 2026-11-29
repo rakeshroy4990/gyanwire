@@ -55,6 +55,15 @@ public class GitHubSearchClient {
         return searchResult(query, sub, signalType, now).repos();
     }
 
+    /** Page 1, sorted by stars. Idea evidence should not rotate onto an empty page. */
+    public GitHubSearchResult searchFirst(String query) {
+        String q = prepareQuery(query, null);
+        if (q.isBlank()) {
+            return GitHubSearchResult.ok(List.of());
+        }
+        return fetch(q, "stars", 1);
+    }
+
     public GitHubSearchResult searchResult(String query, String sub, String signalType, Instant now) {
         String q = prepareQuery(query, sub);
         if (q.isBlank()) {
@@ -62,6 +71,10 @@ public class GitHubSearchClient {
         }
         String sort = resolveSort(signalType);
         int page = rotatePage(now == null ? Instant.now() : now, properties.getMaxPage());
+        return fetch(q, sort, page);
+    }
+
+    private GitHubSearchResult fetch(String q, String sort, int page) {
         String encoded = URLEncoder.encode(q, StandardCharsets.UTF_8);
         String url = properties.getApiBase().replaceAll("/$", "")
                 + "/search/repositories?q=" + encoded

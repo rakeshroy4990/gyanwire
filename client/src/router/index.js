@@ -16,7 +16,6 @@ const OutlinePage = () => import('../pages/OutlinePage.vue');
 const ProjectsPage = () => import('../pages/ProjectsPage.vue');
 const LlmSpendPage = () => import('../pages/LlmSpendPage.vue');
 const LegalPage = () => import('../pages/LegalPage.vue');
-const MustKnowPage = () => import('../pages/MustKnowPage.vue');
 const MyIdeasPage = () => import('../pages/MyIdeasPage.vue');
 
 export const router = createRouter({
@@ -25,7 +24,7 @@ export const router = createRouter({
     { path: '/', name: 'home', component: LandingPage, meta: { bare: true } },
     { path: '/news', name: 'research', component: ResearchPage },
     { path: '/research', redirect: (to) => ({ name: 'research', query: to.query }) },
-    { path: '/must-know', name: 'must-know', component: MustKnowPage },
+    { path: '/must-know', redirect: { name: 'research', query: { must: '1' } } },
     { path: '/pricing', name: 'pricing', component: PricingPage },
     { path: '/billing/success', name: 'billing-success', component: BillingSuccessPage },
     { path: '/profile', name: 'profile', component: ProfilePage },

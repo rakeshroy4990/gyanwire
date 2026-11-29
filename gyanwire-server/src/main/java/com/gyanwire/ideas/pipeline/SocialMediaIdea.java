@@ -75,10 +75,8 @@ public final class SocialMediaIdea {
         row.put("oneLiner", idea.oneLiner());
         row.put("offer", idea.oneLiner());
         row.put("customer", Map.of("who", idea.customer().who(), "where", idea.customer().where()));
-        row.put("trigger", idea.trigger());
         row.put("whyTheyPay", idea.whyTheyPay());
         row.put("whyNow", idea.whyNow());
-        row.put("product", idea.product());
         row.put("revenueModel", Map.of(
                 "type", idea.revenueModel().type(),
                 "price", idea.revenueModel().price() == null ? "" : idea.revenueModel().price(),
@@ -96,6 +94,9 @@ public final class SocialMediaIdea {
         scores.put("label", "estimate");
         List<Map<String, Object>> dimensions = new ArrayList<>();
         for (var dim : score.dimensions()) {
+            if ("revenuePotential".equals(dim.key()) || "founderFit".equals(dim.key())) {
+                continue;
+            }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("key", dim.key());
             item.put("score", dim.score());

@@ -66,7 +66,7 @@ class OpportunityPipelineStreamTest {
             }
         };
 
-        OpportunityPipeline pipeline = new OpportunityPipeline(store, client, mapper, actionPlans);
+        OpportunityPipeline pipeline = new OpportunityPipeline(store, client, mapper, actionPlans, mock(IdeaRepoEvidence.class));
         UUID userId = UUID.randomUUID();
         Map<String, Object> body = Map.of(
                 "url", "https://news.example/prepaid-fuel",
@@ -103,7 +103,8 @@ class OpportunityPipelineStreamTest {
         IdeaStageClient client = (userId, promptVersion, feature, system, user, tier) -> {
             throw new IllegalStateException("cached run must not call the model: " + feature);
         };
-        OpportunityPipeline pipeline = new OpportunityPipeline(store, client, mapper, mock(ActionPlanPipeline.class));
+        OpportunityPipeline pipeline = new OpportunityPipeline(
+                store, client, mapper, mock(ActionPlanPipeline.class), mock(IdeaRepoEvidence.class));
         AtomicInteger charged = new AtomicInteger();
 
         pipeline.fromNews(

@@ -4,7 +4,7 @@ import { requestIdeas, requestLaunchPlan, saveIdea } from '../services/product.s
 const STAGE_LABELS = {
   signals: 'Reading the story',
   gate: 'Checking for a real buyer',
-  angles: 'Finding angles',
+  angles: 'Choosing offers',
   'idea-build': 'Building offers',
   critic: 'Reviewing offers',
 };
@@ -58,13 +58,13 @@ export function useIdeas() {
     removed.value = [];
     // Keep last pipeline mode until meta arrives so the page title does not flash.
     emptyReason.value = '';
-    stageLabel.value = 'Scoring ideas';
+    stageLabel.value = 'Writing ideas';
     launchPlan.value = null;
     planError.value = '';
     try {
       const data = await requestIdeas(body, async (event) => {
         if (event.type === 'status' && event.stage) {
-          stageLabel.value = STAGE_LABELS[event.stage] || 'Scoring ideas';
+          stageLabel.value = STAGE_LABELS[event.stage] || 'Writing ideas';
         } else if (event.type === 'meta') {
           applyIdeaFrame(event.data);
         } else if (event.type === 'item' && event.item) {

@@ -1,6 +1,6 @@
 import { DEFAULT_BROWSE, SIGNAL_TYPES, SORTS, WINDOWS } from './news.service.js';
 
-const QUERY_KEYS = ['sort', 'signal', 'window', 'business', 'minImpact'];
+const QUERY_KEYS = ['sort', 'signal', 'window', 'business', 'minImpact', 'must'];
 
 function normalizeSignals(list) {
   const seen = new Set();
@@ -22,6 +22,7 @@ export function normalizeBrowse(input = {}, defaults = DEFAULT_BROWSE) {
     windowDays: WINDOWS.includes(days) ? days : defaults.windowDays,
     businessOnly: Boolean(input.businessOnly),
     minImpact,
+    mustKnow: Boolean(input.mustKnow),
   };
 }
 
@@ -35,6 +36,7 @@ export function browseFromQuery(query = {}, defaults = DEFAULT_BROWSE) {
     windowDays: Number.isFinite(windowDays) ? windowDays : defaults.windowDays,
     businessOnly: ['1', 'true'].includes(text('business').toLowerCase()),
     minImpact: text('minImpact'),
+    mustKnow: ['1', 'true'].includes(text('must').toLowerCase()),
   }, defaults);
 }
 
@@ -47,6 +49,7 @@ export function browseToQuery(browse = {}, defaults = DEFAULT_BROWSE) {
   if (clean.windowDays !== defaults.windowDays) out.window = `${clean.windowDays}d`;
   if (clean.businessOnly) out.business = '1';
   if (clean.minImpact > 0) out.minImpact = String(clean.minImpact);
+  if (clean.mustKnow) out.must = '1';
   return out;
 }
 

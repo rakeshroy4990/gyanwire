@@ -5,9 +5,10 @@ import { useUiStore } from '../stores/ui.store.js';
 import { useProfileStore } from '../stores/profile.store.js';
 import { apiUrl } from '../services/apiBase.js';
 import { isGitHubFinding, presentGitHubFinding } from '../services/githubFinding.js';
+import { whyLine } from '../utils/newsCard.js';
 import { loadResearchIndustries } from '../services/industries.service.js';
 import { withoutFyiNews } from '../services/newsFyi.js';
-import { DEFAULT_BROWSE, fetchDefaultNews, fetchIndustryNewsChunks, PAGE_SIZE } from '../services/news.service.js';
+import { DEFAULT_BROWSE, fetchDefaultNews, fetchIndustryNewsChunks, fetchMustKnow, PAGE_SIZE } from '../services/news.service.js';
 import {
   browseFromQuery,
   hasBrowseQuery,
@@ -111,17 +112,15 @@ function mapResults(payload) {
       ...presented,
       host: isGitHubFinding(item) ? presented.host : (item.source || hostname(item.url)),
       score: item.opportunityScore ?? item.score,
-      why: isGitHubFinding(item)
-        ? presented.why
-        : (item.whyIdea || item.why || item.description),
+      why: isGitHubFinding(item) ? presented.why : whyLine(item),
     };
   });
   if (payload && typeof payload === 'object' && payload.freshness) {
     return mapped;
   }
-  return mapped
-    .filter((item) => findingScore(item) > 0)
-    .sort((a, b) => findingScore(b) - findingScore(a));
+  const scored = mapped.filter((item) => findingScore(item) > 0);
+  if (!scored.length) return mapped;
+  return scored.sort((a, b) => findingScore(b) - findingScore(a));
 }
 
 function windowScopeLabel(data) {
@@ -170,9 +169,7 @@ function mapBrowseResults(payload) {
       ...presented,
       host: isGitHubFinding(item) ? presented.host : (item.source || hostname(item.url)),
       score: item.relevanceScore ?? item.opportunityScore ?? item.score,
-      why: isGitHubFinding(item)
-        ? presented.why
-        : (item.relevanceReason || item.whyIdea || item.why || item.description),
+      why: isGitHubFinding(item) ? presented.why : whyLine(item),
     };
   });
 }
@@ -335,7 +332,8 @@ export function useResearch() {
     const raw = typeof route.query.industry === 'string' ? route.query.industry.trim() : '';
     if (!raw) return '';
     const names = catalog.value.map((item) => item.name);
-    return names.find((name) => name.toLowerCase() === raw.toLowerCase()) || '';
+    const matched = names.find((name) => name.toLowerCase() === raw.toLowerCase()) || '';
+    return matched === 'GitHub' ? '' : matched;
   }
 
   watch(
@@ -445,6 +443,33 @@ export function useResearch() {
     }
 
     try {
+      if (browseOptions.value.mustKnow) {
+        const data = await fetchMustKnow({
+          country: country.value,
+          categories: scoped ? [scoped] : [],
+          browse: browseOptions.value,
+          perCategory: 3,
+          signal: controller.signal,
+        });
+        if (requestId !== newsRequestId) return;
+        const items = [];
+        if (data?.hero) items.push(data.hero);
+        for (const section of data?.sections || []) {
+          for (const item of section.items || []) items.push(item);
+        }
+        browseResults.value = mapBrowseResults({ results: items });
+        const place = applyBrowseMeta({
+          ...data,
+          label: 'Must-know',
+          total: browseResults.value.length,
+          page: 1,
+          pageSize: browseResults.value.length || PAGE_SIZE,
+          totalPages: 1,
+          hasMore: false,
+        }, scoped, sub);
+        settleBrowse(data, scoped, place, sub);
+        return;
+      }
       let data;
       if (scoped) {
         data = await fetchIndustryNewsChunks({
@@ -651,7 +676,7 @@ export function useResearch() {
   }
 
   watch(
-    () => [route.query.sort, route.query.signal, route.query.window, route.query.business, route.query.minImpact],
+    () => [route.query.sort, route.query.signal, route.query.window, route.query.business, route.query.minImpact, route.query.must],
     () => {
       if (!hasBrowseQuery(route.query)) return;
       const fromQuery = browseFromQuery(route.query);

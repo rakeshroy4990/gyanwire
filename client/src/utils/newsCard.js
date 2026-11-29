@@ -29,8 +29,31 @@ export function worthIdea(item) {
   return WORTH_SIGNALS.has(String(item?.signalType || '').toLowerCase());
 }
 
+const TEMPLATE_WHY = [
+  /could pay for a setup checklist/i,
+  /could pay for a watchlist/i,
+  /could pay for a plain-language checklist/i,
+  /could pay for a one-page brief/i,
+  /could pay for a simple price tracker/i,
+  /could pay for a substitute and stock alert/i,
+  /as the base for a product/i,
+  /^news only\b/i,
+  /opportunity to build or cover/i,
+  /^why it's here:/i,
+];
+
+/** True when the sentence is a stock buyer line, not a person named in the story. */
+export function isTemplateWhy(text) {
+  const line = String(text || '').trim();
+  if (!line) return true;
+  return TEMPLATE_WHY.some((pattern) => pattern.test(line));
+}
+
+/** One buyer sentence, or nothing when the feed only has a template. */
 export function whyLine(item) {
-  return String(item?.relevanceReason || item?.whyIdea || item?.why || item?.description || '').trim();
+  const text = String(item?.why || item?.whyIdea || item?.relevanceReason || '').trim();
+  if (!text || isTemplateWhy(text)) return '';
+  return text;
 }
 
 export function articleDate(item) {

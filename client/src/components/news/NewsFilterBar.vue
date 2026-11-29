@@ -96,6 +96,15 @@ function toggleCategory(name) {
       <button
         type="button"
         class="category news-filter__toggle"
+        :class="{ 'is-active': modelValue.mustKnow }"
+        :aria-pressed="modelValue.mustKnow"
+        :disabled="disabled"
+        @click="update({ mustKnow: !modelValue.mustKnow })"
+      >Must-know</button>
+
+      <button
+        type="button"
+        class="category news-filter__toggle"
         :class="{ 'is-active': modelValue.businessOnly }"
         :aria-pressed="modelValue.businessOnly"
         :disabled="disabled"

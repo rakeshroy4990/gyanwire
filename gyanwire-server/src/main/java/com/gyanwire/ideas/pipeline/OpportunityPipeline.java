@@ -40,17 +40,20 @@ public class OpportunityPipeline {
     private final ObjectMapper mapper;
     private final IdeaScoreWeights weights;
     private final ActionPlanPipeline actionPlans;
+    private final IdeaRepoEvidence repos;
 
     public OpportunityPipeline(
             FlowStore store,
             IdeaStageClient client,
             ObjectMapper mapper,
-            ActionPlanPipeline actionPlans
+            ActionPlanPipeline actionPlans,
+            IdeaRepoEvidence repos
     ) {
         this.store = store;
         this.client = client;
         this.actionPlans = actionPlans;
         this.mapper = mapper;
+        this.repos = repos;
         this.weights = IdeaScoreWeights.load();
     }
 
@@ -84,7 +87,7 @@ public class OpportunityPipeline {
         if ("null".equals(whyIdea)) {
             whyIdea = "";
         }
-        if (!whyIdea.isBlank()) {
+        if (!whyIdea.isBlank() && !SignalRules.isTemplateWhy(whyIdea)) {
             description = whyIdea + "\n" + description;
         }
         boolean force = Boolean.TRUE.equals(body.get("force")) || "true".equalsIgnoreCase(String.valueOf(body.get("force")));
@@ -144,7 +147,7 @@ public class OpportunityPipeline {
         List<Removal> removed = new ArrayList<>();
         OpportunityGate responseGate = gate;
         if (gate.proceed()) {
-            emitMeta(out, runId, false, gate, removed, "");
+            emitMeta(out, runId, false, gate, "");
             out.status("angles");
             List<String> angles = new AngleStage(mapper).run(client, userId, signals);
             PipelineLog.angles(angles);
@@ -159,7 +162,7 @@ public class OpportunityPipeline {
             }
         } else {
             responseGate = socialGate();
-            emitMeta(out, runId, false, responseGate, removed, "");
+            emitMeta(out, runId, false, responseGate, "");
         }
 
         List<ScoredIdea> extras = withoutSocial(scored);
@@ -179,7 +182,7 @@ public class OpportunityPipeline {
         String emptyReason = rows.isEmpty() ? "No idea was specific enough to show." : "";
         store.updateIdeaRunSignals(userId, runId, writePayload(signals, gate, removed));
         PipelineLog.done(runId, rows.size(), false, emptyReason);
-        Map<String, Object> body = response(runId, rows, false, gate, removed, emptyReason);
+        Map<String, Object> body = response(runId, rows, false, gate, emptyReason);
         // Meta may already have been sent with the gate; refresh emptyReason and removed.
         sink.meta(metaFrame(body));
         return body;
@@ -204,10 +207,9 @@ public class OpportunityPipeline {
             UUID runId,
             boolean cached,
             OpportunityGate gate,
-            List<?> removed,
             String emptyReason
     ) {
-        sink.meta(metaFrame(response(runId, List.of(), cached, gate, removed, emptyReason)));
+        sink.meta(metaFrame(response(runId, List.of(), cached, gate, emptyReason)));
     }
 
     private static Map<String, Object> metaFrame(Map<String, Object> body) {
@@ -307,7 +309,6 @@ public class OpportunityPipeline {
             ideas.addAll(0, persist(userId, runId, industry, null, added, IdeaSink.noop()));
         }
         OpportunityGate gate = null;
-        List<Map<String, Object>> removed = List.of();
         try {
             Map<String, Object> payload = mapper.readValue(
                     store.ideaRunSignals(userId, runId),
@@ -315,18 +316,18 @@ public class OpportunityPipeline {
             if (payload.get("gate") != null) {
                 gate = mapper.convertValue(payload.get("gate"), OpportunityGate.class);
             }
-            if (payload.get("removed") instanceof List<?> list) {
-                removed = copyRemovals(list);
-            }
         } catch (Exception ignored) {
             gate = null;
         }
         String emptyReason = ideas.isEmpty() && gate != null && gate.proceed()
                 ? "No idea was specific enough to show."
                 : "";
+        for (Map<String, Object> idea : ideas) {
+            present(idea);
+        }
         PipelineLog.cacheHit(runId, ideas.size());
         PipelineLog.done(runId, ideas.size(), true, emptyReason);
-        return response(runId, ideas, true, gate, removed, emptyReason);
+        return response(runId, ideas, true, gate, emptyReason);
     }
 
     private List<Map<String, Object>> persist(
@@ -345,6 +346,7 @@ public class OpportunityPipeline {
         for (ScoredIdea item : scored) {
             UUID ideaId = UUID.randomUUID();
             Map<String, Object> row = toRow(item, signals, industry);
+            present(row);
             try {
                 store.insertIdea(
                         ideaId,
@@ -427,7 +429,6 @@ public class OpportunityPipeline {
             List<Map<String, Object>> ideas,
             boolean cached,
             OpportunityGate gate,
-            List<?> removed,
             String emptyReason
     ) {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -436,7 +437,6 @@ public class OpportunityPipeline {
         body.put("cached", cached);
         body.put("pipeline", VERSION);
         body.put("gate", gate == null ? Map.of() : mapper.convertValue(gate, new TypeReference<LinkedHashMap<String, Object>>() {}));
-        body.put("removed", removed);
         if (emptyReason != null && !emptyReason.isBlank()) {
             body.put("emptyReason", emptyReason);
         }
@@ -454,8 +454,35 @@ public class OpportunityPipeline {
         body.put("cached", false);
         body.put("pipeline", VERSION);
         body.put("gate", gate);
-        body.put("removed", List.of());
         return body;
+    }
+
+    /** Drop fields the card does not show, then attach live GitHub projects. */
+    private void present(Map<String, Object> row) {
+        if (row == null) {
+            return;
+        }
+        row.remove("trigger");
+        row.remove("product");
+        Object scores = row.get("scores");
+        if (scores instanceof Map<?, ?> map && map.get("dimensions") instanceof List<?> dimensions) {
+            List<Object> kept = new ArrayList<>();
+            for (Object dimension : dimensions) {
+                if (dimension instanceof Map<?, ?> dim) {
+                    String key = String.valueOf(dim.get("key"));
+                    if ("revenuePotential".equals(key) || "founderFit".equals(key)) {
+                        continue;
+                    }
+                }
+                kept.add(dimension);
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> writable = (Map<String, Object>) map;
+            writable.put("dimensions", kept);
+        }
+        if (repos != null) {
+            repos.attach(row);
+        }
     }
 
     private static boolean isFyiNews(String signalType, String title, String description) {
@@ -476,7 +503,7 @@ public class OpportunityPipeline {
     }
 
     private Map<String, Object> fyiResponse() {
-        return response(null, List.of(), false, fyiGate(), List.of(), "");
+        return response(null, List.of(), false, fyiGate(), "");
     }
 
     private BusinessIdea readIdea(Map<String, Object> body, Map<String, Object> found) {
@@ -550,16 +577,6 @@ public class OpportunityPipeline {
             }
         }
         return copy;
-    }
-
-    private static List<Map<String, Object>> copyRemovals(List<?> list) {
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> map) {
-                rows.add(copyMap(map));
-            }
-        }
-        return rows;
     }
 
     private static String disclaimer(String industry) {

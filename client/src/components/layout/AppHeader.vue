@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useAuth } from '../../composables/useAuth.js';
 import { useBilling } from '../../composables/useBilling.js';
@@ -20,16 +20,34 @@ const {
 const route = useRoute();
 const { cancel, loadStatus, status, isBusy, error } = useBilling();
 const menuOpen = ref(false);
-const { homeTo, goHome: leaveForHome, goPrevious: leaveForPrevious } = usePageNav();
+const headerEl = ref(null);
+const { homeTo, goHome: leaveForHome } = usePageNav();
+let headerObserver;
+
+function syncHeaderBlock() {
+  const el = headerEl.value;
+  if (!el) return;
+  const block = Math.ceil(el.getBoundingClientRect().height);
+  const root = document.documentElement;
+  root.style.setProperty('--header-block', `${block}px`);
+  root.style.setProperty('--header-offset', `${block + 4}px`);
+}
+
+onMounted(() => {
+  syncHeaderBlock();
+  if (typeof ResizeObserver === 'undefined' || !headerEl.value) return;
+  headerObserver = new ResizeObserver(syncHeaderBlock);
+  headerObserver.observe(headerEl.value);
+});
+
+onUnmounted(() => {
+  headerObserver?.disconnect();
+  headerObserver = null;
+});
 
 async function goHome() {
   menuOpen.value = false;
   await leaveForHome();
-}
-
-async function goPrevious() {
-  menuOpen.value = false;
-  await leaveForPrevious();
 }
 
 function onSignIn() {
@@ -55,7 +73,7 @@ async function onCancel() {
 </script>
 
 <template>
-  <header class="site-header">
+  <header ref="headerEl" class="site-header">
     <div class="site-header__inner">
       <div class="site-header__leading">
         <RouterLink
@@ -72,17 +90,15 @@ async function onCancel() {
         </RouterLink>
 
         <span class="site-header__rule" aria-hidden="true" />
-
-        <nav class="site-header__nav" aria-label="Primary">
-          <button type="button" class="site-header__nav-link" @click="goPrevious">Previous</button>
-          <RouterLink class="site-header__nav-link" :to="homeTo" @click.prevent="goHome">Home</RouterLink>
-          <a v-if="route.name === 'home'" class="site-header__nav-link" href="#how">How it works</a>
-          <RouterLink class="site-header__nav-link" :to="{ name: 'research' }">News</RouterLink>
-          <RouterLink class="site-header__nav-link" :class="{ 'site-header__nav-link--wide': isAuthenticated }" :to="{ name: 'must-know' }">Must-know</RouterLink>
-          <RouterLink v-if="isAuthenticated" class="site-header__nav-link" :to="{ name: 'my-ideas' }">My ideas</RouterLink>
-          <RouterLink class="site-header__nav-link" :class="{ 'site-header__nav-link--wide': isAuthenticated }" to="/pricing">Pricing</RouterLink>
-        </nav>
       </div>
+
+      <nav class="site-header__nav" aria-label="Primary">
+        <RouterLink class="site-header__nav-link" :to="homeTo" @click.prevent="goHome">Home</RouterLink>
+        <a v-if="route.name === 'home'" class="site-header__nav-link" href="#how">How it works</a>
+        <RouterLink class="site-header__nav-link" :to="{ name: 'research' }">News</RouterLink>
+        <RouterLink v-if="isAuthenticated" class="site-header__nav-link" :to="{ name: 'my-ideas' }">My ideas</RouterLink>
+        <RouterLink class="site-header__nav-link" to="/pricing">Pricing</RouterLink>
+      </nav>
 
       <div class="site-header__actions">
         <ThemeSwitch />
@@ -118,10 +134,6 @@ async function onCancel() {
                 <span v-if="status.cancelAtPeriodEnd"> (cancels at period end)</span>
               </p>
               <p v-if="error" class="form-error">{{ error }}</p>
-              <RouterLink class="account-menu__link account-menu__link--narrow" :to="{ name: 'must-know' }" @click="menuOpen = false">
-                <span class="account-menu__title">Must-know</span>
-                <span class="account-menu__hint">The stories that matter this week</span>
-              </RouterLink>
               <RouterLink class="account-menu__link account-menu__link--narrow" to="/pricing" @click="menuOpen = false">
                 <span class="account-menu__title">Pricing</span>
                 <span class="account-menu__hint">Free and Pro plans</span>

@@ -172,19 +172,11 @@ public final class IdeaPipelineSchemas {
         if (TextCheck.genericWho(who) || where.length() < 3) {
             return "customer";
         }
-        String trigger = text(node, "trigger");
-        if (TextCheck.genericTrigger(trigger) || TextCheck.banned(trigger) != null) {
-            return "trigger";
-        }
         if (tooShort(node, "whyTheyPay", 24) || tooShort(node, "whyNow", 24)) {
             return tooShort(node, "whyTheyPay", 24) ? "whyTheyPay" : "whyNow";
         }
         if (TextCheck.banned(text(node, "whyTheyPay")) != null || TextCheck.banned(text(node, "whyNow")) != null) {
             return "banned phrase";
-        }
-        String product = text(node, "product");
-        if (product.length() < 40 || countSentences(product) < 2 || TextCheck.banned(product) != null) {
-            return "product";
         }
         String revenueError = revenueError(node.get("revenueModel"));
         if (revenueError != null) {
@@ -313,17 +305,6 @@ public final class IdeaPipelineSchemas {
     private static boolean tooShort(JsonNode node, String field, int min) {
         String value = text(node, field);
         return value.length() < min || TextCheck.words(value) < 4;
-    }
-
-    private static int countSentences(String text) {
-        int marks = 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == '.' || c == '!') {
-                marks++;
-            }
-        }
-        return marks;
     }
 
     static String text(JsonNode node, String field) {

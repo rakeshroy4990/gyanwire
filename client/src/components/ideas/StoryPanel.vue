@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { ExternalLink, HandCoins } from '@lucide/vue';
 import MetaLine from '../ui/MetaLine.vue';
 import { safeHttpUrl } from '../../utils/safeUrl.js';
-import { signalLabel } from '../../utils/newsCard.js';
+import { signalLabel, whyLine } from '../../utils/newsCard.js';
 import { sourceHost, storyFacts } from '../../utils/storyFacts.js';
 
 const props = defineProps({
@@ -13,7 +13,7 @@ const props = defineProps({
 const url = computed(() => safeHttpUrl(props.story.url));
 const host = computed(() => sourceHost(props.story.url, props.story.source));
 const signal = computed(() => signalLabel(props.story.signalType));
-const whoPays = computed(() => String(props.story.whyIdea || '').trim());
+const whoPays = computed(() => whyLine({ why: props.story.why || props.story.whyIdea }));
 const facts = computed(() => {
   const skip = new Set([whoPays.value, props.story.title].map((t) => String(t || '').trim().toLowerCase()));
   return storyFacts(props.story).filter((fact) => !skip.has(fact.toLowerCase())).slice(0, 2);

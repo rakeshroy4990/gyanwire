@@ -346,6 +346,7 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
+  min-width: 0;
 }
 
 .lp-beats .ui-icon {
@@ -475,6 +476,12 @@
 }
 
 /* ----- Sections ----- */
+
+.lp-act,
+.lp-section,
+.lp-close {
+  scroll-margin-top: var(--header-offset);
+}
 
 .lp-section,
 .lp-close {
@@ -608,7 +615,8 @@
 
 .lp-footer nav {
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: 0.35rem var(--space-4);
 }
 
 /* ----- Tablet and mobile: a stacked composition, not a scaled desktop ----- */
@@ -617,6 +625,26 @@
   .lp-hero {
     grid-template-columns: 1fr;
     min-height: 0;
+  }
+
+  /* A pinned stage is one screen tall and clips everything below it.
+     The stacked story is taller than a phone, so let it scroll in full. */
+  .lp-act.sc-act--pinned {
+    height: auto !important;
+  }
+
+  .lp-act .sc-stage,
+  .lp-act [data-sc-stage] {
+    position: relative;
+    top: auto;
+    height: auto;
+    overflow: visible;
+  }
+
+  .lp-act [data-sc-cue] {
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
   }
 
   .lp-act__grid {
@@ -648,16 +676,27 @@
     flex: 1 1 100%;
   }
 
+  .lp-proof {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.55rem;
+  }
+
+  .morph__rail {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
   .morph__card {
     min-height: 15rem;
   }
 
-  .lp-card {
-    padding: 0.9rem 1rem;
+  .lp-beats {
+    grid-template-columns: 1fr;
   }
 
-  .lp-card--soft {
-    display: none;
+  .lp-card {
+    padding: 0.9rem 1rem;
   }
 
   .lp-tiers {

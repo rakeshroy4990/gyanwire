@@ -163,6 +163,24 @@ public final class SignalRules {
         };
     }
 
+    /** Stock sentences from {@link #whyIdea}. A real buyer line does not match these. */
+    public static boolean isTemplateWhy(String line) {
+        if (line == null || line.isBlank()) {
+            return true;
+        }
+        String text = line.toLowerCase(Locale.ROOT);
+        return text.contains("could pay for a setup checklist")
+                || text.contains("could pay for a watchlist")
+                || text.contains("could pay for a plain-language checklist")
+                || text.contains("could pay for a one-page brief")
+                || text.contains("could pay for a simple price tracker")
+                || text.contains("could pay for a substitute and stock alert")
+                || text.contains("as the base for a product")
+                || text.startsWith("news only")
+                || text.contains("opportunity to build or cover")
+                || text.startsWith("why it's here:");
+    }
+
     public static String whyIdea(String signal, String industry) {
         return whyIdea(signal, industry, null);
     }

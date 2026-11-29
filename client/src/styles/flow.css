@@ -628,6 +628,63 @@ a.flow-rail__item:hover .flow-rail__label {
   margin-right: 0.3rem;
 }
 
+.studio-repos {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.studio-repos__label {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.studio-repos__list {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-repos__list a {
+  font-weight: 650;
+}
+
+.studio-repos__meta,
+.studio-repos__fit,
+.studio-repos__note {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.idea-hub__head p,
+.idea-hub__meta {
+  color: var(--ink-soft);
+}
+
+.idea-hub__lists {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.idea-hub__list {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.idea-hub__list a {
+  font-weight: 650;
+}
+
 .studio-bars {
   display: grid;
   gap: 0.4rem;

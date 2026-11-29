@@ -48,7 +48,8 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --header-h: 4.25rem;
-  --header-offset: calc(var(--header-h) + var(--safe-top) + 0.25rem);
+  --header-block: calc(var(--header-h) + var(--safe-top));
+  --header-offset: calc(var(--header-block) + 0.25rem);
   --radius: 12px;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -97,7 +98,7 @@ body {
 
 body {
   /* The header is fixed. This keeps the first line of every page below it. */
-  padding-top: calc(var(--header-h) + var(--safe-top));
+  padding-top: var(--header-block);
 }
 
 body {
@@ -160,7 +161,7 @@ a {
   display: flex;
   align-items: center;
   gap: 1.25rem;
-  flex: 1;
+  flex: none;
   min-width: 0;
 }
 
@@ -176,6 +177,7 @@ a {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -3292,26 +3294,8 @@ a.btn {
   }
 }
 
-/* Small phones: two nav links plus sign-in do not fit beside the wordmark. */
-@media (max-width: 420px) {
-  .brand__text {
-    display: none;
-  }
-}
-
 .account-menu__link--narrow {
   display: none;
-}
-
-/* Signed in, the top bar holds News and My ideas; the rest moves into the Account menu. */
-@media (max-width: 560px) {
-  .site-header__nav-link--wide {
-    display: none;
-  }
-
-  .account-menu__link--narrow {
-    display: flex;
-  }
 }
 
 /* ----- Responsive: phone ≤767, iPad portrait 768–1023 ----- */
@@ -3319,10 +3303,40 @@ a.btn {
 @media (max-width: 1023px) {
   :root {
     --page: min(100% - 2.5rem, 1200px);
+    /* Brand row plus one wrapping nav row. JS tightens this to the real header. */
+    --header-block: calc(8rem + var(--safe-top));
+  }
+
+  .site-header {
+    padding-top: calc(var(--safe-top) + 1.15rem);
   }
 
   .site-header__inner {
-    gap: 0.85rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand actions"
+      "nav nav";
+    align-items: center;
+    column-gap: 0.65rem;
+    row-gap: 0.15rem;
+    padding-bottom: 0.7rem;
+  }
+
+  .site-header__leading {
+    grid-area: brand;
+  }
+
+  .site-header__nav {
+    grid-area: nav;
+    overflow: visible;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .site-header__actions {
+    grid-area: actions;
+    margin-left: 0;
   }
 
   .site-header__leading {
@@ -3354,6 +3368,8 @@ a.btn {
   :root {
     --page: min(100% - 1.5rem, 1200px);
     --header-h: 3.75rem;
+    /* Tallest phone case: brand row plus three wrapped nav rows. */
+    --header-block: calc(14rem + var(--safe-top));
   }
 
   .page,
@@ -3383,8 +3399,9 @@ a.btn {
   }
 
   .site-header__nav-link {
-    padding: 0.45rem 0.55rem;
-    font-size: 0.875rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.9375rem;
   }
 
   .auth-chrome__meta {

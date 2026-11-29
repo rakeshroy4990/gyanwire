@@ -45,7 +45,7 @@ it('reads categories from the query and writes them back with browse keys', () =
 
 it('links See all to browse with the current filters', () => {
   expect(seeAllLocation('Medical', { sort: 'popular', windowDays: 7, signals: [], businessOnly: true }))
-    .toEqual({ name: 'research', query: { industry: 'Medical', sort: 'popular', window: '7d', business: '1' } });
+    .toEqual({ name: 'research', query: { industry: 'Medical', sort: 'popular', business: '1' } });
 });
 
 it('loads hero and sections, and reloads when filters change', async () => {

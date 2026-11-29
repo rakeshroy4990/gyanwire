@@ -15,6 +15,7 @@ const DEFAULT_BROWSE = Object.freeze({
   windowDays: 7,
   businessOnly: false,
   minImpact: 0,
+  mustKnow: false,
 });
 
 /** Sort and filters shared by browse and must-know. Defaults are left off the URL. */

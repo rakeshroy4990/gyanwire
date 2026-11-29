@@ -89,6 +89,8 @@ class SignalRulesTest {
     void fyiHasNoActionability() {
         assertThat(SignalRules.isFyi("fyi")).isTrue();
         assertThat(SignalRules.actionability("fyi")).isZero();
+        assertThat(SignalRules.isTemplateWhy(SignalRules.whyIdea("fyi", "Share Market"))).isTrue();
+        assertThat(SignalRules.isTemplateWhy("Lab owners in Delhi must file logs before 1 November.")).isFalse();
         assertThat(SignalRules.whyIdea("fyi", "Share Market")).contains("News only");
         assertThat(SignalRules.whyIdea("funding", "AI", "Karta AI Raises $3 Mn"))
                 .contains("Karta AI could pay")

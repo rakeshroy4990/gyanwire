@@ -23,12 +23,11 @@ test.describe('idea studio', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: STORY.title })).toBeVisible();
     await expect(page.getByRole('heading', { name: '3 ideas from this story' })).toBeVisible();
-    await expect(page.getByText('Best bet', { exact: true })).toBeVisible();
+    await expect(page.getByText('Start here', { exact: true })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/studio-1440.png`, fullPage: true });
 
-    await page.getByRole('button', { name: 'First week, test and risks' }).first().click();
-    await expect(page.getByText('Write a 60-second script')).toBeVisible();
-    await expect(page.locator('.studio-card.is-best')).toContainText('Calibration log service');
+    await expect(page.locator('.studio-card.is-best')).toContainText('Explainer reel');
+    await expect(page.getByText('Why now').first()).toBeVisible();
 
     const compare = page.getByRole('button', { name: 'Add to compare' });
     await compare.nth(0).click();
@@ -40,14 +39,12 @@ test.describe('idea studio', () => {
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Use this idea' }).nth(0).click();
-    await expect(page.getByRole('radio', { name: /Launch with content/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Make the first-week plan' })).toBeVisible();
     await page.getByRole('button', { name: 'Clear' }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SHOTS}/studio-launch-1440.png`, fullPage: true });
-    await page.getByRole('radio', { name: /Build the business plan/ }).click();
-    await expect(page.getByRole('link', { name: 'Open the business planner' })).toHaveAttribute('href', /\/plan\?ideaId=idea-2/);
-    await page.getByRole('radio', { name: /Launch with content/ }).click();
-    await page.getByRole('button', { name: 'Build plan' }).click();
+    await expect(page.getByRole('link', { name: 'Weekly planner' })).toHaveAttribute('href', /\/plan\?ideaId=idea-2/);
+    await page.getByRole('button', { name: 'Make the first-week plan' }).click();
     await expect(page).toHaveURL(/\/action-plan\/plan-e2e-1/);
     info.annotations.push({ type: 'shots', description: SHOTS });
   });

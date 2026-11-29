@@ -1,11 +1,8 @@
 <script setup>
 import { computed } from 'vue';
-import {
-  AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger,
-} from 'reka-ui';
-import { Bookmark, BookmarkCheck, ChevronDown, Clock, Columns3, Sparkles, ThumbsDown, Trophy } from '@lucide/vue';
-import { angleLabel, ideaKey, offerLine } from '../../services/ideaCards.js';
-import { hasDetails, ideaChips, ideaDetails, studioBars, urgencyBadge } from '../../utils/ideaView.js';
+import { Bookmark, BookmarkCheck, Columns3, Sparkles, ThumbsDown } from '@lucide/vue';
+import { ideaKey, offerLine } from '../../services/ideaCards.js';
+import { ideaChips } from '../../utils/ideaView.js';
 
 const props = defineProps({
   idea: { type: Object, required: true },
@@ -23,11 +20,20 @@ const emit = defineEmits(['use', 'not-useful', 'save', 'compare']);
 
 const key = computed(() => ideaKey(props.idea));
 const chips = computed(() => ideaChips(props.idea));
-const bars = computed(() => studioBars(props.idea));
-const urgency = computed(() => urgencyBadge(props.idea));
 const offer = computed(() => offerLine(props.idea));
-const details = computed(() => ideaDetails(props.idea));
-const showDetails = computed(() => hasDetails(props.idea));
+const projects = computed(() => (Array.isArray(props.idea.projects) ? props.idea.projects : []).slice(0, 3));
+const githubNote = computed(() => {
+  if (props.idea.githubStatus === 'unverified') return 'GitHub unverified';
+  if (props.idea.githubStatus === 'gap') return props.idea.githubGap || 'Nothing current on GitHub for this offer.';
+  return '';
+});
+
+function pushedLabel(value) {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value).slice(0, 10);
+  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 </script>
 
 <template>
@@ -37,13 +43,7 @@ const showDetails = computed(() => hasDetails(props.idea));
     :aria-labelledby="`idea-${key}`"
   >
     <header class="studio-card__top">
-      <span class="studio-card__angle">{{ angleLabel(idea) }}</span>
-      <span v-if="best" class="studio-card__badge studio-card__badge--best">
-        <Trophy class="ui-icon" aria-hidden="true" /> Best bet
-      </span>
-      <span v-if="urgency" class="studio-card__badge" :class="`studio-card__badge--${urgency.tone}`">
-        <Clock class="ui-icon" aria-hidden="true" /> {{ urgency.text }}
-      </span>
+      <span v-if="best" class="studio-card__badge studio-card__badge--best">Start here</span>
       <button
         type="button"
         class="icon-btn studio-card__compare"
@@ -72,52 +72,21 @@ const showDetails = computed(() => hasDetails(props.idea));
       <span class="studio-card__why-label">Why now</span> {{ idea.whyNow }}
     </p>
 
-    <ul v-if="bars.length" class="studio-bars" aria-label="Scores out of 5">
-      <li v-for="bar in bars" :key="bar.key" class="studio-bar" :title="bar.tip || undefined">
-        <span class="studio-bar__label">{{ bar.label }}</span>
-        <span class="studio-bar__track" role="img" :aria-label="`${bar.label} ${bar.score} of 5`">
-          <span v-for="n in 5" :key="n" class="studio-bar__seg" :class="{ 'is-on': n <= bar.score }" />
-        </span>
-        <span class="studio-bar__tip">{{ bar.tip }}</span>
-      </li>
-    </ul>
-
-    <AccordionRoot v-if="showDetails" type="single" collapsible class="studio-acc">
-      <AccordionItem value="details" class="studio-acc__item">
-        <AccordionHeader as="div">
-          <AccordionTrigger class="studio-acc__trigger">
-            First week, test and risks
-            <ChevronDown class="ui-icon studio-acc__chev" aria-hidden="true" />
-          </AccordionTrigger>
-        </AccordionHeader>
-        <AccordionContent class="studio-acc__content">
-          <div class="studio-acc__grid">
-            <section v-if="details.firstWeek.length">
-              <h3>First week</h3>
-              <ol class="studio-acc__steps">
-                <li v-for="step in details.firstWeek" :key="step">{{ step }}</li>
-              </ol>
-            </section>
-            <section v-if="details.test">
-              <h3>Prove it first</h3>
-              <p v-if="details.test.action">{{ details.test.action }}</p>
-              <p v-if="details.test.metric" class="studio-acc__metric">Pass if: {{ details.test.metric }}</p>
-            </section>
-            <section v-if="details.whyTheyPay || details.money">
-              <h3>How it makes money</h3>
-              <p v-if="details.whyTheyPay">{{ details.whyTheyPay }}</p>
-              <p v-if="details.money" class="studio-acc__muted">{{ details.money }}</p>
-            </section>
-            <section v-if="details.risks.length">
-              <h3>Risks</h3>
-              <ul class="studio-acc__risks">
-                <li v-for="risk in details.risks" :key="risk">{{ risk }}</li>
-              </ul>
-            </section>
-          </div>
-        </AccordionContent>
-      </AccordionItem>
-    </AccordionRoot>
+    <section v-if="projects.length || githubNote" class="studio-repos" aria-label="Open source">
+      <p class="studio-repos__label">Open source</p>
+      <ul v-if="projects.length" class="studio-repos__list">
+        <li v-for="repo in projects" :key="repo.url || repo.repo">
+          <a :href="repo.url" target="_blank" rel="noopener noreferrer">{{ repo.repo }}</a>
+          <span class="studio-repos__meta">
+            {{ repo.stars }} stars
+            <template v-if="repo.licence"> · {{ repo.licence }}</template>
+            <template v-if="pushedLabel(repo.pushedAt)"> · {{ pushedLabel(repo.pushedAt) }}</template>
+          </span>
+          <span v-if="repo.fit" class="studio-repos__fit">{{ repo.fit }}</span>
+        </li>
+      </ul>
+      <p v-else class="studio-repos__note">{{ githubNote }}</p>
+    </section>
 
     <footer class="studio-card__foot">
       <button

@@ -179,18 +179,36 @@ public class FlowStore {
 
     public List<Map<String, Object>> listIdeas(UUID userId) {
         return jdbc.query("""
-                SELECT id, title, why, score, breakdown::text, body::text, feedback, tried
-                FROM ideas WHERE user_id = ? ORDER BY created_at DESC LIMIT 50
+                SELECT i.id, i.title, i.why, i.body::text AS body,
+                       r.title AS news_title, r.url AS news_url, r.industry
+                FROM ideas i
+                JOIN idea_runs r ON r.id = i.run_id
+                WHERE i.user_id = ? AND i.feedback = 1
+                ORDER BY i.created_at DESC
+                LIMIT 50
                 """, (rs, i) -> {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", rs.getObject("id").toString());
             row.put("title", rs.getString("title"));
-            row.put("why", rs.getString("why"));
-            row.put("score", rs.getBigDecimal("score"));
-            row.put("breakdown", readJson(rs.getString("breakdown")));
-            row.put("body", readJson(rs.getString("body")));
-            row.put("feedback", rs.getObject("feedback"));
-            row.put("tried", rs.getBoolean("tried"));
+            row.put("whyNow", rs.getString("why"));
+            row.put("newsTitle", rs.getString("news_title"));
+            row.put("newsUrl", rs.getString("news_url"));
+            row.put("industry", rs.getString("industry"));
+            Object body = readJson(rs.getString("body"));
+            if (body instanceof Map<?, ?> map) {
+                Object customer = map.get("customer");
+                if (customer instanceof Map<?, ?> who && who.get("who") != null) {
+                    row.put("who", String.valueOf(who.get("who")));
+                }
+                Object revenue = map.get("revenueModel");
+                if (revenue instanceof Map<?, ?> money && money.get("price") != null) {
+                    row.put("price", String.valueOf(money.get("price")));
+                }
+                Object whyNow = map.get("whyNow");
+                if (whyNow != null && !String.valueOf(whyNow).isBlank()) {
+                    row.put("whyNow", String.valueOf(whyNow));
+                }
+            }
             return row;
         }, userId);
     }

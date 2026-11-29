@@ -7,7 +7,7 @@ import {
 } from '@lucide/vue';
 import MetaLine from '../ui/MetaLine.vue';
 import { safeHttpUrl } from '../../utils/safeUrl.js';
-import { leadBadge, metaItems, signalLabel, whyLine, worthIdea } from '../../utils/newsCard.js';
+import { metaItems, signalLabel, whyLine, worthIdea } from '../../utils/newsCard.js';
 
 const SIGNAL_ICONS = {
   launch: Rocket,
@@ -46,7 +46,6 @@ const url = computed(() => safeHttpUrl(props.item.url));
 const signalKey = computed(() => String(props.item.signalType || '').toLowerCase());
 const signal = computed(() => signalLabel(signalKey.value));
 const signalIcon = computed(() => SIGNAL_ICONS[signalKey.value] || null);
-const badge = computed(() => leadBadge(props.item));
 const meta = computed(() => metaItems(props.item, { showCountry: props.showCountry }));
 const why = computed(() => whyLine(props.item));
 const worth = computed(() => worthIdea(props.item));
@@ -81,7 +80,6 @@ function sendVote(value, reason) {
         <component :is="signalIcon" v-if="signalIcon" class="ui-icon" aria-hidden="true" />
         {{ signal }}
       </span>
-      <span v-if="badge" class="impact-badge" :class="`impact-badge--${badge.key}`">{{ badge.label }}</span>
       <MetaLine class="news-card__meta" :items="meta" />
       <DropdownMenuRoot v-if="hasMenu" :modal="false">
         <DropdownMenuTrigger class="icon-btn news-card__more" aria-label="More actions">

@@ -114,35 +114,6 @@ function isReturned(item) {
         </h2>
         <p v-if="resultsSub" class="results-sub">{{ resultsSub }}</p>
       </div>
-      <div v-if="!embedded && countries.length" class="findings-countries">
-        <div class="industry-label" id="country-filters-label">Country</div>
-        <div
-          class="topics topics--subs"
-          role="group"
-          aria-labelledby="country-filters-label"
-        >
-          <button
-            type="button"
-            class="category"
-            :class="{ 'is-active': !country }"
-            :aria-pressed="!country"
-            @click="emit('select-country', null)"
-          >
-            All
-          </button>
-          <button
-            v-for="item in countries"
-            :key="item.code"
-            type="button"
-            class="category"
-            :class="{ 'is-active': country === item.code }"
-            :aria-pressed="country === item.code"
-            @click="emit('select-country', item.code)"
-          >
-            {{ item.name }}
-          </button>
-        </div>
-      </div>
       <NewsFilters
         v-if="!embedded && browse"
         :model-value="browse"
@@ -198,6 +169,7 @@ function isReturned(item) {
             :item="item"
             :variant="index === 0 ? 'lead' : 'top'"
             :heading-level="4"
+            :show-country="false"
             :show-idea="showIdeas"
             :idea-label="ideaButtonLabel"
             :limit-reached="ideaLimitReached"
@@ -225,6 +197,7 @@ function isReturned(item) {
         <NewsCard
           :item="item"
           :variant="embedded ? 'compact' : 'list'"
+          :show-country="false"
           :show-idea="showIdeas"
           :idea-label="ideaButtonLabel"
           :limit-reached="ideaLimitReached"

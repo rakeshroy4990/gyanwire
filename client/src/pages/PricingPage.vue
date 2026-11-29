@@ -26,32 +26,32 @@ const plans = [
     name: 'Free',
     monthly: 0,
     annual: 0,
-    blurb: 'Try the workbench with a daily search allowance.',
-    features: ['5 searches per day', 'Live query preview', 'India-first ranking'],
+    blurb: 'Start from today’s news.',
+    features: ['3 ideas a day from live news', 'A first-week plan for each idea', 'No card needed'],
   },
   {
     id: 'pro',
     name: 'Pro',
     monthly: 999,
     annual: 9990,
-    blurb: 'For solo researchers who need depth every day.',
-    features: ['100 searches per day', 'Saved projects', 'Export DOCX and PDF', 'Watch alerts'],
+    blurb: 'When the daily ideas are working.',
+    features: ['30 ideas a day', 'Plans you can follow', 'Saved ideas'],
   },
   {
     id: 'team',
     name: 'Team',
     monthly: 2999,
     annual: 29990,
-    blurb: 'Shared seats for small R&D and product teams.',
-    features: ['500 searches per day', '5 seats', 'Everything in Pro', 'Priority support'],
+    blurb: 'Shared seats for a small team.',
+    features: ['5 seats', 'Everything in Pro', 'Priority support'],
   },
   {
     id: 'student',
     name: 'Student',
     monthly: 0,
     annual: 0,
-    blurb: 'For .ac.in and .edu email addresses. Checkout stays off until a plan id is configured.',
-    features: ['Student allowance', 'Idea engine in student mode', 'No charge until billing is configured'],
+    blurb: 'For .ac.in and .edu email addresses.',
+    features: ['Same ideas as Free', 'No charge'],
   },
 ];
 
@@ -80,8 +80,8 @@ function onSelect(planId) {
   <main class="pricing-page">
     <header class="pricing-page__hero">
       <p class="pricing-page__brand">Gyanwire</p>
-      <h1>Simple plans for deeper research</h1>
-      <p>Start free. Upgrade when the daily limit gets in the way. Checkout asks for a GST invoice with place of supply India.</p>
+      <h1>Free to start. Pro when it’s working.</h1>
+      <p>3 ideas a day on Free, 30 on Pro, and a plan you can follow. Checkout asks for a GST invoice with place of supply India.</p>
       <div class="pricing-toggle" role="group" aria-label="Billing interval">
         <button
           type="button"

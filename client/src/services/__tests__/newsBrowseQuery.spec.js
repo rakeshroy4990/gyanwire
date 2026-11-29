@@ -25,7 +25,14 @@ it('omits defaults and drops unknown values', () => {
     windowDays: 7,
     businessOnly: false,
     minImpact: 100,
+    mustKnow: false,
   });
+});
+
+it('keeps must-know as a feed filter', () => {
+  expect(browseToQuery({ ...DEFAULT_BROWSE, mustKnow: true })).toEqual({ must: '1' });
+  expect(browseFromQuery({ must: '1' }).mustKnow).toBe(true);
+  expect(hasBrowseQuery({ must: '1' })).toBe(true);
 });
 
 it('keeps other query keys when merging', () => {

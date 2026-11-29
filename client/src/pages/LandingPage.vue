@@ -33,6 +33,7 @@ const reduced = usePreferredReducedMotion();
 const motionOk = computed(() => reduced.value !== 'reduce');
 const featured = computed(() => items.value[0]);
 const { names: industries } = useIndustryNames();
+const fields = computed(() => industries.value.filter((name) => name !== 'GitHub'));
 
 let api = null;
 let stopWires = null;
@@ -59,7 +60,7 @@ function pickIndustry(name) {
 
 onMounted(async () => {
   previousTitle = document.title;
-  document.title = 'Gyanwire · Turn today\'s news into a business';
+  document.title = 'Gyanwire · News to ideas';
   await nextTick();
   link = document.createElement('link');
   link.rel = 'stylesheet';
@@ -174,11 +175,11 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <section v-if="industries.length" class="lp-section" aria-labelledby="lp-ind-title">
+      <section v-if="fields.length" class="lp-section" aria-labelledby="lp-ind-title">
         <p class="lp-kicker">Pick your field</p>
         <h2 id="lp-ind-title" class="lp-h2">Start with the news you already follow.</h2>
         <div class="lp-industries">
-          <button v-for="name in industries" :key="name" type="button" class="lp-industry" @click="pickIndustry(name)">
+          <button v-for="name in fields" :key="name" type="button" class="lp-industry" @click="pickIndustry(name)">
             {{ name }} <ArrowRight class="ui-icon" aria-hidden="true" />
           </button>
         </div>

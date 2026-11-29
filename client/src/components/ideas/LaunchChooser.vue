@@ -1,6 +1,5 @@
 <script setup>
-import { ref } from 'vue';
-import { ArrowRight, Briefcase, Clapperboard, Lock } from '@lucide/vue';
+import { ArrowRight, Lock } from '@lucide/vue';
 import BuildStages from './BuildStages.vue';
 import { DEMO_BUDGETS, DEMO_FORMATS } from '../../utils/publishableDemo.js';
 import { ideaKey } from '../../services/ideaCards.js';
@@ -19,7 +18,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update:format', 'update:budget', 'build', 'limit']);
 
-const path = ref('content');
 const panelId = `launch-${ideaKey(props.idea)}`;
 
 function onBuild() {
@@ -36,35 +34,10 @@ function onBuild() {
     </div>
 
     <template v-else>
-      <p class="launch__h">How do you want to start?</p>
-      <div class="launch__paths" role="radiogroup" aria-label="Plan type">
-        <button
-          type="button"
-          role="radio"
-          class="launch__path"
-          :class="{ 'is-on': path === 'content' }"
-          :aria-checked="path === 'content'"
-          @click="path = 'content'"
-        >
-          <Clapperboard class="ui-icon" aria-hidden="true" />
-          <span class="launch__path-title">Launch with content</span>
-          <span class="launch__path-text">A post or video about this story that brings your first buyers. Step-by-step, with tools.</span>
-        </button>
-        <button
-          type="button"
-          role="radio"
-          class="launch__path"
-          :class="{ 'is-on': path === 'business' }"
-          :aria-checked="path === 'business'"
-          @click="path = 'business'"
-        >
-          <Briefcase class="ui-icon" aria-hidden="true" />
-          <span class="launch__path-title">Build the business plan</span>
-          <span class="launch__path-text">Week-by-week plan for the business itself: customers, pricing, first sale.</span>
-        </button>
-      </div>
+      <p class="launch__h">Make the first-week plan</p>
+      <p class="launch__sub">A short post or video that brings the first buyers. Step by step, with tools.</p>
 
-      <div v-if="path === 'content'" class="launch__setup">
+      <div class="launch__setup">
         <fieldset class="launch__group">
           <legend class="industry-label">Format</legend>
           <div class="topics">
@@ -97,20 +70,16 @@ function onBuild() {
         <p v-else-if="error" class="form-error" role="alert">{{ error }}</p>
         <button type="button" class="btn btn--primary launch__go" @click="onBuild">
           <component :is="limitReached ? Lock : ArrowRight" class="ui-icon" aria-hidden="true" />
-          Build plan
+          Make the first-week plan
         </button>
-      </div>
-
-      <div v-else class="launch__setup">
-        <p class="launch__sub">Opens the weekly planner with this idea filled in. You set your hours and budget there.</p>
         <RouterLink
           v-if="idea.id"
-          class="btn btn--primary launch__go"
+          class="result__textbtn"
           :to="{ name: 'plan', query: { ideaId: idea.id } }"
         >
-          <ArrowRight class="ui-icon" aria-hidden="true" /> Open the business planner
+          Weekly planner
         </RouterLink>
-        <p v-else class="launch__sub">Save this idea first so the planner can load it.</p>
+        <p v-else class="launch__sub">Save this idea first if you want the weekly planner.</p>
       </div>
     </template>
   </section>

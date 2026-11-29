@@ -784,24 +784,16 @@ public class NewsQueryService {
         item.put("publishedAt", row.publishedAt() == null ? null : row.publishedAt().toString());
         item.put("ageLabel", NewsTexts.ageLabel(row.publishedAt(), now));
         item.put("signalType", row.signalType());
-        item.put("opportunityScore", row.opportunityScore());
-        item.put("score", row.relevanceScore() > 0 ? row.relevanceScore() : row.opportunityScore());
-        item.put("relevanceScore", row.relevanceScore() > 0 ? row.relevanceScore() : row.opportunityScore());
         boolean github = "github.com".equalsIgnoreCase(row.domain() == null ? "" : row.domain().trim());
         String detail = github ? GitHubRepoMapper.projectDetail(row.summary()) : "";
-        String whyHere = !detail.isBlank()
-                ? detail
-                : buyerLine(row);
-        item.put("relevanceReason", whyHere);
-        item.put("whyIdea", whyHere);
+        String whyHere = detail.isBlank() ? buyerLine(row) : "";
+        if (SignalRules.isTemplateWhy(whyHere)) {
+            whyHere = "";
+        }
         item.put("why", whyHere);
         item.put("worthIdea", worthIdea(row));
         item.put("description", !detail.isBlank() ? detail : row.summary());
-        item.put("signals", github || row.signals() == null ? List.of() : row.signals());
-        item.put("alsoCoveredBy", row.alsoCoveredBy());
         ImpactScorer.Result impact = row.impact();
-        item.put("impactScore", impact == null ? null : impact.total());
-        item.put("impactParts", impact == null ? null : impact.parts());
         item.put("badges", impact == null ? List.of() : impact.badges());
         item.put("coverageCount", impact == null ? ImpactScorer.coverageCount(row) : impact.coverageCount());
         item.put("weakSignal", row.weakSignal());

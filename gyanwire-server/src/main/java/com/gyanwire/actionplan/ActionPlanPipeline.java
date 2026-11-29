@@ -327,7 +327,7 @@ public class ActionPlanPipeline {
         }
 
         out.status("slots");
-        Map<String, String> slots = fillSlots(brief, userId, videoResearchSummary, ideaTitle, whyNow, null);
+        Map<String, String> slots = fillSlots(brief, format, userId, videoResearchSummary, ideaTitle, whyNow, null);
         PlanLinter linter = new PlanLinter(catalog);
         Map<String, Object> plan = composer.compose(brief, angle, format, budget, slots, demo);
         if (videoResearchSummary != null) {
@@ -336,7 +336,7 @@ public class ActionPlanPipeline {
         PlanLinter.LintResult lint = linter.lint(plan, brief, format);
 
         for (int attempt = 0; attempt < 2 && !lint.passed(); attempt++) {
-            slots = fillSlots(brief, userId, videoResearchSummary, ideaTitle, whyNow, lint.errors());
+            slots = fillSlots(brief, format, userId, videoResearchSummary, ideaTitle, whyNow, lint.errors());
             plan = composer.compose(brief, angle, format, budget, slots, demo);
             if (videoResearchSummary != null) {
                 plan.put("videoResearch", videoResearchSummary);
@@ -439,8 +439,13 @@ public class ActionPlanPipeline {
                 || (plan.get("budgetMinutes") != null && String.valueOf(plan.get("budgetMinutes")).matches("\\d+"));
     }
 
+    private static final List<String> SHORT_SLOT_KEYS = List.of(
+            "hook", "point_1", "point_2", "point_3", "cta",
+            "caption_youtube", "caption_instagram", "caption_linkedin", "title");
+
     private Map<String, String> fillSlots(
             NewsBrief brief,
+            FormatSpec format,
             UUID userId,
             Map<String, Object> videoResearchSummary,
             String ideaTitle,
@@ -497,13 +502,7 @@ public class ActionPlanPipeline {
                 return fallback;
             }
             Map<String, String> slots = new LinkedHashMap<>(fallback);
-            for (String key : List.of(
-                    "hook", "point_1", "point_2", "point_3", "cta",
-                    "caption_youtube", "caption_instagram", "caption_linkedin", "title",
-                    "ytTitle", "thumbText", "thumbMood", "ytDescription", "ytHashtags",
-                    "studies", "myth", "whatNotToDo",
-                    "speak_0_1", "speak_1_2", "speak_2_3", "speak_3_4", "speak_4_5",
-                    "speak_5_6", "speak_6_7", "speak_7_8", "speak_8_10")) {
+            for (String key : SHORT_SLOT_KEYS) {
                 String value = node.path(key).asText("").trim();
                 if (!value.isBlank()) {
                     slots.put(key, value);
@@ -511,7 +510,9 @@ public class ActionPlanPipeline {
             }
             StepComposer.ensureSlots(slots, brief);
             StepComposer.applyVideoResearch(slots, videoResearchSummary);
-            StepComposer.ensureYoutubePackageSlots(slots);
+            if (format != null && "youtube_long".equals(format.id())) {
+                StepComposer.ensureYoutubePackageSlots(slots);
+            }
             return slots;
         } catch (Exception ex) {
             return fallback;
