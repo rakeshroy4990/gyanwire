@@ -1,0 +1,121 @@
+import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { useAuth } from './useAuth.js';
+import { openLoginPopup } from '../services/auth.service.js';
+import {
+  connectTickertape,
+  disconnectTickertape,
+  fetchTickertapeData,
+  fetchTickertapeStatus,
+} from '../services/tickertape.service.js';
+import { readTickertape, safeTickertapeAuthorizeUrl, tickertapeNotice } from '../utils/mcpView.js';
+
+const connected = ref(false);
+const server = ref('https://mcp.tickertape.in/mcp');
+const scope = ref('');
+const results = ref([]);
+const error = ref('');
+const connectError = ref('');
+const notice = ref('');
+const loading = ref(false);
+const busy = ref(false);
+const ready = ref(false);
+
+export function useTickertapeMcp() {
+  const route = useRoute();
+  const { isAuthenticated } = useAuth();
+  const model = computed(() => readTickertape(results.value));
+
+  function queryError() {
+    if (route.query.error === 'denied') return 'Tickertape did not connect.';
+    if (route.query.error === 'failed') return 'Tickertape could not finish connecting.';
+    return '';
+  }
+
+  async function load() {
+    loading.value = true;
+    error.value = queryError();
+    try {
+      const status = await fetchTickertapeStatus();
+      connected.value = Boolean(status?.connected);
+      server.value = status?.server || server.value;
+      scope.value = status?.scope || '';
+      if (connected.value) {
+        const data = await fetchTickertapeData('');
+        server.value = data?.server || server.value;
+        results.value = Array.isArray(data?.results) ? data.results : results.value;
+        notice.value = data?.stale ? (data.notice || 'Tickertape blocked this refresh. Showing the last saved copy.') : '';
+      } else {
+        notice.value = '';
+      }
+    } catch (err) {
+      notice.value = '';
+      const message = tickertapeNotice(err.message);
+      error.value = message && message !== 'Failed to fetch'
+        ? message
+        : 'Could not check whether Tickertape is connected.';
+    } finally {
+      loading.value = false;
+      ready.value = true;
+    }
+  }
+
+  async function connect() {
+    if (!isAuthenticated.value) {
+      openLoginPopup('Sign in to connect Tickertape.', { name: 'tickertape-mcp' });
+      return;
+    }
+    busy.value = true;
+    connectError.value = '';
+    try {
+      const data = await connectTickertape();
+      const url = safeTickertapeAuthorizeUrl(data?.authorizeUrl);
+      if (!url) {
+        connectError.value = 'Tickertape returned an unexpected address.';
+        return;
+      }
+      window.location.assign(url);
+    } catch (err) {
+      connectError.value = tickertapeNotice(err.message) || 'Tickertape blocked the connection. You can try again from this page.';
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  function dismissConnectError() {
+    connectError.value = '';
+  }
+
+  async function disconnect() {
+    busy.value = true;
+    error.value = '';
+    try {
+      await disconnectTickertape();
+      connected.value = false;
+      results.value = [];
+      notice.value = '';
+      scope.value = '';
+    } catch (err) {
+      error.value = err.message || 'Could not disconnect Tickertape.';
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  return {
+    connected,
+    server,
+    scope,
+    model,
+    error,
+    connectError,
+    dismissConnectError,
+    notice,
+    loading,
+    busy,
+    ready,
+    load,
+    connect,
+    disconnect,
+  };
+}

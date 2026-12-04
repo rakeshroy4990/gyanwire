@@ -34,12 +34,20 @@ function browseWindow(browse = {}, fallback = 7) {
   return WINDOWS.includes(days) ? days : fallback;
 }
 
+/** The news API accepts only 1d, 7d, and 30d. A wider ask, such as 14, uses 30. */
+function allowedWindow(days, fallback = 7) {
+  const value = Number(days);
+  if (WINDOWS.includes(value)) return value;
+  if (value > 7) return 30;
+  return fallback;
+}
+
 function buildQuery({ limit = PAGE_SIZE, page = 1, sub = null, country = null, windowDays = 7, browse = {} } = {}) {
   const params = new URLSearchParams();
   params.set('limit', String(limit));
   params.set('page', String(page));
   params.set('intent', 'products');
-  params.set('window', `${windowDays}d`);
+  params.set('window', `${allowedWindow(windowDays)}d`);
   if (sub) params.set('sub', sub);
   if (country) params.set('country', country);
   appendBrowseParams(params, browse);

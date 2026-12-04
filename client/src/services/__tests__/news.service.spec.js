@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   fetchDefaultNews,
+  fetchIndustryNews,
   fetchIndustryNewsChunks,
   fetchMustKnow,
   INDUSTRY_WINDOWS,
@@ -188,6 +189,19 @@ it('sends sort and filters on industry and default browse', async () => {
   expect(defaults.searchParams.get('window')).toBe('7d');
   expect(defaults.searchParams.has('signal')).toBe(false);
   expect(defaults.searchParams.has('businessOnly')).toBe(false);
+});
+
+it('replaces a 14 day window with 30 days', async () => {
+  const urls = [];
+  vi.stubGlobal('fetch', vi.fn(async (url) => {
+    urls.push(String(url));
+    return jsonResponse({ results: [{ title: 'A' }] });
+  }));
+  await fetchIndustryNews({ industry: 'Share Market', limit: 40, page: 1, windowDays: 14 });
+  const url = new URL(urls[0], 'http://x');
+  expect(url.pathname).toBe('/api/news/Share%20Market');
+  expect(url.searchParams.get('window')).toBe('30d');
+  expect(url.searchParams.get('limit')).toBe('40');
 });
 
 it('defaults browse to the top sort and a 7 day window', async () => {

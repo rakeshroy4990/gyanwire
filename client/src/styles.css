@@ -3713,3 +3713,227 @@ a.btn {
 .step-detail-layout > .step-detail-view {
   width: 100%;
 }
+
+.mcp-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.mcp-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+  color: var(--ink-soft);
+}
+
+.mcp-scope,
+.mcp-note {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.mcp-actions,
+.mcp-quote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+  width: 100%;
+}
+
+.mcp-quote .auth-field {
+  flex: 1 1 14rem;
+}
+
+.mcp-result {
+  width: 100%;
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.mcp-result h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.mcp-result p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcp-lines {
+  width: 100%;
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.mcp-lines div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 12rem) 1fr;
+  gap: 0.75rem;
+}
+
+.mcp-lines dt {
+  color: var(--ink-soft);
+}
+
+.mcp-lines dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcp-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.mcp-stack {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.mcp-page-head p {
+  color: var(--ink-soft);
+}
+
+.mcp-summary {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+  margin: 0.25rem 0 0;
+}
+
+.mcp-summary div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.mcp-summary dt {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.mcp-summary dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 768px) {
+  .mcp-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mcp-page-head {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.mcp-page-head h2,
+.mcp-stack h2,
+.mcp-stack h3 {
+  margin: 0;
+}
+
+.mcp-stack h3 {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.mcp-stack h3 a {
+  color: inherit;
+}
+
+.mcp-holdings {
+  width: 100%;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.mcp-total {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.mcp-total strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mcp-holdings h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.mcp-holdings__scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mcp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.mcp-table th,
+.mcp-table td {
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.mcp-table tbody tr:last-child th,
+.mcp-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.mcp-table thead th {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.mcp-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mcp-table tbody th {
+  font-weight: 600;
+}
+
+.mcp-table td.name {
+  white-space: normal;
+  min-width: 10rem;
+}
+
+.mcp-table a {
+  color: var(--accent-text);
+  text-decoration: none;
+}

@@ -18,6 +18,12 @@ const LlmSpendPage = () => import('../pages/LlmSpendPage.vue');
 const LegalPage = () => import('../pages/LegalPage.vue');
 const MyIdeasPage = () => import('../pages/MyIdeasPage.vue');
 const IdeaCollectionPage = () => import('../pages/IdeaCollectionPage.vue');
+const TickertapeShell = () => import('../pages/tickertape/TickertapeShell.vue');
+const TickertapeOverview = () => import('../pages/tickertape/TickertapeOverview.vue');
+const TickertapeHoldings = () => import('../pages/tickertape/TickertapeHoldings.vue');
+const TickertapeAnalyst = () => import('../pages/tickertape/TickertapeAnalyst.vue');
+const TickertapeNews = () => import('../pages/tickertape/TickertapeNews.vue');
+const TickertapeLearn = () => import('../pages/tickertape/TickertapeLearn.vue');
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -47,6 +53,17 @@ export const router = createRouter({
     { path: '/projects', name: 'projects', component: ProjectsPage },
     { path: '/ideas', name: 'my-ideas', component: MyIdeasPage },
     { path: '/ideas/:id', name: 'idea-collection', component: IdeaCollectionPage },
+    {
+      path: '/share-market/mcp',
+      component: TickertapeShell,
+      children: [
+        { path: '', name: 'tickertape-mcp', component: TickertapeOverview },
+        { path: 'holdings', name: 'tickertape-holdings', component: TickertapeHoldings },
+        { path: 'holdings/:symbol', name: 'tickertape-analyst', component: TickertapeAnalyst },
+        { path: 'news', name: 'tickertape-news', component: TickertapeNews },
+        { path: 'learn', name: 'tickertape-learn', component: TickertapeLearn },
+      ],
+    },
     { path: '/admin/llm', name: 'llm-spend', component: LlmSpendPage },
     { path: '/terms', name: 'terms', component: LegalPage, meta: { page: 'terms' } },
     { path: '/privacy', name: 'privacy', component: LegalPage, meta: { page: 'privacy' } },

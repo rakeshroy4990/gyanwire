@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -36,6 +37,12 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<StandardApiResponse<Object>> invalid(MethodArgumentNotValidException e) {
+        return ResponseEntity.badRequest()
+                .body(StandardApiResponse.error("Check the form and try again.", "VALIDATION_ERROR"));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<StandardApiResponse<Object>> constraint(ConstraintViolationException e) {
         return ResponseEntity.badRequest()
                 .body(StandardApiResponse.error("Check the form and try again.", "VALIDATION_ERROR"));
     }

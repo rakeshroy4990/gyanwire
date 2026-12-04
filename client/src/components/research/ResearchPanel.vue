@@ -102,6 +102,13 @@ function onThoughtsKeydown(event) {
           >
             {{ name }}
           </button>
+          <RouterLink
+            v-if="industry === 'Share Market'"
+            class="category"
+            :to="{ name: 'tickertape-mcp' }"
+          >
+            MCP Server
+          </RouterLink>
         </div>
       </div>
     </div>
