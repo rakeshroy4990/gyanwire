@@ -9,5 +9,9 @@ public interface TickertapeTransport {
 
     Exchange post(String url, Map<String, String> headers, String body, String contentType);
 
-    record Exchange(int status, Map<String, List<String>> headers, String body) {}
+    record Exchange(int status, Map<String, List<String>> headers, String body, String url) {
+        public Exchange(int status, Map<String, List<String>> headers, String body) {
+            this(status, headers, body, null);
+        }
+    }
 }

@@ -2,7 +2,6 @@ package com.gyanwire.tickertape;
 
 import com.gyanwire.auth.security.AuthUserPrincipal;
 import com.gyanwire.controller.dto.StandardApiResponse;
-import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -49,10 +48,13 @@ public class TickertapeMcpController {
     }
 
     @GetMapping("/api/integrations/tickertape/data")
-    public ResponseEntity<StandardApiResponse<Map<String, Object>>> data(
-            @RequestParam(required = false) @Size(max = 16) String symbol
-    ) {
-        return ResponseEntity.ok(StandardApiResponse.success("OK", tickertape.data(currentUser(), symbol)));
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> data() {
+        return ResponseEntity.ok(StandardApiResponse.success("OK", tickertape.saved(currentUser())));
+    }
+
+    @PostMapping("/api/integrations/tickertape/refresh")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> refresh() {
+        return ResponseEntity.ok(StandardApiResponse.success("OK", tickertape.data(currentUser(), null)));
     }
 
     @PostMapping("/api/integrations/tickertape/disconnect")

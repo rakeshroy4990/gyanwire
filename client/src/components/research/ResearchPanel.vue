@@ -1,9 +1,10 @@
 <script setup>
+import { ref, watch } from 'vue';
 import FindingsSkeleton from './FindingsSkeleton.vue';
 import ResultsPanel from './ResultsPanel.vue';
 import CitedBrief from './CitedBrief.vue';
 
-defineProps({
+const props = defineProps({
   greetingName: { type: String, default: '' },
   catalog: { type: Array, required: true },
   industry: { type: String, default: null },
@@ -39,6 +40,11 @@ const emit = defineEmits([
   'collect',
   'uncollect',
 ]);
+
+const brokersOpen = ref(false);
+watch(() => props.industry, (name) => {
+  if (name !== 'Share Market') brokersOpen.value = false;
+});
 
 function onThoughtsKeydown(event) {
   if (event.key === 'Enter' && !event.shiftKey) {
@@ -102,13 +108,25 @@ function onThoughtsKeydown(event) {
           >
             {{ name }}
           </button>
-          <RouterLink
+          <button
             v-if="industry === 'Share Market'"
+            type="button"
             class="category"
-            :to="{ name: 'tickertape-mcp' }"
+            :class="{ 'is-active': brokersOpen }"
+            :aria-pressed="brokersOpen"
+            :aria-expanded="brokersOpen"
+            aria-controls="broker-filters"
+            @click="brokersOpen = !brokersOpen"
           >
             MCP Server
-          </RouterLink>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="industry === 'Share Market' && brokersOpen" id="broker-filters" class="subpanel">
+        <div class="industry-label" id="broker-filters-label">Broker</div>
+        <div class="topics topics--subs" role="group" aria-labelledby="broker-filters-label">
+          <RouterLink class="category" :to="{ name: 'tickertape-mcp' }">Tickertape</RouterLink>
         </div>
       </div>
     </div>

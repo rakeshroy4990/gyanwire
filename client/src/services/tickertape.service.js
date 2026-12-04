@@ -24,10 +24,12 @@ export function connectTickertape() {
   return send('/api/integrations/tickertape/connect', { method: 'POST', body: '{}' });
 }
 
-export function fetchTickertapeData(symbol) {
-  const ticker = String(symbol || '').trim();
-  const query = ticker ? `?symbol=${encodeURIComponent(ticker)}` : '';
-  return send(`/api/integrations/tickertape/data${query}`);
+export function fetchTickertapeSaved() {
+  return send('/api/integrations/tickertape/data');
+}
+
+export function refreshTickertapeData() {
+  return send('/api/integrations/tickertape/refresh', { method: 'POST', body: '{}' });
 }
 
 export function disconnectTickertape() {

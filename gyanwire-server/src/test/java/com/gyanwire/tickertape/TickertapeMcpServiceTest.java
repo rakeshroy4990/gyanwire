@@ -1,8 +1,13 @@
 package com.gyanwire.tickertape;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.research.ResearchException;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.net.URLDecoder;
@@ -43,21 +48,47 @@ class TickertapeMcpServiceTest {
         assertThat(script.tokenBody).contains("code=auth-code");
         assertThat(script.tokenBody).contains("code_verifier=" + store.lastVerifier);
         assertThat(store.connection(USER)).isPresent();
-
-        Map<String, Object> data = service.data(USER, null);
-        assertThat(data.toString()).doesNotContain("access-secret-token");
-        assertThat(data.toString()).doesNotContain("refresh-secret");
-        assertThat(data.get("results").toString()).contains("INFY 10 shares");
+        assertThat(store.snapshot(USER, "")).isPresent();
+        assertThat(store.saves).isEqualTo(1);
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("notifications/initialized"));
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("get_portfolio"));
         assertThat(script.mcpBodies).noneMatch(body -> body.contains("get_quote"));
         assertThat(script.mcpBodies).noneMatch(body -> body.contains("place_order"));
         assertThat(script.sessionOnList).isTrue();
-        assertThat(store.snapshot(USER, "")).isPresent();
-        assertThat(store.saves).isEqualTo(1);
+
+        int calls = script.mcpBodies.size();
+        Map<String, Object> saved = service.saved(USER);
+        assertThat(saved).containsEntry("saved", true);
+        assertThat(saved.toString()).doesNotContain("access-secret-token");
+        assertThat(saved.toString()).doesNotContain("refresh-secret");
+        assertThat(saved.get("results").toString()).contains("INFY 10 shares");
+        assertThat(script.mcpBodies).hasSize(calls);
 
         service.data(USER, "aapl");
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("get_quote") && body.contains("AAPL"));
+    }
+
+    @Test
+    void aBlockedDownloadOnConnectDoesNotRetryUntilRefresh() {
+        Script script = new Script();
+        script.blocked = true;
+        MemoryStore store = new MemoryStore();
+        TickertapeMcpService service = service(script, store);
+        String state = query(String.valueOf(service.start(USER).get("authorizeUrl")), "state");
+
+        String back = service.finish("auth-code", state, null);
+
+        assertThat(back).contains("connected=1");
+        assertThat(store.connection(USER)).isPresent();
+        assertThat(store.snapshot(USER, "")).isEmpty();
+        assertThat(store.saves).isZero();
+        Map<String, Object> saved = service.saved(USER);
+        assertThat(saved).containsEntry("saved", false);
+        assertThat(script.mcpBodies).isEmpty();
+        assertThatThrownBy(() -> service.data(USER, null))
+                .isInstanceOf(ResearchException.class)
+                .extracting("errorCode")
+                .isEqualTo("TICKERTAPE_BLOCKED");
     }
 
     @Test
@@ -68,18 +99,7 @@ class TickertapeMcpServiceTest {
         String state = query(String.valueOf(service.start(USER).get("authorizeUrl")), "state");
         service.finish("auth-code", state, null);
 
-        script.blocked = true;
-        ResearchException blocked = org.assertj.core.api.Assertions.catchThrowableOfType(
-                () -> service.data(USER, null), ResearchException.class);
-        assertThat(blocked.getErrorCode()).isEqualTo("TICKERTAPE_BLOCKED");
-        assertThat(blocked.getMessage()).doesNotContain("CloudFront");
-        assertThat(blocked.getMessage()).doesNotContain("Request ID");
-
-        script.blocked = false;
-        Map<String, Object> fresh = service.data(USER, null);
-        assertThat(fresh).containsEntry("stale", false);
-        assertThat(fresh.get("results").toString()).contains("INFY 10 shares");
-
+        assertThat(store.saves).isEqualTo(1);
         script.blocked = true;
         Map<String, Object> again = service.data(USER, null);
         assertThat(again).containsEntry("stale", true);
@@ -108,6 +128,36 @@ class TickertapeMcpServiceTest {
         assertThat(blocked.getMessage()).doesNotContain("Request ID");
         assertThat(blocked.getMessage()).doesNotContain("403 ERROR");
         assertThat(store.stateSaves).isZero();
+    }
+
+    @Test
+    void blockedAuthorizeLogsStatusFinalUrlAndCloudFrontRequestId() {
+        Logger logger = (Logger) LoggerFactory.getLogger(TickertapeMcpService.class);
+        Level previous = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.WARN);
+        try {
+            Script script = new Script();
+            script.blockAuthorize = true;
+            TickertapeMcpService service = service(script, new MemoryStore());
+
+            assertThatThrownBy(() -> service.start(USER)).isInstanceOf(ResearchException.class);
+
+            assertThat(appender.list).anySatisfy(event -> {
+                String message = event.getFormattedMessage();
+                assertThat(message).contains("status=403");
+                assertThat(message).contains("https://www.tickertape.in/mcp/login");
+                assertThat(message).contains("JwFWIukSxJYZDUIf-tcOliwrGh2S-TghivH33IcGQNM2HDDqRPqdBQ==");
+                assertThat(message).doesNotContain("secret-session");
+                assertThat(message).doesNotContain("code_verifier");
+                assertThat(message).doesNotContain("access-secret-token");
+            });
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previous);
+        }
     }
 
     @Test
@@ -209,13 +259,17 @@ class TickertapeMcpServiceTest {
             }
             if (url.contains("/oauth/authorize")) {
                 if (blockAuthorize) {
-                    return new TickertapeTransport.Exchange(403, Map.of(), """
+                    return new TickertapeTransport.Exchange(
+                            403,
+                            Map.of("x-amz-cf-id", List.of("JwFWIukSxJYZDUIf-tcOliwrGh2S-TghivH33IcGQNM2HDDqRPqdBQ==")),
+                            """
                             <!DOCTYPE HTML><html><head><title>403 ERROR</title></head><body>
                             The request could not be satisfied. Request blocked.
                             Generated by cloudfront (CloudFront)
                             Request ID: JwFWIukSxJYZDUIf-tcOliwrGh2S-TghivH33IcGQNM2HDDqRPqdBQ==
                             </body></html>
-                            """);
+                            """,
+                            "https://www.tickertape.in/mcp/login?session=secret-session");
                 }
                 return new TickertapeTransport.Exchange(400, Map.of(), "");
             }

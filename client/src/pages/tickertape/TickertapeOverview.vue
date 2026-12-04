@@ -1,6 +1,5 @@
 <script setup>
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
 import { useTickertapeMcp } from '../../composables/useTickertapeMcp.js';
 import { accountSummary } from '../../utils/mcpView.js';
 

@@ -5,9 +5,12 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.research.ResearchException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -20,11 +23,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
 public class TickertapeMcpService {
 
+    private static final Logger log = LoggerFactory.getLogger(TickertapeMcpService.class);
+    private static final Pattern CLOUD_FRONT_ID = Pattern.compile("Request ID:\\s*(\\S+)");
     private static final Set<String> SECRET_KEYS = Set.of(
             "access_token", "refresh_token", "code_verifier", "client_secret", "id_token", "accesstoken");
     private static final Pattern SYMBOL = Pattern.compile("^[A-Z0-9][A-Z0-9.\\-]{0,14}$");
@@ -113,6 +119,7 @@ public class TickertapeMcpService {
                 "User-Agent", "Mozilla/5.0"
         ));
         if (exchange.status() == 403 || cloudFrontBlock(exchange.body())) {
+            logBlocked(authorizeUrl, exchange);
             throw new ResearchException(
                     "Tickertape blocked the connection. You can try again from this page.",
                     "TICKERTAPE_BLOCKED",
@@ -153,10 +160,48 @@ public class TickertapeMcpService {
             String refresh = token.path("refresh_token").asText("");
             Instant expires = Instant.now().plusSeconds(token.path("expires_in").asLong(3600));
             store.saveConnection(pending.get().userId(), access, refresh, expires, scope);
+            downloadQuietly(pending.get().userId());
             return page("connected=1");
         } catch (RuntimeException ex) {
             return page("error=failed");
         }
+    }
+
+    /** Connect already succeeded. A failed download must not turn that into a failed login. */
+    private void downloadQuietly(java.util.UUID userId) {
+        try {
+            data(userId, null);
+        } catch (RuntimeException ignored) {
+            // The page keeps the last saved copy. Refresh tries the download again.
+        }
+    }
+
+    /** The saved copy only. Opening a page must not call Tickertape. */
+    public Map<String, Object> saved(java.util.UUID userId) {
+        if (userId == null) {
+            throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
+        }
+        if (store.connection(userId).isEmpty()) {
+            throw new ResearchException("Connect Tickertape to see this data.", "TICKERTAPE_DISCONNECTED", 409);
+        }
+        Optional<TickertapeConnectionStore.Snapshot> saved = store.snapshot(userId, "");
+        if (saved.isEmpty()) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("connected", true);
+            empty.put("server", mcpUrl);
+            empty.put("tools", List.of());
+            empty.put("results", List.of());
+            empty.put("saved", false);
+            return empty;
+        }
+        Map<String, Object> body = readMap(saved.get().payload());
+        body.put("connected", true);
+        body.put("server", mcpUrl);
+        body.put("stale", false);
+        body.put("saved", true);
+        body.put("savedAt", saved.get().fetchedAt().toString());
+        body.remove("notice");
+        return body;
     }
 
     public Map<String, Object> data(java.util.UUID userId, String symbol) {
@@ -326,12 +371,65 @@ public class TickertapeMcpService {
             throw new ResearchException("Tickertape session expired.", "TICKERTAPE_UNAUTHORIZED", 401);
         }
         if (exchange.status() == 403 || cloudFrontBlock(exchange.body())) {
+            logBlocked(mcpUrl, exchange);
             throw new ResearchException(
                     "Tickertape blocked this refresh. The last saved copy is unchanged.",
                     "TICKERTAPE_BLOCKED",
                     503);
         }
         return exchange;
+    }
+
+    private void logBlocked(String requestedUrl, TickertapeTransport.Exchange exchange) {
+        log.warn(
+                "Tickertape blocked status={} requested={} final={} cf-id={} body={}",
+                exchange.status(),
+                pathOnly(requestedUrl),
+                pathOnly(exchange.url()),
+                cloudFrontId(exchange),
+                snippet(exchange.body()));
+    }
+
+    private static String pathOnly(String url) {
+        if (url == null || url.isBlank()) return "";
+        try {
+            URI uri = URI.create(url);
+            if (uri.getScheme() == null || uri.getHost() == null) return "";
+            String path = uri.getRawPath() == null ? "" : uri.getRawPath();
+            return uri.getScheme() + "://" + uri.getHost() + path;
+        } catch (IllegalArgumentException ex) {
+            return "";
+        }
+    }
+
+    private static String cloudFrontId(TickertapeTransport.Exchange exchange) {
+        String header = headerValue(exchange.headers(), "x-amz-cf-id");
+        if (!header.isBlank()) return header;
+        if (exchange.body() == null) return "";
+        Matcher matcher = CLOUD_FRONT_ID.matcher(exchange.body());
+        return matcher.find() ? matcher.group(1) : "";
+    }
+
+    private static String headerValue(Map<String, List<String>> headers, String name) {
+        if (headers == null) return "";
+        for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
+            if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)
+                    && entry.getValue() != null && !entry.getValue().isEmpty()
+                    && entry.getValue().get(0) != null) {
+                return entry.getValue().get(0);
+            }
+        }
+        return "";
+    }
+
+    private static String snippet(String body) {
+        if (body == null || body.isBlank()) return "";
+        String lower = body.toLowerCase(Locale.ROOT);
+        for (String key : SECRET_KEYS) {
+            if (lower.contains(key)) return "[redacted]";
+        }
+        String flat = body.replaceAll("\\s+", " ").trim();
+        return flat.length() > 400 ? flat.substring(0, 400) : flat;
     }
 
     private static boolean cloudFrontBlock(String body) {
@@ -495,6 +593,7 @@ public class TickertapeMcpService {
 
     private JsonNode readJson(TickertapeTransport.Exchange exchange) {
         if (exchange.status() == 403 || cloudFrontBlock(exchange.body())) {
+            logBlocked(exchange.url(), exchange);
             throw new ResearchException(
                     "Tickertape blocked the connection. You can try again from this page.",
                     "TICKERTAPE_BLOCKED",

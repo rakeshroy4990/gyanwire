@@ -5,8 +5,9 @@ import { openLoginPopup } from '../services/auth.service.js';
 import {
   connectTickertape,
   disconnectTickertape,
-  fetchTickertapeData,
+  fetchTickertapeSaved,
   fetchTickertapeStatus,
+  refreshTickertapeData,
 } from '../services/tickertape.service.js';
 import { readTickertape, safeTickertapeAuthorizeUrl, tickertapeNotice } from '../utils/mcpView.js';
 
@@ -14,6 +15,8 @@ const connected = ref(false);
 const server = ref('https://mcp.tickertape.in/mcp');
 const scope = ref('');
 const results = ref([]);
+const saved = ref(false);
+const savedAt = ref('');
 const error = ref('');
 const connectError = ref('');
 const notice = ref('');
@@ -41,11 +44,10 @@ export function useTickertapeMcp() {
       server.value = status?.server || server.value;
       scope.value = status?.scope || '';
       if (connected.value) {
-        const data = await fetchTickertapeData('');
-        server.value = data?.server || server.value;
-        results.value = Array.isArray(data?.results) ? data.results : results.value;
-        notice.value = data?.stale ? (data.notice || 'Tickertape blocked this refresh. Showing the last saved copy.') : '';
+        applySaved(await fetchTickertapeSaved());
       } else {
+        saved.value = false;
+        savedAt.value = '';
         notice.value = '';
       }
     } catch (err) {
@@ -86,6 +88,30 @@ export function useTickertapeMcp() {
     connectError.value = '';
   }
 
+  function applySaved(data) {
+    server.value = data?.server || server.value;
+    if (Array.isArray(data?.results)) results.value = data.results;
+    saved.value = data?.saved !== false;
+    savedAt.value = data?.savedAt || '';
+    notice.value = data?.stale
+      ? (data.notice || 'Tickertape blocked this refresh. Showing the last saved copy.')
+      : '';
+  }
+
+  async function refresh() {
+    if (!connected.value) return;
+    busy.value = true;
+    error.value = '';
+    try {
+      applySaved(await refreshTickertapeData());
+    } catch (err) {
+      notice.value = '';
+      error.value = tickertapeNotice(err.message) || 'Could not refresh the saved Tickertape data.';
+    } finally {
+      busy.value = false;
+    }
+  }
+
   async function disconnect() {
     busy.value = true;
     error.value = '';
@@ -93,6 +119,8 @@ export function useTickertapeMcp() {
       await disconnectTickertape();
       connected.value = false;
       results.value = [];
+      saved.value = false;
+      savedAt.value = '';
       notice.value = '';
       scope.value = '';
     } catch (err) {
@@ -106,6 +134,9 @@ export function useTickertapeMcp() {
     connected,
     server,
     scope,
+    results,
+    saved,
+    savedAt,
     model,
     error,
     connectError,
@@ -116,6 +147,7 @@ export function useTickertapeMcp() {
     ready,
     load,
     connect,
+    refresh,
     disconnect,
   };
 }

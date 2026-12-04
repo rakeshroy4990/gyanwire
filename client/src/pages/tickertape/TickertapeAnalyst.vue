@@ -1,18 +1,14 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useTickertapeMcp } from '../../composables/useTickertapeMcp.js';
-import { fetchTickertapeData } from '../../services/tickertape.service.js';
-import { formatAmount, formatChange, holdingAmount, readAnalyst, tickertapeNotice } from '../../utils/mcpView.js';
+import { formatAmount, formatChange, holdingAmount, readAnalyst } from '../../utils/mcpView.js';
 
 const route = useRoute();
-const { connected, model } = useTickertapeMcp();
+const { connected, model, results } = useTickertapeMcp();
 const symbol = computed(() => String(route.params.symbol || '').toUpperCase());
 const holding = computed(() => model.value.holdings.find((row) => row.symbol === symbol.value) || null);
-const brief = ref(null);
-const error = ref('');
-const notice = ref('');
-const loading = ref(false);
+const brief = computed(() => readAnalyst(results.value, symbol.value));
 
 const amount = computed(() => (holding.value ? holdingAmount(holding.value) : null));
 const analystRows = computed(() => {
@@ -60,24 +56,6 @@ function upside(value) {
   if (text.includes('%')) return text;
   return formatChange(value);
 }
-
-async function loadBrief() {
-  error.value = '';
-  notice.value = '';
-  if (!connected.value || !symbol.value) return;
-  loading.value = true;
-  try {
-    const data = await fetchTickertapeData(symbol.value);
-    brief.value = readAnalyst(data?.results, symbol.value);
-    notice.value = data?.stale ? (data.notice || 'Tickertape blocked this refresh. Showing the last saved copy.') : '';
-  } catch (err) {
-    error.value = tickertapeNotice(err.message) || 'Could not load the analyst target.';
-  } finally {
-    loading.value = false;
-  }
-}
-
-watch([symbol, connected], loadBrief, { immediate: true });
 </script>
 
 <template>
@@ -96,10 +74,7 @@ watch([symbol, connected], loadBrief, { immediate: true });
 
     <section class="account-card" aria-label="Analyst target">
       <h3>Analyst target</h3>
-      <p v-if="notice">{{ notice }}</p>
-      <p v-if="loading && !brief">Looking up the analyst target…</p>
-      <p v-else-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
-      <dl v-else-if="analystRows.length" class="mcp-lines">
+      <dl v-if="analystRows.length" class="mcp-lines">
         <div v-for="row in analystRows" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd>{{ row.value }}</dd>

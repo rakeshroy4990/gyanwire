@@ -46,7 +46,7 @@ public class JdkTickertapeTransport implements TickertapeTransport {
             HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             Map<String, List<String>> copied = new LinkedHashMap<>();
             response.headers().map().forEach(copied::put);
-            return new Exchange(response.statusCode(), copied, response.body());
+            return new Exchange(response.statusCode(), copied, response.body(), response.uri().toString());
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new ResearchException("Tickertape did not respond.", "TICKERTAPE_UNAVAILABLE", 502);

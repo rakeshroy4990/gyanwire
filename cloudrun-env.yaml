@@ -11,6 +11,10 @@ AUTH_COOKIE_SECURE: "true"
 AUTH_COOKIE_SAME_SITE: None
 AUTH_COOKIE_PARTITIONED: "true"
 UI_ORIGIN: https://gyanwire-a4293.web.app
+# Tickertape sends the browser here after login. Firebase Hosting does not
+# proxy /api, so this must be the Cloud Run URL. The callback then returns
+# the browser to UI_ORIGIN.
+TICKERTAPE_REDIRECT_URI: https://gyanwire-r5eanyyt6a-el.a.run.app/api/integrations/tickertape/callback
 JWT_ACCESS_TTL_SECONDS: "43200"
 JWT_REFRESH_TTL_SECONDS: "2592000"
 LLM_BASE_URL: https://api.openai.com/v1

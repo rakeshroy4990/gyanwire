@@ -3,6 +3,20 @@
 @import "./styles/flow.css";
 @import "vue-sonner/style.css";
 
+/*
+  On phones Sonner sets width: 100% and also a left offset, so the toaster
+  is wider than the screen. That clips the right edge of every page.
+*/
+@media (max-width: 600px) {
+  [data-sonner-toaster] {
+    width: auto;
+  }
+
+  [data-sonner-toaster] [data-sonner-toast] {
+    width: 100%;
+  }
+}
+
 :root {
   /*
     Roles, not one-off hex:
