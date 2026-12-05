@@ -43,18 +43,22 @@ watch([isLoginOpen, isRegisterOpen], () => {
 </script>
 
 <template>
-  <AppHeader />
-  <RouterView v-slot="{ Component }">
-    <KeepAlive include="ResearchPage">
-      <component :is="Component" />
-    </KeepAlive>
-  </RouterView>
-  <footer v-if="showFooter" class="site-footer">
-    <RouterLink to="/terms">Terms</RouterLink>
-    <RouterLink to="/privacy">Privacy</RouterLink>
-    <RouterLink to="/refund">Refunds</RouterLink>
-    <RouterLink to="/contact">Contact</RouterLink>
-  </footer>
+  <div class="app-shell">
+    <AppHeader />
+    <div class="app-shell__body">
+      <RouterView v-slot="{ Component }">
+        <KeepAlive include="ResearchPage">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
+    </div>
+    <footer v-if="showFooter" class="site-footer">
+      <RouterLink to="/terms">Terms</RouterLink>
+      <RouterLink to="/privacy">Privacy</RouterLink>
+      <RouterLink to="/refund">Refunds</RouterLink>
+      <RouterLink to="/contact">Contact</RouterLink>
+    </footer>
+  </div>
   <LoginModal />
   <RegisterModal />
   <LimitDialog />

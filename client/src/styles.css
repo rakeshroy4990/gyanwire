@@ -133,6 +133,18 @@ body::before {
   z-index: 2;
 }
 
+/* Header is fixed. This column fills the rest of the screen so a short page
+   still ends with the footer on the bottom edge. */
+.app-shell {
+  min-height: calc(100dvh - var(--header-block));
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__body {
+  flex: 1 0 auto;
+}
+
 ::selection {
   background: color-mix(in oklab, var(--accent) 32%, transparent);
   color: var(--ink);

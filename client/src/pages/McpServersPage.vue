@@ -1,9 +1,13 @@
 <script setup>
+import { usePageNav } from '../composables/usePageNav.js';
 import { mcpSegments } from '../utils/mcpCatalog.js';
+
+const { goPrevious } = usePageNav();
 </script>
 
 <template>
   <main class="account-page">
+    <button type="button" class="page-back" @click="goPrevious">← Back</button>
     <header class="account-page__hero">
       <p class="account-page__kicker">Connections</p>
       <h1>MCP servers</h1>
