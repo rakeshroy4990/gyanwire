@@ -1,9 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { hasResearchReturn } from '../services/researchWorkspace.js';
 import { recordNavigation } from '../utils/pageTrail.js';
-import ResearchPage from '../pages/ResearchPage.vue';
-import LandingPage from '../pages/LandingPage.vue';
 import { useAuthSessionStore } from '../stores/authSession.store.js';
+
+const LandingPage = () => import('../pages/LandingPage.vue');
+const ResearchPage = () => import('../pages/ResearchPage.vue');
 
 const PricingPage = () => import('../pages/PricingPage.vue');
 const BillingSuccessPage = () => import('../pages/BillingSuccessPage.vue');
@@ -18,6 +19,7 @@ const LlmSpendPage = () => import('../pages/LlmSpendPage.vue');
 const LegalPage = () => import('../pages/LegalPage.vue');
 const MyIdeasPage = () => import('../pages/MyIdeasPage.vue');
 const IdeaCollectionPage = () => import('../pages/IdeaCollectionPage.vue');
+const McpServersPage = () => import('../pages/McpServersPage.vue');
 const TickertapeShell = () => import('../pages/tickertape/TickertapeShell.vue');
 const TickertapeOverview = () => import('../pages/tickertape/TickertapeOverview.vue');
 const TickertapeHoldings = () => import('../pages/tickertape/TickertapeHoldings.vue');
@@ -53,6 +55,19 @@ export const router = createRouter({
     { path: '/projects', name: 'projects', component: ProjectsPage },
     { path: '/ideas', name: 'my-ideas', component: MyIdeasPage },
     { path: '/ideas/:id', name: 'idea-collection', component: IdeaCollectionPage },
+    { path: '/mcp', name: 'mcp-servers', component: McpServersPage },
+    { path: '/mcp/exa', redirect: { name: 'mcp-servers' } },
+    {
+      path: '/share-market/kite',
+      component: TickertapeShell,
+      children: [
+        { path: '', name: 'kite-mcp', component: TickertapeOverview },
+        { path: 'holdings', name: 'kite-holdings', component: TickertapeHoldings },
+        { path: 'holdings/:symbol', name: 'kite-analyst', component: TickertapeAnalyst },
+        { path: 'news', name: 'kite-news', component: TickertapeNews },
+        { path: 'learn', name: 'kite-learn', component: TickertapeLearn },
+      ],
+    },
     {
       path: '/share-market/mcp',
       component: TickertapeShell,

@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useAuth } from '../../composables/useAuth.js';
 import { useBilling } from '../../composables/useBilling.js';
@@ -21,8 +21,24 @@ const route = useRoute();
 const { cancel, loadStatus, status, isBusy, error } = useBilling();
 const menuOpen = ref(false);
 const headerEl = ref(null);
+const accountMenuEl = ref(null);
+const mcpActive = computed(() => {
+  const name = String(route.name || '');
+  return name === 'mcp-servers' || name.startsWith('tickertape') || name.startsWith('kite');
+});
 const { homeTo, goHome: leaveForHome } = usePageNav();
 let headerObserver;
+
+function closeMenuOnOutside(event) {
+  if (menuOpen.value && !accountMenuEl.value?.contains(event.target)) {
+    menuOpen.value = false;
+  }
+}
+
+function closeMenuOnEscape(event) {
+  if (event.key !== 'Escape') return;
+  menuOpen.value = false;
+}
 
 function syncHeaderBlock() {
   const el = headerEl.value;
@@ -35,12 +51,16 @@ function syncHeaderBlock() {
 
 onMounted(() => {
   syncHeaderBlock();
+  document.addEventListener('pointerdown', closeMenuOnOutside);
+  document.addEventListener('keydown', closeMenuOnEscape);
   if (typeof ResizeObserver === 'undefined' || !headerEl.value) return;
   headerObserver = new ResizeObserver(syncHeaderBlock);
   headerObserver.observe(headerEl.value);
 });
 
 onUnmounted(() => {
+  document.removeEventListener('pointerdown', closeMenuOnOutside);
+  document.removeEventListener('keydown', closeMenuOnEscape);
   headerObserver?.disconnect();
   headerObserver = null;
 });
@@ -98,6 +118,13 @@ async function onCancel() {
         <RouterLink class="site-header__nav-link" :to="{ name: 'research' }">News</RouterLink>
         <RouterLink v-if="isAuthenticated" class="site-header__nav-link" :to="{ name: 'my-ideas' }">My ideas</RouterLink>
         <RouterLink class="site-header__nav-link" to="/pricing">Pricing</RouterLink>
+        <RouterLink
+          class="site-header__nav-link"
+          :class="{ 'is-active': mcpActive }"
+          :to="{ name: 'mcp-servers' }"
+        >
+          MCP Server
+        </RouterLink>
       </nav>
 
       <div class="site-header__actions">
@@ -124,8 +151,14 @@ async function onCancel() {
             <span v-if="role" class="auth-chrome__role">{{ role }}</span>
           </div>
 
-          <div class="account-menu">
-            <button type="button" class="btn btn--ghost" @click="toggleMenu">
+          <div ref="accountMenuEl" class="account-menu">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              :aria-expanded="menuOpen"
+              aria-haspopup="menu"
+              @click="toggleMenu"
+            >
               Account
             </button>
             <div v-if="menuOpen" class="account-menu__panel">

@@ -64,25 +64,25 @@ public class JdbcTickertapeConnectionStore implements TickertapeConnectionStore 
     }
 
     @Override
-    public void saveConnection(UUID userId, String accessToken, String refreshToken, Instant expiresAt, String scope) {
+    public void saveConnection(UUID userId, String broker, String accessToken, String refreshToken, Instant expiresAt, String scope) {
         jdbc.update("""
-                INSERT INTO tickertape_connections (user_id, access_token, refresh_token, expires_at, scope)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (user_id) DO UPDATE SET
+                INSERT INTO tickertape_connections (user_id, broker, access_token, refresh_token, expires_at, scope)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (user_id, broker) DO UPDATE SET
                     access_token = EXCLUDED.access_token,
                     refresh_token = EXCLUDED.refresh_token,
                     expires_at = EXCLUDED.expires_at,
                     scope = EXCLUDED.scope,
                     updated_at = now()
-                """, userId, accessToken, refreshToken, expiresAt == null ? null : Timestamp.from(expiresAt), scope);
+                """, userId, broker, accessToken, refreshToken, expiresAt == null ? null : Timestamp.from(expiresAt), scope);
     }
 
     @Override
-    public Optional<Connection> connection(UUID userId) {
+    public Optional<Connection> connection(UUID userId, String broker) {
         List<Connection> rows = jdbc.query("""
                 SELECT access_token, refresh_token, expires_at, scope
                 FROM tickertape_connections
-                WHERE user_id = ?
+                WHERE user_id = ? AND broker = ?
                 """, (rs, row) -> {
             Timestamp expires = rs.getTimestamp("expires_at");
             return new Connection(
@@ -91,36 +91,36 @@ public class JdbcTickertapeConnectionStore implements TickertapeConnectionStore 
                     expires == null ? null : expires.toInstant(),
                     rs.getString("scope")
             );
-        }, userId);
+        }, userId, broker);
         return rows.stream().findFirst();
     }
 
     @Override
-    public void deleteConnection(UUID userId) {
-        jdbc.update("DELETE FROM tickertape_connections WHERE user_id = ?", userId);
+    public void deleteConnection(UUID userId, String broker) {
+        jdbc.update("DELETE FROM tickertape_connections WHERE user_id = ? AND broker = ?", userId, broker);
     }
 
     @Override
-    public void saveSnapshot(UUID userId, String symbol, String payload, Instant fetchedAt) {
+    public void saveSnapshot(UUID userId, String broker, String symbol, String payload, Instant fetchedAt) {
         jdbc.update("""
-                INSERT INTO tickertape_snapshots (user_id, symbol, payload, fetched_at)
-                VALUES (?, ?, ?::jsonb, ?)
-                ON CONFLICT (user_id, symbol) DO UPDATE SET
+                INSERT INTO tickertape_snapshots (user_id, broker, symbol, payload, fetched_at)
+                VALUES (?, ?, ?, ?::jsonb, ?)
+                ON CONFLICT (user_id, broker, symbol) DO UPDATE SET
                     payload = EXCLUDED.payload,
                     fetched_at = EXCLUDED.fetched_at
-                """, userId, symbol == null ? "" : symbol, payload, Timestamp.from(fetchedAt));
+                """, userId, broker, symbol == null ? "" : symbol, payload, Timestamp.from(fetchedAt));
     }
 
     @Override
-    public Optional<Snapshot> snapshot(UUID userId, String symbol) {
+    public Optional<Snapshot> snapshot(UUID userId, String broker, String symbol) {
         List<Snapshot> rows = jdbc.query("""
                 SELECT payload::text, fetched_at
                 FROM tickertape_snapshots
-                WHERE user_id = ? AND symbol = ?
+                WHERE user_id = ? AND broker = ? AND symbol = ?
                 """, (rs, row) -> new Snapshot(
                 rs.getString(1),
                 rs.getTimestamp(2).toInstant()
-        ), userId, symbol == null ? "" : symbol);
+        ), userId, broker, symbol == null ? "" : symbol);
         return rows.stream().findFirst();
     }
 }

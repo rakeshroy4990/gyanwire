@@ -365,6 +365,9 @@ a.flow-rail__item:hover .flow-rail__label {
 }
 
 .studio__story {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
   position: sticky;
   top: var(--header-offset);
 }

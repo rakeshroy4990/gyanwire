@@ -193,7 +193,9 @@ onMounted(() => studio.boot());
     </EmptyState>
 
     <div v-else class="studio">
-      <StoryPanel :story="story" class="studio__story" />
+      <div class="studio__story">
+        <StoryPanel :story="story" />
+      </div>
 
       <section class="studio__ideas" aria-labelledby="ideas-title">
         <div v-if="continueWork" class="studio-continue">

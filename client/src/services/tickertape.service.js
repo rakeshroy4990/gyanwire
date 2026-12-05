@@ -32,6 +32,13 @@ export function refreshTickertapeData() {
   return send('/api/integrations/tickertape/refresh', { method: 'POST', body: '{}' });
 }
 
+export function fetchHoldingBrief(symbols) {
+  return send('/api/integrations/tickertape/brief', {
+    method: 'POST',
+    body: JSON.stringify({ symbols }),
+  });
+}
+
 export function disconnectTickertape() {
   return send('/api/integrations/tickertape/disconnect', { method: 'POST', body: '{}' });
 }

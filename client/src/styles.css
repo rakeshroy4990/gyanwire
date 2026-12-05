@@ -231,7 +231,8 @@ button.site-header__nav-link {
   background: color-mix(in oklab, var(--ink) 6%, transparent);
 }
 
-.site-header__nav-link.router-link-active {
+.site-header__nav-link.router-link-active,
+.site-header__nav-link.is-active {
   color: var(--ink);
   background: color-mix(in oklab, var(--accent) 10%, transparent);
 }
@@ -2441,6 +2442,72 @@ textarea::placeholder,
   background: var(--surface);
 }
 
+.mcp-catalog {
+  display: grid;
+  gap: var(--space-6);
+  width: 100%;
+}
+
+.mcp-segment {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.mcp-segment h2 {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.mcp-servers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.mcp-servers > li {
+  display: flex;
+  min-width: 0;
+}
+
+.mcp-server {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  width: 100%;
+  padding: 1.1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.mcp-server:hover {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+}
+
+.mcp-server__title {
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.mcp-server__hint {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
 .account-card h2 {
   margin: 0;
   font-size: 1.15rem;
@@ -3757,6 +3824,10 @@ a.btn {
   width: 100%;
 }
 
+.mcp-actions--tools {
+  align-items: center;
+}
+
 .mcp-quote .auth-field {
   flex: 1 1 14rem;
 }
@@ -3804,7 +3875,77 @@ a.btn {
 .mcp-nav {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.mcp-nav__books,
+.mcp-nav__pages {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
+}
+
+.mcp-nav__pages {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--line);
+}
+
+.mcp-subnav {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--ink) 5%, transparent);
+}
+
+.mcp-subnav__link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-soft);
+  padding: 0.48rem 0.85rem;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 550;
+  line-height: 1.2;
+}
+
+.mcp-subnav__link:hover {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 6%, transparent);
+}
+
+.mcp-subnav__link.is-active {
+  color: var(--accent-text);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 42%, transparent);
+  font-weight: 650;
+}
+
+.mcp-subnav__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .mcp-nav {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.65rem;
+  }
+
+  .mcp-nav__pages {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .mcp-subnav {
+    flex: 0 0 auto;
+    width: 100%;
+  }
 }
 
 .mcp-stack {
@@ -3820,7 +3961,7 @@ a.btn {
 .mcp-summary {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   gap: 0.85rem 1rem;
   margin: 0.25rem 0 0;
 }
@@ -3853,6 +3994,501 @@ a.btn {
   }
 }
 
+.mcp-focus {
+  width: 100%;
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--line);
+}
+
+.mcp-focus h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.account-card .mcp-focus > p:not(.mcp-note) {
+  color: var(--ink);
+  max-width: 68ch;
+}
+
+.account-card .mcp-focus > p.mcp-book__kicker {
+  color: var(--ink-soft);
+  max-width: none;
+}
+
+.mcp-mix {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.mcp-mix__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  font-weight: 600;
+}
+
+.mcp-mix__head span:last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.account-card .mcp-mix p {
+  margin: 0;
+  max-width: none;
+  color: var(--ink-soft);
+}
+
+.mcp-sector-group {
+  display: grid;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.mcp-sectors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.mcp-sector {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem 0.85rem;
+}
+
+.account-card .mcp-sector p {
+  margin: 0;
+  max-width: none;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.mcp-adds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.mcp-adds li {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.mcp-add__symbol {
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 768px) {
+  .mcp-sectors {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mcp-focus__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.mcp-focus__head a {
+  color: var(--accent-text);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.mcp-book {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 1.15rem;
+}
+
+.mcp-book__head {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
+  align-items: baseline;
+}
+
+.mcp-book__rank {
+  grid-row: span 2;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+}
+
+.mcp-book__id {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.mcp-book__symbol {
+  color: var(--ink);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.mcp-book__symbol:hover {
+  color: var(--accent-text);
+}
+
+.mcp-book__name {
+  color: var(--ink-soft);
+  min-width: 0;
+}
+
+.mcp-book__figures {
+  display: grid;
+  justify-items: end;
+  gap: 0.1rem;
+}
+
+.mcp-book__amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.mcp-book__share,
+.mcp-book__quiet {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.mcp-book__bar {
+  grid-column: 2 / -1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.mcp-book__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent-text);
+}
+
+.mcp-book__detail {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 0.85rem 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.mcp-stance {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+  width: 100%;
+  margin: 0 0 0.45rem;
+}
+
+.mcp-stance div {
+  display: grid;
+  gap: 0.05rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  background: var(--edge);
+}
+
+.mcp-stance dt {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.mcp-stance dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.mcp-stance dd span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: inherit;
+  opacity: 0.82;
+}
+
+.mcp-stance .is-buy {
+  background: color-mix(in oklab, var(--good) 16%, transparent);
+}
+
+.mcp-stance .is-buy dt,
+.mcp-stance .is-buy dd {
+  color: var(--good);
+}
+
+.mcp-stance .is-hold {
+  background: color-mix(in oklab, var(--warn) 18%, transparent);
+}
+
+.mcp-stance .is-hold dt,
+.mcp-stance .is-hold dd {
+  color: var(--warn);
+}
+
+.mcp-stance .is-sell {
+  background: color-mix(in oklab, var(--danger) 16%, transparent);
+}
+
+.mcp-stance .is-sell dt,
+.mcp-stance .is-sell dd {
+  color: var(--danger);
+}
+
+.mcp-strategies {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1.5rem;
+  width: 100%;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.account-card .mcp-strategy {
+  margin: 0;
+  max-width: none;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+  color: var(--ink);
+}
+
+.mcp-strategy__label {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mcp-strategy__points {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+}
+
+.mcp-strategy__points li {
+  margin: 0.2rem 0;
+}
+
+.account-card .mcp-strategy--buy {
+  background: color-mix(in oklab, var(--good) 12%, transparent);
+  border-left-color: var(--good);
+}
+
+.mcp-strategy--buy .mcp-strategy__label {
+  color: var(--good);
+}
+
+.account-card .mcp-strategy--sell {
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  border-left-color: var(--danger);
+}
+
+.mcp-strategy--sell .mcp-strategy__label {
+  color: var(--danger);
+}
+
+.mcp-book__kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.account-card .mcp-lead {
+  color: var(--ink);
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+  max-width: 62ch;
+}
+
+.mcp-ranges {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+  margin-top: 0.65rem;
+}
+
+.account-card .mcp-range {
+  margin: 0;
+  max-width: none;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  border-left: 3px solid transparent;
+  color: var(--ink);
+}
+
+.mcp-range__label {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mcp-range__value {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.account-card .mcp-range--buy {
+  background: color-mix(in oklab, var(--good) 12%, transparent);
+  border-left-color: var(--good);
+}
+
+.mcp-range--buy .mcp-range__label {
+  color: var(--good);
+}
+
+.account-card .mcp-range--hold {
+  background: color-mix(in oklab, var(--warn) 12%, transparent);
+  border-left-color: var(--warn);
+}
+
+.mcp-range--hold .mcp-range__label {
+  color: var(--warn);
+}
+
+.account-card .mcp-range--sell {
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  border-left-color: var(--danger);
+}
+
+.mcp-range--sell .mcp-range__label {
+  color: var(--danger);
+}
+
+.account-card .mcp-book__fact {
+  margin: 0;
+  max-width: none;
+  color: var(--ink);
+}
+
+.mcp-book__stories {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.mcp-book__stories li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  align-items: baseline;
+}
+
+.mcp-book__story {
+  min-width: 0;
+}
+
+.mcp-book__stories a {
+  color: inherit;
+}
+
+.mcp-call {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-weight: 700;
+}
+
+.mcp-call.is-buy {
+  color: var(--good);
+}
+
+.mcp-call.is-sell {
+  color: var(--danger);
+}
+
+.mcp-call.is-hold {
+  color: var(--warn);
+}
+
+.mcp-book__kind {
+  display: inline-block;
+  margin-right: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.account-card .form-error {
+  color: var(--danger);
+}
+
+@media (max-width: 768px) {
+  .mcp-book__detail,
+  .mcp-strategies,
+  .mcp-stance {
+    grid-template-columns: 1fr;
+  }
+
+  .mcp-book__head {
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+  }
+
+  .mcp-book__figures {
+    grid-column: 2;
+    justify-items: start;
+  }
+
+  .mcp-book__bar {
+    grid-column: 2;
+  }
+}
+
 .mcp-page-head {
   display: grid;
   gap: 0.35rem;
@@ -3872,6 +4508,12 @@ a.btn {
 
 .mcp-stack h3 a {
   color: inherit;
+}
+
+.mcp-books {
+  display: grid;
+  gap: var(--space-5);
+  width: 100%;
 }
 
 .mcp-holdings {
@@ -3933,6 +4575,58 @@ a.btn {
   color: var(--ink-soft);
 }
 
+.mcp-table--sortable thead th {
+  padding: 0;
+}
+
+.mcp-table--sortable thead .mcp-table__action {
+  padding: 0.65rem 0.85rem;
+}
+
+.mcp-sort {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mcp-table thead th.num .mcp-sort {
+  justify-content: flex-end;
+}
+
+.mcp-sort:hover,
+.mcp-sort.is-active {
+  color: var(--ink);
+}
+
+.mcp-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.mcp-sort__hint {
+  opacity: 0.45;
+}
+
+.mcp-sort:hover .mcp-sort__hint,
+.mcp-sort:focus-visible .mcp-sort__hint {
+  opacity: 1;
+}
+
 .mcp-table .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -3942,9 +4636,45 @@ a.btn {
   font-weight: 600;
 }
 
+.mcp-table th.name,
 .mcp-table td.name {
   white-space: normal;
   min-width: 10rem;
+}
+
+.mcp-fund-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.mcp-fund-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.75rem 1rem;
+  align-items: baseline;
+}
+
+.mcp-fund-list .name {
+  min-width: 0;
+  font-weight: 650;
+}
+
+.mcp-fund-list .meta {
+  display: block;
+  margin-top: 0.1rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  font-weight: 450;
+}
+
+.mcp-fund-list .num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .mcp-table a {

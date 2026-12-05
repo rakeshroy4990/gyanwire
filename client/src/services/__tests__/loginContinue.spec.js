@@ -3,6 +3,7 @@ import {
   clearLoginContinue,
   feedPausedForLogin,
   hasLoginContinue,
+  reloadMcpPageAfterLogin,
   resumeLoginContinue,
   setLoginContinue,
 } from '../loginContinue.js';
@@ -50,5 +51,36 @@ describe('loginContinue', () => {
     await expect(resumeLoginContinue({ push })).resolves.toBe(false);
     expect(push).not.toHaveBeenCalled();
     expect(feedPausedForLogin()).toBe(false);
+  });
+});
+
+describe('reloadMcpPageAfterLogin', () => {
+  it('reloads the share-market page when sign-in happens there', () => {
+    const location = { pathname: '/share-market/mcp', reload: vi.fn() };
+
+    expect(reloadMcpPageAfterLogin(true, false, location)).toBe(true);
+    expect(location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('reloads a holdings page under the same section', () => {
+    const location = { pathname: '/share-market/mcp/holdings', reload: vi.fn() };
+
+    expect(reloadMcpPageAfterLogin(true, false, location)).toBe(true);
+    expect(location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('leaves other pages alone', () => {
+    const location = { pathname: '/news', reload: vi.fn() };
+
+    expect(reloadMcpPageAfterLogin(true, false, location)).toBe(false);
+    expect(location.reload).not.toHaveBeenCalled();
+  });
+
+  it('does not reload when the person was already signed in', () => {
+    const location = { pathname: '/share-market/mcp', reload: vi.fn() };
+
+    expect(reloadMcpPageAfterLogin(true, true, location)).toBe(false);
+    expect(reloadMcpPageAfterLogin(false, true, location)).toBe(false);
+    expect(location.reload).not.toHaveBeenCalled();
   });
 });

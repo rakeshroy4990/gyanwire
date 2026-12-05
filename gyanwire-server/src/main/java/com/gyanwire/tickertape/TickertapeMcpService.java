@@ -29,6 +29,8 @@ import java.util.regex.Pattern;
 @Service
 public class TickertapeMcpService {
 
+    public static final String BROKER = "tickertape";
+
     private static final Logger log = LoggerFactory.getLogger(TickertapeMcpService.class);
     private static final Pattern CLOUD_FRONT_ID = Pattern.compile("Request ID:\\s*(\\S+)");
     private static final Set<String> SECRET_KEYS = Set.of(
@@ -79,7 +81,7 @@ public class TickertapeMcpService {
             body.put("connected", false);
             return body;
         }
-        store.connection(userId).ifPresentOrElse(connection -> {
+        store.connection(userId, BROKER).ifPresentOrElse(connection -> {
             body.put("connected", true);
             body.put("scope", connection.scope());
         }, () -> body.put("connected", false));
@@ -159,7 +161,7 @@ public class TickertapeMcpService {
             if (access.isBlank()) return page("error=failed");
             String refresh = token.path("refresh_token").asText("");
             Instant expires = Instant.now().plusSeconds(token.path("expires_in").asLong(3600));
-            store.saveConnection(pending.get().userId(), access, refresh, expires, scope);
+            store.saveConnection(pending.get().userId(), BROKER, access, refresh, expires, scope);
             downloadQuietly(pending.get().userId());
             return page("connected=1");
         } catch (RuntimeException ex) {
@@ -181,10 +183,10 @@ public class TickertapeMcpService {
         if (userId == null) {
             throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
         }
-        if (store.connection(userId).isEmpty()) {
+        if (store.connection(userId, BROKER).isEmpty()) {
             throw new ResearchException("Connect Tickertape to see this data.", "TICKERTAPE_DISCONNECTED", 409);
         }
-        Optional<TickertapeConnectionStore.Snapshot> saved = store.snapshot(userId, "");
+        Optional<TickertapeConnectionStore.Snapshot> saved = store.snapshot(userId, BROKER, "");
         if (saved.isEmpty()) {
             Map<String, Object> empty = new LinkedHashMap<>();
             empty.put("connected", true);
@@ -209,14 +211,14 @@ public class TickertapeMcpService {
             throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
         }
         String ticker = normalizeSymbol(symbol);
-        TickertapeConnectionStore.Connection connection = store.connection(userId).orElseThrow(() ->
+        TickertapeConnectionStore.Connection connection = store.connection(userId, BROKER).orElseThrow(() ->
                 new ResearchException("Connect Tickertape to see this data.", "TICKERTAPE_DISCONNECTED", 409));
         String clientId = store.clientId(redirectUri).orElse("");
         try {
             connection = ensureFresh(connection, clientId, userId);
             return storeFresh(userId, ticker, readTools(connection, ticker));
         } catch (ResearchException ex) {
-            if (ex.getStatus() == 401 && !clientId.isBlank() && store.connection(userId).isPresent()) {
+            if (ex.getStatus() == 401 && !clientId.isBlank() && store.connection(userId, BROKER).isPresent()) {
                 try {
                     connection = refresh(connection, clientId, userId);
                     return storeFresh(userId, ticker, readTools(connection, ticker));
@@ -233,13 +235,13 @@ public class TickertapeMcpService {
         fresh.put("stale", false);
         fresh.put("savedAt", savedAt.toString());
         fresh.remove("notice");
-        store.saveSnapshot(userId, symbolKey(ticker), write(fresh), savedAt);
+        store.saveSnapshot(userId, BROKER, symbolKey(ticker), write(fresh), savedAt);
         return fresh;
     }
 
     private Map<String, Object> savedOrThrow(java.util.UUID userId, String ticker, ResearchException ex) {
-        if (ex.getStatus() == 400 || store.connection(userId).isEmpty()) throw ex;
-        Optional<TickertapeConnectionStore.Snapshot> saved = store.snapshot(userId, symbolKey(ticker));
+        if (ex.getStatus() == 400 || store.connection(userId, BROKER).isEmpty()) throw ex;
+        Optional<TickertapeConnectionStore.Snapshot> saved = store.snapshot(userId, BROKER, symbolKey(ticker));
         if (saved.isEmpty()) {
             if ("TICKERTAPE_BLOCKED".equals(ex.getErrorCode())) {
                 throw new ResearchException(
@@ -265,7 +267,7 @@ public class TickertapeMcpService {
         if (userId == null) {
             throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
         }
-        store.deleteConnection(userId);
+        store.deleteConnection(userId, BROKER);
     }
 
     private Map<String, Object> readTools(TickertapeConnectionStore.Connection connection, String ticker) {
@@ -503,7 +505,7 @@ public class TickertapeMcpService {
         JsonNode token = readJson(exchange);
         String scope = token.path("scope").asText(connection.scope());
         if (!scopeAllows(scope)) {
-            store.deleteConnection(userId);
+            store.deleteConnection(userId, BROKER);
             throw new ResearchException("Connect Tickertape again.", "TICKERTAPE_SCOPE", 401);
         }
         String access = token.path("access_token").asText("");
@@ -512,7 +514,7 @@ public class TickertapeMcpService {
         }
         String refresh = token.path("refresh_token").asText(connection.refreshToken());
         Instant expires = Instant.now().plusSeconds(token.path("expires_in").asLong(3600));
-        store.saveConnection(userId, access, refresh, expires, scope);
+        store.saveConnection(userId, BROKER, access, refresh, expires, scope);
         return new TickertapeConnectionStore.Connection(access, refresh, expires, scope);
     }
 

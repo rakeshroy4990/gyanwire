@@ -1,0 +1,31 @@
+import { computed } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { marketProfile } from '../utils/marketProfile.js';
+import { tickertapeBook, withBook } from '../utils/tickertapeBook.js';
+
+export function useTickertapeBook() {
+  const route = useRoute();
+  const router = useRouter();
+  const book = computed(() => tickertapeBook(route.query, route.name));
+
+  function location(to) {
+    return withBook(to, book.value);
+  }
+
+  function select(next) {
+    const bookName = next === 'funds' ? 'funds' : 'shares';
+    if (book.value === bookName) return;
+    const profile = marketProfile(route.name);
+    const leavingAnalyst = route.name === profile.routes.analyst && bookName === 'funds';
+    const query = { ...route.query };
+    if (bookName === 'funds') query.book = 'funds';
+    else delete query.book;
+    return router.push({
+      name: leavingAnalyst ? profile.routes.holdings : route.name,
+      params: leavingAnalyst ? {} : route.params,
+      query,
+    });
+  }
+
+  return { book, location, select };
+}

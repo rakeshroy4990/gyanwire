@@ -1,0 +1,407 @@
+package com.gyanwire.tickertape;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** Reads a published target, consensus, sector, and headline kind. No buy instruction is added. */
+public final class HoldingBriefTexts {
+
+    public record Target(String mean, String high, String low) {}
+
+    public record Consensus(String label, String analysts, List<Map<String, String>> ratings) {}
+
+    public record Headline(String title, String source, String kind, String broker, String stance, String target) {
+        public Headline(String title, String source, String kind) {
+            this(title, source, kind, "", "", "");
+        }
+    }
+
+    private static final String[][] BROKERS = {
+            {"bank of america", "Bank of America"},
+            {"bofa", "Bank of America"},
+            {"morgan stanley", "Morgan Stanley"},
+            {"goldman sachs", "Goldman Sachs"},
+            {"j.p. morgan", "JP Morgan"},
+            {"jpmorgan", "JP Morgan"},
+            {"jp morgan", "JP Morgan"},
+            {"icici securities", "ICICI Securities"},
+            {"motilal oswal", "Motilal Oswal"},
+            {"jefferies", "Jefferies"},
+            {"macquarie", "Macquarie"},
+            {"bernstein", "Bernstein"},
+            {"citigroup", "Citi"},
+            {"nomura", "Nomura"},
+            {"clsa", "CLSA"},
+            {"hsbc", "HSBC"},
+            {"ubs", "UBS"},
+            {"citi", "Citi"},
+    };
+    private static final Pattern RATING_SIGNAL = Pattern.compile(
+            "(?i)\\b(upgrades?|upgraded|downgrades?|downgraded|over[- ]?weight|under[- ]?weight|outperform|underperform|equal[- ]weight|reiterates|initiates)\\b|\\b(price target|target price)\\b|\\btarget\\s+(?:of|to|at)\\b");
+    private static final Pattern STANCE_AIMED = Pattern.compile(
+            "(?i)\\b(?:to|maintains|reiterates|initiates)\\s+(over[- ]?weight|under[- ]?weight|outperform|underperform|equal[- ]weight|neutral|buy|sell|hold)\\b");
+    private static final Pattern STANCE_ANY = Pattern.compile(
+            "(?i)\\b(over[- ]?weight|under[- ]?weight|outperform|underperform|equal[- ]weight|neutral|buy|sell|hold)\\b");
+    private static final Pattern RUPEE = Pattern.compile(
+            "(?i)(?:₹|rs\\.?|inr)\\s*([0-9]{1,3}(?:,[0-9]{2,3})+|[0-9]{3,6})");
+
+    private static final Pattern SC_ID = Pattern.compile("[A-Za-z0-9]+");
+    private static final Pattern ROUNDUP = Pattern.compile(
+            "(?i)(stock price, news, quote|share price today|price target 20\\d\\d|forecast —|prediction for 20)");
+    private static final Pattern INVESTOR = Pattern.compile(
+            "(?i)\\b(stake|promoter|shareholding|bulk deal|block deal|offload|\\bfii\\b|\\bdii\\b)\\b");
+    private static final Pattern PROJECT = Pattern.compile(
+            "(?i)\\b(project|plant|capex|expansion|commissioned|facility|order win|wins order|bags order|contract awarded)\\b");
+    private static final Pattern MAJOR = Pattern.compile(
+            "(?i)\\b(results|quarterly|quarter|profit|guidance|merger|acquisition|sebi|downgrade|upgrade|dividend|buyback)\\b");
+    private static final Set<String> NAME_NOISE = Set.of(
+            "ltd", "limited", "inc", "incorporated", "plc", "corp", "corporation",
+            "company", "co", "the", "of", "and", "pvt", "private", "india", "indian");
+    /** A ticker that is also an ordinary word still needs a market mention. "Project" alone is not one. */
+    private static final Pattern MARKET = Pattern.compile(
+            "(?i)\\b(nse|bse|ltd|limited|shares?|stocks?|share price|promoter|stake|shareholding|results|profit|dividend|merger|acquisition|buyback|target|upgrade|downgrade|allotment|ipo|block deal|bulk deal|quarter|jumps?|rises?|surges?|falls?|rallies|tumbles|order|contract)\\b");
+    private static final Pattern PRODUCT_MODIFIER = Pattern.compile(
+            "(?i)\\b(dash|web|body|spy|door|trail|security|action|video|digital|hidden|police|speed|traffic|car|bike|helmet|drone|backup|cctv|surveillance|baby|nanny|doorbell|rear|front|dual|mirror|ip|ptz)\\s+");
+    private static final Pattern STORY_TOKEN = Pattern.compile("[a-z0-9]+(?:\\.[0-9]+)?");
+    private static final Set<String> STORY_STOP = Set.of(
+            "a", "an", "the", "of", "in", "on", "for", "to", "and", "after", "from", "with",
+            "as", "at", "by", "its", "over", "into", "up", "out", "than", "via", "rs", "inr");
+    private static final Map<String, String> STORY_SYNONYMS = Map.ofEntries(
+            Map.entry("offload", "sell"),
+            Map.entry("offloads", "sell"),
+            Map.entry("offloaded", "sell"),
+            Map.entry("divest", "sell"),
+            Map.entry("divests", "sell"),
+            Map.entry("divested", "sell"),
+            Map.entry("unload", "sell"),
+            Map.entry("unloads", "sell"),
+            Map.entry("sells", "sell"),
+            Map.entry("sold", "sell"),
+            Map.entry("buys", "buy"),
+            Map.entry("bought", "buy"),
+            Map.entry("acquire", "buy"),
+            Map.entry("acquires", "buy"),
+            Map.entry("acquired", "buy"),
+            Map.entry("cuts", "cut"),
+            Map.entry("reduce", "cut"),
+            Map.entry("reduces", "cut"),
+            Map.entry("reduced", "cut"),
+            Map.entry("raises", "raise"),
+            Map.entry("raised", "raise"),
+            Map.entry("hike", "raise"),
+            Map.entry("hikes", "raise"));
+
+    private HoldingBriefTexts() {}
+
+    /** Moneycontrol search id for a symbol. An exact short name wins; otherwise the first id. */
+    public static String scId(JsonNode root, String symbol) {
+        if (root == null || symbol == null || root.path("success").asInt(0) != 1) return "";
+        JsonNode data = root.path("data");
+        if (!data.isArray()) return "";
+        String wanted = symbol.trim().toUpperCase(Locale.ROOT);
+        String first = "";
+        for (JsonNode row : data) {
+            String id = cleanId(row.path("id").asText(""));
+            if (id.isEmpty()) continue;
+            if (first.isEmpty()) first = id;
+            String shortName = row.path("shortName").asText("").trim();
+            if (id.equalsIgnoreCase(wanted) || shortName.equalsIgnoreCase(wanted)) return id;
+        }
+        return first;
+    }
+
+    public static Target target(JsonNode root) {
+        if (root == null || root.path("success").asInt(0) != 1) return new Target("", "", "");
+        JsonNode data = root.path("data");
+        return new Target(
+                number(data.path("mean").asText("")),
+                number(data.path("high").asText("")),
+                number(data.path("low").asText(""))
+        );
+    }
+
+    /**
+     * Published median price target. The forecast feed stores that figure behind an index,
+     * separate from the mean and the high.
+     */
+    public static String median(JsonNode root) {
+        if (root == null) return "";
+        JsonNode nodes = root.path("nodes");
+        if (!nodes.isArray()) return "";
+        for (JsonNode node : nodes) {
+            JsonNode data = node.path("data");
+            if (!data.isArray()) continue;
+            for (JsonNode item : data) {
+                if (!item.isObject() || !item.has("avg") || !item.has("median")) continue;
+                String median = leafNumber(data, item.get("median"));
+                if (!median.isEmpty()) return median;
+            }
+        }
+        return "";
+    }
+
+    public static Consensus consensus(JsonNode root) {
+        if (root == null || root.path("success").asInt(0) != 1) return new Consensus("", "", List.of());
+        JsonNode data = root.path("data");
+        List<Map<String, String>> ratings = new ArrayList<>();
+        String bestLabel = "";
+        double best = -1;
+        JsonNode rows = data.path("ratings");
+        if (rows.isArray()) {
+            for (JsonNode row : rows) {
+                String name = row.path("name").asText("").trim();
+                String value = number(row.path("value").asText(""));
+                if (name.isEmpty() || value.isEmpty()) continue;
+                Map<String, String> rating = new LinkedHashMap<>();
+                rating.put("name", name);
+                rating.put("value", value);
+                ratings.add(rating);
+                double count = Double.parseDouble(value);
+                if (count > best) {
+                    best = count;
+                    bestLabel = name;
+                }
+            }
+        }
+        String label = data.path("finalRating").asText("").trim();
+        if (label.isEmpty()) label = bestLabel;
+        return new Consensus(label, number(data.path("analystCount").asText("")), List.copyOf(ratings));
+    }
+
+    public static String sector(JsonNode root, String symbol) {
+        return info(root, symbol, "sector");
+    }
+
+    public static String companyName(JsonNode root, String symbol) {
+        return info(root, symbol, "name");
+    }
+
+    /**
+     * True when the headline names this holding. A shorter ticker such as CAM does not count as CAMS,
+     * and a product name such as "dash cams" does not count as the company.
+     */
+    public static boolean mentionsHolding(String title, String symbol, String company) {
+        if (title == null || title.isBlank()) return false;
+        String text = title.toLowerCase(Locale.ROOT);
+        List<String> words = nameWords(company);
+        if (words.size() >= 2 && words.get(0).length() + words.get(1).length() >= 6) {
+            String pattern = "\\b" + Pattern.quote(words.get(0)) + "\\b(?:\\W+\\w+){0,3}\\W+\\b"
+                    + Pattern.quote(words.get(1)) + "\\b";
+            if (Pattern.compile(pattern).matcher(text).find()) return true;
+        }
+        if (words.size() == 1 && words.get(0).length() >= 5 && hasWord(text, words.get(0))) return true;
+        if (symbol == null || symbol.length() < 2) return false;
+        String token = symbol.toLowerCase(Locale.ROOT);
+        if (!hasWord(text, token) || productCompound(text, token)) return false;
+        if (words.size() >= 2) return MARKET.matcher(text).find();
+        return true;
+    }
+
+    private static boolean productCompound(String text, String token) {
+        return Pattern.compile(PRODUCT_MODIFIER.pattern() + Pattern.quote(token) + "\\b").matcher(text).find();
+    }
+
+    private static List<String> nameWords(String company) {
+        if (company == null || company.isBlank()) return List.of();
+        List<String> words = new ArrayList<>();
+        for (String part : company.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")) {
+            if (part.length() < 2 || NAME_NOISE.contains(part)) continue;
+            words.add(part);
+        }
+        return words;
+    }
+
+    private static boolean hasWord(String text, String token) {
+        return Pattern.compile("\\b" + Pattern.quote(token) + "\\b").matcher(text).find();
+    }
+
+    /** Headline kept when it is a broker target, an investor move, a project, or a major event. */
+    public static Headline headline(String raw) {
+        return headline(raw, "");
+    }
+
+    public static Headline headline(String raw, String snippet) {
+        String original = raw == null ? "" : raw.trim();
+        if (original.length() < 12 || ROUNDUP.matcher(original).find()) return null;
+        String title = original;
+        String source = "";
+        int cut = original.lastIndexOf(" - ");
+        if (cut > 12) {
+            String tail = original.substring(cut + 3).trim();
+            if (tail.length() >= 2 && tail.length() <= 40 && !tail.contains(" - ")) {
+                source = tail;
+                title = original.substring(0, cut).trim();
+            }
+        }
+        if (title.length() < 12) return null;
+        String blob = original + " " + (snippet == null ? "" : snippet);
+        String broker = brokerName(blob);
+        boolean call = !broker.isEmpty() && RATING_SIGNAL.matcher(blob).find();
+        String kind = call ? "broker" : kindOf(original);
+        if (kind.isEmpty()) return null;
+        if (!call) return new Headline(title, source, kind);
+        return new Headline(title, source, kind, broker, stanceOf(blob), targetPrice(blob));
+    }
+
+    /**
+     * True when two headlines are the same event in different words.
+     * A different percentage or the opposite action stays as its own story.
+     */
+    public static boolean sameStory(String left, String right) {
+        Set<String> a = storyTokens(left);
+        Set<String> b = storyTokens(right);
+        if (a.size() < 4 || b.size() < 4) return false;
+        if (opposes(a, b, "buy", "sell") || opposes(a, b, "cut", "raise")) return false;
+        Set<String> numbersA = numbersIn(a);
+        Set<String> numbersB = numbersIn(b);
+        if (!numbersA.isEmpty() && !numbersB.isEmpty() && disjoint(numbersA, numbersB)) return false;
+        int shared = 0;
+        for (String token : a) {
+            if (b.contains(token)) shared++;
+        }
+        if (shared < 4) return false;
+        double jaccard = (double) shared / (a.size() + b.size() - shared);
+        boolean numbered = !numbersA.isEmpty() && !numbersB.isEmpty();
+        return jaccard >= (numbered ? 0.5 : 0.75);
+    }
+
+    private static Set<String> storyTokens(String title) {
+        if (title == null || title.isBlank()) return Set.of();
+        Set<String> tokens = new LinkedHashSet<>();
+        java.util.regex.Matcher matcher = STORY_TOKEN.matcher(title.toLowerCase(Locale.ROOT));
+        while (matcher.find()) {
+            String token = matcher.group();
+            if (token.length() < 2 || STORY_STOP.contains(token)) continue;
+            tokens.add(STORY_SYNONYMS.getOrDefault(token, token));
+        }
+        return tokens;
+    }
+
+    private static Set<String> numbersIn(Set<String> tokens) {
+        Set<String> numbers = new LinkedHashSet<>();
+        for (String token : tokens) {
+            if (token.chars().anyMatch(Character::isDigit)) numbers.add(token);
+        }
+        return numbers;
+    }
+
+    private static boolean disjoint(Set<String> left, Set<String> right) {
+        for (String token : left) {
+            if (right.contains(token)) return false;
+        }
+        return true;
+    }
+
+    private static boolean opposes(Set<String> a, Set<String> b, String left, String right) {
+        boolean aLeft = a.contains(left) && !a.contains(right);
+        boolean bLeft = b.contains(left) && !b.contains(right);
+        boolean aRight = a.contains(right) && !a.contains(left);
+        boolean bRight = b.contains(right) && !b.contains(left);
+        return (aLeft && bRight) || (aRight && bLeft);
+    }
+
+    private static String brokerName(String text) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        for (String[] row : BROKERS) {
+            if (hasWord(lower, row[0])) return row[1];
+        }
+        return "";
+    }
+
+    private static String stanceOf(String text) {
+        java.util.regex.Matcher aimed = STANCE_AIMED.matcher(text);
+        if (aimed.find()) return stanceBucket(aimed.group(1));
+        java.util.regex.Matcher any = STANCE_ANY.matcher(text);
+        if (any.find()) return stanceBucket(any.group(1));
+        if (Pattern.compile("(?i)\\b(?:upgrades?|upgraded)\\b").matcher(text).find()) return "Buy";
+        if (Pattern.compile("(?i)\\b(?:downgrades?|downgraded)\\b").matcher(text).find()) return "Sell";
+        return "";
+    }
+
+    private static String stanceBucket(String word) {
+        String key = word.toLowerCase(Locale.ROOT).replace('-', ' ').replaceAll("\\s+", " ");
+        if (key.equals("buy") || key.equals("overweight") || key.equals("over weight") || key.equals("outperform")) {
+            return "Buy";
+        }
+        if (key.equals("sell") || key.equals("underweight") || key.equals("under weight") || key.equals("underperform")) {
+            return "Sell";
+        }
+        if (key.equals("hold") || key.equals("neutral") || key.equals("equal weight")) return "Hold";
+        return "";
+    }
+
+    private static String targetPrice(String text) {
+        java.util.regex.Matcher word = Pattern.compile("(?i)\\btarget\\b").matcher(text);
+        if (!word.find()) return "";
+        int at = word.start();
+        java.util.regex.Matcher money = RUPEE.matcher(text);
+        String best = "";
+        int bestDistance = Integer.MAX_VALUE;
+        while (money.find()) {
+            int distance = Math.abs(money.start() - at);
+            if (distance <= 60 && distance < bestDistance) {
+                bestDistance = distance;
+                best = money.group(1).replace(",", "");
+            }
+        }
+        return best;
+    }
+
+    static String kindOf(String title) {
+        if (INVESTOR.matcher(title).find()) return "investor";
+        if (PROJECT.matcher(title).find()) return "project";
+        if (MAJOR.matcher(title).find()) return "major";
+        return "";
+    }
+
+    private static String info(JsonNode root, String symbol, String field) {
+        if (root == null || symbol == null || !root.path("success").asBoolean(false)) return "";
+        JsonNode info = root.path("data").path("info");
+        if (!info.path("ticker").asText("").equalsIgnoreCase(symbol.trim())) return "";
+        return info.path(field).asText("").trim();
+    }
+
+    private static String cleanId(String id) {
+        String trimmed = id == null ? "" : id.trim();
+        return SC_ID.matcher(trimmed).matches() ? trimmed : "";
+    }
+
+    private static String leafNumber(JsonNode data, JsonNode ref) {
+        if (ref == null || ref.isNull() || !ref.isNumber()) return "";
+        if (ref.isIntegralNumber()) {
+            int index = ref.intValue();
+            if (index >= 0 && index < data.size()) {
+                JsonNode leaf = data.get(index);
+                if (leaf != null && leaf.isNumber()) return plain(leaf.asText());
+            }
+        }
+        return plain(ref.asText());
+    }
+
+    private static String plain(String raw) {
+        String text = number(raw);
+        if (text.isEmpty()) return "";
+        double parsed = Double.parseDouble(text.replace(",", ""));
+        if (parsed == Math.rint(parsed)) return String.valueOf((long) parsed);
+        return text;
+    }
+
+    private static String number(String raw) {
+        String text = raw == null ? "" : raw.trim();
+        if (text.isEmpty()) return "";
+        try {
+            Double.parseDouble(text.replace(",", ""));
+            return text;
+        } catch (NumberFormatException ex) {
+            return "";
+        }
+    }
+}

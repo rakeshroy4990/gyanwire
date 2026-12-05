@@ -1,6 +1,8 @@
 package com.gyanwire.tickertape;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.news.FeedFetcher;
+import com.gyanwire.news.NewsProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -30,7 +32,11 @@ class TickertapeWiringSpringContextTest {
             TickertapeMcpService.class,
             TickertapeMcpController.class,
             JdbcTickertapeConnectionStore.class,
-            JdkTickertapeTransport.class
+            JdkTickertapeTransport.class,
+            HoldingBriefService.class,
+            HttpBriefJsonClient.class,
+            FeedFetcher.class,
+            NewsProperties.class
     })
     static class Config {
         @Bean
@@ -47,11 +53,13 @@ class TickertapeWiringSpringContextTest {
     @Autowired TickertapeMcpService service;
     @Autowired TickertapeMcpController controller;
     @Autowired TickertapeTransport transport;
+    @Autowired HoldingBriefService briefs;
 
     @Test
     void constructsTheTickertapeBeans() {
         assertThat(service).isNotNull();
         assertThat(controller).isNotNull();
         assertThat(transport).isInstanceOf(JdkTickertapeTransport.class);
+        assertThat(briefs).isNotNull();
     }
 }

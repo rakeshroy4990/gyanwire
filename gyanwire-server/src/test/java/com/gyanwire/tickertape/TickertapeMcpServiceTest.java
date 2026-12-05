@@ -47,8 +47,8 @@ class TickertapeMcpServiceTest {
         assertThat(back).contains("connected=1");
         assertThat(script.tokenBody).contains("code=auth-code");
         assertThat(script.tokenBody).contains("code_verifier=" + store.lastVerifier);
-        assertThat(store.connection(USER)).isPresent();
-        assertThat(store.snapshot(USER, "")).isPresent();
+        assertThat(store.connection(USER, "tickertape")).isPresent();
+        assertThat(store.snapshot(USER, "tickertape", "")).isPresent();
         assertThat(store.saves).isEqualTo(1);
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("notifications/initialized"));
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("get_portfolio"));
@@ -79,8 +79,8 @@ class TickertapeMcpServiceTest {
         String back = service.finish("auth-code", state, null);
 
         assertThat(back).contains("connected=1");
-        assertThat(store.connection(USER)).isPresent();
-        assertThat(store.snapshot(USER, "")).isEmpty();
+        assertThat(store.connection(USER, "tickertape")).isPresent();
+        assertThat(store.snapshot(USER, "tickertape", "")).isEmpty();
         assertThat(store.saves).isZero();
         Map<String, Object> saved = service.saved(USER);
         assertThat(saved).containsEntry("saved", false);
@@ -109,7 +109,7 @@ class TickertapeMcpServiceTest {
         assertThat(again.toString()).doesNotContain("3FDOdhX2");
         assertThat(store.saves).isEqualTo(1);
         service.disconnect(USER);
-        assertThat(store.snapshot(USER, "")).isPresent();
+        assertThat(store.snapshot(USER, "tickertape", "")).isPresent();
     }
 
     @Test
@@ -170,7 +170,7 @@ class TickertapeMcpServiceTest {
         String back = service.finish("auth-code", "missing-state", null);
         assertThat(back).contains("error=denied");
         assertThat(script.tokenBody).isNull();
-        assertThat(store.connection(USER)).isEmpty();
+        assertThat(store.connection(USER, "tickertape")).isEmpty();
 
         String cancelled = service.finish(null, "ignored", "access_denied");
         assertThat(cancelled).contains("error=denied");
@@ -184,7 +184,7 @@ class TickertapeMcpServiceTest {
         TickertapeMcpService service = service(script, store);
         String state = query(String.valueOf(service.start(USER).get("authorizeUrl")), "state");
         assertThat(service.finish("auth-code", state, null)).contains("error=failed");
-        assertThat(store.connection(USER)).isEmpty();
+        assertThat(store.connection(USER, "tickertape")).isEmpty();
 
         Script evil = new Script();
         evil.authorizationEndpoint = "https://evil.example/oauth/authorize";
@@ -347,7 +347,7 @@ class TickertapeMcpServiceTest {
         private final Map<String, String> clients = new LinkedHashMap<>();
         private final Map<String, PendingAuth> states = new LinkedHashMap<>();
         int stateSaves;
-        private final Map<UUID, Connection> connections = new LinkedHashMap<>();
+        private final Map<String, Connection> connections = new LinkedHashMap<>();
         private final Map<String, Snapshot> snapshots = new LinkedHashMap<>();
         int saves;
 
@@ -376,29 +376,29 @@ class TickertapeMcpServiceTest {
         }
 
         @Override
-        public void saveConnection(UUID userId, String accessToken, String refreshToken, Instant expiresAt, String scope) {
-            connections.put(userId, new Connection(accessToken, refreshToken, expiresAt, scope));
+        public void saveConnection(UUID userId, String broker, String accessToken, String refreshToken, Instant expiresAt, String scope) {
+            connections.put(userId + "|" + broker, new Connection(accessToken, refreshToken, expiresAt, scope));
         }
 
         @Override
-        public Optional<Connection> connection(UUID userId) {
-            return Optional.ofNullable(connections.get(userId));
+        public Optional<Connection> connection(UUID userId, String broker) {
+            return Optional.ofNullable(connections.get(userId + "|" + broker));
         }
 
         @Override
-        public void deleteConnection(UUID userId) {
-            connections.remove(userId);
+        public void deleteConnection(UUID userId, String broker) {
+            connections.remove(userId + "|" + broker);
         }
 
         @Override
-        public void saveSnapshot(UUID userId, String symbol, String payload, Instant fetchedAt) {
+        public void saveSnapshot(UUID userId, String broker, String symbol, String payload, Instant fetchedAt) {
             saves++;
-            snapshots.put(userId + "|" + symbol, new Snapshot(payload, fetchedAt));
+            snapshots.put(userId + "|" + broker + "|" + symbol, new Snapshot(payload, fetchedAt));
         }
 
         @Override
-        public Optional<Snapshot> snapshot(UUID userId, String symbol) {
-            return Optional.ofNullable(snapshots.get(userId + "|" + symbol));
+        public Optional<Snapshot> snapshot(UUID userId, String broker, String symbol) {
+            return Optional.ofNullable(snapshots.get(userId + "|" + broker + "|" + symbol));
         }
     }
 }

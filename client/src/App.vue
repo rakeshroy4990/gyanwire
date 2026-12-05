@@ -8,7 +8,7 @@ import AppToast from './components/ui/AppToast.vue';
 import LimitDialog from './components/usage/LimitDialog.vue';
 import OnboardingModal from './components/profile/OnboardingModal.vue';
 import { useAuth } from './composables/useAuth.js';
-import { clearLoginContinue, hasLoginContinue, resumeLoginContinue } from './services/loginContinue.js';
+import { clearLoginContinue, hasLoginContinue, reloadMcpPageAfterLogin, resumeLoginContinue } from './services/loginContinue.js';
 
 const route = useRoute();
 const router = useRouter();
@@ -26,6 +26,7 @@ watch(isAnyPopupOpen, (open) => {
 
 watch(isAuthenticated, async (signedIn, wasSignedIn) => {
   if (!signedIn || wasSignedIn) return;
+  if (reloadMcpPageAfterLogin(signedIn, wasSignedIn)) return;
   if (hasLoginContinue()) {
     await resumeLoginContinue(router);
   } else if (route.name === 'home') {

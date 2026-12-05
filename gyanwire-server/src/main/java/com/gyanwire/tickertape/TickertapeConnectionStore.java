@@ -14,15 +14,15 @@ public interface TickertapeConnectionStore {
 
     Optional<PendingAuth> takeState(String state);
 
-    void saveConnection(UUID userId, String accessToken, String refreshToken, Instant expiresAt, String scope);
+    void saveConnection(UUID userId, String broker, String accessToken, String refreshToken, Instant expiresAt, String scope);
 
-    Optional<Connection> connection(UUID userId);
+    Optional<Connection> connection(UUID userId, String broker);
 
-    void deleteConnection(UUID userId);
+    void deleteConnection(UUID userId, String broker);
 
-    void saveSnapshot(UUID userId, String symbol, String payload, Instant fetchedAt);
+    void saveSnapshot(UUID userId, String broker, String symbol, String payload, Instant fetchedAt);
 
-    Optional<Snapshot> snapshot(UUID userId, String symbol);
+    Optional<Snapshot> snapshot(UUID userId, String broker, String symbol);
 
     record PendingAuth(UUID userId, String verifier, Instant expiresAt, String redirectUri) {}
 

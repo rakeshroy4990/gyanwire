@@ -8,12 +8,19 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -22,10 +29,17 @@ import java.util.UUID;
 public class TickertapeMcpController {
 
     private final TickertapeMcpService tickertape;
+    private final HoldingBriefService briefs;
 
-    public TickertapeMcpController(TickertapeMcpService tickertape) {
+    public TickertapeMcpController(TickertapeMcpService tickertape, HoldingBriefService briefs) {
         this.tickertape = tickertape;
+        this.briefs = briefs;
     }
+
+    public record BriefRequest(
+            @NotEmpty @Size(max = 5)
+            List<@NotBlank @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9.\\-]{0,14}$") String> symbols
+    ) {}
 
     @GetMapping("/api/integrations/tickertape/status")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> status() {
@@ -55,6 +69,11 @@ public class TickertapeMcpController {
     @PostMapping("/api/integrations/tickertape/refresh")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> refresh() {
         return ResponseEntity.ok(StandardApiResponse.success("OK", tickertape.data(currentUser(), null)));
+    }
+
+    @PostMapping("/api/integrations/tickertape/brief")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> brief(@Valid @RequestBody BriefRequest body) {
+        return ResponseEntity.ok(StandardApiResponse.success("OK", briefs.lookup(currentUser(), body.symbols())));
     }
 
     @PostMapping("/api/integrations/tickertape/disconnect")
