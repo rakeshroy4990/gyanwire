@@ -89,8 +89,8 @@ const expired = computed(() => kiteSessionExpired(notice.value, error.value));
     </div>
   </section>
 
-  <section v-else-if="book === 'funds'" class="account-card">
-    <header class="mcp-focus__head">
+  <section v-else-if="book === 'funds'" :class="panel === 'summary' ? 'account-card account-card--health' : 'account-card'">
+    <header v-if="panel !== 'summary'" class="mcp-focus__head">
       <h2>{{ panelLabel }}</h2>
       <RouterLink v-if="panel === 'holdings' && topFunds.length" :to="location({ name: profile.routes.holdings })">All funds</RouterLink>
     </header>
@@ -146,8 +146,8 @@ const expired = computed(() => kiteSessionExpired(notice.value, error.value));
     </div>
   </section>
 
-  <section v-else class="account-card">
-    <header class="mcp-focus__head">
+  <section v-else :class="panel === 'summary' ? 'account-card account-card--health' : 'account-card'">
+    <header v-if="panel !== 'summary'" class="mcp-focus__head">
       <h2>{{ panelLabel }}</h2>
       <RouterLink v-if="panel === 'holdings' && top.length" :to="location({ name: profile.routes.holdings })">All holdings</RouterLink>
     </header>

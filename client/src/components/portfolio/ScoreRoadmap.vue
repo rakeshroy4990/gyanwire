@@ -43,7 +43,7 @@ function tone(score) {
     </header>
 
     <div v-if="score.confidence?.level === 'Low' && roadmap.dataSteps.length" class="portfolio-roadmap__data">
-      <h3>Confidence {{ score.confidence.level }}: {{ score.confidence.reason }}</h3>
+      <h3>{{ score.confidence.reason }}</h3>
       <p v-for="step in roadmap.dataSteps" :key="step.id">{{ step.text }}</p>
     </div>
 
@@ -60,7 +60,7 @@ function tone(score) {
         <details>
           <summary>
             <span>{{ rung.target }}<template v-if="rung.target === 75"> · Good</template></span>
-            <span>{{ rung.reachable ? 'Reachable' : 'Not yet' }}</span>
+            <span>{{ rung.reachable ? 'On track' : 'Later' }}</span>
           </summary>
           <ol v-if="rung.steps.length">
             <li v-for="step in rung.steps" :key="step.id">

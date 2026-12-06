@@ -25,7 +25,11 @@ const rows = computed(() => (props.ranked.top || []).map((position, index) => ({
 const activeRow = computed(() => rows.value.find((row) => row.playbook.symbol === props.active) || null);
 
 function toggle(symbol) {
-  emit('select', props.active === symbol ? '' : symbol);
+  if (props.active === symbol) {
+    emit('select', rows.value[0]?.playbook.symbol || '');
+    return;
+  }
+  emit('select', symbol);
 }
 
 function toggleRules() {

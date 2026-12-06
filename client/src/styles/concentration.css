@@ -2,6 +2,8 @@
   display: grid;
   gap: 1.35rem;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .conc-section {
@@ -79,8 +81,11 @@
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.25;
-  flex: 1;
-  min-width: min(100%, 18rem);
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .conc-bets {
@@ -438,7 +443,12 @@
 .conc-trade--sell td:first-child { color: var(--danger); font-weight: 650; }
 .conc-trade--buy td:first-child { color: var(--accent-text); font-weight: 650; }
 
-.conc-table-wrap { overflow-x: auto; }
+.conc-table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
 
 .conc-table {
   width: 100%;

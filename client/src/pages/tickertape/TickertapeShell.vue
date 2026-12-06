@@ -51,6 +51,8 @@ const onOverview = computed(() => route.name === profile.value.routes.overview);
 const panels = computed(() => overviewPanels(book.value));
 const panel = computed(() => overviewPanel(route.query, book.value));
 const showHeaderStatus = computed(() => !(onOverview.value && panel.value === 'summary'));
+/** Summary owns the page <h1> ("Portfolio health"); demote the broker title there. */
+const summaryOwnsHeading = computed(() => onOverview.value && panel.value === 'summary');
 
 function panelTo(id) {
   const query = {};
@@ -115,7 +117,8 @@ watch(
 
     <header class="account-page__hero">
       <p class="account-page__kicker">Share Market</p>
-      <h1>{{ profile.title }}</h1>
+      <p v-if="summaryOwnsHeading" class="account-page__title">{{ profile.title }}</p>
+      <h1 v-else>{{ profile.title }}</h1>
       <p v-if="showHeaderStatus && connected && saved && savedAt">Saved {{ savedWhen }}</p>
       <p v-else-if="showHeaderStatus && connected && !saved">{{ profile.title }} is connected. Refresh data to download your holdings.</p>
       <p v-else-if="showHeaderStatus && connected">A summary of what {{ profile.title }} sent.</p>

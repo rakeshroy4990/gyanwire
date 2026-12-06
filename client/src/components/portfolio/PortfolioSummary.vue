@@ -1,18 +1,9 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
+import { computed } from 'vue';
 import { usePortfolioInsights } from '../../composables/usePortfolioInsights.js';
-import { rupeeWhole } from '../../services/portfolio/metrics.js';
-import ActionCard from './ActionCard.vue';
-import EvidenceDrawer from './EvidenceDrawer.vue';
-import GaugeRow from './GaugeRow.vue';
-import GoodBadPanel from './GoodBadPanel.vue';
-import InsightCards from './InsightCards.vue';
-import KeyStats from './KeyStats.vue';
-import ScoreRoadmap from './ScoreRoadmap.vue';
+import { buildSummaryViewModel } from '../../services/portfolio/summaryViewModel.js';
 import SyncStrip from './SyncStrip.vue';
-import VerdictBanner from './VerdictBanner.vue';
-import VisualSnapshot from './VisualSnapshot.vue';
+import HealthSummary from './summary/HealthSummary.vue';
 
 const props = defineProps({
   holdings: { type: Array, default: () => [] },
@@ -36,32 +27,8 @@ const source = computed(() => ({
   events: props.events,
   margins: props.margins,
 }));
-const { view, review } = usePortfolioInsights(source);
-const { money, rupees, hidden } = useRupeePrivacy();
-const drawerOpen = ref(false);
-const active = ref(null);
-
-function formatMoney(value) {
-  if (hidden.value) return money(value);
-  return rupeeWhole(value);
-}
-
-function openInsight(insight) {
-  if (insight?.evidence && !insight.symbols) {
-    active.value = {
-      text: insight.title || insight.why || '',
-      symbols: insight.evidence.map((row) => row.symbol).filter((symbol) => !String(symbol).startsWith('NEW:')),
-    };
-  } else {
-    active.value = insight;
-  }
-  drawerOpen.value = true;
-}
-
-function openFix(id) {
-  const card = view.value.cards.find((item) => item.id === id);
-  if (card) openInsight({ text: card.title, symbols: card.evidence.map((row) => row.symbol) });
-}
+const { view } = usePortfolioInsights(source);
+const healthModel = computed(() => buildSummaryViewModel(view.value));
 </script>
 
 <template>
@@ -87,43 +54,13 @@ function openFix(id) {
   </section>
 
   <div v-else class="portfolio-summary">
-    <p v-if="view.extras.unpriced" class="portfolio-quiet">
-      {{ view.extras.unpriced }} {{ view.extras.unpriced === 1 ? 'holding has' : 'holdings have' }} no price, so {{ view.extras.unpriced === 1 ? 'it is' : 'they are' }} not in the score.
-    </p>
-    <VerdictBanner :verdict="{ ...view.verdict, headline: rupees(view.verdict.headline) }" :score="view.score" />
-    <ScoreRoadmap
-      :score="view.score"
-      :roadmap="view.roadmap"
-      :simulation="view.simulation"
-      @open="openInsight"
-    />
-    <section v-if="view.cards.length" class="portfolio-actions" aria-label="Next">
-      <h3>Next</h3>
-      <ActionCard
-        v-for="card in view.cards"
-        :key="card.id"
-        :card="card"
-        @stocks="openInsight"
-        @reviewed="review"
-      />
-    </section>
-    <KeyStats :lines="view.statLines" :money="formatMoney" />
-    <GoodBadPanel :good="view.good" :bad="view.bad" @open="openInsight" />
-    <GaugeRow :gauges="view.gauges" @open="openFix" />
-    <VisualSnapshot :visuals="view.visuals" :money="formatMoney" @open="openInsight" />
-    <InsightCards :extras="view.extras" :money="formatMoney" :rupees="rupees" />
+    <HealthSummary :model="healthModel" :pillars="view.score?.pillars || []" />
     <SyncStrip
       :broker="broker"
       :synced-at="syncedAt"
       :busy="busy"
       @refresh="$emit('refresh')"
       @disconnect="$emit('disconnect')"
-    />
-    <EvidenceDrawer
-      v-model:open="drawerOpen"
-      :insight="active"
-      :rows="view.rows"
-      :money="money"
     />
   </div>
 </template>

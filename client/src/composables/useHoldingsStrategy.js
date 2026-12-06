@@ -83,6 +83,20 @@ export function useHoldingsStrategy() {
     },
   );
 
+  watch(
+    () => ranked.value.top.map((row) => row.symbol),
+    (symbols) => {
+      if (!symbols.length) {
+        active.value = '';
+        return;
+      }
+      if (!symbols.includes(active.value)) {
+        active.value = symbols[0];
+      }
+    },
+    { immediate: true },
+  );
+
   loadStrategySettings().then((saved) => {
     settings.value = saved;
   }).catch(() => {});
@@ -165,6 +179,11 @@ export function useHoldingsStrategy() {
   }
 
   function select(symbol) {
+    const first = ranked.value.top[0]?.symbol || '';
+    if (!symbol || !ranked.value.top.some((row) => row.symbol === symbol)) {
+      active.value = first;
+      return;
+    }
     active.value = symbol;
   }
 

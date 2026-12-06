@@ -3,6 +3,8 @@
   display: grid;
   gap: 1.15rem;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   justify-self: stretch;
 }
 
@@ -364,6 +366,9 @@
   margin: 0;
   color: var(--ink-soft);
   font-size: 0.92rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .portfolio-sync button {
@@ -403,8 +408,22 @@
   max-height: 18rem;
   overflow: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--line);
   border-radius: 0.6rem;
+}
+
+@media (max-width: 768px) {
+  /* Inline evidence on the summary should grow with the page, not trap touch scroll. */
+  .portfolio-card .portfolio-evidence__scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ui-dialog .portfolio-evidence__scroll {
+    max-height: min(18rem, 50dvh);
+    overflow: auto;
+  }
 }
 
 .portfolio-margins table,
