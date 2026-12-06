@@ -176,8 +176,9 @@ function footnoteFrom(holding, sellSteps, weightNow) {
 /**
  * @param {object} holding existing holding / playbook row
  * @param {string} today YYYY-MM-DD
+ * @param {{ valuation?: object, quality?: object, trend?: object }|null} [assessments]
  */
-export function toActionViewModel(holding, today) {
+export function toActionViewModel(holding, today, assessments = null) {
   if (!holding || !today) {
     return {
       ticker: '',
@@ -190,7 +191,8 @@ export function toActionViewModel(holding, today) {
       steps: [],
       position: { shares: null, avg: null, price: null },
       analysts: null,
-      checks: { tax: 'missing', fair: 'missing', quality: 'missing', trend: 'missing' },
+      tax: 'missing',
+      assessments: assessments || { valuation: null, quality: null, trend: null },
       footnote: null,
       reviewOn: null,
     };
@@ -262,6 +264,38 @@ export function toActionViewModel(holding, today) {
   const price = asNumber(holding.price ?? holding.position?.price);
 
   const weightAfter = status === 'trim' && weightCap != null ? weightCap : weightNow;
+  const checks = readChecks(holding);
+  const live = assessments || holding.assessments || null;
+
+  const mappedSteps = steps.map((step, index) => {
+    const { dateIso, ...rest } = step;
+    let note = rest.note;
+    let when = rest.when;
+    if (live?.trend?.state === 'ready' && live.trend.detail?.intoStrength && index === 1) {
+      note = 'Triggered early: price in strength';
+      when = 'today';
+    }
+    if (live?.valuation?.state === 'ready'
+      && live.valuation.detail?.mid != null
+      && price != null
+      && price >= live.valuation.detail.mid
+      && index === 2) {
+      note = 'Triggered early: price at fair value';
+      when = 'today';
+    }
+    if (index === 0 && (live?.quality?.verdict === 'fail' || live?.trend?.verdict === 'downtrend')) {
+      note = 'Weak signals — consider selling steps 1 and 2 sooner';
+    }
+    void dateIso;
+    return { ...rest, note, when };
+  });
+
+  let footnote = status === 'trim' ? footnoteFrom(holding, sellSteps, weightNow) : null;
+  if (live?.trend?.state === 'error' && status === 'trim') {
+    footnote = footnote
+      ? `${footnote} Trend data unavailable — using dates.`
+      : 'Trend data unavailable — using dates.';
+  }
 
   return {
     ticker,
@@ -271,11 +305,16 @@ export function toActionViewModel(holding, today) {
     weightNow,
     weightCap,
     weightAfter,
-    steps: steps.map(({ dateIso, ...rest }) => rest),
+    steps: mappedSteps,
     position: { shares, avg, price },
     analysts: analystsFrom(holding),
-    checks: readChecks(holding),
-    footnote: status === 'trim' ? footnoteFrom(holding, sellSteps, weightNow) : null,
+    tax: checks.tax,
+    assessments: {
+      valuation: live?.valuation || null,
+      quality: live?.quality || null,
+      trend: live?.trend || null,
+    },
+    footnote,
     reviewOn: holding.reviewOn || holding.playbook?.reviewOn || null,
   };
 }

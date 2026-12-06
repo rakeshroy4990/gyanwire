@@ -5059,3 +5059,22 @@ a.btn {
 @media (min-width: 800px) {
   .play-rail { position: static; }
 }
+
+/* ===== Kite page tokens ===== */
+:root {
+  --kite-page-pad-top: 24px;
+  --kite-header-gap: 12px;
+  --kite-title-size: 32px;
+  --kite-title-weight: 600;
+  --kite-eyebrow-size: 11px;
+  --kite-eyebrow-track: 0.12em;
+  --kite-body-sm: 13px;
+  --kite-control-h: 36px;
+  --kite-radius-pill: 999px;
+  --kite-radius-card: 12px;
+  --kite-logo-size: 44px;
+  --kite-sticky-offset: 0px; /* set to app header height if app header is sticky */
+}
+@media (max-width: 640px) {
+  :root { --kite-title-size: 26px; --kite-logo-size: 36px; }
+}

@@ -30,7 +30,7 @@ const { money } = useRupeePrivacy();
               {{ row.scenario }}
               <div class="conc-meta">{{ row.method }}</div>
             </td>
-            <td :class="{ 'conc-loss': row.assessed && row.impactPct < 0 }">{{ row.assessed ? percent(row.impactPct, 1) : 'Not assessed' }}</td>
+            <td :class="{ 'conc-loss': row.assessed && row.impactPct < 0 }">{{ row.assessed ? percent(row.impactPct, 1) : 'Unavailable' }}</td>
             <td :class="{ 'conc-loss': row.assessed && row.impactPct < 0 }">{{ row.assessed ? money(row.impactRs) : '—' }}</td>
             <td>{{ row.topContributors.map((item) => item.symbol).filter(Boolean).join(', ') || '—' }}</td>
           </tr>

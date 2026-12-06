@@ -56,6 +56,7 @@ export function buildPlaybook(position, book, context = {}) {
       fairValue: view.valuation,
       asOf: book?.asOf,
       tranches: thresholds.TRANCHES,
+      assessments: context.assessments || null,
     });
   } else if (call === 'ADD') {
     const shares = Math.round(((view.wStar - view.weight) * book.portfolioValue) / position.price);
@@ -115,7 +116,7 @@ function summaryFor(call, view, cap, unsizedTrim) {
   const capText = percent(cap);
   if (call === 'TRIM') return `Weight is ${weightText} and the cap is ${capText}. Consider trimming the excess.`;
   if (unsizedTrim) {
-    return `Weight is ${weightText} and the cap is ${capText}. The excess is under 1 share, so no sell is named. Fair value, quality, and trend were not assessed.`;
+    return `Weight is ${weightText} and the cap is ${capText}. The excess is under 1 share, so no sell is named.`;
   }
   if (call === 'REVIEW') {
     const why = view.quality.failed?.length ? view.quality.failed.join(', ') : 'a thesis break';
@@ -126,9 +127,7 @@ function summaryFor(call, view, cap, unsizedTrim) {
     const mos = view.valuation ? `${percent(view.valuation.marginOfSafety)} margin of safety` : 'the rules';
     return `Consider adding. Weight is ${weightText}, under the target, with ${mos}.`;
   }
-  const dark = ['fair value', 'quality gate', 'trend'].every((item) => view.notAssessed.includes(item));
-  const tail = dark ? ' Fair value, quality, and trend were not assessed.' : '';
-  return `Weight is ${weightText}, inside the ${capText} cap.${tail}`;
+  return `Weight is ${weightText}, inside the ${capText} cap.`;
 }
 
 function checkStep(call, asOf, view) {

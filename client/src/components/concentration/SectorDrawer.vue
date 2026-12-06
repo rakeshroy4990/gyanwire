@@ -42,7 +42,7 @@ const { money, rupees } = useRupeePrivacy();
         </li>
       </ul>
     </div>
-    <p>Sector P/E, earnings revisions, the 200-day average, and correlation with the rest of the book are not assessed. Those inputs are not on file.</p>
+    <p>Sector P/E, earnings revisions, the 200-day average, and correlation with the rest of the book are unavailable. Those inputs are not on file.</p>
     <div>
       <p class="conc-kicker">What to check</p>
       <ul>

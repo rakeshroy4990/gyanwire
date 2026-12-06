@@ -14,7 +14,7 @@ export function addLadder({ shares, price, closes, asOf, tranches, regime }) {
   });
 }
 
-export function trimLadder({ shares, price, closes, fairValue, asOf, tranches }) {
+export function trimLadder({ shares, price, closes, fairValue, asOf, tranches, assessments }) {
   const total = Math.round(shares);
   if (!(total > 0) || !(price > 0)) return [];
   const lots = allocate(total, tranches);
@@ -22,19 +22,48 @@ export function trimLadder({ shares, price, closes, fairValue, asOf, tranches })
   const levels = [
     null,
     width != null ? price + 0.5 * width : null,
-    fairValue?.base ?? null,
+    fairValue?.base ?? assessments?.valuation?.detail?.mid ?? null,
   ];
   if (lots.length > 3 && fairValue?.high != null) levels.push(fairValue.high);
+
+  const trend = assessments?.trend;
+  const valuation = assessments?.valuation;
+  const quality = assessments?.quality;
+  const intoStrength = trend?.state === 'ready' && trend?.detail?.intoStrength === true;
+  const trendUnavailable = trend?.state === 'error';
+  const priceAtFair = valuation?.state === 'ready'
+    && valuation?.detail?.mid != null
+    && price >= valuation.detail.mid;
+  const weakSignals = (quality?.verdict === 'fail') || (trend?.verdict === 'downtrend');
+
   return lots.map((qty, index) => {
     const level = levels[index];
-    const trigger = index === 0
-      ? { type: 'now', value: null }
-      : (level != null
-        ? { type: 'price>=', value: Math.round(level) }
-        : { type: 'date', value: addDays(asOf, 14 * index) });
+    let trigger;
+    let earlyNote = null;
+    if (index === 0) {
+      trigger = { type: 'now', value: null };
+    } else if (index === 1 && intoStrength) {
+      trigger = { type: 'now', value: null };
+      earlyNote = 'Triggered early: price in strength';
+    } else if (index === 2 && priceAtFair) {
+      trigger = { type: 'now', value: null };
+      earlyNote = 'Triggered early: price at fair value';
+    } else if (level != null && !(index === 1 && trendUnavailable)) {
+      trigger = { type: 'price>=', value: Math.round(level) };
+    } else {
+      trigger = { type: 'date', value: addDays(asOf, 14 * index) };
+    }
+
+    let why = trimWhy(index, { intoStrength, priceAtFair, trendUnavailable });
+    if (index === 0 && weakSignals) {
+      why = `${why} Weak signals — consider selling steps 1 and 2 sooner`;
+    }
+    if (earlyNote) why = `${why} ${earlyNote}`;
+
     return {
-      ...step('SELL', index + 1, qty, price, trigger, trimWhy(index), 'Cancel the remaining sells if settings raise the cap to this weight or higher.'),
+      ...step('SELL', index + 1, qty, price, trigger, why, 'Cancel the remaining sells if settings raise the cap to this weight or higher.'),
       taxNote: 'Tax impact not estimated.',
+      earlyNote,
     };
   });
 }
@@ -52,10 +81,15 @@ function buyWhy(index) {
   return 'Third tranche at two ATR below the price, or 14 days later.';
 }
 
-function trimWhy(index) {
+function trimWhy(index, { intoStrength = false, priceAtFair = false, trendUnavailable = false } = {}) {
   if (index === 0) return 'First part of the excess, now.';
-  if (index === 1) return 'Next part into strength, or on the date if volatility is not assessed.';
-  return 'Last part at fair value, or on the date if fair value is not assessed.';
+  if (index === 1) {
+    if (intoStrength) return 'Next part into strength.';
+    if (trendUnavailable) return 'Next part on the date. Trend data unavailable — using dates.';
+    return 'Next part into strength, or on the date.';
+  }
+  if (priceAtFair) return 'Last part at fair value.';
+  return 'Last part at fair value, or on the date.';
 }
 
 function step(action, n, qty, price, trigger, why, cancelIf) {

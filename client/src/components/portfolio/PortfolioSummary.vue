@@ -48,6 +48,7 @@ const healthModel = computed(() => buildSummaryViewModel(view.value));
       :broker="broker"
       :synced-at="syncedAt"
       :busy="busy"
+      :show-disconnect="false"
       @refresh="$emit('refresh')"
       @disconnect="$emit('disconnect')"
     />
@@ -59,6 +60,7 @@ const healthModel = computed(() => buildSummaryViewModel(view.value));
       :broker="broker"
       :synced-at="syncedAt"
       :busy="busy"
+      :show-disconnect="false"
       @refresh="$emit('refresh')"
       @disconnect="$emit('disconnect')"
     />

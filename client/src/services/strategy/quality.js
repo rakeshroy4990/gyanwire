@@ -38,7 +38,7 @@ export function packFor(sector) {
   return 'other';
 }
 
-/** A missing line is skipped. A present failure fails the gate. No evaluated line means not assessed. */
+/** A missing line is skipped. A present failure fails the gate. No evaluated line means unavailable. */
 export function qualityGate(sector, facts) {
   const pack = packFor(sector || facts?.sector);
   if (!pack || !facts) return { assessed: false, passed: null, failed: [], skipped: [], pack };

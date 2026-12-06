@@ -46,16 +46,16 @@ function percent(value) {
         Margin of safety <span :class="signedTone(playbook.detail.valuation.marginOfSafety)">{{ percent(playbook.detail.valuation.marginOfSafety) }}</span>.
         <template v-if="playbook.detail.valuation.lowConfidence"> The methods disagree, so this range is low confidence.</template>
       </p>
-      <p v-else>Fair value not assessed.</p>
+      <p v-else>Fair value unavailable.</p>
       <h3>Quality</h3>
       <p v-if="playbook.detail.quality.assessed" :class="playbook.detail.quality.passed ? 'is-add' : 'is-trim'">
         {{ playbook.detail.quality.passed ? 'Gate passed.' : `Gate failed: ${playbook.detail.quality.failed.join(', ')}.` }}
         <template v-if="playbook.detail.quality.skipped.length"> Skipped: {{ playbook.detail.quality.skipped.join(', ') }}.</template>
       </p>
-      <p v-else>Quality gate not assessed.</p>
+      <p v-else>Quality gate unavailable.</p>
       <h3>Trend</h3>
       <p v-if="playbook.detail.trend" :class="playbook.detail.trend === 'downtrend' ? 'is-trim' : (playbook.detail.trend === 'uptrend' ? 'is-add' : 'is-hold')">{{ playbook.detail.trend }}</p>
-      <p v-else>Trend not assessed.</p>
+      <p v-else>Trend unavailable.</p>
       <h3>Street</h3>
       <StreetView :published="playbook.published" />
       <h3>Risk</h3>
@@ -65,7 +65,7 @@ function percent(value) {
         Reward to risk {{ playbook.detail.scenarios.rewardToRisk?.toFixed(2) ?? '—' }}.
         Expected return {{ percent(playbook.detail.scenarios.expectedReturn) }}.
       </p>
-      <p v-else>Scenarios not assessed.</p>
+      <p v-else>Scenarios unavailable.</p>
       <h3>Tax</h3>
       <p>{{ playbook.detail.tax?.note || 'Tax impact not estimated.' }}</p>
       <p v-if="playbook.detail.tax?.longTermInDays">Next lot turns long-term in {{ playbook.detail.tax.longTermInDays }} days.</p>
@@ -78,7 +78,7 @@ function percent(value) {
           <span class="play-quiet"> · {{ story.eventType }}</span>
         </li>
       </ul>
-      <p v-else>No headline was assessed.</p>
+      <p v-else>No headline available.</p>
       <h3>Why I own this</h3>
       <label class="play-field">
         Your reason
@@ -87,7 +87,7 @@ function percent(value) {
       <ul v-if="playbook.breakTriggers.length">
         <li v-for="line in playbook.breakTriggers" :key="line">{{ line }}</li>
       </ul>
-      <p v-if="playbook.notAssessed.length" class="play-quiet">Not assessed: {{ playbook.notAssessed.join(', ') }}.</p>
+      <p v-if="playbook.notAssessed.length" class="play-quiet">Still open: {{ playbook.notAssessed.join(', ') }}.</p>
       </section>
     </div>
   </article>

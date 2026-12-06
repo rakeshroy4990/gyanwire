@@ -46,7 +46,7 @@ function heatTone(value) {
       Shared sectors:
       <span v-for="[name, count] in sectors" :key="name">{{ name }} ({{ count }})</span>
     </p>
-    <p v-else>No sector overlap in these five, or the sectors were not assessed.</p>
+    <p v-else>No sector overlap in these five, or the sectors were unavailable.</p>
     <table v-if="heat" class="play-heat">
       <caption class="sr-only">Correlation of the five largest holdings</caption>
       <thead>
@@ -62,6 +62,6 @@ function heatTone(value) {
         </tr>
       </tbody>
     </table>
-    <p v-else>Correlation not assessed.</p>
+    <p v-else>Correlation unavailable.</p>
   </div>
 </template>

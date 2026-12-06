@@ -1,9 +1,11 @@
 <script setup>
+import AssessmentTiles from './AssessmentTiles.vue';
+
 defineProps({
   model: { type: Object, required: true },
 });
 
-defineEmits(['sell-now', 'raise-cap', 'mark-done', 'remind', 'estimate-tax', 'run-checks']);
+defineEmits(['sell-now', 'raise-cap', 'mark-done', 'remind', 'estimate-tax', 'retry-assess']);
 
 function formatAvg(value) {
   if (value == null || !Number.isFinite(Number(value))) return '—';
@@ -26,15 +28,6 @@ function gaugeCap(model) {
   const cap = Number(model.weightCap);
   if (!Number.isFinite(now) || !Number.isFinite(cap) || now <= 0) return '0%';
   return `${Math.min(100, (cap / Math.max(now, cap)) * 100)}%`;
-}
-
-function missingChecks(checks) {
-  if (!checks) return [];
-  const labels = [];
-  if (checks.fair === 'missing') labels.push('fair value');
-  if (checks.quality === 'missing') labels.push('quality');
-  if (checks.trend === 'missing') labels.push('trend');
-  return labels;
 }
 
 function analystCaution(analysts) {
@@ -167,7 +160,13 @@ function overCap(model) {
       </ol>
     </section>
 
-    <!-- Step 6: three small cards -->
+    <!-- B8: assessment tiles above analyst/tax -->
+    <AssessmentTiles
+      :assessments="model.assessments"
+      @retry="$emit('retry-assess', $event)"
+    />
+
+    <!-- Step 6: analyst + tax cards -->
     <div class="hac-cards">
       <section v-if="model.analysts" class="hac-card">
         <h3>What analysts say</h3>
@@ -182,7 +181,7 @@ function overCap(model) {
 
       <section class="hac-card">
         <h3>Tax on selling</h3>
-        <template v-if="model.checks.tax === 'missing'">
+        <template v-if="model.tax === 'missing'">
           <p>Not estimated yet.</p>
           <button type="button" class="hac-btn hac-btn--small" @click="$emit('estimate-tax')">
             <!-- TODO(wire): estimate-tax -->
@@ -190,15 +189,6 @@ function overCap(model) {
           </button>
         </template>
         <p v-else>Estimate ready.</p>
-      </section>
-
-      <section v-if="missingChecks(model.checks).length" class="hac-card">
-        <h3>Not checked yet</h3>
-        <p>{{ missingChecks(model.checks).join(', ') }}</p>
-        <button type="button" class="hac-btn hac-btn--small" @click="$emit('run-checks')">
-          <!-- TODO(wire): run-checks -->
-          Run checks
-        </button>
       </section>
     </div>
 

@@ -148,7 +148,7 @@ function taxEstimate(trades) {
   const sells = trades.filter((tradeRow) => tradeRow.side === 'sell');
   if (!sells.length) return { amount: 0, note: 'No sells.' };
   if (sells.some((tradeRow) => tradeRow.gain == null)) {
-    return { amount: null, note: 'Tax is not assessed because one or more sells have no lot cost.' };
+    return { amount: null, note: 'Tax is unavailable because one or more sells have no lot cost.' };
   }
   let ltcg = 0;
   let stcg = 0;

@@ -37,5 +37,5 @@ function width(count) {
       These figures are not the fair-value band.
     </p>
   </div>
-  <p v-else>Street distribution not assessed.</p>
+  <p v-else>Street distribution unavailable.</p>
 </template>

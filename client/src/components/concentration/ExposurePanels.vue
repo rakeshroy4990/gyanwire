@@ -43,7 +43,7 @@ defineProps({
         </li>
       </ul>
     </div>
-    <p v-if="!exposures.factors">Factor sensitivities are not assessed.</p>
+    <p v-if="!exposures.factors">Factor sensitivities are unavailable.</p>
     <ul v-else class="conc-bars">
       <li v-for="factor in exposures.factors" :key="factor.name">
         <span>{{ factor.name }}</span>

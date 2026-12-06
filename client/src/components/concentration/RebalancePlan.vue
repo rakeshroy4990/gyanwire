@@ -50,7 +50,7 @@ function onTarget(sector, event) {
     <ul class="conc-chips" aria-label="Plan cost">
       <li>Turnover {{ percent(plan.turnoverPct, 1) }}</li>
       <li>Estimated cost {{ plan.costEstimate == null ? '—' : money(plan.costEstimate) }}</li>
-      <li>Estimated tax {{ plan.taxEstimate == null ? 'Not assessed' : money(plan.taxEstimate) }}</li>
+      <li>Estimated tax {{ plan.taxEstimate == null ? 'Unavailable' : money(plan.taxEstimate) }}</li>
     </ul>
     <p v-if="plan.taxNote" class="conc-meta">{{ plan.taxNote }}</p>
     <div v-if="plan.trades.length" class="conc-table-wrap">

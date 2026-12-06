@@ -158,8 +158,8 @@ function emptyView(benchmark, settings) {
     lenses: {
       names: { score: null, line: 'No priced holding.', top1: 0, top5: 0, top10: 0, effectiveNames: 0, namesForHalf: 0, flags: [] },
       sectors: { score: null, line: 'No sector split yet.', activeShare: 0, effectiveSectors: 0, top3: [] },
-      clusters: { score: null, line: 'Not assessed. Price history is not on file.', assessed: false },
-      macroStyle: { score: null, line: 'Not assessed. Factor series and style inputs are not on file.', assessed: false },
+      clusters: { score: null, line: 'Unavailable. Price history is not on file.', assessed: false },
+      macroStyle: { score: null, line: 'Unavailable. Factor series and style inputs are not on file.', assessed: false },
       groups: { score: null, line: 'No group exposure yet.', flags: [] },
     },
     sectors: [],
@@ -325,7 +325,7 @@ function lenses(measured, scored) {
       assessed: Boolean(measured.clusterStats),
       line: measured.clusterStats
         ? `${measured.rows.length} stocks behave like ${measured.clusterStats.effectiveBets} bets that explain 80% of variance.`
-        : 'Not assessed. Price history is not on file.',
+        : 'Unavailable. Price history is not on file.',
       effectiveBets: measured.clusterStats?.effectiveBets ?? null,
       participation: measured.clusterStats?.participation ?? null,
     },
@@ -334,7 +334,7 @@ function lenses(measured, scored) {
       assessed: Boolean(measured.macroStats),
       line: measured.macroStats
         ? 'Factor and style inputs are on file.'
-        : 'Theme tags come from the symbol map. Factor sensitivities and style z-scores are not assessed.',
+        : 'Theme tags come from the symbol map. Factor sensitivities and style z-scores are unavailable.',
     },
     groups: {
       score: score('groups'),

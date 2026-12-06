@@ -57,7 +57,7 @@ const parts = [
         </p>
         <p class="conc-meta">
           {{ candidate.correlationBasis === 'prior' ? 'Co-movement is a maintained prior, not estimated from your prices.' : 'Co-movement uses the returns on file.' }}
-          <template v-if="candidate.skipped.length"> Not assessed: {{ candidate.skipped.join(', ') }}.</template>
+          <template v-if="candidate.skipped.length"> Unavailable: {{ candidate.skipped.join(', ') }}.</template>
         </p>
         <p class="conc-links">
           <RouterLink :to="{ name: newsRoute, query: { q: candidate.sector } }">Research this</RouterLink>

@@ -47,7 +47,7 @@ function patch(key, event) {
       </form>
       <p>Name cap is 10%, and 12% for a stock that is at least 5% of the chosen benchmark. Sector limits rise with the benchmark weight and stop at the profile cap. Benchmark weights are the NSE factsheet dated {{ log.asOf }}.</p>
       <p>{{ log.tax.note }}</p>
-      <p v-if="notAssessed.length">Not assessed: {{ notAssessed.join('; ') }}.</p>
+      <p v-if="notAssessed.length">Unavailable: {{ notAssessed.join('; ') }}.</p>
     </details>
   </section>
 </template>

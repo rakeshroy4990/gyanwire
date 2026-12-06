@@ -1,13 +1,16 @@
 <script setup>
-import { Eye, EyeOff } from '@lucide/vue';
 import { computed, onMounted, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppDialog from '../../components/ui/AppDialog.vue';
 import PageSkeleton from '../../components/ui/PageSkeleton.vue';
+import KiteHeader from '../../components/mcp/KiteHeader.vue';
+import KiteStatStrip from '../../components/mcp/KiteStatStrip.vue';
+import KiteNav from '../../components/mcp/KiteNav.vue';
+import KiteSubNav from '../../components/mcp/KiteSubNav.vue';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
-import { RUPEE_MASK } from '../../utils/rupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
+import { accountSummary } from '../../utils/mcpView.js';
 import { overviewPanel, overviewPanels } from '../../utils/overviewPanels.js';
 
 const route = useRoute();
@@ -25,8 +28,10 @@ const {
   notice,
   loading,
   busy,
+  model,
   load,
   refresh,
+  disconnect,
 } = useShareMarket();
 const connectOpen = computed({
   get: () => Boolean(connectError.value),
@@ -35,24 +40,53 @@ const connectOpen = computed({
   },
 });
 
-const savedWhen = computed(() => {
-  const date = new Date(savedAt.value);
-  if (Number.isNaN(date.getTime())) return savedAt.value;
-  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-});
-
 const links = computed(() => [
   { name: profile.value.routes.overview, label: 'Overview' },
   { name: profile.value.routes.holdings, label: 'Holdings' },
   { name: profile.value.routes.learn, label: 'Learn' },
   { name: profile.value.routes.news, label: 'News' },
 ]);
+const assets = [
+  { key: 'shares', label: 'Shares' },
+  { key: 'funds', label: 'Mutual funds' },
+];
+const sections = computed(() => links.value.map((link) => ({ key: link.name, label: link.label })));
+const activeSection = computed(() => {
+  if (route.name === profile.value.routes.analyst) return profile.value.routes.holdings;
+  return route.name;
+});
 const onOverview = computed(() => route.name === profile.value.routes.overview);
-const panels = computed(() => overviewPanels(book.value));
+const panels = computed(() => overviewPanels(book.value).map((item) => ({ key: item.id, label: item.label })));
 const panel = computed(() => overviewPanel(route.query, book.value));
-const showHeaderStatus = computed(() => !(onOverview.value && panel.value === 'summary'));
-/** Summary owns the page <h1> ("Portfolio health"); demote the broker title there. */
-const summaryOwnsHeading = computed(() => onOverview.value && panel.value === 'summary');
+
+const syncedLabel = computed(() => {
+  if (!connected.value || !savedAt.value) return '';
+  const date = new Date(savedAt.value);
+  if (Number.isNaN(date.getTime())) return '';
+  const mins = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+  if (mins < 1) return 'Synced just now';
+  if (mins === 1) return 'Synced 1 min ago';
+  if (mins < 60) return `Synced ${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours === 1) return 'Synced 1 hour ago';
+  if (hours < 48) return `Synced ${hours} hours ago`;
+  return `Synced ${date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`;
+});
+
+const summary = computed(() => {
+  const holdings = book.value === 'funds' ? (model.value.funds || []) : (model.value.holdings || []);
+  return accountSummary(holdings, model.value.news || [], profile.value.title);
+});
+
+const stats = computed(() => {
+  if (!connected.value || !saved.value) return [];
+  const rows = [];
+  const { symbols, priced, stories } = summary.value;
+  if (symbols) rows.push({ key: 'symbols', label: symbols === 1 ? 'symbol' : 'symbols', value: symbols });
+  if (priced) rows.push({ key: 'priced', label: priced === 1 ? 'with price' : 'with price', value: priced });
+  if (stories) rows.push({ key: 'stories', label: stories === 1 ? 'story' : 'stories', value: stories });
+  return rows;
+});
 
 function panelTo(id) {
   const query = {};
@@ -61,8 +95,12 @@ function panelTo(id) {
   return { name: profile.value.routes.overview, query };
 }
 
-function sectionOn(name) {
-  return route.name === name || (name === profile.value.routes.holdings && route.name === profile.value.routes.analyst);
+function onSection(name) {
+  router.push(location({ name }));
+}
+
+function onPanel(id) {
+  router.push(panelTo(id));
 }
 
 function notifyKiteOpener() {
@@ -110,106 +148,41 @@ watch(
 </script>
 
 <template>
-  <main class="account-page">
-    <RouterLink class="page-back" :to="{ name: 'mcp-servers' }">
-      ← MCP servers
-    </RouterLink>
+  <main class="account-page kite-shell">
+    <KiteHeader
+      :title="profile.title"
+      eyebrow="Share market"
+      back-label="MCP servers"
+      :back-to="{ name: 'mcp-servers' }"
+      :connected="connected"
+      :synced-label="syncedLabel"
+      :values-hidden="valuesHidden"
+      :loading="loading"
+      @toggle-values="toggleValues"
+      @refresh="refresh"
+      @disconnect="disconnect"
+    >
+      <template #stats>
+        <KiteStatStrip :stats="stats" :loading="loading && connected" />
+      </template>
+    </KiteHeader>
 
-    <header class="account-page__hero">
-      <p class="account-page__kicker">Share Market</p>
-      <p v-if="summaryOwnsHeading" class="account-page__title">{{ profile.title }}</p>
-      <h1 v-else>{{ profile.title }}</h1>
-      <p v-if="showHeaderStatus && connected && saved && savedAt">Saved {{ savedWhen }}</p>
-      <p v-else-if="showHeaderStatus && connected && !saved">{{ profile.title }} is connected. Refresh data to download your holdings.</p>
-      <p v-else-if="showHeaderStatus && connected">A summary of what {{ profile.title }} sent.</p>
-      <p v-else-if="showHeaderStatus">Connect {{ profile.title }}, then choose shares or mutual funds.</p>
-    </header>
-
-    <div v-if="connected" class="mcp-actions mcp-actions--tools">
-      <button v-if="!(onOverview && panel === 'summary')" type="button" class="btn btn--primary" :disabled="busy" @click="refresh">
-        {{ busy ? 'Refreshing…' : 'Refresh data' }}
-      </button>
-      <button
-        type="button"
-        class="icon-btn icon-btn--rupees"
-        :class="{ 'is-on': valuesHidden }"
-        :aria-pressed="valuesHidden"
-        :aria-label="valuesHidden ? 'Show cash values' : 'Hide cash values'"
-        :title="valuesHidden ? 'Show cash values' : 'Hide cash values'"
-        @click="toggleValues"
-      >
-        <EyeOff v-if="valuesHidden" class="ui-icon" :size="18" aria-hidden="true" />
-        <Eye v-else class="ui-icon" :size="18" aria-hidden="true" />
-        <span v-if="valuesHidden" class="icon-btn__mask" aria-hidden="true">{{ RUPEE_MASK }}</span>
-      </button>
-    </div>
-
-    <nav v-if="connected" class="mcp-nav" :aria-label="profile.title">
-      <div class="mcp-nav__books" role="group" aria-label="Category">
-        <button
-          type="button"
-          class="category"
-          :class="{ 'is-active': book === 'shares' }"
-          :aria-pressed="book === 'shares'"
-          @click="select('shares')"
-        >
-          Shares
-        </button>
-        <button
-          type="button"
-          class="category"
-          :class="{ 'is-active': book === 'funds' }"
-          :aria-pressed="book === 'funds'"
-          @click="select('funds')"
-        >
-          Mutual funds
-        </button>
-      </div>
-      <div class="mcp-nav__pages">
-        <RouterLink
-          v-for="link in links"
-          :key="link.name"
-          v-slot="{ href, navigate }"
-          custom
-          :to="location({ name: link.name })"
-        >
-          <a
-            :href="href"
-            class="category"
-            :class="{ 'is-active': sectionOn(link.name) }"
-            :aria-current="sectionOn(link.name) ? 'page' : undefined"
-            @click="navigate"
-          >
-            {{ link.label }}
-          </a>
-        </RouterLink>
-      </div>
-      <div
+    <div class="kite-sticky">
+      <KiteNav
+        :asset="book"
+        :section="activeSection"
+        :assets="assets"
+        :sections="sections"
+        @update:asset="select"
+        @update:section="onSection"
+      />
+      <KiteSubNav
         v-if="onOverview"
-        id="overview-sections"
-        class="mcp-subnav"
-        role="group"
-        aria-label="Overview"
-      >
-        <RouterLink
-          v-for="item in panels"
-          :key="item.id"
-          v-slot="{ href, navigate }"
-          custom
-          :to="panelTo(item.id)"
-        >
-          <a
-            :href="href"
-            class="mcp-subnav__link"
-            :class="{ 'is-active': panel === item.id }"
-            :aria-current="panel === item.id ? 'location' : undefined"
-            @click="navigate"
-          >
-            {{ item.label }}
-          </a>
-        </RouterLink>
-      </div>
-    </nav>
+        :model-value="panel"
+        :items="panels"
+        @update:model-value="onPanel"
+      />
+    </div>
 
     <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="account-notice" role="status">{{ notice }}</p>
@@ -228,3 +201,23 @@ watch(
     </AppDialog>
   </main>
 </template>
+
+<style scoped>
+.kite-shell {
+  --kite-sticky-offset: var(--header-block);
+  padding-top: 0;
+  gap: var(--kite-header-gap);
+}
+.kite-sticky {
+  position: sticky;
+  top: var(--kite-sticky-offset);
+  z-index: 5;
+  background: var(--canvas, inherit);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* Keep chrome height stable when Shares/Mutual funds swap sub-nav items. */
+  min-height: 5.5rem;
+}
+</style>

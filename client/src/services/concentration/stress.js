@@ -60,7 +60,7 @@ function factorShock(scenario, factors, portfolioValue, missing) {
       impactPct: null,
       topContributors: [],
       assessed: false,
-      method: 'Needs a factor regression. Not assessed.',
+      method: 'Needs a factor regression. Unavailable.',
     };
   }
   const impactPct = factor.beta * scenario.move;
@@ -78,7 +78,7 @@ function factorShock(scenario, factors, portfolioValue, missing) {
 function themeShock(scenario, themes, portfolioValue, missing) {
   const matched = (themes || []).filter((theme) => scenario.themes.includes(theme.name));
   if (!matched.length) {
-    missing.push('Rural and agri-input tags are not on the holdings, so the monsoon shock is not assessed.');
+    missing.push('Rural and agri-input tags are not on the holdings, so the monsoon shock is unavailable.');
     return {
       id: scenario.id,
       scenario: scenario.scenario,
@@ -105,7 +105,7 @@ function clusterShock(scenario, clusters, portfolioValue, missing) {
       impactPct: null,
       topContributors: [],
       assessed: false,
-      method: 'Needs a return history. Not assessed.',
+      method: 'Needs a return history. Unavailable.',
     };
   }
   const impactPct = largest.weight * scenario.shock;

@@ -99,7 +99,7 @@ describe('buildPlaybook', () => {
     expect(playbook.steps[0].action).toBe('CHECK');
     expect(playbook.steps[0].qty).toBeNull();
     expect(playbook.steps.map((step) => step.action)).not.toContain('BUY');
-    expect(playbook.summary).toMatch(/not assessed/i);
+    expect(playbook.summary).toMatch(/inside the/i);
   });
 
   it('holds when the excess is under one share', () => {

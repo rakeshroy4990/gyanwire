@@ -54,12 +54,12 @@ describe('toActionViewModel', () => {
     expect(vm.analysts).toEqual({ positive: 96, total: 101 });
   });
 
-  it('4. marks tax, fair, quality, and trend missing', () => {
+  it('4. marks tax missing when unestimated', () => {
     const vm = toActionViewModel(hdfcFixture(), TODAY);
-    expect(vm.checks.tax).toBe('missing');
-    expect(vm.checks.fair).toBe('missing');
-    expect(vm.checks.quality).toBe('missing');
-    expect(vm.checks.trend).toBe('missing');
+    expect(vm.tax).toBe('missing');
+    expect(vm.assessments.valuation).toBeNull();
+    expect(vm.assessments.quality).toBeNull();
+    expect(vm.assessments.trend).toBeNull();
   });
 
   it('5. sets status to trim when overweight', () => {

@@ -1,5 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { getAssessments } from '../../assess/assessmentService.js';
+import { loadingAssessment } from '../../assess/shape.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import ConcentrationStrip from './ConcentrationStrip.vue';
 import HoldingActionCard from './HoldingActionCard.vue';
@@ -34,6 +36,13 @@ const today = computed(() => {
   return `${yyyy}-${mm}-${dd}`;
 });
 
+const assessments = ref({
+  valuation: loadingAssessment('valuation'),
+  quality: loadingAssessment('quality'),
+  trend: loadingAssessment('trend'),
+});
+let assessToken = 0;
+
 const chips = computed(() => rows.value.map((row) => {
   const call = row.playbook?.call || '';
   let label = '';
@@ -49,7 +58,7 @@ const chips = computed(() => rows.value.map((row) => {
 
 const activeModel = computed(() => {
   if (!activeRow.value) return null;
-  return toActionViewModel(holdingFrom(activeRow.value), today.value);
+  return toActionViewModel(holdingFrom(activeRow.value), today.value, assessments.value);
 });
 
 function holdingFrom(row) {
@@ -72,6 +81,27 @@ function holdingFrom(row) {
   };
 }
 
+async function loadAssessments(symbol, { bypassCache = false } = {}) {
+  if (!symbol) return;
+  const token = ++assessToken;
+  assessments.value = {
+    valuation: loadingAssessment('valuation'),
+    quality: loadingAssessment('quality'),
+    trend: loadingAssessment('trend'),
+  };
+  const result = await getAssessments(symbol, today.value, { bypassCache });
+  if (token !== assessToken) return;
+  assessments.value = result;
+}
+
+watch(
+  () => props.active,
+  (symbol) => {
+    if (symbol) loadAssessments(symbol);
+  },
+  { immediate: true },
+);
+
 function toggle(symbol) {
   if (props.active === symbol) {
     emit('select', rows.value[0]?.playbook.symbol || '');
@@ -90,7 +120,11 @@ function onRaiseCap() {
   emit('threshold', 'W_CAP', Number(weight));
 }
 
-// TODO(wire): sell-now, mark-done, remind, estimate-tax, run-checks
+function onRetryAssess() {
+  if (props.active) loadAssessments(props.active, { bypassCache: true });
+}
+
+// TODO(wire): sell-now, mark-done, remind, estimate-tax
 function noopWire() {}
 </script>
 
@@ -148,7 +182,7 @@ function noopWire() {}
       @mark-done="noopWire"
       @remind="noopWire"
       @estimate-tax="noopWire"
-      @run-checks="noopWire"
+      @retry-assess="onRetryAssess"
     />
 
     <p v-if="!activeRow && ranked.sequence" class="play-strip">{{ ranked.sequence.note }}</p>
