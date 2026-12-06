@@ -4,7 +4,8 @@
 #   gcloud artifacts repositories create gyanwire \
 #     --repository-format=docker --location=asia-south1 --project=gyanwire
 #
-#   printf %s 'jdbc:postgresql://...' | gcloud secrets create gyanwire-spring-datasource-url --data-file=- --project=gyanwire
+#   printf %s 'jdbc:postgresql://HOST:6543/gyanwire?prepareThreshold=0' | gcloud secrets create gyanwire-spring-datasource-url --data-file=- --project=gyanwire
+#   Use the Supabase transaction pooler (port 6543). Port 5432 is session mode and allows only 15 clients.
 #   printf %s 'postgres.<ref>' | gcloud secrets create gyanwire-spring-datasource-username --data-file=- --project=gyanwire
 #   printf %s 'db-password' | gcloud secrets create gyanwire-spring-datasource-password --data-file=- --project=gyanwire
 #   printf %s 'long-random-jwt-secret' | gcloud secrets create gyanwire-jwt-secret --data-file=- --project=gyanwire

@@ -131,6 +131,7 @@ public class HoldingBriefService {
 
         JsonNode info = finished(infoFuture, null);
         String sector = HoldingBriefTexts.sector(info, symbol);
+        String name = HoldingBriefTexts.companyName(info, symbol);
         HoldingBriefTexts.Target target = finished(targetFuture, new HoldingBriefTexts.Target("", "", ""));
         String median = finished(medianFuture, "");
         HoldingBriefTexts.Consensus consensus = finished(
@@ -138,6 +139,7 @@ public class HoldingBriefService {
         List<Map<String, String>> stories = finished(storiesFuture, List.of());
         Map<String, Object> row = blank(symbol);
         row.put("sector", sector);
+        row.put("name", name);
         row.put("target", target.mean());
         row.put("high", target.high());
         row.put("low", target.low());
@@ -146,7 +148,7 @@ public class HoldingBriefService {
         row.put("analysts", consensus.analysts());
         row.put("ratings", consensus.ratings());
         row.put("stories", stories);
-        boolean hit = !sector.isEmpty() || !target.mean().isEmpty() || !median.isEmpty()
+        boolean hit = !sector.isEmpty() || !name.isEmpty() || !target.mean().isEmpty() || !median.isEmpty()
                 || !consensus.label().isEmpty() || !stories.isEmpty();
         Map<String, Object> stored = Map.copyOf(shallow(row));
         if (complete) {
@@ -276,6 +278,7 @@ public class HoldingBriefService {
     private static Map<String, Object> blank(String symbol) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("symbol", symbol);
+        row.put("name", "");
         row.put("sector", "");
         row.put("target", "");
         row.put("high", "");

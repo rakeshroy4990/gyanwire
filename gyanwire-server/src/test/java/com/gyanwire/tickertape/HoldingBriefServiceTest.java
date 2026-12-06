@@ -73,6 +73,7 @@ class HoldingBriefServiceTest {
         Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
         assertThat(row.get("symbol")).isEqualTo("INFY");
         assertThat(row.get("sector")).isEqualTo("IT Services & Consulting");
+        assertThat(row.get("name")).isEqualTo("Infosys Limited");
         assertThat(row.get("target")).isEqualTo("1193");
         assertThat(row.get("median")).isEqualTo("1100");
         assertThat(row.get("consensus")).isEqualTo("Outperform");

@@ -735,6 +735,16 @@ function matchSectorName(text) {
   return '';
 }
 
+/** NSE sector for a symbol we already classify. Empty when the symbol is not on file. */
+export function knownSector(symbol) {
+  return SYMBOL_SECTOR[String(symbol || '').toUpperCase()] || '';
+}
+
+/** Sector menu used when a book has a gap. Names only — not a rating. */
+export function listedSectorNames() {
+  return SECTOR_OPTIONS.map((sector) => sector.name);
+}
+
 function sectorForHolding(row, sectorsBySymbol) {
   const symbol = String(row?.symbol || '').toUpperCase();
   const published = sectorsBySymbol?.[row?.symbol] || sectorsBySymbol?.[symbol] || '';
@@ -1044,6 +1054,24 @@ export function learnSteps(holdings, links = {}) {
     title: `Read what was published about ${holding.name || holding.symbol}`,
     to: { name: newsRoute, query: { symbol: holding.symbol } },
   }));
+}
+
+/** Recent headlines, newest published date first. A headline with no date stays after the dated ones. */
+export function storiesLatestFirst(stories) {
+  return [...(stories || [])].sort((a, b) => {
+    const left = publishedTime(a?.publishedAt);
+    const right = publishedTime(b?.publishedAt);
+    if (left == null && right == null) return 0;
+    if (left == null) return 1;
+    if (right == null) return -1;
+    return right - left;
+  });
+}
+
+function publishedTime(value) {
+  if (!value) return null;
+  const time = new Date(value).getTime();
+  return Number.isFinite(time) ? time : null;
 }
 
 /**

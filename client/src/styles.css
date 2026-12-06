@@ -1,6 +1,8 @@
 @import "./styles/plan.css";
 @import "./styles/ui.css";
 @import "./styles/flow.css";
+@import "./styles/portfolio.css";
+@import "./styles/concentration.css";
 @import "vue-sonner/style.css";
 
 /*
@@ -4692,4 +4694,254 @@ a.btn {
 .mcp-table a {
   color: var(--accent-text);
   text-decoration: none;
+}
+
+.play {
+  width: 100%;
+  min-width: 0;
+  justify-self: stretch;
+}
+
+.account-card .play p {
+  max-width: none;
+}
+
+.play-scroll {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.play-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-table th,
+.play-table td {
+  text-align: left;
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: baseline;
+}
+
+.play-table .num,
+.play-heat td {
+  text-align: right;
+}
+
+.play-row {
+  cursor: pointer;
+}
+
+.play-row:hover,
+.play-row:focus-visible {
+  background: color-mix(in oklab, var(--ink) 6%, transparent);
+}
+
+.play-quiet,
+.play .is-quiet {
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.play .is-add { color: var(--good); }
+.play .is-hold { color: var(--warn); }
+.play .is-trim,
+.play .is-exit { color: var(--danger); }
+
+.play-call {
+  display: inline-block;
+  flex: none;
+  white-space: nowrap;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 650;
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.play-call.is-add { background: color-mix(in oklab, var(--good) 16%, transparent); }
+.play-call.is-hold { background: color-mix(in oklab, var(--warn) 18%, transparent); }
+.play-call.is-trim,
+.play-call.is-exit { background: color-mix(in oklab, var(--danger) 16%, transparent); }
+
+.play-strip,
+.play-card,
+.play-drawer {
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.play-card {
+  width: 100%;
+  padding: 0.75rem 0.85rem;
+  border-radius: 8px;
+  border-left: 3px solid var(--line);
+}
+
+.play-card.is-add {
+  border-left-color: var(--good);
+  background: color-mix(in oklab, var(--good) 10%, transparent);
+  color: var(--ink);
+}
+
+.play-card.is-hold {
+  border-left-color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 10%, transparent);
+  color: var(--ink);
+}
+
+.play-card.is-trim,
+.play-card.is-exit {
+  border-left-color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+  color: var(--ink);
+}
+
+.play-rail {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  width: 100%;
+  margin-top: 1rem;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  padding: 0.35rem 0;
+}
+
+.play-chip {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+}
+
+.play-chip.is-add { color: var(--good); border-color: color-mix(in oklab, var(--good) 55%, var(--line)); }
+.play-chip.is-hold { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 55%, var(--line)); }
+.play-chip.is-trim,
+.play-chip.is-exit { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 55%, var(--line)); }
+.play-chip.is-conservative { color: var(--good); }
+.play-chip.is-balanced { color: var(--accent-text); }
+.play-chip.is-aggressive { color: var(--warn); }
+
+.play-chip.is-on {
+  background: color-mix(in oklab, currentColor 14%, transparent);
+}
+
+.play-card__head {
+  width: 100%;
+  min-height: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.play-card__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.play-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  column-gap: 1.5rem;
+  align-content: start;
+  width: 100%;
+  height: 32rem;
+  margin-top: 0.75rem;
+  overflow: auto;
+}
+
+.play-span {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.play-card__body section {
+  min-width: 0;
+}
+
+.play-card__body h3 {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.play-steps {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.play-steps li.is-add strong { color: var(--good); }
+.play-steps li.is-hold strong { color: var(--warn); }
+.play-steps li.is-trim strong,
+.play-steps li.is-exit strong { color: var(--danger); }
+
+.play-bar {
+  display: flex;
+  height: 0.55rem;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.play-bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink-soft);
+}
+
+.play-bar span.is-add { background: var(--good); }
+.play-bar span.is-hold { background: var(--warn); }
+.play-bar span.is-trim { background: var(--danger); }
+
+.play-field {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+}
+
+.play-field input,
+.play-field textarea {
+  width: 100%;
+  font: inherit;
+}
+
+.play-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.play-heat {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+}
+
+.play-heat td.is-add { background: color-mix(in oklab, var(--good) 22%, transparent); }
+.play-heat td.is-hold { background: color-mix(in oklab, var(--warn) 22%, transparent); }
+.play-heat td.is-trim { background: color-mix(in oklab, var(--danger) 22%, transparent); }
+
+@media (max-width: 768px) {
+  .play-card__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 800px) {
+  .play-rail { position: static; }
 }

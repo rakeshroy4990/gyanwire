@@ -42,7 +42,17 @@ describe('readKite', () => {
   it('reads the four saved tools and skips an order tool', () => {
     const view = readKite(saved);
     expect(view.holdings.rows).toEqual([
-      { symbol: 'INFY', exchange: 'NSE', quantity: 2, average: 1500, last: 1600, pnl: 200, change: null },
+      {
+        symbol: 'INFY',
+        exchange: 'NSE',
+        quantity: 2,
+        average: 1500,
+        last: 1600,
+        pnl: 200,
+        change: null,
+        dayChange: null,
+        dayChangePct: null,
+      },
     ]);
     expect(view.positions.rows).toEqual([
       { book: 'day', symbol: 'TCS', quantity: 1, product: 'MIS', pnl: -10 },
@@ -93,7 +103,15 @@ describe('readKite', () => {
 describe('kiteAccount', () => {
   it('maps saved rows into the shared holdings and fund pages', () => {
     const account = kiteAccount(saved);
-    expect(account.holdings[0]).toMatchObject({ symbol: 'INFY', quantity: 2, price: 1600, value: 3200 });
+    expect(account.holdings[0]).toMatchObject({
+      symbol: 'INFY',
+      quantity: 2,
+      price: 1600,
+      value: 3200,
+      average: 1500,
+      pnl: 200,
+      exchange: 'NSE',
+    });
     expect(account.funds[0]).toMatchObject({ name: 'AXISBLUE', invested: 400, current: 420, returnPct: 5 });
     expect(account.news).toEqual([]);
     expect(account.positions).toHaveLength(2);

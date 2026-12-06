@@ -1,8 +1,9 @@
 const DB_NAME = 'gyanwire';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_INDUSTRIES = 'research_industries';
 const STORE_OPTIONS = 'plan_options';
 const STORE_VARIANTS = 'plan_variants';
+const STORE_PORTFOLIO = 'portfolio_cache';
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -21,6 +22,9 @@ function openDb() {
       }
       if (!db.objectStoreNames.contains(STORE_VARIANTS)) {
         db.createObjectStore(STORE_VARIANTS, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STORE_PORTFOLIO)) {
+        db.createObjectStore(STORE_PORTFOLIO, { keyPath: 'key' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -73,4 +77,4 @@ export async function idbDelete(storeName, key) {
   }
 }
 
-export { STORE_INDUSTRIES, STORE_OPTIONS, STORE_VARIANTS };
+export { STORE_INDUSTRIES, STORE_OPTIONS, STORE_VARIANTS, STORE_PORTFOLIO };

@@ -25,10 +25,15 @@ function accountHolding(row) {
   return {
     symbol: row.symbol,
     name: '',
+    exchange: row.exchange || '',
     quantity: quantity ?? '',
     value: quantity != null && price != null ? quantity * price : '',
     price: price ?? '',
     change: row.change ?? '',
+    average: row.average ?? '',
+    pnl: row.pnl ?? '',
+    dayChange: row.dayChange ?? '',
+    dayChangePct: row.dayChangePct ?? '',
   };
 }
 
@@ -132,6 +137,8 @@ function holdingRows(items) {
     last: numberOf(item.last_price),
     pnl: numberOf(item.pnl),
     change: numberOf(item.day_change_percentage ?? item.day_change),
+    dayChange: numberOf(item.day_change),
+    dayChangePct: numberOf(item.day_change_percentage),
   })).filter((row) => row.symbol || row.quantity != null);
 }
 

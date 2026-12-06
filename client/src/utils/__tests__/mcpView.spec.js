@@ -26,6 +26,7 @@ import {
   readAnalyst,
   readTickertape,
   storiesForHoldings,
+  storiesLatestFirst,
   symbolsWithArticles,
   tickertapeNotice,
 } from '../mcpView.js';
@@ -630,6 +631,23 @@ describe('symbolsWithArticles', () => {
       feed: [{ title: 'Oil prices steady', url: 'https://example.com/b' }],
     });
     expect(symbols.size).toBe(0);
+  });
+});
+
+describe('storiesLatestFirst', () => {
+  it('puts the newest headline first and leaves an undated one last', () => {
+    const sorted = storiesLatestFirst([
+      { title: 'Older broker note', publishedAt: '2026-01-02T10:00:00Z' },
+      { title: 'No date' },
+      { title: 'Latest plant news', publishedAt: '2026-06-01T08:00:00Z' },
+      { title: 'Middle stake', publishedAt: '2026-03-15T12:00:00Z' },
+    ]);
+    expect(sorted.map((story) => story.title)).toEqual([
+      'Latest plant news',
+      'Middle stake',
+      'Older broker note',
+      'No date',
+    ]);
   });
 });
 

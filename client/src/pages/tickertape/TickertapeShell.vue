@@ -50,6 +50,7 @@ const links = computed(() => [
 const onOverview = computed(() => route.name === profile.value.routes.overview);
 const panels = computed(() => overviewPanels(book.value));
 const panel = computed(() => overviewPanel(route.query, book.value));
+const showHeaderStatus = computed(() => !(onOverview.value && panel.value === 'summary'));
 
 function panelTo(id) {
   const query = {};
@@ -115,14 +116,14 @@ watch(
     <header class="account-page__hero">
       <p class="account-page__kicker">Share Market</p>
       <h1>{{ profile.title }}</h1>
-      <p v-if="connected && saved && savedAt">Saved {{ savedWhen }}</p>
-      <p v-else-if="connected && !saved">{{ profile.title }} is connected. Refresh data to download your holdings.</p>
-      <p v-else-if="connected">A summary of what {{ profile.title }} sent.</p>
-      <p v-else>Connect {{ profile.title }}, then choose shares or mutual funds.</p>
+      <p v-if="showHeaderStatus && connected && saved && savedAt">Saved {{ savedWhen }}</p>
+      <p v-else-if="showHeaderStatus && connected && !saved">{{ profile.title }} is connected. Refresh data to download your holdings.</p>
+      <p v-else-if="showHeaderStatus && connected">A summary of what {{ profile.title }} sent.</p>
+      <p v-else-if="showHeaderStatus">Connect {{ profile.title }}, then choose shares or mutual funds.</p>
     </header>
 
     <div v-if="connected" class="mcp-actions mcp-actions--tools">
-      <button type="button" class="btn btn--primary" :disabled="busy" @click="refresh">
+      <button v-if="!(onOverview && panel === 'summary')" type="button" class="btn btn--primary" :disabled="busy" @click="refresh">
         {{ busy ? 'Refreshing…' : 'Refresh data' }}
       </button>
       <button

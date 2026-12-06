@@ -88,6 +88,14 @@ export const router = createRouter({
   scrollBehavior(to, from, savedPosition) {
     if (to.name === 'research' && hasResearchReturn()) return false;
     if (to.name === 'action-plan' && from.name === 'action-plan' && to.params.id === from.params.id) return false;
+    if (
+      to.name === from.name
+      && (to.name === 'kite-mcp' || to.name === 'tickertape-mcp')
+      && to.query.book === from.query.book
+      && to.query.panel !== from.query.panel
+    ) {
+      return false;
+    }
     if (savedPosition) return savedPosition;
     return { top: 0 };
   },
