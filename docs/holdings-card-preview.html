@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HoldingActionCard preview</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body { margin: 0; font-family: Outfit, system-ui, sans-serif; background: #f6f4ef; padding: 24px; color: #1a1a1a; }
+    .wrap { max-width: 960px; margin: 0 auto; display: grid; gap: 1.25rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; border: 1px solid #d7d2c8; background: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .chip.is-on { background: color-mix(in oklab, #E5695A 16%, #fff); border-color: color-mix(in oklab, #E5695A 40%, #d7d2c8); }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: #E5695A; }
+    .dot.grey { background: #9aa39b; }
+    .hac-hero { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(220px,.8fr); gap: 1.5rem; padding: 1.5rem; border-radius: 18px; background: #17231C; color: #F4F1EA; }
+    .hac-kicker { margin: 0 0 .65rem; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #F2B84B; }
+    .hac-headline { margin: 0; font-family: Fraunces, serif; font-size: 36px; font-weight: 600; line-height: 1.15; }
+    .hac-subline { margin: .85rem 0 0; font-size: 16px; line-height: 1.45; color: color-mix(in oklab, #F4F1EA 82%, transparent); }
+    .hac-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+    .hac-btn { min-height: 44px; padding: .65rem 1.1rem; border-radius: 10px; border: 1px solid transparent; font: inherit; font-size: 14px; font-weight: 600; }
+    .hac-btn--primary { background: #F2B84B; color: #17231C; }
+    .hac-btn--ghost { background: transparent; color: #F4F1EA; border-color: color-mix(in oklab, #F4F1EA 35%, transparent); }
+    .hac-btn--small { min-height: 44px; padding: .45rem .85rem; background: #F4F1EA; color: #17231C; border: 1px solid #d7d2c8; }
+    .hac-btn--quiet { background: transparent; color: #445248; }
+    .hac-gauge__head { display: flex; justify-content: space-between; font-size: 13px; color: color-mix(in oklab, #F4F1EA 75%, transparent); }
+    .hac-gauge__track { position: relative; height: 12px; border-radius: 999px; background: color-mix(in oklab, #F4F1EA 12%, transparent); margin: .65rem 0; overflow: hidden; }
+    .hac-gauge__fill { width: 100%; height: 100%; background: #E5695A; }
+    .hac-gauge__cap { position: absolute; left: 86%; top: -3px; bottom: -3px; width: 2px; background: #8FD3A6; }
+    .hac-gauge__readout { margin: 0; font-family: Fraunces, serif; font-size: 28px; font-weight: 600; }
+    .steps-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .steps-head h3 { margin: 0; font-size: 18px; }
+    .meta { margin: 0; font-size: 13px; color: #5c675f; }
+    .step { display: grid; grid-template-columns: 2rem minmax(0,1fr) auto; gap: .75rem; align-items: center; padding: .75rem .85rem; border: 1px solid #e6e1d6; border-radius: 12px; background: #fff; margin-top: .65rem; }
+    .n { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px; font-size: 13px; font-weight: 700; background: #e8ebe9; }
+    .n.next { background: #E5695A; color: #fff; }
+    .title { margin: 0; font-size: 15px; font-weight: 600; }
+    .note { margin: .2rem 0 0; font-size: 13px; color: #5c675f; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .85rem; }
+    .card { padding: 1rem; border-radius: 12px; border: 1px solid #e6e1d6; background: #fff; display: grid; gap: .65rem; }
+    .card h3 { margin: 0; font-size: 15px; }
+    .card p { margin: 0; font-size: 14px; color: #445248; }
+    .bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: #eceae4; }
+    .bar .buy { flex: 96; background: #8FD3A6; }
+    .bar .hold { flex: 5; background: #F2B84B; }
+    .footnote { margin: 0; font-size: 13px; color: #5c675f; }
+    @media (max-width: 720px) {
+      .hac-hero { grid-template-columns: 1fr; }
+      .hac-actions .hac-btn { width: 100%; }
+      .step { grid-template-columns: 2rem minmax(0,1fr); }
+      .step .hac-btn { grid-column: 2; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="card">
+    <div class="chips">
+      <button type="button" class="chip is-on"><span class="dot"></span>HDFCBANK Trim</button>
+      <button type="button" class="chip"><span class="dot"></span>INFY Review</button>
+      <button type="button" class="chip"><span class="dot grey"></span>TCS</button>
+    </div>
+    <div class="hac-hero">
+      <div>
+        <p class="hac-kicker">HDFCBANK · ACTION NEEDED</p>
+        <h2 class="hac-headline">Sell 113 shares over 4 weeks</h2>
+        <p class="hac-subline">Brings HDFCBANK from 11.6% back to your 10% cap. Raises about ₹97,469.</p>
+        <div class="hac-actions">
+          <button type="button" class="hac-btn hac-btn--primary">Sell 45 shares now</button>
+          <button type="button" class="hac-btn hac-btn--ghost">Raise my cap instead</button>
+        </div>
+      </div>
+      <div>
+        <div class="hac-gauge__head"><span>Share of your book</span><span>Cap 10%</span></div>
+        <div class="hac-gauge__track"><div class="hac-gauge__fill"></div><div class="hac-gauge__cap"></div></div>
+        <p class="hac-gauge__readout">11.6% → 10%</p>
+      </div>
+    </div>
+    <section>
+      <div class="steps-head">
+        <h3>Your 3 steps</h3>
+        <p class="meta">812 shares · avg ₹711.67 · now ₹862.55</p>
+      </div>
+      <div class="step"><span class="n next">1</span><div><p class="title">Sell 45 shares · today</p></div><button type="button" class="hac-btn hac-btn--small">Mark done</button></div>
+      <div class="step"><span class="n">2</span><div><p class="title">Sell 34 shares · 20 Dec</p></div><button type="button" class="hac-btn hac-btn--small hac-btn--quiet">Remind me</button></div>
+      <div class="step"><span class="n">3</span><div><p class="title">Sell 34 shares · 3 Jan</p><p class="note">Review on 2027-01-05</p></div><button type="button" class="hac-btn hac-btn--small hac-btn--quiet">Remind me</button></div>
+    </section>
+    <div class="cards">
+      <section class="card">
+        <h3>What analysts say</h3>
+        <div class="bar"><span class="buy"></span><span class="hold"></span></div>
+        <p>96 of 101 are positive. Treat that skew as a caution, not proof.</p>
+      </section>
+      <section class="card">
+        <h3>Tax on selling</h3>
+        <p>Not estimated yet.</p>
+        <button type="button" class="hac-btn hac-btn--small">Estimate tax</button>
+      </section>
+      <section class="card">
+        <h3>Not checked yet</h3>
+        <p>fair value, quality, trend</p>
+        <button type="button" class="hac-btn hac-btn--small">Run checks</button>
+      </section>
+    </div>
+    <p class="footnote">Plan cancels itself if you raise the cap to 11.6% or higher.</p>
+  </div>
+  <script>
+    const text = document.getElementById('card').innerText.replace(/\s+/g, ' ').trim();
+    const words = text.split(/\s+/).filter(Boolean);
+    console.log('WORD_COUNT', words.length);
+    document.title = 'HoldingActionCard preview · ' + words.length + ' words';
+  </script>
+</body>
+</html>

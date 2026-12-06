@@ -2,10 +2,10 @@
 import { computed } from 'vue';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import ConcentrationStrip from './ConcentrationStrip.vue';
+import HoldingActionCard from './HoldingActionCard.vue';
 import HoldingsLeaderboard from './HoldingsLeaderboard.vue';
-import StockDeepDive from './StockDeepDive.vue';
-import StockRail from './StockRail.vue';
 import StrategySettings from './StrategySettings.vue';
+import { toActionViewModel } from './holdingActionViewModel.js';
 
 const props = defineProps({
   ranked: { type: Object, required: true },
@@ -24,6 +24,54 @@ const rows = computed(() => (props.ranked.top || []).map((position, index) => ({
 })));
 const activeRow = computed(() => rows.value.find((row) => row.playbook.symbol === props.active) || null);
 
+const today = computed(() => {
+  const asOf = props.ranked?.book?.asOf;
+  if (asOf && /^\d{4}-\d{2}-\d{2}/.test(asOf)) return asOf.slice(0, 10);
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+});
+
+const chips = computed(() => rows.value.map((row) => {
+  const call = row.playbook?.call || '';
+  let label = '';
+  if (call === 'TRIM' || call === 'EXIT') label = 'Trim';
+  else if (call === 'REVIEW') label = 'Review';
+  return {
+    symbol: row.playbook.symbol,
+    call,
+    label,
+    tone: label ? 'action' : 'plain',
+  };
+}));
+
+const activeModel = computed(() => {
+  if (!activeRow.value) return null;
+  return toActionViewModel(holdingFrom(activeRow.value), today.value);
+});
+
+function holdingFrom(row) {
+  return {
+    ticker: row.playbook.symbol,
+    symbol: row.playbook.symbol,
+    price: row.position?.price,
+    shares: row.position?.quantity,
+    avg: row.position?.averagePrice,
+    value: row.position?.value,
+    weight: row.playbook.weight,
+    cap: row.playbook.thresholds?.W_CAP ?? props.settings?.thresholds?.W_CAP,
+    steps: row.playbook.steps,
+    ratings: row.playbook.published?.ratings,
+    reviewOn: row.playbook.reviewOn,
+    call: row.playbook.call,
+    detail: row.playbook.detail,
+    notAssessed: row.playbook.notAssessed,
+    playbook: row.playbook,
+  };
+}
+
 function toggle(symbol) {
   if (props.active === symbol) {
     emit('select', rows.value[0]?.playbook.symbol || '');
@@ -35,6 +83,15 @@ function toggle(symbol) {
 function toggleRules() {
   emit('drawer', !props.drawerOpen);
 }
+
+function onRaiseCap() {
+  const weight = activeRow.value?.playbook?.weight;
+  if (weight == null || !Number.isFinite(Number(weight))) return;
+  emit('threshold', 'W_CAP', Number(weight));
+}
+
+// TODO(wire): sell-now, mark-done, remind, estimate-tax, run-checks
+function noopWire() {}
 </script>
 
 <template>
@@ -64,25 +121,90 @@ function toggleRules() {
       <HoldingsLeaderboard :rows="rows" :money="money" @select="toggle" />
       <ConcentrationStrip :positions="ranked.top" :portfolio-value="ranked.book.portfolioValue" />
     </template>
-    <StockRail
-      :items="rows.map((row) => ({ symbol: row.playbook.symbol, call: row.playbook.call }))"
-      :active="active"
-      @select="toggle"
-    />
-    <StockDeepDive
+
+    <div class="hac-chips" role="tablist" aria-label="Largest holdings">
+      <button
+        v-for="chip in chips"
+        :key="chip.symbol"
+        type="button"
+        class="hac-chip"
+        :class="{ 'is-on': chip.symbol === active, 'is-action': chip.tone === 'action' }"
+        role="tab"
+        :aria-selected="chip.symbol === active"
+        @click="toggle(chip.symbol)"
+      >
+        <span class="hac-chip__dot" :class="{ 'is-muted': !chip.label }" aria-hidden="true" />
+        <span class="hac-chip__sym">{{ chip.symbol }}</span>
+        <span v-if="chip.label" class="hac-chip__label">{{ chip.label }}</span>
+      </button>
+    </div>
+
+    <HoldingActionCard
       v-if="activeRow"
       :key="activeRow.playbook.symbol"
-      :position="activeRow.position"
-      :playbook="activeRow.playbook"
-      open
-      :thesis="theses[activeRow.playbook.symbol] || ''"
-      :money="money"
-      @toggle="toggle(activeRow.playbook.symbol)"
-      @thesis="emit('thesis', activeRow.playbook.symbol, $event)"
+      :model="activeModel"
+      @raise-cap="onRaiseCap"
+      @sell-now="noopWire"
+      @mark-done="noopWire"
+      @remind="noopWire"
+      @estimate-tax="noopWire"
+      @run-checks="noopWire"
     />
+
     <p v-if="!activeRow && ranked.sequence" class="play-strip">{{ ranked.sequence.note }}</p>
     <p class="mcp-note">Informational only. Not investment advice. Rules and thresholds are shown and editable.</p>
   </template>
   <p v-else>No symbol has come back yet.</p>
   </div>
 </template>
+
+<style scoped>
+.hac-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.hac-chip {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, #17231C 14%, transparent);
+  background: #fff;
+  color: #17231C;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hac-chip:focus-visible {
+  outline: 2px solid #F2B84B;
+  outline-offset: 2px;
+}
+
+.hac-chip.is-on {
+  background: color-mix(in oklab, #E5695A 16%, #fff);
+  border-color: color-mix(in oklab, #E5695A 45%, transparent);
+}
+
+.hac-chip__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #E5695A;
+}
+
+.hac-chip__dot.is-muted {
+  background: #9aa39b;
+}
+
+.hac-chip__label {
+  font-weight: 500;
+  color: #5c675f;
+}
+</style>
