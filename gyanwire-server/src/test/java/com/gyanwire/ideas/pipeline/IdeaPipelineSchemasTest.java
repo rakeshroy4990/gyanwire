@@ -26,22 +26,21 @@ class IdeaPipelineSchemasTest {
     }
 
     @Test
-    void prioritizePutsSocialThenEducationFirst() {
+    void prioritizePreservesModelOrderWithoutForcingSocialFirst() {
         List<String> allowed = AngleType.allowed(List.of("Fitness-curious buyers in Indian metros"));
         List<String> ordered = AngleType.prioritize(
                 List.of("b2b_service", "data_or_tool", "accessories_or_addons"),
                 allowed);
-        assertEquals("comparison_content", ordered.get(0));
-        assertEquals("education_or_training", ordered.get(1));
-        assertTrue(ordered.contains("data_or_tool"));
+        assertEquals("data_or_tool", ordered.get(0));
+        assertEquals("accessories_or_addons", ordered.get(1));
         assertFalse(ordered.contains("b2b_service"));
+        assertEquals(0, AngleType.displayPriority("data_or_tool"));
         assertEquals(0, AngleType.displayPriority("comparison_content"));
-        assertEquals(1, AngleType.displayPriority("education_or_training"));
         assertEquals("Social media", AngleType.labelOf("comparison_content"));
     }
 
     @Test
-    void criticDoesNotDropPreferredAngles() {
+    void criticRespectsRemovalsAcrossAllAngles() {
         var rules = new IdeaModels.CriticResult(
                 List.of(
                         idea("comparison_content", "Compare Fitbit Edge with Charge 6"),
@@ -50,11 +49,10 @@ class IdeaPipelineSchemasTest {
         var node = mapper.createObjectNode();
         var removed = node.putArray("removed");
         removed.addObject().put("angleType", "comparison_content").put("reason", "content is common");
-        removed.addObject().put("angleType", "data_or_tool").put("reason", "too thin");
         var merged = CriticStage.merge(rules, node);
         assertEquals(1, merged.kept().size());
-        assertEquals("comparison_content", merged.kept().get(0).angleType());
-        assertTrue(merged.removed().stream().anyMatch(r -> "data_or_tool".equals(r.angleType())));
+        assertEquals("data_or_tool", merged.kept().get(0).angleType());
+        assertTrue(merged.removed().stream().anyMatch(r -> "comparison_content".equals(r.angleType())));
     }
 
     private static IdeaModels.BusinessIdea idea(String angle, String title) {

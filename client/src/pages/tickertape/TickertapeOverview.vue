@@ -30,6 +30,7 @@ const {
   busy,
   model,
   notice,
+  needsReconnect,
   error,
   savedAt,
   connect,
@@ -70,7 +71,8 @@ const equityCash = computed(() => {
   if (!equity || equity.available == null) return null;
   return equity.available;
 });
-const expired = computed(() => kiteSessionExpired(notice.value, error.value));
+const expired = computed(() => Boolean(needsReconnect.value)
+  || kiteSessionExpired(notice.value, error.value));
 </script>
 
 <template>

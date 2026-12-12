@@ -32,8 +32,16 @@ export function fundInsightRows(rows) {
 }
 
 export function kiteSessionExpired(notice, error) {
-  return /connect again|sign-in was closed|did not connect|could not finish connecting/i
+  return /connect again|needs you to connect|sign-in was closed|did not connect|could not finish connecting/i
     .test(`${notice || ''} ${error || ''}`);
+}
+
+/** Refresh reopens OAuth only when the broker session itself is dead — not on a temporary block. */
+export function shouldReconnectAfterRefresh(data, errorCode = '') {
+  if (data?.needsReconnect === true) return true;
+  return errorCode === 'KITE_UNAUTHORIZED'
+    || errorCode === 'TICKERTAPE_UNAUTHORIZED'
+    || errorCode === 'TICKERTAPE_SCOPE';
 }
 
 /**

@@ -103,6 +103,7 @@ class TickertapeMcpServiceTest {
         script.blocked = true;
         Map<String, Object> again = service.data(USER, null);
         assertThat(again).containsEntry("stale", true);
+        assertThat(again).containsEntry("needsReconnect", false);
         assertThat(again.get("notice").toString()).contains("last saved copy");
         assertThat(again.get("results").toString()).contains("INFY 10 shares");
         assertThat(again.toString()).doesNotContain("CloudFront");

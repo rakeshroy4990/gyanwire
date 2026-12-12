@@ -250,6 +250,18 @@ public class NewsStore {
                 row.whyIdea(), row.summary(), row.scoredBy(), row.id());
     }
 
+    /** Downgrade a news item in the feed after the AI opportunity gate rejects it, preventing repeat 0-idea clicks. */
+    public void markNoOpportunity(String url) {
+        if (url == null || url.isBlank()) {
+            return;
+        }
+        jdbc.update("""
+                UPDATE news_items
+                SET signal_type = 'fyi', opportunity_score = 0, scored_by = 'gate_rejected'
+                WHERE url = ? AND COALESCE(scored_by, '') <> 'github'
+                """, url.trim());
+    }
+
     /**
      * Refresh star/fork summary on an existing GitHub listing. Keep
      * {@code published_at} stable on frequent polls (avoids mega stickiness),

@@ -116,3 +116,10 @@ export function requestStoryBrief({ ideaId, headline }) {
     }),
   });
 }
+
+export function requestStepDeepDive(planId, stepKey, refresh = false) {
+  const qs = refresh ? '?refresh=true' : '';
+  return send(`/api/action-plans/${planId}/steps/${encodeURIComponent(stepKey)}/deep-dive${qs}`, {
+    method: 'POST',
+  });
+}

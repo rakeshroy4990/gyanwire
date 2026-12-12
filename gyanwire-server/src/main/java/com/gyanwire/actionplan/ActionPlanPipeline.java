@@ -40,6 +40,7 @@ public class ActionPlanPipeline {
     private final ObjectMapper mapper;
     private final ObjectProvider<IdeaStageClient> stageClient;
     private final VideoResearchService videoResearch;
+    private final BusinessLaunchPlanBuilder businessBuilder;
 
     public ActionPlanPipeline(
             NewsBriefService briefs,
@@ -51,7 +52,8 @@ public class ActionPlanPipeline {
             UsageService usage,
             ObjectMapper mapper,
             ObjectProvider<IdeaStageClient> stageClient,
-            VideoResearchService videoResearch
+            VideoResearchService videoResearch,
+            BusinessLaunchPlanBuilder businessBuilder
     ) {
         this.briefs = briefs;
         this.angles = angles;
@@ -63,6 +65,7 @@ public class ActionPlanPipeline {
         this.mapper = mapper;
         this.stageClient = stageClient;
         this.videoResearch = videoResearch;
+        this.businessBuilder = businessBuilder;
     }
 
     public Map<String, Object> generate(
@@ -202,6 +205,78 @@ public class ActionPlanPipeline {
         }
         Map<String, Object> plan = buildUsablePlan(
                 brief, format, budget, demo, userId, research, ideaTitle, whyNow, out);
+        plan.put("buildStatus", "ready");
+        usage.recordUsage(userId, ipHash, "action_plan", BigDecimal.ZERO);
+        persistPlan(plan, userId, newsUrl, persist, planId);
+        out.plan(plan);
+    }
+
+    /**
+     * Streams a zero-drop, adaptive 7-day Business Launch Plan grounded in the selected BusinessIdea.
+     */
+    public void generateBusinessStream(
+            UUID userId,
+            String ipHash,
+            String newsUrl,
+            String title,
+            String source,
+            String pastedText,
+            boolean persist,
+            UUID ideaId,
+            String track,
+            Integer budgetHours,
+            boolean includeDistribution,
+            String distributionFormat,
+            String ideaTitle,
+            String whyNow,
+            Map<String, Object> ideaSnapshot,
+            ActionPlanSink sink
+    ) {
+        ActionPlanSink out = sink == null ? ActionPlanSink.noop() : sink;
+        assertQuota(userId, ipHash);
+
+        Map<String, Object> resolvedIdea = businessBuilder.resolveIdeaSnapshot(
+                userId, ideaId, ideaSnapshot, ideaTitle, whyNow);
+        String resolvedTrack = BusinessLaunchPlanBuilder.inferTrack(
+                track, resolvedIdea.get("angleType") == null ? "" : String.valueOf(resolvedIdea.get("angleType")));
+        int hours = budgetHours == null || budgetHours <= 0 ? 20 : budgetHours;
+
+        Map<String, Object> skeleton = new LinkedHashMap<>();
+        skeleton.put("kind", "action_plan");
+        skeleton.put("type", BusinessLaunchPlanBuilder.TYPE_BUSINESS_LAUNCH);
+        skeleton.put("format", resolvedTrack);
+        skeleton.put("planTrack", resolvedTrack);
+        skeleton.put("trackLabel", BusinessLaunchPlanBuilder.trackLabel(resolvedTrack));
+        skeleton.put("label", resolvedIdea.getOrDefault("title", title == null ? "Week-1 Launch Plan" : title));
+        skeleton.put("ideaId", ideaId == null ? "" : ideaId.toString());
+        skeleton.put("ideaSnapshot", resolvedIdea);
+        skeleton.put("buildStatus", "building");
+        skeleton.put("steps", List.of());
+        String planId = persistPlan(skeleton, userId, newsUrl, persist, null).get("planId").toString();
+        out.plan(skeleton);
+
+        out.status("brief");
+        NewsBrief brief = briefs.extract(newsUrl, title, source, pastedText, userId);
+        if (!brief.usable()) {
+            brief = briefs.localBrief(
+                    title,
+                    newsUrl,
+                    source,
+                    ideaContextText(title, String.valueOf(resolvedIdea.getOrDefault("title", "")),
+                            String.valueOf(resolvedIdea.getOrDefault("whyNow", ""))),
+                    null);
+        }
+
+        out.status("blueprint");
+        Map<String, Object> plan = businessBuilder.build(
+                userId,
+                brief,
+                resolvedIdea,
+                resolvedTrack,
+                hours,
+                includeDistribution,
+                distributionFormat);
+        plan.put("planId", planId);
         plan.put("buildStatus", "ready");
         usage.recordUsage(userId, ipHash, "action_plan", BigDecimal.ZERO);
         persistPlan(plan, userId, newsUrl, persist, planId);

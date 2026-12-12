@@ -243,10 +243,11 @@ async function onClaim(sentence) {
       :idea-button-label="ideaButtonLabel"
       :upgrade-url="upgradeUrl"
       :browse="browseOptions"
+      :is-authenticated="isAuthenticated"
       :collection-id-for="collectionIdFor"
       :collecting-url="collectingUrl"
       show-ideas
-      allow-dismiss
+      :allow-dismiss="isAuthenticated"
       @update:browse="setBrowseOptions"
       @reset-browse="resetBrowseOptions"
       @idea="onIdea"

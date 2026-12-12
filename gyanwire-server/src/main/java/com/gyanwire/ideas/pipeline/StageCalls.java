@@ -27,8 +27,12 @@ final class StageCalls {
         int attempts = Math.max(1, maxAttempts);
         for (int i = 0; i < attempts; i++) {
             last = client.complete(userId, promptVersion, feature, system, user + extra, tier);
-            String error = last == null ? "missing json" : validate.apply(last);
-            PipelineLog.stage(feature, user + extra, last == null ? error : last);
+            if (last == null) {
+                PipelineLog.attempt(feature, i + 1, attempts, "llm transport returned null (check llm.call logs)");
+                break;
+            }
+            String error = validate.apply(last);
+            PipelineLog.stage(feature, user + extra, last);
             if (error == null) {
                 if (i > 0) {
                     PipelineLog.attempt(feature, i + 1, attempts, null);

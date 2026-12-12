@@ -2,6 +2,8 @@ package com.gyanwire.llm;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -23,10 +25,13 @@ import java.util.concurrent.ThreadLocalRandom;
 @Service
 public class OpenAiClient {
 
+    private static final Logger log = LoggerFactory.getLogger(OpenAiClient.class);
+
     private final String apiKey;
     private final String baseUrl;
     private final ObjectMapper mapper;
     private final LlmClient.LlmTransport transport;
+    private final LlmClient.LlmTransport mainTransport;
     private final Runnable pause;
 
     @Autowired
@@ -35,14 +40,26 @@ public class OpenAiClient {
             @Value("${app.llm.base-url:https://api.openai.com/v1}") String baseUrl,
             ObjectMapper mapper
     ) {
-        this(apiKey, baseUrl, mapper, jdk(Duration.ofSeconds(45)), OpenAiClient::jitter);
+        this(apiKey, baseUrl, mapper, jdk(Duration.ofSeconds(30)), jdk(Duration.ofSeconds(60)), OpenAiClient::jitter);
     }
 
     OpenAiClient(String apiKey, String baseUrl, ObjectMapper mapper, LlmClient.LlmTransport transport, Runnable pause) {
-        this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.baseUrl = baseUrl == null ? "https://api.openai.com/v1" : baseUrl.replaceAll("/$", "");
+        this(apiKey, baseUrl, mapper, transport, transport, pause);
+    }
+
+    private OpenAiClient(
+            String apiKey,
+            String baseUrl,
+            ObjectMapper mapper,
+            LlmClient.LlmTransport transport,
+            LlmClient.LlmTransport mainTransport,
+            Runnable pause
+    ) {
+        this.apiKey = stripQuotes(apiKey);
+        this.baseUrl = baseUrl == null ? "https://api.openai.com/v1" : stripQuotes(baseUrl).replaceAll("/$", "");
         this.mapper = mapper;
         this.transport = transport;
+        this.mainTransport = mainTransport == null ? transport : mainTransport;
         this.pause = pause == null ? () -> { } : pause;
     }
 
@@ -72,19 +89,26 @@ public class OpenAiClient {
         ));
         try {
             String json = mapper.writeValueAsString(payload);
-            LlmClient.LlmHttpResult http = postWithRetry(json);
-            return parse(http);
+            boolean heavy = "medium".equalsIgnoreCase(reasoningEffort) || "high".equalsIgnoreCase(reasoningEffort);
+            LlmClient.LlmHttpResult http = postWithRetry(json, heavy ? mainTransport : transport);
+            Exchange exchange = parse(http);
+            if (!exchange.ok()) {
+                log.warn("openai.complete failed model={} status={} error={}", model, exchange.status(), exchange.error());
+            }
+            return exchange;
         } catch (Exception ex) {
-            return new Exchange(null, 0, null, null, null, false, snippet(ex.getMessage()), null);
+            String err = snippet(ex.getMessage());
+            log.warn("openai.complete exception model={} error={}", model, err);
+            return new Exchange(null, 0, null, null, null, false, err, null);
         }
     }
 
-    private LlmClient.LlmHttpResult postWithRetry(String json) throws Exception {
+    private LlmClient.LlmHttpResult postWithRetry(String json, LlmClient.LlmTransport selected) throws Exception {
         URI uri = URI.create(baseUrl + "/chat/completions");
-        LlmClient.LlmHttpResult first = transport.post(uri, json, apiKey);
+        LlmClient.LlmHttpResult first = selected.post(uri, json, apiKey);
         if (first != null && (first.status() == 429 || first.status() >= 500)) {
             pause.run();
-            LlmClient.LlmHttpResult second = transport.post(uri, json, apiKey);
+            LlmClient.LlmHttpResult second = selected.post(uri, json, apiKey);
             return second == null ? first : second;
         }
         return first;
@@ -149,6 +173,15 @@ public class OpenAiClient {
         }
         String trimmed = raw.replaceAll("\\s+", " ").trim();
         return trimmed.length() <= 240 ? trimmed : trimmed.substring(0, 240);
+    }
+
+    private static String stripQuotes(String raw) {
+        if (raw == null) return "";
+        String t = raw.trim();
+        if (t.length() >= 2 && ((t.startsWith("\"") && t.endsWith("\"")) || (t.startsWith("'") && t.endsWith("'")))) {
+            return t.substring(1, t.length() - 1).trim();
+        }
+        return t;
     }
 
     public record Exchange(

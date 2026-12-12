@@ -72,6 +72,32 @@ class IdeaRepoEvidenceTest {
         assertThat(idea.get("githubGap")).isEqualTo("Nothing current on GitHub for this offer.");
     }
 
+    @Test
+    void doesNotCacheRateLimitFailuresAndSkipsNonSoftwareOffers() {
+        GitHubSearchClient github = mock(GitHubSearchClient.class);
+        when(github.searchFirst(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(GitHubSearchResult.rateLimited())
+                .thenReturn(GitHubSearchResult.ok(List.of(
+                        repo("acme/tracker", 500, Instant.now().minus(5, ChronoUnit.DAYS), false))));
+        IdeaRepoEvidence evidence = new IdeaRepoEvidence(github);
+
+        Map<String, Object> software = new LinkedHashMap<>();
+        software.put("angleType", "data_or_tool");
+        software.put("title", "GST tracker");
+        evidence.attach(software);
+        assertThat(software.get("githubStatus")).isEqualTo("unverified");
+
+        // Second call retries instead of serving a poisoned 24h cache entry.
+        evidence.attach(software);
+        assertThat(software.get("githubStatus")).isEqualTo("ok");
+
+        Map<String, Object> physical = new LinkedHashMap<>();
+        physical.put("angleType", "import_or_reseller");
+        physical.put("title", "Import solar panel brackets for local installers");
+        evidence.attach(physical);
+        assertThat(physical.get("githubStatus")).isEqualTo("not_applicable");
+    }
+
     private static GitHubRepo repo(String name, long stars, Instant pushed, boolean archived) {
         return new GitHubRepo(name, "https://github.com/" + name, "Keeps calibration logs.", "Java", stars, 4, "MIT", pushed, archived, false);
     }

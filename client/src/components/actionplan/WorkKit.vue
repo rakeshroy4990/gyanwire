@@ -41,8 +41,16 @@ const doneCount = computed(() => {
       <h3 id="kit-h" class="kit__h">Work kit</h3>
       <span class="kit__tools">
         <span class="kit__count">{{ doneCount }} of {{ rowCount }}</span>
+        <RouterLink
+          v-if="planId"
+          class="kit__full"
+          :to="{ name: 'action-plan-blueprint', params: { id: planId } }"
+        >
+          <Maximize2 class="ui-icon" aria-hidden="true" />
+          Full Blueprint
+        </RouterLink>
         <button
-          v-if="brief"
+          v-else-if="brief"
           type="button"
           class="kit__full"
           @click="fullPage = true"

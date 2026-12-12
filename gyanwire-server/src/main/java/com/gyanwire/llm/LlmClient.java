@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.persistence.postgres.model.LlmCallEntity;
 import com.gyanwire.persistence.postgres.repository.LlmCallRepository;
 import com.gyanwire.usage.UsageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +22,8 @@ import java.util.UUID;
 
 @Service
 public class LlmClient {
+
+    private static final Logger log = LoggerFactory.getLogger(LlmClient.class);
 
     private final String apiKey;
     private final String baseUrl;
@@ -67,8 +71,8 @@ public class LlmClient {
             LlmTransport transport,
             HighModelGate highModelGate
     ) {
-        this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.baseUrl = baseUrl == null ? "https://api.openai.com/v1" : baseUrl.replaceAll("/$", "");
+        this.apiKey = stripQuotes(apiKey);
+        this.baseUrl = baseUrl == null ? "https://api.openai.com/v1" : stripQuotes(baseUrl).replaceAll("/$", "");
         this.router = new ModelRouter(lowModel, highModel);
         this.mapper = mapper;
         this.calls = calls;
@@ -148,8 +152,21 @@ public class LlmClient {
             error = snippet(ex.getMessage());
         }
         int latency = latencyMs(started);
+        if (!ok) {
+            log.warn("llm.call failed feature={} model={} status={} latencyMs={} error={}",
+                    feature, chosen, status, latency, error);
+        }
         log(userId, feature, promptVersion, chosen, tokensIn, tokensOut, latency, ok);
         return new CallResult(ok ? parsed : null, chosen, status, tokensIn, tokensOut, latency, ok, ok ? null : error);
+    }
+
+    private static String stripQuotes(String raw) {
+        if (raw == null) return "";
+        String t = raw.trim();
+        if (t.length() >= 2 && ((t.startsWith("\"") && t.endsWith("\"")) || (t.startsWith("'") && t.endsWith("'")))) {
+            return t.substring(1, t.length() - 1).trim();
+        }
+        return t;
     }
 
     private void log(

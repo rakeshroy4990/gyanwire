@@ -16,6 +16,8 @@ const REVENUE_LABELS = {
   service: 'Service',
   ads: 'Ads',
   lead_gen: 'Lead gen',
+  paid_brief: 'Paid brief',
+  freemium: 'Freemium',
 };
 
 const BAR_KEYS = [

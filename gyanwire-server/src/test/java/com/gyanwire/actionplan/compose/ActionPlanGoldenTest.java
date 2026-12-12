@@ -23,7 +23,7 @@ class ActionPlanGoldenTest {
     void haikuShortVerticalIsTimeBoxedAndClean() {
         FormatRegistry formats = new FormatRegistry();
         KnowledgeCatalog catalog = new KnowledgeCatalog();
-        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog));
+        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog, null));
         PlanLinter linter = new PlanLinter(catalog);
 
         NewsBrief brief = new NewsBrief(
@@ -126,7 +126,7 @@ class ActionPlanGoldenTest {
     void youtubeEditStepLinksWhisperCpp() {
         FormatRegistry formats = new FormatRegistry();
         KnowledgeCatalog catalog = new KnowledgeCatalog();
-        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog));
+        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog, null));
         NewsBrief brief = new NewsBrief(
                 "n-yt",
                 "Anthropic launches Claude Haiku 5.5",

@@ -128,6 +128,7 @@ class KiteMcpServiceTest {
         script.blocked = true;
         Map<String, Object> again = service.data(USER);
         assertThat(again).containsEntry("stale", true);
+        assertThat(again).containsEntry("needsReconnect", false);
         assertThat(again.get("notice").toString()).contains("last saved copy");
         assertThat(again.get("notice").toString()).containsIgnoringCase("connect");
         assertThat(store.snapshot(USER, "kite", "").orElseThrow().payload()).isEqualTo(previous);
@@ -149,6 +150,8 @@ class KiteMcpServiceTest {
         script.unauthorized = true;
         Map<String, Object> again = service.data(USER);
         assertThat(again).containsEntry("stale", true);
+        assertThat(again).containsEntry("needsReconnect", true);
+        assertThat(again.get("notice").toString()).containsIgnoringCase("connect");
         assertThat(script.tokenBody).doesNotContain("refresh_token");
         assertThat(script.tokenBody).contains("authorization_code");
         assertThat(store.saves).isEqualTo(1);

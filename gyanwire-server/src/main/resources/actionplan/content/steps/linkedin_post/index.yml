@@ -1,0 +1,97 @@
+steps:
+  s1:
+    goal: "Lock 3 concrete facts from the story and connect them directly to your buyer's pain."
+    commonMistakes: "Summarizing the press release instead of naming who loses money or time this week."
+    open_source:
+      minutes: 15
+      tools: [libreoffice_writer]
+      microSteps:
+        - "Lead fact: {{fact_1}}"
+        - "Supporting fact: {{fact_2}}"
+        - "Buyer shift: {{whyItMatters}}"
+    paid:
+      minutes: 10
+      tools: [notion]
+      giveUp: "Free tier limits workspace guests."
+      microSteps:
+        - "Drop these 3 facts into your draft doc: {{fact_1}} / {{fact_2}} / {{whyItMatters}}"
+    free_not_os:
+      tools: [google_docs]
+      microSteps:
+        - "Copy the 3 verified facts above into a blank doc."
+  s2:
+    goal: "Draft a scannable 150-220 word LinkedIn post with a 2-line hook and single reply CTA."
+    commonMistakes: "Wall-of-text paragraphs or putting an external link in the post body."
+    open_source:
+      minutes: 25
+      tools: [libreoffice_writer]
+      microSteps:
+        - "Opening hook: {{hook}}"
+        - "3 tight takeaways: {{point_1}} | {{point_2}} | {{point_3}}"
+        - "Closing CTA: {{cta}}"
+    paid:
+      minutes: 15
+      tools: [notion]
+      giveUp: "Paid plan for AI formatting."
+      microSteps:
+        - "Paste the hook, 3 bullets, and CTA; trim every line to <= 12 words."
+    free_not_os:
+      tools: [google_docs]
+      microSteps:
+        - "Format with short line breaks so lines 1-3 fit above LinkedIn's 'See more' fold."
+  s3:
+    goal: "Attach one crisp visual (chart, before/after table, or 1-page PDF checklist)."
+    commonMistakes: "Using generic stock photos instead of an actual diagram or comparison."
+    open_source:
+      minutes: 20
+      tools: [gimp]
+      microSteps:
+        - "Create a 1200x1200 card with title: {{title}}"
+        - "Show the 3-step before/after buyer shift clearly in large type."
+    paid:
+      minutes: 10
+      tools: [canva]
+      giveUp: "Brand kit requires Pro."
+      microSteps:
+        - "Drop the 3 points into a clean 1:1 visual card and export PNG."
+    free_not_os:
+      tools: [canva]
+      microSteps:
+        - "Export a high-contrast 1:1 PNG with <= 30 words on the image."
+  s4:
+    goal: "Publish natively and place any link in the first comment."
+    commonMistakes: "Posting and logging off without replying to the first 5 commenters."
+    open_source:
+      minutes: 15
+      tools: [libreoffice_writer]
+      microSteps:
+        - "Caption ready: {{caption_linkedin}}"
+        - "Publish during 8:30-10:30 AM IST and reply to every comment in the first 45 minutes."
+    paid:
+      minutes: 10
+      tools: [buffer]
+      giveUp: "Free tier caps queued posts."
+      microSteps:
+        - "Schedule post for morning peak and queue first-comment CTA."
+    free_not_os:
+      tools: [buffer]
+      microSteps:
+        - "Post live and DM anyone who comments with your 1-page offer."
+  s5:
+    goal: "Track qualified DMs and comments at +48h to validate buyer demand."
+    commonMistakes: "Measuring impressions instead of buyer replies."
+    open_source:
+      minutes: 10
+      tools: [libreoffice_writer]
+      microSteps:
+        - "Log DMs, comments from target buyers, and booked calls at 48 hours."
+    paid:
+      minutes: 5
+      tools: [notion]
+      giveUp: "None."
+      microSteps:
+        - "Record reply rate and turn top 3 objections into your next landing FAQ."
+    free_not_os:
+      tools: [google_docs]
+      microSteps:
+        - "Score pass/fail against your Week-1 reply target."

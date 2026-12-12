@@ -1,5 +1,6 @@
 import { isGitHubFinding } from '../services/githubFinding.js';
 import { badgeLabel, coverageLabel } from '../services/newsBadges.js';
+import { isRejectedStory } from './rejectedStories.js';
 
 export const SIGNAL_LABELS = {
   launch: 'Launch',
@@ -16,17 +17,42 @@ export const SIGNAL_LABELS = {
   tech: 'Tech',
 };
 
+const SIGNAL_ALIASES = {
+  money: 'funding',
+  rule: 'regulation',
+  pain: 'shortage',
+  price: 'pricing',
+  offer: 'launch',
+  forks: 'stars',
+  updated: 'tool',
+};
+
 const WORTH_SIGNALS = new Set(['launch', 'funding', 'approval', 'regulation', 'pricing', 'shortage', 'stars', 'tool', 'tech']);
 const BADGE_ORDER = ['must_know', 'trending', 'business_ready'];
 
+export function normalizeSignal(signal) {
+  const key = String(signal || '').trim().toLowerCase();
+  return SIGNAL_ALIASES[key] || key;
+}
+
 export function signalLabel(signal) {
-  return SIGNAL_LABELS[String(signal || '').toLowerCase()] || '';
+  return SIGNAL_LABELS[normalizeSignal(signal)] || '';
 }
 
 export function worthIdea(item) {
+  if (!item) return false;
+  if (isRejectedStory(item?.url)) return false;
+  if (item?.weakSignal === true) return false;
   if (typeof item?.worthIdea === 'boolean') return item.worthIdea;
   if (isGitHubFinding(item)) return true;
-  return WORTH_SIGNALS.has(String(item?.signalType || '').toLowerCase());
+  return WORTH_SIGNALS.has(normalizeSignal(item?.signalType));
+}
+
+export function opportunityScore(item) {
+  const raw = item?.opportunityScore ?? item?.impactBusiness ?? item?.score;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.max(1, Math.min(100, Math.round(n)));
 }
 
 const TEMPLATE_WHY = [
@@ -51,7 +77,7 @@ export function isTemplateWhy(text) {
 
 /** One buyer sentence, or nothing when the feed only has a template. */
 export function whyLine(item) {
-  const text = String(item?.why || item?.whyIdea || item?.relevanceReason || '').trim();
+  const text = String(item?.buyerShift || item?.why || item?.whyIdea || item?.relevanceReason || '').trim();
   if (!text || isTemplateWhy(text)) return '';
   return text;
 }

@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fundInsightRows, kiteSessionExpired, shareInsightRows } from '../../../composables/usePortfolioInsights.js';
+import {
+  fundInsightRows,
+  kiteSessionExpired,
+  shareInsightRows,
+  shouldReconnectAfterRefresh,
+} from '../../../composables/usePortfolioInsights.js';
 import { portfolioInsights } from '../insights.js';
 import { measurePortfolio, rupeeWhole, xirr } from '../metrics.js';
 import { pickPersonality } from '../personality.js';
@@ -465,6 +470,14 @@ describe('reference cache and last visit', () => {
   it('treats a blocked Kite refresh as a session to reconnect', () => {
     expect(kiteSessionExpired('Connect again to download a new copy.', '')).toBe(true);
     expect(kiteSessionExpired('', 'Saved')).toBe(false);
+  });
+
+  it('reopens OAuth from Refresh only when the broker session is dead', () => {
+    expect(shouldReconnectAfterRefresh({ needsReconnect: true })).toBe(true);
+    expect(shouldReconnectAfterRefresh({ needsReconnect: false, notice: 'Connect again' })).toBe(false);
+    expect(shouldReconnectAfterRefresh(null, 'KITE_UNAUTHORIZED')).toBe(true);
+    expect(shouldReconnectAfterRefresh(null, 'TICKERTAPE_UNAUTHORIZED')).toBe(true);
+    expect(shouldReconnectAfterRefresh(null, 'KITE_BLOCKED')).toBe(false);
   });
 });
 

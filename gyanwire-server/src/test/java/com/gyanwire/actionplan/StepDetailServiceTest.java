@@ -13,7 +13,7 @@ class StepDetailServiceTest {
 
     @Test
     void buildsOpenSourceAndPaidTabs() {
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "short_vertical",
                 "slots", Map.of("publisherUrl", "https://news.example/a"),
@@ -47,7 +47,7 @@ class StepDetailServiceTest {
 
     @Test
     void buildAllReturnsEveryStepInPlanOrder() {
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "linkedin_post",
                 "steps", List.of(
@@ -65,7 +65,7 @@ class StepDetailServiceTest {
 
     @Test
     void shortVerticalDemoStepTellsYouToSaveDemoPng() {
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "short_vertical",
                 "slots", Map.of(
@@ -100,7 +100,7 @@ class StepDetailServiceTest {
 
     @Test
     void youtubeLongOutlineStepUsesResearchSummary() {
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "youtube_long",
                 "slots", Map.of(
@@ -149,7 +149,7 @@ class StepDetailServiceTest {
 
     @Test
     void youtubeLongScriptStepHasMinuteByMinuteSpokenLines() {
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "youtube_long",
                 "slots", Map.of(
@@ -187,7 +187,7 @@ class StepDetailServiceTest {
 
     @Test
     void shortVerticalCaptionStepLinksWhisperCpp() {
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "short_vertical",
                 "steps", List.of(Map.of(
@@ -214,7 +214,7 @@ class StepDetailServiceTest {
 
     @Test
     void freePathOnShortAssembleUsesResolve() {
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "short_vertical",
                 "slots", Map.of(
@@ -252,7 +252,7 @@ class StepDetailServiceTest {
         String opening = "Early screenings of David Fincher's latest film are raising questions about whether the director used generative AI.";
         String rest = "People have claimed that the movie is chock-full of uncanny, inconsistent visuals that make it feel more like slop than the sort of cinema Fincher usually makes.";
         String full = opening + " " + rest;
-        StepDetailService service = new StepDetailService(new KnowledgeCatalog());
+        StepDetailService service = new StepDetailService(new KnowledgeCatalog(), null);
         Map<String, Object> plan = Map.of(
                 "format", "short_vertical",
                 "slots", Map.of(

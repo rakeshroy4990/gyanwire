@@ -33,6 +33,7 @@ const props = defineProps({
   upgradeUrl: { type: String, default: '/pricing' },
   /** Browse sort and filters. Null hides the filter bar (chat findings). */
   browse: { type: Object, default: null },
+  isAuthenticated: { type: Boolean, default: false },
   collectionIdFor: { type: Function, default: null },
   collectingUrl: { type: String, default: '' },
 });
@@ -101,6 +102,13 @@ function isReturned(item) {
   if (!key) return false;
   return String(item?.id || '') === key || item?.url === key;
 }
+
+const topCountries = computed(() => (props.countries || []).slice(0, 5));
+
+function toggleBuildReady() {
+  if (!props.browse) return;
+  emit('update:browse', { ...props.browse, businessOnly: !props.browse.businessOnly });
+}
 </script>
 
 <template>
@@ -116,15 +124,47 @@ function isReturned(item) {
         </h2>
         <p v-if="resultsSub" class="results-sub">{{ resultsSub }}</p>
       </div>
-      <NewsFilters
-        v-if="!embedded && browse"
-        :model-value="browse"
-        :disabled="isLoading && results.length === 0"
-        @update:model-value="emit('update:browse', $event)"
-        @reset="emit('reset-browse')"
-      />
-      <p v-if="freshnessText(freshness) && !resultsSub" class="results-banner">{{ freshnessText(freshness) }}</p>
-      <p v-else-if="note && !resultsSub" class="results-banner">{{ note }}</p>
+      <div v-if="!embedded && browse" class="results-quickbar">
+        <button
+          type="button"
+          class="quick-pill"
+          :class="{ 'is-on': browse.businessOnly }"
+          :aria-pressed="Boolean(browse.businessOnly)"
+          @click="toggleBuildReady"
+        >
+          Build-ready only
+        </button>
+        <div v-if="topCountries.length" class="country-pills" role="group" aria-label="Region filter">
+          <button
+            type="button"
+            class="quick-pill"
+            :class="{ 'is-on': !country }"
+            :aria-pressed="!country"
+            @click="emit('select-country', null)"
+          >
+            All regions
+          </button>
+          <button
+            v-for="place in topCountries"
+            :key="place.code"
+            type="button"
+            class="quick-pill"
+            :class="{ 'is-on': country === place.code }"
+            :aria-pressed="country === place.code"
+            @click="emit('select-country', place.code)"
+          >
+            {{ place.name }}
+          </button>
+        </div>
+        <NewsFilters
+          :model-value="browse"
+          :disabled="isLoading && results.length === 0"
+          @update:model-value="emit('update:browse', $event)"
+          @reset="emit('reset-browse')"
+        />
+      </div>
+      <p v-if="freshness === 'warming_up'" class="results-banner">{{ freshnessText(freshness) }}</p>
+      <p v-else-if="note" class="results-banner">{{ note }}</p>
     </div>
 
     <FindingsSkeleton
@@ -157,7 +197,7 @@ function isReturned(item) {
       class="top-stories"
       aria-labelledby="topStoriesTitle"
     >
-      <h3 id="topStoriesTitle" class="top-stories__h">Top stories</h3>
+      <h3 id="topStoriesTitle" class="top-stories__h">Top opportunities right now</h3>
       <ol class="top-stories__list">
         <li
           v-for="(item, index) in topStories"
@@ -171,11 +211,13 @@ function isReturned(item) {
             :item="item"
             :variant="index === 0 ? 'lead' : 'top'"
             :heading-level="4"
-            :show-country="false"
+            :show-country="!country"
             :show-idea="showIdeas"
             :idea-label="ideaButtonLabel"
             :limit-reached="ideaLimitReached"
-            :allow-dismiss="allowDismiss"
+            :allow-dismiss="allowDismiss && isAuthenticated"
+            :allow-feedback="!embedded && isAuthenticated"
+            :vote="votes[item.id || item.url] ?? null"
             :returned="isReturned(item)"
             :collection-id="collectionIdFor ? collectionIdFor(item) : ''"
             :collecting="collectingUrl === item.url"
@@ -183,6 +225,7 @@ function isReturned(item) {
             @limit="emit('limit', $event)"
             @dismiss="dismiss"
             @hide-source="hideSource"
+            @feedback="onFeedback"
             @collect="emit('collect', $event)"
             @uncollect="emit('uncollect', $event)"
           />
@@ -203,12 +246,12 @@ function isReturned(item) {
         <NewsCard
           :item="item"
           :variant="embedded ? 'compact' : 'list'"
-          :show-country="false"
+          :show-country="!country"
           :show-idea="showIdeas"
           :idea-label="ideaButtonLabel"
           :limit-reached="ideaLimitReached"
-          :allow-dismiss="allowDismiss"
-          :allow-feedback="!embedded"
+          :allow-dismiss="allowDismiss && isAuthenticated"
+          :allow-feedback="!embedded && isAuthenticated"
           :vote="votes[item.id || item.url] ?? null"
           :returned="isReturned(item)"
           :collection-id="collectionIdFor ? collectionIdFor(item) : ''"

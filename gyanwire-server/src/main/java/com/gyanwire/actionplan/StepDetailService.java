@@ -15,14 +15,18 @@ import java.util.Map;
 public class StepDetailService {
 
     private final KnowledgeCatalog catalog;
+    private final ActionPlanStore store;
     /** format id → stepKey → content block */
     private final Map<String, Map<String, Map<String, Object>>> contentByFormat;
 
-    public StepDetailService(KnowledgeCatalog catalog) {
+    public StepDetailService(KnowledgeCatalog catalog, ActionPlanStore store) {
         this.catalog = catalog;
+        this.store = store;
         this.contentByFormat = new LinkedHashMap<>();
         this.contentByFormat.put("short_vertical", loadFormatSteps("short_vertical"));
         this.contentByFormat.put("youtube_long", loadFormatSteps("youtube_long"));
+        this.contentByFormat.put("linkedin_post", loadFormatSteps("linkedin_post"));
+        this.contentByFormat.put("carousel", loadFormatSteps("carousel"));
     }
 
     public Map<String, Object> build(Map<String, Object> plan, String stepKey, String path) {
@@ -39,15 +43,27 @@ public class StepDetailService {
         String pathNorm = normalizePath(path);
         Map<String, String> slots = slotMap(plan);
 
-        int osMin = intVal(step.get("durationMin"), intVal(contentDeep(content, "open_source", "minutes"), 15));
+        Integer calibrated = store == null ? null : store.calibratedMinutes(key);
+        int osMin = calibrated != null && calibrated > 0
+                ? calibrated
+                : intVal(step.get("durationMin"), intVal(contentDeep(content, "open_source", "minutes"), 15));
         int paidMin = intVal(step.get("paidDurationMin"), intVal(contentDeep(content, "paid", "minutes"), osMin));
         double gainPct = osMin <= 0 ? 0 : Math.round(((osMin - paidMin) * 1000.0 / osMin)) / 10.0;
+        String timingBasis = calibrated != null && calibrated > 0 ? "calibrated" : "estimate";
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("stepKey", key);
         out.put("title", step.get("title"));
         out.put("order", step.get("order"));
-        out.put("goal", content.getOrDefault("goal", step.get("doneWhen")));
+        if (step.get("day") != null) out.put("day", step.get("day"));
+        if (step.get("phase") != null) out.put("phase", step.get("phase"));
+        if (step.get("artifactType") != null) out.put("artifactType", step.get("artifactType"));
+        if (step.get("ossStarter") != null) out.put("ossStarter", step.get("ossStarter"));
+        if (step.get("templates") != null) out.put("templates", step.get("templates"));
+        if (step.get("dependsOn") != null) out.put("dependsOn", step.get("dependsOn"));
+        if (plan.get("landingSpec") != null) out.put("landingSpec", plan.get("landingSpec"));
+        if (plan.get("pricingSpec") != null) out.put("pricingSpec", plan.get("pricingSpec"));
+        out.put("goal", step.get("goal") != null ? step.get("goal") : content.getOrDefault("goal", step.get("doneWhen")));
         out.put("input", step.get("input"));
         out.put("output", step.get("output"));
         out.put("doneWhen", step.get("doneWhen"));
@@ -58,8 +74,8 @@ public class StepDetailService {
         out.put("paidMinutes", paidMin);
         out.put("gain", Map.of(
                 "pct", gainPct,
-                "basis", "estimate",
-                "label", "estimate"));
+                "basis", timingBasis,
+                "label", timingBasis));
 
         Map<String, Object> osTab = pathTab(content, "open_source", osMin, slots, step.get("microSteps"));
         Map<String, Object> paidTab = pathTab(content, "paid", paidMin, slots, step.get("paidMicroSteps"));

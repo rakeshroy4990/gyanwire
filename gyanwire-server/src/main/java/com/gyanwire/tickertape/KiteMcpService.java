@@ -185,6 +185,7 @@ public class KiteMcpService {
         body.put("connected", true);
         body.put("server", mcpUrl);
         body.put("stale", false);
+        body.put("needsReconnect", false);
         body.put("saved", true);
         body.put("savedAt", saved.get().fetchedAt().toString());
         body.remove("notice");
@@ -214,6 +215,7 @@ public class KiteMcpService {
     private Map<String, Object> storeFresh(java.util.UUID userId, Map<String, Object> fresh) {
         Instant savedAt = Instant.now();
         fresh.put("stale", false);
+        fresh.put("needsReconnect", false);
         fresh.put("savedAt", savedAt.toString());
         fresh.remove("notice");
         store.saveSnapshot(userId, BROKER, "", write(fresh), savedAt);
@@ -237,6 +239,8 @@ public class KiteMcpService {
         body.put("stale", true);
         body.put("savedAt", saved.get().fetchedAt().toString());
         body.put("notice", STALE_NOTICE);
+        // Expired access has no refresh grant — the website Refresh button must reconnect.
+        body.put("needsReconnect", "KITE_UNAUTHORIZED".equals(ex.getErrorCode()));
         return body;
     }
 

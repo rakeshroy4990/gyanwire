@@ -593,8 +593,8 @@ export function useResearch() {
     } catch {
       // Keep the optimistic remove; feed reload still fills the slot when possible.
     }
-    const scoped = industry.value && industry.value !== ALL_INDUSTRY ? industry.value : HOME_INDUSTRY;
-    await loadNewsFeed({ industryName: scoped, sub: subcategory.value, page: browsePage.value || 1 });
+    const scoped = industry.value && industry.value !== ALL_INDUSTRY ? industry.value : ALL_INDUSTRY;
+    await loadNewsFeed({ industryName: scoped, sub: scoped === ALL_INDUSTRY ? null : subcategory.value, page: browsePage.value || 1 });
   }
 
   async function hideBrowseSource(item) {
@@ -611,8 +611,8 @@ export function useResearch() {
     } catch {
       // Optimistic hide; reload refreshes.
     }
-    const scoped = industry.value && industry.value !== ALL_INDUSTRY ? industry.value : HOME_INDUSTRY;
-    await loadNewsFeed({ industryName: scoped, sub: subcategory.value, page: browsePage.value || 1 });
+    const scoped = industry.value && industry.value !== ALL_INDUSTRY ? industry.value : ALL_INDUSTRY;
+    await loadNewsFeed({ industryName: scoped, sub: scoped === ALL_INDUSTRY ? null : subcategory.value, page: browsePage.value || 1 });
   }
 
   function selectIndustry(name) {

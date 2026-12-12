@@ -1,0 +1,8 @@
+use_default_settings: true
+server:
+  secret_key: "gyanwire-local-searxng-dev-key"
+  limiter: false
+search:
+  formats:
+    - html
+    - json

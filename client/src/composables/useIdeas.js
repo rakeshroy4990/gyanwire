@@ -1,27 +1,16 @@
 import { nextTick, ref } from 'vue';
-import { requestIdeas, requestLaunchPlan, saveIdea } from '../services/product.service.js';
+import { requestIdeas, requestLaunchPlan, rescoreIdeas, saveIdea } from '../services/product.service.js';
 
 const STAGE_LABELS = {
-  signals: 'Reading the story',
+  signals: 'Reading the full article',
   gate: 'Checking for a real buyer',
-  angles: 'Choosing offers',
-  'idea-build': 'Building offers',
-  critic: 'Reviewing offers',
+  angles: 'Choosing commercial angles',
+  'idea-build': 'Building offers & live demand check',
+  critic: 'Scoring & verifying evidence',
 };
 
-function anglePriority(row) {
-  const angle = String(row?.angleType || row?.format || '').toLowerCase();
-  if (angle === 'comparison_content' || angle.includes('social')) return 0;
-  if (angle === 'education_or_training' || angle.includes('education')) return 1;
-  return 2;
-}
-
 function sortByScore(rows) {
-  return [...(rows || [])].sort((a, b) => {
-    const priority = anglePriority(a) - anglePriority(b);
-    if (priority !== 0) return priority;
-    return Number(b.score || 0) - Number(a.score || 0);
-  });
+  return [...(rows || [])].sort((a, b) => Number(b?.score || 0) - Number(a?.score || 0));
 }
 
 export function useIdeas() {
@@ -34,7 +23,11 @@ export function useIdeas() {
   const removed = ref([]);
   const pipeline = ref(false);
   const emptyReason = ref('');
+  const unreadable = ref(false);
   const stageLabel = ref('');
+  const demandPulse = ref(null);
+  const scholarEvidence = ref(null);
+  const verifiedFacts = ref([]);
   const launchPlan = ref(null);
   const planError = ref('');
   const planLoadingId = ref('');
@@ -46,6 +39,12 @@ export function useIdeas() {
     removed.value = Array.isArray(data?.removed) ? data.removed : [];
     pipeline.value = String(data?.pipeline || '').startsWith('idea-pipeline.v');
     emptyReason.value = data?.emptyReason || '';
+    unreadable.value = Boolean(data?.unreadable);
+    if (data?.demandPulse) demandPulse.value = data.demandPulse;
+    if (data?.scholarEvidence) scholarEvidence.value = data.scholarEvidence;
+    if (Array.isArray(data?.verifiedFacts) && data.verifiedFacts.length) {
+      verifiedFacts.value = data.verifiedFacts;
+    }
   }
 
   async function runFromNews(body) {
@@ -56,9 +55,12 @@ export function useIdeas() {
     idea.value = null;
     gate.value = null;
     removed.value = [];
-    // Keep last pipeline mode until meta arrives so the page title does not flash.
+    demandPulse.value = null;
+    scholarEvidence.value = null;
+    verifiedFacts.value = [];
     emptyReason.value = '';
-    stageLabel.value = 'Writing ideas';
+    unreadable.value = false;
+    stageLabel.value = 'Reading the full article';
     launchPlan.value = null;
     planError.value = '';
     try {
@@ -80,7 +82,7 @@ export function useIdeas() {
       const rows = sortByScore(data?.ideas);
       ideas.value = rows;
       idea.value = rows[0] || null;
-      const blocked = gate.value && gate.value.proceed === false;
+      const blocked = (gate.value && gate.value.proceed === false) || unreadable.value;
       if (!rows.length && !blocked && !pipeline.value && !emptyReason.value) {
         error.value = 'No idea fit this profile.';
       }
@@ -112,6 +114,15 @@ export function useIdeas() {
     planError.value = '';
   }
 
+  async function rescore(profile) {
+    if (!ideas.value.length) return;
+    const data = await rescoreIdeas(ideas.value, profile);
+    if (Array.isArray(data?.ideas) && data.ideas.length) {
+      ideas.value = sortByScore(data.ideas);
+      idea.value = ideas.value[0] || null;
+    }
+  }
+
   async function save(ideaId) {
     savingId.value = ideaId;
     try {
@@ -134,13 +145,18 @@ export function useIdeas() {
     removed,
     pipeline,
     emptyReason,
+    unreadable,
     stageLabel,
+    demandPulse,
+    scholarEvidence,
+    verifiedFacts,
     launchPlan,
     planError,
     planLoadingId,
     savingId,
     savedIds,
     runFromNews,
+    rescore,
     buildPlan,
     closePlan,
     save,

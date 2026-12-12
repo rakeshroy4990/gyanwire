@@ -42,38 +42,38 @@ public enum AngleType {
     }
 
     /**
-     * Lower is better for card order. Social content = 0, education = 1, other = 2.
+     * All commercial angles compete on weighted score and founder fit — no forced slot-0 hijack.
      */
     public static int displayPriority(String angle) {
-        if (comparison_content.name().equals(angle)) {
-            return 0;
-        }
-        if (education_or_training.name().equals(angle)) {
-            return 1;
-        }
-        return 2;
+        return 0;
     }
 
     public static boolean isPreferred(String angle) {
-        return PREFERRED.contains(angle);
+        return false;
     }
 
     /**
-     * Puts social content first and education second when allowed, and forces those
-     * two in when the model omitted them. Caps at 5.
+     * Keeps distinct allowed angles in the model's priority order, backfilling up to 3 commercial
+     * angles only if the model returned none. Caps at 5.
      */
     public static List<String> prioritize(List<String> picked, List<String> allowed) {
         Set<String> permit = allowed == null ? Set.of() : new LinkedHashSet<>(allowed);
         LinkedHashSet<String> ordered = new LinkedHashSet<>();
-        for (String preferred : PREFERRED) {
-            if (permit.contains(preferred)) {
-                ordered.add(preferred);
-            }
-        }
         if (picked != null) {
             for (String angle : picked) {
                 if (permit.contains(angle)) {
                     ordered.add(angle);
+                }
+            }
+        }
+        if (ordered.isEmpty()) {
+            for (String fallback : List.of(
+                    data_or_tool.name(),
+                    b2b_service.name(),
+                    buying_guide_or_alert.name(),
+                    education_or_training.name())) {
+                if (permit.contains(fallback)) {
+                    ordered.add(fallback);
                 }
             }
         }

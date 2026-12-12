@@ -1,17 +1,35 @@
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useActionPlan } from './useActionPlan.js';
-import { formatLabel } from '../utils/publishableDemo.js';
 import {
   nextStepTitle,
   rememberWork,
 } from '../utils/ideaDemoMemory.js';
 
+import {
+  BUSINESS_TRACKS,
+  DISTRIBUTION_FORMATS,
+  SPRINT_HOURS,
+  inferTrackFromAngle,
+  trackLabel,
+} from '../utils/businessTracks.js';
+
+export {
+  BUSINESS_TRACKS,
+  DISTRIBUTION_FORMATS,
+  SPRINT_HOURS,
+  inferTrackFromAngle,
+  trackLabel,
+};
+
 export function useInlinePlan() {
   const router = useRouter();
   const planApi = useActionPlan();
-  const format = ref('short_vertical');
-  const budgetMinutes = ref(240);
+  const format = ref('mvp_tool');
+  const budgetMinutes = ref(1200);
+  const budgetHours = ref(20);
+  const includeDistribution = ref(false);
+  const distributionFormat = ref('linkedin_post');
   const selectedKey = ref('');
   const buildError = ref('');
   const building = ref(false);
@@ -26,6 +44,7 @@ export function useInlinePlan() {
     } else {
       selectedKey.value = key;
       activeIdea.value = idea || null;
+      format.value = inferTrackFromAngle(idea?.angleType);
     }
     buildError.value = '';
   }
@@ -35,31 +54,43 @@ export function useInlinePlan() {
     return Boolean(key) && selectedKey.value === key;
   }
 
-  async function build(idea, story) {
+  async function build(idea, story, options = {}) {
     source.value = story || null;
     activeIdea.value = idea || null;
-    if (!story?.url) {
+    const url = story?.url || (story?.newsId ? `https://gyanwire.local/news/${story.newsId}` : '');
+    if (!url) {
       buildError.value = 'Missing news URL for this plan.';
       return null;
     }
+    const chosenTrack = options.track || format.value || inferTrackFromAngle(idea?.angleType);
+    const chosenHours = Number(options.budgetHours ?? budgetHours.value) || 20;
+    const withDist = options.includeDistribution ?? includeDistribution.value;
+    const distFmt = options.distributionFormat || distributionFormat.value || 'linkedin_post';
+
     building.value = true;
     buildError.value = '';
     try {
       const plan = await planApi.generate({
-        newsUrl: story.url,
-        title: story.title || '',
-        budgetMinutes: budgetMinutes.value,
-        demo: true,
-        format: format.value,
+        newsUrl: url,
+        title: story?.title || idea?.title || '',
+        source: story?.source || '',
+        type: 'business_launch',
+        track: chosenTrack,
+        budgetHours: chosenHours,
+        budgetMinutes: chosenHours * 60,
+        includeDistribution: !!withDist,
+        distributionFormat: withDist ? distFmt : '',
         save: true,
+        ideaId: idea?.id || null,
         ideaTitle: idea?.title || '',
         whyNow: idea?.whyNow || idea?.oneLiner || '',
+        ideaSnapshot: idea || null,
       });
       if (plan?.planId) {
         rememberWork(story, {
           ideaTitle: idea?.title || '',
-          format: format.value,
-          formatLabel: formatLabel(format.value),
+          format: chosenTrack,
+          formatLabel: trackLabel(chosenTrack),
           planId: plan.planId,
           nextStep: nextStepTitle(plan),
         });
@@ -76,9 +107,9 @@ export function useInlinePlan() {
   watch(planApi.plan, (plan) => {
     if (!plan?.planId || !source.value) return;
     rememberWork(source.value, {
-      ideaTitle: activeIdea.value?.title || plan.title || '',
-      format: format.value,
-      formatLabel: formatLabel(format.value),
+      ideaTitle: activeIdea.value?.title || plan.label || '',
+      format: plan.planTrack || format.value,
+      formatLabel: plan.trackLabel || trackLabel(format.value),
       planId: plan.planId,
       nextStep: nextStepTitle(plan),
     });
@@ -104,6 +135,9 @@ export function useInlinePlan() {
   return {
     format,
     budgetMinutes,
+    budgetHours,
+    includeDistribution,
+    distributionFormat,
     selectedKey,
     buildError,
     building,

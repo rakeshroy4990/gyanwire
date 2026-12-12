@@ -3,12 +3,13 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from 'reka-ui';
 import {
-  BadgeCheck, Banknote, BookmarkPlus, Cpu, Ellipsis, ExternalLink, EyeOff, FlaskConical, Info, Library, Lock,
+  ArrowRight, BadgeCheck, Banknote, BookmarkPlus, Cpu, Ellipsis, ExternalLink, EyeOff, FlaskConical, Info, Library, Lock,
   MessageSquareQuote, PackageX, Rocket, Scale, Sparkles, Star, Tag, ThumbsDown, ThumbsUp, Wrench, X,
 } from '@lucide/vue';
 import MetaLine from '../ui/MetaLine.vue';
 import { safeHttpUrl } from '../../utils/safeUrl.js';
-import { metaItems, signalLabel, whyLine, worthIdea } from '../../utils/newsCard.js';
+import { leadBadge, metaItems, normalizeSignal, opportunityScore, signalLabel, whyLine, worthIdea } from '../../utils/newsCard.js';
+import { rejectedStoryReason } from '../../utils/rejectedStories.js';
 
 const SIGNAL_ICONS = {
   launch: Rocket,
@@ -47,12 +48,19 @@ const props = defineProps({
 const emit = defineEmits(['idea', 'limit', 'dismiss', 'hide-source', 'feedback', 'collect', 'uncollect']);
 
 const url = computed(() => safeHttpUrl(props.item.url));
-const signalKey = computed(() => String(props.item.signalType || '').toLowerCase());
+const signalKey = computed(() => normalizeSignal(props.item.signalType));
 const signal = computed(() => signalLabel(signalKey.value));
 const signalIcon = computed(() => SIGNAL_ICONS[signalKey.value] || null);
+const badge = computed(() => leadBadge(props.item));
+const score = computed(() => opportunityScore(props.item));
 const meta = computed(() => metaItems(props.item, { showCountry: props.showCountry }));
 const why = computed(() => whyLine(props.item));
+const rejectedReason = computed(() => rejectedStoryReason(props.item.url));
 const worth = computed(() => worthIdea(props.item));
+const ctaLabel = computed(() => {
+  if (props.limitReached) return props.ideaLabel;
+  return props.ideaLabel === 'Get an idea' ? 'See business ideas' : props.ideaLabel;
+});
 const canHideSource = computed(() => props.allowDismiss && (props.item.sourceId || props.item.id));
 const hasMenu = computed(() => Boolean(url.value || canHideSource.value || props.allowDismiss
   || props.collectionId
@@ -84,6 +92,15 @@ function sendVote(value, reason) {
       <span v-if="signal" class="news-card__signal">
         <component :is="signalIcon" v-if="signalIcon" class="ui-icon" aria-hidden="true" />
         {{ signal }}
+      </span>
+      <span v-if="badge" class="impact-badge" :class="`impact-badge--${badge.key}`">
+        {{ badge.label }}
+      </span>
+      <span v-if="worth && score > 0" class="news-card__score" :title="`Opportunity score ${score}/100`">
+        <span class="news-card__score-val">{{ score }}</span>
+        <span class="news-card__score-bar" aria-hidden="true">
+          <span class="news-card__score-fill" :style="{ width: `${score}%` }" />
+        </span>
       </span>
       <MetaLine class="news-card__meta" :items="meta" />
       <DropdownMenuRoot v-if="hasMenu" :modal="false">
@@ -122,7 +139,10 @@ function sendVote(value, reason) {
       <a v-if="url" :href="url" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
       <span v-else>{{ item.title }}</span>
     </component>
-    <p v-if="why" class="news-card__why">{{ why }}</p>
+    <p v-if="why" class="news-card__why">
+      <span class="news-card__shift-tag">Shift</span>
+      {{ why }}
+    </p>
 
     <footer class="news-card__foot">
       <div class="news-card__actions">
@@ -133,9 +153,14 @@ function sendVote(value, reason) {
           @click="onIdea"
         >
           <component :is="limitReached ? Lock : Sparkles" class="ui-icon" aria-hidden="true" />
-          <span>{{ ideaLabel }}</span>
+          <span>{{ ctaLabel }}</span>
+          <ArrowRight v-if="!limitReached" class="ui-icon" aria-hidden="true" />
         </button>
-        <span v-else-if="showIdea" class="news-card__quiet">News only, no clear buyer</span>
+        <span v-else-if="showIdea" class="news-card__quiet" :title="rejectedReason || item.why || undefined">
+          {{ rejectedReason || item.scoredBy === 'gate_rejected' || item.scoredBy === 'llm'
+            ? 'No strong opportunity'
+            : 'News only, no clear buyer' }}
+        </span>
         <RouterLink
           v-if="collectionId"
           class="btn btn--ghost news-card__keep"

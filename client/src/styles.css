@@ -2537,7 +2537,7 @@ textarea::placeholder,
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-4);
   width: 100%;
 }
@@ -2552,6 +2552,7 @@ textarea::placeholder,
   gap: 0.35rem;
   align-content: start;
   width: 100%;
+  min-width: 0;
   padding: 1.1rem 1.15rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -2560,7 +2561,7 @@ textarea::placeholder,
   text-decoration: none;
 }
 
-.mcp-server:hover {
+a.mcp-server:hover {
   border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
 }
 
@@ -2569,12 +2570,60 @@ textarea::placeholder,
   font-weight: 650;
   letter-spacing: -0.02em;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .mcp-server__hint {
+  margin: 0;
   color: var(--ink-soft);
   font-size: 0.92rem;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.mcp-segment__blurb {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.mcp-servers--detail {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.mcp-server--detail {
+  gap: 0.65rem;
+}
+
+.mcp-value {
+  margin: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.mcp-value__row {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.mcp-value__row dt {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.mcp-value__row dd {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .account-card h2 {

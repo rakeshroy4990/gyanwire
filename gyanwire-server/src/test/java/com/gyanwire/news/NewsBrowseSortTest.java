@@ -89,4 +89,45 @@ class NewsBrowseSortTest {
             org.assertj.core.api.Assertions.assertThatThrownBy(bad::run).isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    @Test
+    void refreshRulesScoresPreservesGithubScoresAndBuyerShiftKeepsRealSummary() {
+        NewsRow gh = new NewsRow()
+                .title("owner/awesome-agent — Open-source agent runtime")
+                .domain("github.com")
+                .signalType("stars")
+                .scoredBy("github")
+                .opportunityScore(92)
+                .publishedAt(NOW.minus(Duration.ofHours(4)));
+        NewsQueryService.refreshRulesScores(List.of(gh), RANK, NOW);
+        assertThat(gh.opportunityScore()).isEqualTo(92);
+
+        NewsRow news = new NewsRow()
+                .title("SEBI mandates daily portfolio stress disclosures for smallcap funds")
+                .domain("livemint.com")
+                .signalType("regulation")
+                .summary("Mutual fund compliance teams must automate daily stress-test exports starting next month. Penalties apply for late filings.")
+                .publishedAt(NOW.minus(Duration.ofHours(2)));
+        assertThat(NewsQueryService.resolveBuyerShift(news))
+                .contains("Mutual fund compliance teams must automate daily stress-test exports");
+    }
+
+    @Test
+    void worthIdeaBlocksWeakSignalLowScoreAndGateRejectedStories() {
+        NewsRow weak = row("Weak launch", "launch", 60, 2).weakSignal(true);
+        NewsRow lowScore = row("Tiny launch", "launch", 18, 2);
+        NewsRow rejected = row("Rejected funding", "funding", 80, 2).scoredBy("gate_rejected");
+        NewsRow strong = row("Strong launch", "launch", 75, 2);
+
+        assertThat(NewsQueryService.worthIdea(weak)).isFalse();
+        assertThat(NewsQueryService.worthIdea(lowScore)).isFalse();
+        assertThat(NewsQueryService.worthIdea(rejected)).isFalse();
+        assertThat(NewsQueryService.worthIdea(strong)).isTrue();
+
+        // refreshRulesScores must preserve gate_rejected rows without overwriting their score
+        NewsRow persistedRejected = row("Rejected launch", "fyi", 0, 2).scoredBy("gate_rejected");
+        NewsQueryService.refreshRulesScores(List.of(persistedRejected), RANK, NOW);
+        assertThat(persistedRejected.opportunityScore()).isZero();
+        assertThat(NewsQueryService.worthIdea(persistedRejected)).isFalse();
+    }
 }

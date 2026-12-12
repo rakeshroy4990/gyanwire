@@ -252,10 +252,6 @@ public final class PlanLinter {
             script = str(slots.get("hook")) + " " + str(slots.get("point_1")) + " "
                     + str(slots.get("point_2")) + " " + str(slots.get("point_3"));
         }
-        Object mapped = plan.get("factIds");
-        if (mapped instanceof List<?> ids && !ids.isEmpty()) {
-            return;
-        }
         java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\b\\d{3,}\\b").matcher(script);
         StringBuilder factBlob = new StringBuilder();
         for (NewsBrief.Fact fact : brief.facts()) {

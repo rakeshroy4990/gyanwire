@@ -3,9 +3,17 @@ package com.gyanwire.ideas.pipeline;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.actionplan.ActionPlanPipeline;
+import com.gyanwire.actionplan.news.ArticleText;
+import com.gyanwire.actionplan.news.NewsResolveService;
 import com.gyanwire.digests.DigestDeduper;
 import com.gyanwire.ideas.IdeaNdjson;
 import com.gyanwire.ideas.IdeaSink;
+import com.gyanwire.ideas.evidence.DemandEvidenceService;
+import com.gyanwire.ideas.evidence.DemandEvidenceService.DemandPulse;
+import com.gyanwire.ideas.evidence.ScholarEvidenceService;
+import com.gyanwire.ideas.evidence.ScholarEvidenceService.ScholarEvidence;
+import com.gyanwire.news.NewsRow;
+import com.gyanwire.news.NewsStore;
 import com.gyanwire.news.SignalRules;
 import com.gyanwire.persistence.FlowStore;
 import com.gyanwire.research.ResearchException;
@@ -16,7 +24,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static com.gyanwire.ideas.pipeline.IdeaModels.BusinessIdea;
 import static com.gyanwire.ideas.pipeline.IdeaModels.CriticResult;
@@ -33,7 +43,7 @@ import static com.gyanwire.ideas.pipeline.IdeaModels.ValidationTest;
 @Service
 public class OpportunityPipeline {
 
-    static final String VERSION = "idea-pipeline.v2";
+    static final String VERSION = "idea-pipeline.v3";
 
     private final FlowStore store;
     private final IdeaStageClient client;
@@ -41,19 +51,31 @@ public class OpportunityPipeline {
     private final IdeaScoreWeights weights;
     private final ActionPlanPipeline actionPlans;
     private final IdeaRepoEvidence repos;
+    private final NewsResolveService newsResolve;
+    private final NewsStore newsStore;
+    private final DemandEvidenceService demandEvidence;
+    private final ScholarEvidenceService scholarEvidence;
 
     public OpportunityPipeline(
             FlowStore store,
             IdeaStageClient client,
             ObjectMapper mapper,
             ActionPlanPipeline actionPlans,
-            IdeaRepoEvidence repos
+            IdeaRepoEvidence repos,
+            NewsResolveService newsResolve,
+            NewsStore newsStore,
+            DemandEvidenceService demandEvidence,
+            ScholarEvidenceService scholarEvidence
     ) {
         this.store = store;
         this.client = client;
         this.actionPlans = actionPlans;
         this.mapper = mapper;
         this.repos = repos;
+        this.newsResolve = newsResolve;
+        this.newsStore = newsStore;
+        this.demandEvidence = demandEvidence;
+        this.scholarEvidence = scholarEvidence;
         this.weights = IdeaScoreWeights.load();
     }
 
@@ -87,15 +109,39 @@ public class OpportunityPipeline {
         if ("null".equals(whyIdea)) {
             whyIdea = "";
         }
+        String signalType = String.valueOf(body.getOrDefault("signalType", "")).trim();
+        if ("null".equalsIgnoreCase(signalType)) {
+            signalType = "";
+        }
+
+        // Server-side story hydration by newsId so fresh tabs/shared URLs never lose context.
+        NewsRow storedStory = resolveNewsRow(body.get("newsId"));
+        if (storedStory != null) {
+            if (url.isBlank() && storedStory.url() != null) {
+                url = storedStory.url();
+            }
+            if ((title.isBlank() || "News".equals(title)) && storedStory.title() != null) {
+                title = storedStory.title();
+            }
+            if (description.isBlank() && storedStory.summary() != null) {
+                description = storedStory.summary();
+            }
+            if (industry.isBlank() && storedStory.industry() != null) {
+                industry = storedStory.industry();
+            }
+            if (signalType.isBlank() && storedStory.signalType() != null) {
+                signalType = storedStory.signalType();
+            }
+            if (whyIdea.isBlank() && storedStory.whyIdea() != null) {
+                whyIdea = storedStory.whyIdea();
+            }
+        }
+
         if (!whyIdea.isBlank() && !SignalRules.isTemplateWhy(whyIdea)) {
             description = whyIdea + "\n" + description;
         }
         boolean force = Boolean.TRUE.equals(body.get("force")) || "true".equalsIgnoreCase(String.valueOf(body.get("force")));
         PipelineLog.start(userId, title, industry, force);
-        String signalType = String.valueOf(body.getOrDefault("signalType", "")).trim();
-        if ("null".equalsIgnoreCase(signalType)) {
-            signalType = "";
-        }
         if (isFyiNews(signalType, title, description)) {
             PipelineLog.gate(fyiGate());
             Map<String, Object> fyi = fyiResponse();
@@ -113,6 +159,67 @@ public class OpportunityPipeline {
             IdeaNdjson.emitMap(out, hit);
             return hit;
         }
+
+        out.status("signals");
+        // Full-article extraction via Readability4J when description is thin, strictly capped at 3.5s wall-clock.
+        if (description.length() < 400 && newsResolve != null && url.startsWith("http")) {
+            final String resolveUrl = url;
+            final String resolveTitle = title;
+            ArticleText fetched = null;
+            try {
+                fetched = CompletableFuture
+                        .supplyAsync(() -> newsResolve.resolve(resolveUrl, resolveTitle, "", 3_000))
+                        .get(3_500, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (Exception ignored) {
+                // Slow or blocking publisher — proceed immediately with headline + RSS description.
+            }
+            if (fetched != null && !fetched.empty() && fetched.text() != null && !fetched.text().isBlank()) {
+                description = description.isBlank() ? fetched.text() : description + "\n\n" + fetched.text();
+            }
+        }
+        String articleInput = description;
+        if (articleInput.isBlank()) {
+            articleInput = "Headline only (publisher blocked full-text fetch). Industry: "
+                    + (industry.isBlank() ? "General" : industry)
+                    + (signalType.isBlank() ? "" : ". Signal: " + signalType)
+                    + ". Headline: " + title;
+        }
+
+        NewsSignals signals = new ExtractSignalsStage().run(client, userId, title, articleInput);
+        PipelineLog.signals(signals);
+        if (signals == null) {
+            PipelineLog.unread("Could not read a usable signal from this article.");
+            Map<String, Object> empty = unread();
+            IdeaNdjson.emitMap(out, empty);
+            return empty;
+        }
+
+        out.status("gate");
+        OpportunityGate gate = new GateStage(mapper).run(client, userId, signals);
+        PipelineLog.gate(gate);
+        if (gate == null) {
+            PipelineLog.unread("Could not read a usable signal from this article.");
+            Map<String, Object> empty = unread();
+            IdeaNdjson.emitMap(out, empty);
+            return empty;
+        }
+
+        // Honest gate rejection: do NOT charge daily idea quota and do NOT inject boilerplate template.
+        if (!gate.proceed()) {
+            if (newsStore != null && url != null && !url.isBlank() && gate.confidence() >= 0.6) {
+                try {
+                    newsStore.markNoOpportunity(url);
+                } catch (Exception ignored) {
+                    // Best-effort feed downgrade; never fail the rejection response.
+                }
+            }
+            List<String> facts = verifiedFacts(signals);
+            Map<String, Object> rejected = response(null, List.of(), false, gate, "", null, null, facts);
+            IdeaNdjson.emitMap(out, rejected);
+            return rejected;
+        }
+
+        // Charge credit only after gate confirms a real commercial opportunity.
         chargeOnMiss.run();
 
         UUID runId = existing == null ? UUID.randomUUID() : existing;
@@ -122,52 +229,78 @@ public class OpportunityPipeline {
             store.insertIdeaRun(runId, userId, url, urlHash, title, industry, "{}", VERSION, key);
         }
 
-        IdeaScoreCalculator calculator = new IdeaScoreCalculator(weights);
-        List<ScoredIdea> socialSeed = SocialMediaIdea.ensure(
-                List.of(), calculator, title, description, null);
-        List<Map<String, Object>> rows = new ArrayList<>(persist(userId, runId, industry, null, socialSeed, out));
+        // Gather live commercial-safe demand + scholar evidence in parallel with LLM stages.
+        CompletableFuture<DemandPulse> demandFuture = demandEvidence == null
+                ? CompletableFuture.completedFuture(DemandPulse.estimated(title))
+                : demandEvidence.gatherAsync(title, signals.entities(), industry);
+        CompletableFuture<ScholarEvidence> scholarFuture = scholarEvidence == null
+                ? CompletableFuture.completedFuture(ScholarEvidence.notApplicable())
+                : scholarEvidence.gatherAsync(title, signals.entities(), industry);
 
-        out.status("signals");
-        NewsSignals signals = new ExtractSignalsStage().run(client, userId, title, description);
-        PipelineLog.signals(signals);
-        if (signals == null) {
-            PipelineLog.unread("Could not read a usable signal from this article.");
-            return finishRun(userId, runId, signals, socialGate(), List.of(), rows, out);
-        }
-
-        out.status("gate");
-        OpportunityGate gate = new GateStage(mapper).run(client, userId, signals);
-        PipelineLog.gate(gate);
-        if (gate == null) {
-            PipelineLog.unread("Could not read a usable signal from this article.");
-            return finishRun(userId, runId, signals, socialGate(), List.of(), rows, out);
-        }
+        List<String> facts = verifiedFacts(signals);
+        emitMeta(out, runId, false, gate, "", null, null, facts);
 
         List<ScoredIdea> scored = List.of();
         List<Removal> removed = new ArrayList<>();
-        OpportunityGate responseGate = gate;
-        if (gate.proceed()) {
-            emitMeta(out, runId, false, gate, "");
-            out.status("angles");
-            List<String> angles = new AngleStage(mapper).run(client, userId, signals);
-            PipelineLog.angles(angles);
-            if (!angles.isEmpty()) {
-                out.status("idea-build");
-                ParsedIdeas built = new IdeaBuilderStage(mapper).run(client, userId, signals, angles, profile);
-                removed.addAll(built.rejected());
-                out.status("critic");
-                CriticResult critic = new CriticStage(mapper).run(client, userId, signals, built.valid());
-                removed.addAll(critic.removed());
-                scored = new ScoreStage(weights).run(critic.kept(), signals, profile);
-            }
-        } else {
-            responseGate = socialGate();
-            emitMeta(out, runId, false, responseGate, "");
+        out.status("angles");
+        List<String> angles = new AngleStage(mapper).run(client, userId, signals);
+        PipelineLog.angles(angles);
+        DemandPulse pulse = demandEvidence == null
+                ? DemandPulse.estimated(title)
+                : demandEvidence.await(demandFuture);
+        ScholarEvidence scholar = scholarEvidence == null
+                ? ScholarEvidence.notApplicable()
+                : scholarEvidence.await(scholarFuture);
+
+        if (!angles.isEmpty()) {
+            out.status("idea-build");
+            ParsedIdeas built = new IdeaBuilderStage(mapper).run(client, userId, signals, angles, profile);
+            removed.addAll(built.rejected());
+            out.status("critic");
+            CriticResult critic = new CriticStage(mapper).run(client, userId, signals, built.valid());
+            removed.addAll(critic.removed());
+            scored = new ScoreStage(weights).run(critic.kept(), signals, profile, pulse);
         }
 
-        List<ScoredIdea> extras = withoutSocial(scored);
-        rows.addAll(persist(userId, runId, industry, signals, extras, out));
-        return finishRun(userId, runId, signals, responseGate, removed, rows, out);
+        List<Map<String, Object>> rows = persist(userId, runId, industry, signals, scored, pulse, out);
+        return finishRun(userId, runId, signals, gate, removed, rows, pulse, scholar, facts, out);
+    }
+
+    /** Zero-quota deterministic rescore when user adjusts goal/hours/skills in Fit to me. */
+    public List<Map<String, Object>> rescore(UUID userId, List<Map<String, Object>> ideas, Map<String, Object> profile) {
+        IdeaScoreCalculator calculator = new IdeaScoreCalculator(weights);
+        return calculator.rescoreRows(ideas, profile);
+    }
+
+    private NewsRow resolveNewsRow(Object rawNewsId) {
+        if (newsStore == null || rawNewsId == null) {
+            return null;
+        }
+        try {
+            String text = String.valueOf(rawNewsId).trim();
+            if (text.isBlank() || "null".equalsIgnoreCase(text)) {
+                return null;
+            }
+            return newsStore.findById(UUID.fromString(text));
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static List<String> verifiedFacts(NewsSignals signals) {
+        if (signals == null || signals.confirmedFacts() == null) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String fact : signals.confirmedFacts()) {
+            if (fact != null && !fact.isBlank()) {
+                out.add(fact.trim());
+                if (out.size() >= 3) {
+                    break;
+                }
+            }
+        }
+        return out;
     }
 
     private Map<String, Object> finishRun(
@@ -177,29 +310,17 @@ public class OpportunityPipeline {
             OpportunityGate gate,
             List<Removal> removed,
             List<Map<String, Object>> rows,
+            DemandPulse pulse,
+            ScholarEvidence scholar,
+            List<String> facts,
             IdeaSink sink
     ) {
         String emptyReason = rows.isEmpty() ? "No idea was specific enough to show." : "";
-        store.updateIdeaRunSignals(userId, runId, writePayload(signals, gate, removed));
+        store.updateIdeaRunSignals(userId, runId, writePayload(signals, gate, removed, pulse, scholar));
         PipelineLog.done(runId, rows.size(), false, emptyReason);
-        Map<String, Object> body = response(runId, rows, false, gate, emptyReason);
-        // Meta may already have been sent with the gate; refresh emptyReason and removed.
+        Map<String, Object> body = response(runId, rows, false, gate, emptyReason, pulse, scholar, facts);
         sink.meta(metaFrame(body));
         return body;
-    }
-
-    private static List<ScoredIdea> withoutSocial(List<ScoredIdea> scored) {
-        if (scored == null || scored.isEmpty()) {
-            return List.of();
-        }
-        List<ScoredIdea> out = new ArrayList<>();
-        for (ScoredIdea item : scored) {
-            if (item != null && item.idea() != null && "comparison_content".equals(item.idea().angleType())) {
-                continue;
-            }
-            out.add(item);
-        }
-        return out;
     }
 
     private void emitMeta(
@@ -207,9 +328,12 @@ public class OpportunityPipeline {
             UUID runId,
             boolean cached,
             OpportunityGate gate,
-            String emptyReason
+            String emptyReason,
+            DemandPulse pulse,
+            ScholarEvidence scholar,
+            List<String> facts
     ) {
-        sink.meta(metaFrame(response(runId, List.of(), cached, gate, emptyReason)));
+        sink.meta(metaFrame(response(runId, List.of(), cached, gate, emptyReason, pulse, scholar, facts)));
     }
 
     private static Map<String, Object> metaFrame(Map<String, Object> body) {
@@ -302,19 +426,36 @@ public class OpportunityPipeline {
     }
 
     private Map<String, Object> cached(UUID userId, UUID runId, String title, String description, String industry) {
-        List<Map<String, Object>> ideas = new ArrayList<>(store.listIdeasForRun(userId, runId));
-        if (!SocialMediaIdea.presentRows(ideas)) {
-            List<ScoredIdea> added = SocialMediaIdea.ensure(
-                    List.of(), new IdeaScoreCalculator(weights), title, description, null);
-            ideas.addAll(0, persist(userId, runId, industry, null, added, IdeaSink.noop()));
+        Set<String> downvoted = store.downvotedIdeaKeys(userId);
+        List<Map<String, Object>> rawIdeas = store.listIdeasForRun(userId, runId);
+        List<Map<String, Object>> ideas = new ArrayList<>();
+        for (Map<String, Object> row : rawIdeas) {
+            String id = row == null ? "" : String.valueOf(row.getOrDefault("id", ""));
+            if (!id.isBlank() && downvoted.contains(id)) {
+                continue;
+            }
+            ideas.add(row);
         }
         OpportunityGate gate = null;
+        DemandPulse pulse = null;
+        ScholarEvidence scholar = null;
+        List<String> facts = List.of();
         try {
             Map<String, Object> payload = mapper.readValue(
                     store.ideaRunSignals(userId, runId),
                     new TypeReference<>() {});
             if (payload.get("gate") != null) {
                 gate = mapper.convertValue(payload.get("gate"), OpportunityGate.class);
+            }
+            if (payload.get("signals") != null) {
+                NewsSignals sig = mapper.convertValue(payload.get("signals"), NewsSignals.class);
+                facts = verifiedFacts(sig);
+            }
+            if (payload.get("demandPulse") != null) {
+                pulse = mapper.convertValue(payload.get("demandPulse"), DemandPulse.class);
+            }
+            if (payload.get("scholarEvidence") != null) {
+                scholar = mapper.convertValue(payload.get("scholarEvidence"), ScholarEvidence.class);
             }
         } catch (Exception ignored) {
             gate = null;
@@ -327,7 +468,7 @@ public class OpportunityPipeline {
         }
         PipelineLog.cacheHit(runId, ideas.size());
         PipelineLog.done(runId, ideas.size(), true, emptyReason);
-        return response(runId, ideas, true, gate, emptyReason);
+        return response(runId, ideas, true, gate, emptyReason, pulse, scholar, facts);
     }
 
     private List<Map<String, Object>> persist(
@@ -336,6 +477,7 @@ public class OpportunityPipeline {
             String industry,
             NewsSignals signals,
             List<ScoredIdea> scored,
+            DemandPulse pulse,
             IdeaSink sink
     ) {
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -345,7 +487,7 @@ public class OpportunityPipeline {
         IdeaSink out = sink == null ? IdeaSink.noop() : sink;
         for (ScoredIdea item : scored) {
             UUID ideaId = UUID.randomUUID();
-            Map<String, Object> row = toRow(item, signals, industry);
+            Map<String, Object> row = toRow(item, signals, industry, pulse);
             present(row);
             try {
                 store.insertIdea(
@@ -368,14 +510,18 @@ public class OpportunityPipeline {
         return rows;
     }
 
-    private Map<String, Object> toRow(ScoredIdea item, NewsSignals signals, String industry) {
+    private Map<String, Object> toRow(ScoredIdea item, NewsSignals signals, String industry, DemandPulse pulse) {
         Map<String, Object> row = mapper.convertValue(item.idea(), new TypeReference<LinkedHashMap<String, Object>>() {});
         row.put("format", AngleType.labelOf(item.idea().angleType()));
         row.put("offer", item.idea().oneLiner());
         row.put("whyNow", item.idea().whyNow());
         row.put("timeWindow", windowMap(signals));
-        row.put("scores", scoreMap(item));
+        row.put("scores", scoreMap(item, pulse));
         row.put("score", item.score().stored());
+        if (pulse != null) {
+            row.put("demandPulse", pulse.toMap());
+            row.put("evidenceStatus", pulse.status());
+        }
         String disclaimer = disclaimer(industry);
         if (!disclaimer.isBlank()) {
             row.put("disclaimer", disclaimer);
@@ -383,7 +529,7 @@ public class OpportunityPipeline {
         return row;
     }
 
-    private static Map<String, Object> scoreMap(ScoredIdea item) {
+    private static Map<String, Object> scoreMap(ScoredIdea item, DemandPulse pulse) {
         List<Map<String, Object>> dimensions = new ArrayList<>();
         for (DimensionScore dimension : item.score().dimensions()) {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -395,7 +541,7 @@ public class OpportunityPipeline {
         }
         Map<String, Object> scores = new LinkedHashMap<>();
         scores.put("weighted", item.score().weighted());
-        scores.put("label", "estimate");
+        scores.put("label", pulse != null && pulse.hasLiveSignals() ? "verified" : "estimate");
         scores.put("dimensions", dimensions);
         return scores;
     }
@@ -411,12 +557,21 @@ public class OpportunityPipeline {
         return window;
     }
 
-    private String writePayload(NewsSignals signals, OpportunityGate gate, List<Removal> removed) {
+    private String writePayload(
+            NewsSignals signals, OpportunityGate gate, List<Removal> removed,
+            DemandPulse pulse, ScholarEvidence scholar
+    ) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("pipeline", VERSION);
         payload.put("signals", signals);
         payload.put("gate", gate);
         payload.put("removed", removed);
+        if (pulse != null) {
+            payload.put("demandPulse", pulse);
+        }
+        if (scholar != null && scholar.papers() != null && !scholar.papers().isEmpty()) {
+            payload.put("scholarEvidence", scholar);
+        }
         try {
             return mapper.writeValueAsString(payload);
         } catch (Exception ex) {
@@ -429,7 +584,10 @@ public class OpportunityPipeline {
             List<Map<String, Object>> ideas,
             boolean cached,
             OpportunityGate gate,
-            String emptyReason
+            String emptyReason,
+            DemandPulse pulse,
+            ScholarEvidence scholar,
+            List<String> facts
     ) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("runId", runId == null ? "" : runId.toString());
@@ -437,6 +595,15 @@ public class OpportunityPipeline {
         body.put("cached", cached);
         body.put("pipeline", VERSION);
         body.put("gate", gate == null ? Map.of() : mapper.convertValue(gate, new TypeReference<LinkedHashMap<String, Object>>() {}));
+        if (pulse != null) {
+            body.put("demandPulse", pulse.toMap());
+        }
+        if (scholar != null && scholar.papers() != null && !scholar.papers().isEmpty()) {
+            body.put("scholarEvidence", scholar.toMap());
+        }
+        if (facts != null && !facts.isEmpty()) {
+            body.put("verifiedFacts", facts);
+        }
         if (emptyReason != null && !emptyReason.isBlank()) {
             body.put("emptyReason", emptyReason);
         }
@@ -444,41 +611,20 @@ public class OpportunityPipeline {
     }
 
     private static Map<String, Object> unread() {
-        Map<String, Object> gate = new LinkedHashMap<>();
-        gate.put("proceed", false);
-        gate.put("reason", "Could not read a usable signal from this article.");
-        gate.put("confidence", 0);
-        gate.put("suggestions", IdeaPipelineSchemas.DEFAULT_SUGGESTIONS);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("ideas", List.of());
         body.put("cached", false);
         body.put("pipeline", VERSION);
-        body.put("gate", gate);
+        body.put("unreadable", true);
+        body.put("emptyReason", "We couldn't read enough detail from this article right now (the publisher may block automated readers or the AI check timed out).");
+        body.put("gate", Map.of());
         return body;
     }
 
-    /** Drop fields the card does not show, then attach live GitHub projects. */
+    /** Attach live scoped GitHub OSS starter repos while keeping full BusinessIdea fields intact. */
     private void present(Map<String, Object> row) {
         if (row == null) {
             return;
-        }
-        row.remove("trigger");
-        row.remove("product");
-        Object scores = row.get("scores");
-        if (scores instanceof Map<?, ?> map && map.get("dimensions") instanceof List<?> dimensions) {
-            List<Object> kept = new ArrayList<>();
-            for (Object dimension : dimensions) {
-                if (dimension instanceof Map<?, ?> dim) {
-                    String key = String.valueOf(dim.get("key"));
-                    if ("revenuePotential".equals(key) || "founderFit".equals(key)) {
-                        continue;
-                    }
-                }
-                kept.add(dimension);
-            }
-            @SuppressWarnings("unchecked")
-            Map<String, Object> writable = (Map<String, Object>) map;
-            writable.put("dimensions", kept);
         }
         if (repos != null) {
             repos.attach(row);
@@ -503,7 +649,7 @@ public class OpportunityPipeline {
     }
 
     private Map<String, Object> fyiResponse() {
-        return response(null, List.of(), false, fyiGate(), "");
+        return response(null, List.of(), false, fyiGate(), "", null, null, List.of());
     }
 
     private BusinessIdea readIdea(Map<String, Object> body, Map<String, Object> found) {

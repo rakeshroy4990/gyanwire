@@ -1,11 +1,16 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'reka-ui';
-import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, LifeBuoy } from '@lucide/vue';
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, LifeBuoy, Sparkles } from '@lucide/vue';
 import ArticleLink from '../ui/ArticleLink.vue';
 import WorkKit from './WorkKit.vue';
 import ToolRows from './ToolRows.vue';
 import PathSwitch from './PathSwitch.vue';
+import OssStarterCard from './OssStarterCard.vue';
+import LandingPreviewWidget from './LandingPreviewWidget.vue';
+import PricingCalcWidget from './PricingCalcWidget.vue';
+import OutreachCardsWidget from './OutreachCardsWidget.vue';
+import StepDeepDivePanel from './StepDeepDivePanel.vue';
 import {
   checklistFor,
   fileChips,
@@ -34,6 +39,17 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['select', 'toggle', 'update:path']);
+const deepDiveOpen = ref(false);
+watch(() => props.step?.id, () => { deepDiveOpen.value = false; });
+
+const artifactType = computed(() => props.detail?.artifactType || props.step?.artifactType || '');
+const ossStarter = computed(() => props.detail?.ossStarter || props.step?.ossStarter || null);
+const templates = computed(() => {
+  const list = props.detail?.templates || props.step?.templates;
+  return Array.isArray(list) ? list : [];
+});
+const landingSpec = computed(() => props.detail?.landingSpec || props.plan?.landingSpec || null);
+const pricingSpec = computed(() => props.detail?.pricingSpec || props.plan?.pricingSpec || null);
 
 const minutes = computed(() => (props.step ? stepMinutes(props.step, props.path) : 0));
 const goal = computed(() => props.detail?.goal || props.step?.doneWhen || props.step?.title || '');
@@ -80,7 +96,19 @@ const inputLinks = computed(() => {
         Step {{ step.order }} of {{ steps.length }} · {{ formatMinutes(minutes) }}
         <span v-if="step.done" class="step-panel__done"><Check class="ui-icon" aria-hidden="true" /> Done</span>
       </p>
-      <h2 v-if="!inDrawer" id="step-panel-h" class="step-panel__title">{{ step.title }}</h2>
+      <div class="step-panel__title-row">
+        <h2 v-if="!inDrawer" id="step-panel-h" class="step-panel__title">{{ step.title }}</h2>
+        <button
+          v-if="planId"
+          type="button"
+          class="btn btn--ghost step-panel__deep-btn"
+          :aria-expanded="deepDiveOpen"
+          @click="deepDiveOpen = !deepDiveOpen"
+        >
+          <Sparkles class="ui-icon" aria-hidden="true" />
+          {{ deepDiveOpen ? 'Hide In depth' : 'In depth' }}
+        </button>
+      </div>
       <ArticleLink
         v-if="inDrawer"
         class="step-panel__article"
@@ -133,6 +161,23 @@ const inputLinks = computed(() => {
         <span class="step-panel__muted">estimate</span>
       </p>
     </section>
+
+    <OssStarterCard v-if="ossStarter" :repo="ossStarter" />
+    <LandingPreviewWidget
+      v-if="artifactType === 'landing_page' && landingSpec"
+      :landing-spec="landingSpec"
+      :summary="plan?.summary || {}"
+      :plan="plan || {}"
+    />
+    <PricingCalcWidget v-if="artifactType === 'pricing_model' && pricingSpec" :pricing-spec="pricingSpec" />
+    <OutreachCardsWidget v-if="templates.length" :templates="templates" />
+
+    <StepDeepDivePanel
+      v-if="deepDiveOpen && planId"
+      :plan-id="planId"
+      :step-key="step.id"
+      :step-title="step.title"
+    />
 
     <p v-if="loading && !detail" class="step-panel__loading" role="status">Loading the work kit…</p>
     <WorkKit

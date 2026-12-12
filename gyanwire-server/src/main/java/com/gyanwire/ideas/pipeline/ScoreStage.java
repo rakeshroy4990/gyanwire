@@ -1,5 +1,7 @@
 package com.gyanwire.ideas.pipeline;
 
+import com.gyanwire.ideas.evidence.DemandEvidenceService.DemandPulse;
+
 import java.util.List;
 import java.util.Map;
 
@@ -16,16 +18,17 @@ public final class ScoreStage {
     }
 
     public List<ScoredIdea> run(List<BusinessIdea> ideas, NewsSignals signals, Map<String, Object> profile) {
-        List<ScoredIdea> scored = calculator.score(ideas, signals, profile);
-        scored.sort((a, b) -> {
-            int priority = Integer.compare(
-                    AngleType.displayPriority(a.idea().angleType()),
-                    AngleType.displayPriority(b.idea().angleType()));
-            if (priority != 0) {
-                return priority;
-            }
-            return Double.compare(b.score().weighted(), a.score().weighted());
-        });
+        return run(ideas, signals, profile, null);
+    }
+
+    public List<ScoredIdea> run(
+            List<BusinessIdea> ideas,
+            NewsSignals signals,
+            Map<String, Object> profile,
+            DemandPulse demandPulse
+    ) {
+        List<ScoredIdea> scored = calculator.score(ideas, signals, profile, demandPulse);
+        scored.sort((a, b) -> Double.compare(b.score().weighted(), a.score().weighted()));
         Integer top = scored.isEmpty() ? null : scored.get(0).score().stored();
         PipelineLog.score(ideas == null ? 0 : ideas.size(), scored.size(), top);
         PipelineLog.stage("score", ideas == null ? 0 : ideas.size(), scored.size());

@@ -8,6 +8,8 @@ import com.gyanwire.llm.LlmRequest;
 import com.gyanwire.llm.LlmResult;
 import com.gyanwire.llm.LlmService;
 import com.gyanwire.llm.ModelTier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +22,9 @@ import java.util.UUID;
 
 @Service
 public class NewsClassifier {
+
+    private static final Logger log = LoggerFactory.getLogger(NewsClassifier.class);
+    private static final int MIN_ACTIONABLE_SCORE = 35;
 
     private final LlmService llm;
     private final NewsProperties properties;
@@ -40,7 +45,8 @@ public class NewsClassifier {
         String signal = SignalRules.detect(blob);
         int specificity = Math.max(SignalRules.specificity(row.title()), SignalRules.specificity(snippet));
         int india = Math.max(SignalRules.indiaRelevance(row.title()), SignalRules.indiaRelevance(snippet));
-        fill(row, signal, specificity, india, SignalRules.actionability(signal), now, true, SignalRules.whyIdea(signal, row.industry(), row.title()));
+        fill(row, signal, specificity, india, SignalRules.actionability(signal), now, true,
+                SignalRules.whyIdea(signal, row.industry(), row.title()), snippet);
     }
 
     public void enrich(List<NewsRow> rows, Map<UUID, String> snippets, Instant now) {
@@ -94,6 +100,8 @@ public class NewsClassifier {
             if (!result.ok() || result.json() == null) {
                 return;
             }
+            int upgraded = 0;
+            int downgradedFyi = 0;
             for (JsonNode item : result.json().path("items")) {
                 int index = item.path("index").asInt(-1);
                 if (index < 0 || index >= batch.size()) {
@@ -104,20 +112,44 @@ public class NewsClassifier {
                 if (!NewsTexts.SIGNALS.contains(signal)) {
                     signal = row.signalType();
                 }
+                int actionability = item.path("actionability").asInt(SignalRules.actionability(signal));
+                // Upfront opportunity gate: low actionability means no real buyer — mark FYI upfront so Stage 1 doesn't mislead users.
+                if (actionability < MIN_ACTIONABLE_SCORE && !SignalRules.isFyi(signal)) {
+                    signal = "fyi";
+                    actionability = 0;
+                }
+                if (SignalRules.isFyi(signal)) {
+                    downgradedFyi++;
+                }
+                String snippet = snippets == null ? "" : snippets.getOrDefault(row.id(), "");
                 fill(row, signal,
                         item.path("specificity").asInt(row.specificity()),
                         item.path("india_relevance").asInt(row.indiaRelevance()),
-                        item.path("actionability").asInt(SignalRules.actionability(signal)),
+                        actionability,
                         now,
                         false,
-                        guardWhy(item.path("why_idea").asText(""), row.industry()));
+                        guardWhy(item.path("why_idea").asText(""), row.industry()),
+                        snippet);
+                upgraded++;
             }
-        } catch (Exception ignored) {
+            log.info("news.classify batch={} upgraded={} fyi={}", batch.size(), upgraded, downgradedFyi);
+        } catch (Exception ex) {
+            log.warn("news.classify batch failed size={} error={}", batch.size(), ex.getMessage());
             // Rule scores already stored stay in place.
         }
     }
 
-    private void fill(NewsRow row, String signal, int specificity, int india, int action, Instant now, boolean rulesOnly, String why) {
+    private void fill(
+            NewsRow row,
+            String signal,
+            int specificity,
+            int india,
+            int action,
+            Instant now,
+            boolean rulesOnly,
+            String why,
+            String snippet
+    ) {
         OpportunityScorer.Parts parts = OpportunityScorer.score(
                 properties.getRank(), signal, specificity, india, action, row.publishedAt(), now, rulesOnly);
         row.signalType(signal);
@@ -126,11 +158,34 @@ public class NewsClassifier {
         row.opportunityScore(parts.total());
         row.scoredBy(parts.scoredBy());
         row.whyIdea(why == null ? "" : why.trim());
-        row.summary(NewsTexts.ownSummary(signal, row.domain()));
+        String cleanExcerpt = cleanExcerpt(snippet, row.title());
+        if (!cleanExcerpt.isBlank()) {
+            row.summary(cleanExcerpt);
+        } else if (row.summary() == null || row.summary().isBlank()) {
+            row.summary(NewsTexts.ownSummary(signal, row.domain()));
+        }
+    }
+
+    static String cleanExcerpt(String snippet, String title) {
+        if (snippet == null || snippet.isBlank()) {
+            return "";
+        }
+        String text = org.jsoup.Jsoup.parse(snippet).text().replaceAll("\\s+", " ").trim();
+        if (text.length() < 24) {
+            return "";
+        }
+        if (title != null && !title.isBlank() && text.equalsIgnoreCase(title.trim())) {
+            return "";
+        }
+        return text.length() > 280 ? text.substring(0, 277).trim() + "..." : text;
+    }
+
+    public boolean isLlmEnabled() {
+        return llmEnabled();
     }
 
     private boolean llmEnabled() {
-        return properties.getClassify().isLlm() && llm.stageEnabled("news_classify");
+        return properties.getClassify().isLlm() && llm != null && llm.stageEnabled("news_classify");
     }
 
     private static boolean valid(JsonNode json, int size) {

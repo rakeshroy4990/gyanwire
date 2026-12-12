@@ -33,6 +33,7 @@ const {
   sourceMissing,
   visibleIdeas,
   pipelineMode,
+  signalUnreadable,
   noOpportunity,
   expectedCount,
   loading,
@@ -41,6 +42,10 @@ const {
   gate,
   emptyReason,
   stageLabel,
+  demandPulse,
+  scholarEvidence,
+  verifiedFacts,
+  currentProfile,
   savingId,
   savedIds,
   ratingId,
@@ -68,14 +73,14 @@ const refineOpen = ref(false);
 const refineError = ref('');
 const launchedKey = ref('');
 
-const hasStory = computed(() => Boolean(story.value.url));
+const hasStory = computed(() => Boolean(story.value.url || story.value.newsId));
 const hardError = computed(() => {
   if (!error.value || limitReached.value) return '';
   if (/no idea fit/i.test(error.value)) return '';
   return error.value;
 });
 const showEmpty = computed(() => !loading.value && !limitReached.value && !noOpportunity.value
-  && !visibleIdeas.value.length && !hardError.value);
+  && !signalUnreadable.value && !visibleIdeas.value.length && !hardError.value);
 const bestKey = computed(() => {
   const first = visibleIdeas.value[0];
   return first ? ideaKey(first) : '';
@@ -84,6 +89,8 @@ const continueWork = computed(() => (savedWork.value?.planId && !launchedKey.val
 const listTitle = computed(() => {
   const n = visibleIdeas.value.length;
   if (loading.value && !n) return 'Finding ideas';
+  if (signalUnreadable.value) return 'Could not read this story';
+  if (noOpportunity.value) return 'Not a business opportunity';
   return n === 1 ? '1 idea from this story' : `${n} ideas from this story`;
 });
 
@@ -130,9 +137,9 @@ function onUseFromCompare(idea) {
   });
 }
 
-async function onBuild(idea) {
+async function onBuild(idea, options = {}) {
   launchedKey.value = ideaKey(idea);
-  await studio.buildContentPlan(idea);
+  await studio.buildContentPlan(idea, options);
 }
 
 async function onRefine(form) {
@@ -194,7 +201,12 @@ onMounted(() => studio.boot());
 
     <div v-else class="studio">
       <div class="studio__story">
-        <StoryPanel :story="story" />
+        <StoryPanel
+          :story="story"
+          :verified-facts="verifiedFacts"
+          :demand-pulse="demandPulse"
+          :scholar-evidence="scholarEvidence"
+        />
       </div>
 
       <section class="studio__ideas" aria-labelledby="ideas-title">
@@ -244,7 +256,22 @@ onMounted(() => studio.boot());
           :label="stageLabel || 'Scoring ideas'"
         />
         <p v-else-if="hardError && !visibleIdeas.length" class="form-error" role="alert">{{ hardError }}</p>
-        <NoOpportunity v-else-if="!loading && noOpportunity" :gate="gate" />
+        <EmptyState
+          v-else-if="!loading && signalUnreadable"
+          title="Could not read enough detail from this article"
+          :text="emptyReason || 'The publisher may be blocking automated readers or the AI check timed out. No daily idea credit was charged.'"
+        >
+          <div class="no-opportunity__actions">
+            <button type="button" class="btn btn--primary" @click="studio.run(true)">Try again</button>
+            <RouterLink class="btn btn--ghost" :to="{ name: 'research' }">Back to news</RouterLink>
+          </div>
+        </EmptyState>
+        <NoOpportunity
+          v-else-if="!loading && noOpportunity"
+          :gate="gate"
+          :loading="loading"
+          @retry="studio.run(true)"
+        />
         <EmptyState
           v-else-if="showEmpty"
           title="No clear business in this story yet"
@@ -283,7 +310,7 @@ onMounted(() => studio.boot());
                 :limit-reached="planLimitReached"
                 @update:format="format = $event"
                 @update:budget="budgetMinutes = $event"
-                @build="onBuild(idea)"
+                @build="onBuild(idea, $event)"
                 @limit="ui.openLimit('plan')"
               />
             </IdeaStudioCard>
@@ -309,6 +336,12 @@ onMounted(() => studio.boot());
       @use="onUseFromCompare"
       @remove="onCompare"
     />
-    <RefineDialog v-model:open="refineOpen" :saving="profileSaving || loading" :error="refineError" @submit="onRefine" />
+    <RefineDialog
+      v-model:open="refineOpen"
+      :saving="profileSaving || loading"
+      :error="refineError"
+      :profile="currentProfile"
+      @submit="onRefine"
+    />
   </main>
 </template>

@@ -24,7 +24,7 @@ public final class AngleStage {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("signals", signals);
         payload.put("allowedAngles", allowed);
-        payload.put("rule", "Always include comparison_content first and education_or_training second when both are in allowedAngles. Then add 1 to 3 other distinct angles. Never reuse an angle as a second format.");
+        payload.put("rule", "Pick 3 to 5 distinct commercial angles with the clearest buyer and fastest path to first revenue. Prioritize data_or_tool, b2b_service, buying_guide_or_alert, and education_or_training when they fit the story. Only include comparison_content if it is genuinely distinct.");
         String user;
         try {
             user = mapper.writeValueAsString(payload);

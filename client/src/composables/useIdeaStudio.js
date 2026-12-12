@@ -9,6 +9,7 @@ import { rateIdea } from '../services/newsIdeas.service.js';
 import { formatLabel } from '../utils/publishableDemo.js';
 import { storyFacts } from '../utils/storyFacts.js';
 import { loadWork, nextStepTitle, rememberWork } from '../utils/ideaDemoMemory.js';
+import { rememberRejectedStory } from '../utils/rejectedStories.js';
 
 const MAX_COMPARE = 3;
 
@@ -26,6 +27,7 @@ export function useIdeaStudio() {
   const ratingId = ref('');
   const savedWork = ref(null);
   const compareKeys = ref([]);
+  const currentProfile = ref({ goal90d: 'side_income', hoursPerWeek: 10 });
 
   const story = computed(() => {
     const s = source.value || {};
@@ -44,8 +46,9 @@ export function useIdeaStudio() {
   const facts = computed(() => storyFacts(story.value));
   const visibleIdeas = computed(() => ideasApi.ideas.value.filter((row) => !hidden.value.includes(ideaKey(row))));
   const pipelineMode = computed(() => ideasApi.pipeline.value || ideasApi.ideas.value.some(isPipelineIdea));
+  const signalUnreadable = computed(() => !visibleIdeas.value.length && ideasApi.unreadable.value);
   const noOpportunity = computed(() => (
-    pipelineMode.value && !visibleIdeas.value.length && ideasApi.gate.value?.proceed === false
+    pipelineMode.value && !visibleIdeas.value.length && !signalUnreadable.value && ideasApi.gate.value?.proceed === false
   ));
   const compareIdeas = computed(() => visibleIdeas.value.filter((row) => compareKeys.value.includes(ideaKey(row))));
   const expectedCount = computed(() => {
@@ -56,7 +59,7 @@ export function useIdeaStudio() {
   async function hydrateSource() {
     sourceMissing.value = false;
     let resolved = resolveIdeaSource(route.query);
-    if (!resolved && typeof route.query.src === 'string' && route.query.src) {
+    if (!resolved && typeof route.query.src === 'string' && route.query.src && !route.params.id) {
       source.value = null;
       sourceMissing.value = true;
       return 'missing';
@@ -70,10 +73,11 @@ export function useIdeaStudio() {
         return 'replaced';
       }
     }
-    if (!resolved && typeof route.query.url === 'string') {
+    if (!resolved && (typeof route.query.url === 'string' || route.params.id)) {
       resolved = {
-        url: route.query.url,
+        url: typeof route.query.url === 'string' ? route.query.url : '',
         title: typeof route.query.title === 'string' ? route.query.title : '',
+        newsId: route.params.id ? String(route.params.id) : '',
       };
     }
     source.value = resolved || null;
@@ -85,9 +89,9 @@ export function useIdeaStudio() {
   }
 
   async function run(force = false) {
-    if (!story.value.url) return;
+    if (!story.value.url && !story.value.newsId) return;
     await ideasApi.runFromNews({
-      url: story.value.url,
+      url: story.value.url || `https://gyanwire.local/news/${story.value.newsId}`,
       title: story.value.title,
       description: story.value.description,
       industry: story.value.industry,
@@ -105,6 +109,9 @@ export function useIdeaStudio() {
     compareKeys.value = [];
     planApi.resetSelection();
     refreshWork();
+    profileApi.load().then((p) => {
+      if (p) currentProfile.value = { ...currentProfile.value, ...p };
+    }).catch(() => {});
     await run(false);
   }
 
@@ -137,8 +144,8 @@ export function useIdeaStudio() {
     return true;
   }
 
-  async function buildContentPlan(idea) {
-    const plan = await planApi.build(idea, story.value);
+  async function buildContentPlan(idea, options = {}) {
+    const plan = await planApi.build(idea, story.value, options);
     refreshWork();
     return plan;
   }
@@ -161,7 +168,7 @@ export function useIdeaStudio() {
     } catch {
       current = {};
     }
-    await profileApi.save({
+    const nextProfile = {
       persona: 'working',
       incomeBand: '0',
       capitalBand: '0',
@@ -172,8 +179,11 @@ export function useIdeaStudio() {
       consent: true,
       goal90d,
       hoursPerWeek,
-    });
-    await run(true);
+    };
+    await profileApi.save(nextProfile);
+    currentProfile.value = nextProfile;
+    // Instant zero-quota deterministic rescore instead of burning another daily idea credit.
+    await ideasApi.rescore(nextProfile);
   }
 
   watch(
@@ -186,6 +196,12 @@ export function useIdeaStudio() {
 
   watch(planApi.plan, () => refreshWork());
 
+  watch(noOpportunity, (rejected) => {
+    if (rejected && story.value.url) {
+      rememberRejectedStory(story.value.url, ideasApi.gate.value?.reason);
+    }
+  });
+
   return {
     ...ideasApi,
     ...planApi,
@@ -196,6 +212,7 @@ export function useIdeaStudio() {
     sourceMissing,
     visibleIdeas,
     pipelineMode,
+    signalUnreadable,
     noOpportunity,
     expectedCount,
     ratingId,
@@ -203,6 +220,7 @@ export function useIdeaStudio() {
     compareKeys,
     compareIdeas,
     maxCompare: MAX_COMPARE,
+    currentProfile,
     profileSaving: profileApi.saving,
     boot,
     run,

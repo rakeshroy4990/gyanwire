@@ -200,6 +200,7 @@ public class TickertapeMcpService {
         body.put("connected", true);
         body.put("server", mcpUrl);
         body.put("stale", false);
+        body.put("needsReconnect", false);
         body.put("saved", true);
         body.put("savedAt", saved.get().fetchedAt().toString());
         body.remove("notice");
@@ -233,6 +234,7 @@ public class TickertapeMcpService {
     private Map<String, Object> storeFresh(java.util.UUID userId, String ticker, Map<String, Object> fresh) {
         Instant savedAt = Instant.now();
         fresh.put("stale", false);
+        fresh.put("needsReconnect", false);
         fresh.put("savedAt", savedAt.toString());
         fresh.remove("notice");
         store.saveSnapshot(userId, BROKER, symbolKey(ticker), write(fresh), savedAt);
@@ -255,7 +257,13 @@ public class TickertapeMcpService {
         body.put("connected", true);
         body.put("stale", true);
         body.put("savedAt", saved.get().fetchedAt().toString());
-        body.put("notice", "Tickertape blocked this refresh. Showing the last saved copy.");
+        boolean reconnect = ex.getStatus() == 401
+                || "TICKERTAPE_UNAUTHORIZED".equals(ex.getErrorCode())
+                || "TICKERTAPE_SCOPE".equals(ex.getErrorCode());
+        body.put("needsReconnect", reconnect);
+        body.put("notice", reconnect
+                ? "Tickertape needs you to connect again. The last saved copy is unchanged."
+                : "Tickertape blocked this refresh. Showing the last saved copy.");
         return body;
     }
 

@@ -2,14 +2,20 @@ package com.gyanwire.ideas;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.actionplan.ActionPlanPipeline;
+import com.gyanwire.actionplan.news.NewsResolveService;
+import com.gyanwire.ideas.evidence.DemandEvidenceService;
+import com.gyanwire.ideas.evidence.ScholarEvidenceService;
+import com.gyanwire.mcp.McpStreamableClient;
 import com.gyanwire.ideas.pipeline.IdeaPipelineProperties;
 import com.gyanwire.ideas.pipeline.IdeaRepoEvidence;
 import com.gyanwire.ideas.pipeline.IdeaStageClient;
 import com.gyanwire.ideas.pipeline.OpportunityPipeline;
+import com.gyanwire.news.NewsStore;
 import com.gyanwire.news.github.GitHubSearchClient;
 import com.gyanwire.llm.LlmClient;
 import com.gyanwire.persistence.FlowStore;
 import com.gyanwire.profile.ProfileService;
+import com.gyanwire.research.engine.HttpFetchClient;
 import com.gyanwire.research.engine.LlmService;
 import com.gyanwire.usage.UsageService;
 import jakarta.persistence.EntityManagerFactory;
@@ -23,16 +29,38 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-/** Startup smoke for the idea service and opportunity pipeline after the quota change. */
+/** Startup smoke for the idea service, opportunity pipeline, and demand evidence stack. */
 @SpringJUnitConfig(IdeasWiringSpringContextTest.Config.class)
 class IdeasWiringSpringContextTest {
 
     @Configuration
-    @Import({IdeaService.class, OpportunityPipeline.class, IdeaRepoEvidence.class})
+    @Import({
+            IdeaService.class,
+            OpportunityPipeline.class,
+            IdeaRepoEvidence.class,
+            McpStreamableClient.class,
+            DemandEvidenceService.class,
+            ScholarEvidenceService.class
+    })
     static class Config {
         @Bean
         ObjectMapper objectMapper() {
             return new ObjectMapper();
+        }
+
+        @Bean
+        HttpFetchClient httpFetchClient() {
+            return mock(HttpFetchClient.class);
+        }
+
+        @Bean
+        NewsResolveService newsResolveService() {
+            return mock(NewsResolveService.class);
+        }
+
+        @Bean
+        NewsStore newsStore() {
+            return mock(NewsStore.class);
         }
 
         @Bean
@@ -94,11 +122,13 @@ class IdeasWiringSpringContextTest {
     @Autowired IdeaService ideas;
     @Autowired OpportunityPipeline pipeline;
     @Autowired IdeaRepoEvidence repos;
+    @Autowired DemandEvidenceService demand;
 
     @Test
     void ideaStackConstructsInSpring() {
         assertThat(ideas).isNotNull();
         assertThat(pipeline).isNotNull();
         assertThat(repos).isNotNull();
+        assertThat(demand).isNotNull();
     }
 }

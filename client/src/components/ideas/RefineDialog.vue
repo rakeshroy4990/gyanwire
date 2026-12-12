@@ -1,10 +1,11 @@
 <script setup>
-import { reactive } from 'vue';
+import { reactive, watch } from 'vue';
 import AppDialog from '../ui/AppDialog.vue';
 
-defineProps({
+const props = defineProps({
   saving: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  profile: { type: Object, default: null },
 });
 
 const emit = defineEmits(['submit']);
@@ -13,19 +14,28 @@ const open = defineModel('open', { type: Boolean, default: false });
 const GOALS = [
   { value: 'first_income', label: 'First income' },
   { value: 'side_income', label: 'Side income' },
-  { value: 'start_business', label: 'Start a business' },
+  { value: 'full_business', label: 'Start a business' },
   { value: 'switch_job', label: 'Switch job' },
   { value: 'learn', label: 'Learn' },
 ];
 const HOURS = [5, 10, 20, 40];
 const form = reactive({ goal90d: 'side_income', hoursPerWeek: 10 });
+
+watch(open, (isOpen) => {
+  if (!isOpen || !props.profile) return;
+  if (props.profile.goal90d) form.goal90d = props.profile.goal90d;
+  const h = Number(props.profile.hoursPerWeek);
+  if (Number.isFinite(h) && h > 0) {
+    form.hoursPerWeek = HOURS.reduce((best, cur) => (Math.abs(cur - h) < Math.abs(best - h) ? cur : best), HOURS[1]);
+  }
+});
 </script>
 
 <template>
   <AppDialog
     v-model:open="open"
     title="Fit these ideas to you"
-    description="We rescore this story with your goal and time. Uses one idea from today’s count."
+    description="Instantly re-ranks these offers for your 90-day goal and weekly hours. Uses zero idea credits."
   >
     <form class="onboard" @submit.prevent="emit('submit', { ...form })">
       <fieldset class="onboard__q">
@@ -59,7 +69,7 @@ const form = reactive({ goal90d: 'side_income', hoursPerWeek: 10 });
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <div class="onboard__actions">
         <button type="button" class="btn btn--ghost" @click="open = false">Cancel</button>
-        <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? 'Rescoring…' : 'Rescore ideas' }}</button>
+        <button type="submit" class="btn btn--primary" :disabled="saving">{{ saving ? 'Re-ranking…' : 'Re-rank ideas' }}</button>
       </div>
     </form>
   </AppDialog>

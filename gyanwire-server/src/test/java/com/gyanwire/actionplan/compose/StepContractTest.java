@@ -20,7 +20,7 @@ class StepContractTest {
     @Test
     void everyStepHasMandatoryFields() {
         KnowledgeCatalog catalog = new KnowledgeCatalog();
-        StepComposer composer = new StepComposer(new FormatRegistry(), catalog, new StepDetailService(catalog));
+        StepComposer composer = new StepComposer(new FormatRegistry(), catalog, new StepDetailService(catalog, null));
         NewsBrief brief = new NewsBrief(
                 "n1",
                 "Anthropic launches Claude Haiku 5.5",
@@ -71,7 +71,7 @@ class StepContractTest {
     void demoShortGivesEveryStepConcreteWorkAndCreatesDemoPng() {
         KnowledgeCatalog catalog = new KnowledgeCatalog();
         FormatRegistry formats = new FormatRegistry();
-        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog));
+        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog, null));
         NewsBrief brief = new NewsBrief(
                 "n1",
                 "Anthropic launches Claude Haiku 5.5",
@@ -119,7 +119,7 @@ class StepContractTest {
     void youtubeLongStepsHaveMicroSteps() {
         KnowledgeCatalog catalog = new KnowledgeCatalog();
         FormatRegistry formats = new FormatRegistry();
-        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog));
+        StepComposer composer = new StepComposer(formats, catalog, new StepDetailService(catalog, null));
         NewsBrief brief = new NewsBrief(
                 "n1",
                 "Anthropic launches Claude Haiku 5.5",

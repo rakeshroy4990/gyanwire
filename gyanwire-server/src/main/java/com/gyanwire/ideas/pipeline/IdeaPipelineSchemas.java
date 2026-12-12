@@ -46,7 +46,7 @@ public final class IdeaPipelineSchemas {
         if (text(node, "headline").length() < 8) {
             return "headline";
         }
-        if (!EVENT_TYPES.contains(text(node, "eventType"))) {
+        if (!EVENT_TYPES.contains(lower(node, "eventType"))) {
             return "eventType";
         }
         if (strings(node, "entities").isEmpty()) {
@@ -57,11 +57,11 @@ public final class IdeaPipelineSchemas {
         if (confirmed.isEmpty() && unconfirmed.isEmpty()) {
             return "facts";
         }
-        if (!INDIA.contains(text(node, "indiaRelevance"))) {
+        if (!INDIA.contains(lower(node, "indiaRelevance"))) {
             return "indiaRelevance";
         }
         JsonNode window = node.get("timeWindow");
-        if (window == null || !window.isObject() || !URGENCY.contains(text(window, "urgency"))) {
+        if (window == null || !window.isObject() || !URGENCY.contains(lower(window, "urgency"))) {
             return "timeWindow";
         }
         if (strings(node, "affectedGroups").isEmpty()) {
@@ -78,12 +78,12 @@ public final class IdeaPipelineSchemas {
         String starts = text(window, "startsAt");
         return new NewsSignals(
                 text(node, "headline"),
-                text(node, "eventType"),
+                lower(node, "eventType"),
                 strings(node, "entities"),
                 strings(node, "confirmedFacts"),
                 strings(node, "unconfirmedClaims"),
-                text(node, "indiaRelevance"),
-                new TimeWindow(starts.isBlank() ? null : starts, text(window, "urgency")),
+                lower(node, "indiaRelevance"),
+                new TimeWindow(starts.isBlank() ? null : starts, lower(window, "urgency")),
                 strings(node, "affectedGroups"));
     }
 
@@ -305,6 +305,10 @@ public final class IdeaPipelineSchemas {
     private static boolean tooShort(JsonNode node, String field, int min) {
         String value = text(node, field);
         return value.length() < min || TextCheck.words(value) < 4;
+    }
+
+    static String lower(JsonNode node, String field) {
+        return text(node, field).toLowerCase(Locale.ROOT);
     }
 
     static String text(JsonNode node, String field) {

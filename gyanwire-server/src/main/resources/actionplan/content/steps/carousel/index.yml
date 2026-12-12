@@ -1,0 +1,97 @@
+steps:
+  s1:
+    goal: "Select the 5 slide beats from the verified news facts."
+    commonMistakes: "Cramming more than one idea onto a single slide."
+    open_source:
+      minutes: 15
+      tools: [libreoffice_writer]
+      microSteps:
+        - "Slide 1 (Cover): {{hook}}"
+        - "Slides 2-4 (Proof): {{point_1}} | {{point_2}} | {{point_3}}"
+        - "Slide 5 (Offer CTA): {{cta}}"
+    paid:
+      minutes: 10
+      tools: [notion]
+      giveUp: "None."
+      microSteps:
+        - "Lock 1 headline (<= 8 words) and 1 proof line per slide."
+    free_not_os:
+      tools: [google_docs]
+      microSteps:
+        - "Outline 5 slides max so swipe completion stays high."
+  s2:
+    goal: "Design 5 clean 1080x1350 slides with consistent typography and high contrast."
+    commonMistakes: "Tiny body fonts that are unreadable on a phone screen."
+    open_source:
+      minutes: 35
+      tools: [gimp]
+      microSteps:
+        - "Set canvas 1080x1350px; keep 100px safe margin on all sides."
+        - "Use 64pt+ slide titles and <= 20 words per slide."
+        - "Export as single PDF (LinkedIn) and PNGs (Instagram)."
+    paid:
+      minutes: 18
+      tools: [canva]
+      giveUp: "Pro templates cost extra."
+      microSteps:
+        - "Duplicate one clean slide master across all 5 slides and export PDF."
+    free_not_os:
+      tools: [canva]
+      microSteps:
+        - "Use one accent color and bold numbers to anchor each slide."
+  s3:
+    goal: "Check mobile legibility by swiping through all slides on your phone."
+    commonMistakes: "Skipping a real phone preview before uploading."
+    open_source:
+      minutes: 10
+      tools: [gimp]
+      microSteps:
+        - "Verify slide 1 cover stops the scroll in under 2 seconds."
+        - "Confirm slide 5 names the exact action to get your offer."
+    paid:
+      minutes: 5
+      tools: [canva]
+      giveUp: "None."
+      microSteps:
+        - "Preview on mobile and tighten any slide exceeding 3 lines."
+    free_not_os:
+      tools: [canva]
+      microSteps:
+        - "Check contrast and safe margins on mobile."
+  s4:
+    goal: "Upload carousel PDF/images with a tight 3-line caption."
+    commonMistakes: "Repeating the entire slide text in the caption."
+    open_source:
+      minutes: 15
+      tools: [libreoffice_writer]
+      microSteps:
+        - "LinkedIn caption: {{caption_linkedin}}"
+        - "Instagram caption: {{caption_instagram}}"
+    paid:
+      minutes: 10
+      tools: [buffer]
+      giveUp: "Free queue limits."
+      microSteps:
+        - "Publish PDF natively on LinkedIn and PNG set on Instagram."
+    free_not_os:
+      tools: [buffer]
+      microSteps:
+        - "Pin a first comment linking to your landing page or pilot signup."
+  s5:
+    goal: "Review saves, shares, and buyer DMs at +48h."
+    commonMistakes: "Ignoring saves-to-DM conversion."
+    open_source:
+      minutes: 10
+      tools: [libreoffice_writer]
+      microSteps:
+        - "Message everyone who commented or asked for the template."
+    paid:
+      minutes: 5
+      tools: [notion]
+      giveUp: "None."
+      microSteps:
+        - "Track qualified buyer replies against your Week-1 validation target."
+    free_not_os:
+      tools: [google_docs]
+      microSteps:
+        - "Log pass/fail and follow up with interested buyers."

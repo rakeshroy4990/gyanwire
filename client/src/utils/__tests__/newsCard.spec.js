@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isTemplateWhy, leadBadge, metaItems, signalLabel, whyLine, worthIdea } from '../newsCard.js';
+import { clearRejectedStories, rememberRejectedStory } from '../rejectedStories.js';
 
 describe('newsCard helpers', () => {
   it('labels signals and treats unknown as empty', () => {
@@ -12,6 +13,12 @@ describe('newsCard helpers', () => {
     expect(worthIdea({ worthIdea: false, signalType: 'launch' })).toBe(false);
     expect(worthIdea({ signalType: 'funding' })).toBe(true);
     expect(worthIdea({ signalType: 'opinion' })).toBe(false);
+    expect(worthIdea({ worthIdea: true, weakSignal: true, signalType: 'launch' })).toBe(false);
+
+    clearRejectedStories();
+    rememberRejectedStory('https://example.com/no-buyer', 'No clear buyer');
+    expect(worthIdea({ worthIdea: true, signalType: 'launch', url: 'https://example.com/no-buyer/' })).toBe(false);
+    clearRejectedStories();
   });
 
   it('shows a real buyer sentence and hides template lines', () => {

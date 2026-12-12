@@ -24,11 +24,12 @@ const IDEA = {
 };
 
 describe('ideaChips', () => {
-  it('returns For, Price and Effort', () => {
+  it('returns Buyer, Price, Effort and Week-1 Gate', () => {
     expect(ideaChips(IDEA)).toEqual([
-      { key: 'for', label: 'For', text: 'Small lab owners' },
+      { key: 'for', label: 'Buyer', text: 'Small lab owners' },
       { key: 'price', label: 'Price', text: 'Subscription · ₹2,000/month' },
       { key: 'effort', label: 'Effort', text: 'A few days' },
+      { key: 'gate', label: 'Week-1 Gate', text: '3 replies' },
     ]);
   });
 
@@ -46,11 +47,11 @@ describe('urgencyBadge', () => {
 });
 
 describe('studioBars', () => {
-  it('shows demand, urgency and competition in that order', () => {
+  it('shows demand, urgency, competition and founderFit in that order', () => {
     const bars = studioBars(IDEA);
-    expect(bars.map((b) => b.key)).toEqual(['demandEvidence', 'urgency', 'competition']);
+    expect(bars.map((b) => b.key)).toEqual(['demandEvidence', 'urgency', 'competition', 'founderFit']);
     expect(bars[1].score).toBe(5);
-    expect(bars[2].tip).toBe('Few vendors Assumed.');
+    expect(bars[2].tip).toBe('Few vendors (Estimated)');
   });
 
   it('falls back to classic bars when no pipeline scores exist', () => {

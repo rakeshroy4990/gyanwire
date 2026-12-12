@@ -10,6 +10,7 @@ import {
   refreshKiteData,
 } from '../services/kite.service.js';
 import { kiteAccount, kiteNotice, kiteReturn, openKiteSignIn, safeKiteAuthorizeUrl } from '../utils/kiteView.js';
+import { shouldReconnectAfterRefresh } from './usePortfolioInsights.js';
 
 const connected = ref(false);
 const server = ref('https://mcp.kite.trade/mcp');
@@ -20,6 +21,7 @@ const savedAt = ref('');
 const error = ref('');
 const connectError = ref('');
 const notice = ref('');
+const needsReconnect = ref(false);
 const loading = ref(false);
 const busy = ref(false);
 const ready = ref(false);
@@ -51,9 +53,11 @@ export function useKiteMcp() {
         savedAt.value = '';
         results.value = [];
         notice.value = '';
+        needsReconnect.value = false;
       }
     } catch (err) {
       notice.value = '';
+      needsReconnect.value = false;
       const message = kiteNotice(err.message);
       error.value = message && message !== 'Failed to fetch'
         ? message
@@ -146,20 +150,30 @@ export function useKiteMcp() {
     notice.value = data?.stale
       ? (data.notice || 'Kite blocked this refresh. The last saved copy is unchanged. Connect again to download a new copy.')
       : '';
+    needsReconnect.value = shouldReconnectAfterRefresh(data);
   }
 
   async function refresh() {
-    if (!connected.value) return;
+    if (!connected.value) {
+      await connect();
+      return;
+    }
     busy.value = true;
     error.value = '';
+    let reconnect = false;
     try {
-      applySaved(await refreshKiteData());
+      const data = await refreshKiteData();
+      applySaved(data);
+      reconnect = shouldReconnectAfterRefresh(data);
     } catch (err) {
       notice.value = '';
       error.value = kiteNotice(err.message) || 'Could not refresh the saved Kite data.';
+      needsReconnect.value = shouldReconnectAfterRefresh(null, err.code);
+      reconnect = needsReconnect.value;
     } finally {
       busy.value = false;
     }
+    if (reconnect) await connect();
   }
 
   async function disconnect() {
@@ -172,6 +186,7 @@ export function useKiteMcp() {
       saved.value = false;
       savedAt.value = '';
       notice.value = '';
+      needsReconnect.value = false;
       scope.value = '';
     } catch (err) {
       error.value = err.message || 'Could not disconnect Kite.';
@@ -192,6 +207,7 @@ export function useKiteMcp() {
     connectError,
     dismissConnectError,
     notice,
+    needsReconnect,
     loading,
     busy,
     ready,

@@ -135,6 +135,13 @@ export function requestLaunchPlan(ideaId) {
   return send(`/api/ideas/${ideaId}/launch-plan`, { method: 'POST', body: JSON.stringify({}) });
 }
 
+export function rescoreIdeas(ideas, profile) {
+  return send('/api/ideas/rescore', {
+    method: 'POST',
+    body: JSON.stringify({ ideas: ideas || [], profile: profile || {} }),
+  });
+}
+
 export function listSavedIdeas() {
   return send('/api/ideas');
 }

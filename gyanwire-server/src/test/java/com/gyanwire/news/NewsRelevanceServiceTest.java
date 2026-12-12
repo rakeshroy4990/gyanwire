@@ -383,4 +383,32 @@ class NewsRelevanceServiceTest {
         assertEquals(400, out.size());
         assertTrue(ms < 250, "dedupe of 400 titles took " + ms + "ms");
     }
+
+    @Test
+    void normalizesPackSignalAliasesAndLoadsEducationPack() {
+        assertEquals("funding", NewsRelevanceService.normalizeSignal("money"));
+        assertEquals("regulation", NewsRelevanceService.normalizeSignal("rule"));
+        assertEquals("shortage", NewsRelevanceService.normalizeSignal("pain"));
+        assertEquals("pricing", NewsRelevanceService.normalizeSignal("price"));
+        assertEquals("launch", NewsRelevanceService.normalizeSignal("offer"));
+        assertEquals("stars", NewsRelevanceService.normalizeSignal("forks"));
+        assertEquals("tool", NewsRelevanceService.normalizeSignal("updated"));
+        assertTrue(SignalRules.worthIdea(NewsRelevanceService.normalizeSignal("money")));
+        assertTrue(SignalRules.worthIdea(NewsRelevanceService.normalizeSignal("rule")));
+
+        NewsPackRegistry packs = new NewsPackRegistry();
+        assertTrue(packs.pack("Education").isPresent());
+        NewsRelevanceService service = new NewsRelevanceService(packs, null);
+        Instant now = Instant.parse("2026-10-16T12:00:00Z");
+        NewsRow edu = new NewsRow()
+                .id(UUID.randomUUID())
+                .industry("Education")
+                .title("UGC issues new guidelines for online degree accreditation")
+                .domain("thehindu.com")
+                .summary("Higher education regulator updates university compliance rules")
+                .publishedAt(now.minusSeconds(3600));
+        List<NewsRow> gated = service.gate("Education", List.of(edu), now, Set.of());
+        assertEquals(1, gated.size());
+        assertEquals("regulation", gated.get(0).signalType());
+    }
 }

@@ -639,6 +639,21 @@ public class FlowStore {
         }
     }
 
+    public java.util.Set<String> downvotedIdeaKeys(UUID userId) {
+        if (userId == null) {
+            return java.util.Set.of();
+        }
+        try {
+            List<String> keys = jdbc.queryForList(
+                    "SELECT idea_key FROM idea_ratings WHERE user_id = ? AND rating = 'not_useful'",
+                    String.class,
+                    userId);
+            return new java.util.HashSet<>(keys);
+        } catch (Exception ex) {
+            return java.util.Set.of();
+        }
+    }
+
     private String writeJson(Object value) {
         try {
             return mapper.writeValueAsString(value == null ? List.of() : value);

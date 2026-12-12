@@ -124,6 +124,16 @@ public class ProductController {
         });
     }
 
+    @PostMapping("/api/ideas/rescore")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> rescoreIdeas(
+            @RequestBody Map<String, Object> body
+    ) {
+        if (body == null || !(body.get("ideas") instanceof java.util.List<?> list) || list.size() > 20) {
+            throw new ResearchException("Send up to 20 ideas to rescore.", "VALIDATION_ERROR", 400);
+        }
+        return ResponseEntity.ok(StandardApiResponse.success("Rescored.", ideas.rescore(requireUser().id(), body)));
+    }
+
     @GetMapping("/api/ideas")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> listIdeas() {
         return ResponseEntity.ok(StandardApiResponse.success("OK", Map.of("ideas", ideas.list(requireUser().id()))));

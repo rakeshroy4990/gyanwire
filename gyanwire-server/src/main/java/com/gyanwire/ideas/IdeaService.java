@@ -71,6 +71,27 @@ public class IdeaService {
         return fromNews(userId, body, IdeaSink.noop());
     }
 
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> rescore(UUID userId, Map<String, Object> body) {
+        Map<String, Object> profile = new LinkedHashMap<>(profiles.ensureStarter(userId, ""));
+        if (body != null && body.get("profile") instanceof Map<?, ?> overrides) {
+            overrides.forEach((k, v) -> {
+                if (k != null && v != null) {
+                    profile.put(String.valueOf(k), v);
+                }
+            });
+        }
+        List<Map<String, Object>> list = new ArrayList<>();
+        if (body != null && body.get("ideas") instanceof List<?> raw) {
+            for (Object item : raw) {
+                if (item instanceof Map<?, ?> map) {
+                    list.add((Map<String, Object>) map);
+                }
+            }
+        }
+        return Map.of("ideas", opportunityPipeline.rescore(userId, list, profile), "rescored", true);
+    }
+
     public Map<String, Object> fromNews(UUID userId, Map<String, Object> body, IdeaSink sink) {
         IdeaSink out = sink == null ? IdeaSink.noop() : sink;
         Map<String, Object> plan = usage.resolveUserPlan(userId);

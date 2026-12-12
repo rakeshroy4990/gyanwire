@@ -12,7 +12,8 @@ const URGENCY = {
 const BARS = [
   ['demandEvidence', 'Demand'],
   ['urgency', 'Urgency'],
-  ['competition', 'Competition'],
+  ['competition', 'Headroom'],
+  ['founderFit', 'Fit'],
 ];
 
 function clean(value) {
@@ -27,16 +28,18 @@ export function urgencyBadge(idea) {
   return URGENCY[idea?.timeWindow?.urgency] || null;
 }
 
-/** For / Price / Effort — the three facts a reader scans first. */
+/** 4-tile unit economics grid: Buyer / Price / Effort / Week-1 Gate. */
 export function ideaChips(idea) {
+  const gate = clean(idea?.validationTest?.successMetric);
   return [
-    { key: 'for', label: 'For', text: clean(idea?.customer?.who) || customerLine(idea) },
+    { key: 'for', label: 'Buyer', text: clean(idea?.customer?.who) || customerLine(idea) },
     { key: 'price', label: 'Price', text: moneyShort(idea) },
     { key: 'effort', label: 'Effort', text: effortText(idea?.buildEffort) },
+    { key: 'gate', label: 'Week-1 Gate', text: gate },
   ].filter((chip) => chip.text);
 }
 
-/** Demand, Urgency, Competition on a 1–5 scale; falls back to the card's face scores. */
+/** Demand, Urgency, Headroom, Fit on a 1–5 scale with Verified/Est provenance. */
 export function studioBars(idea) {
   const dims = Array.isArray(idea?.scores?.dimensions) ? idea.scores.dimensions : [];
   const byKey = Object.fromEntries(dims.map((dim) => [dim.key, dim]));
@@ -44,11 +47,13 @@ export function studioBars(idea) {
     const dim = byKey[key];
     const score = Number(dim?.score);
     if (!Number.isFinite(score) || score <= 0) return null;
+    const assumed = Boolean(dim.assumed);
     return {
       key,
       label,
       score: Math.max(1, Math.min(5, Math.round(score))),
-      tip: clean(dim.reason) + (dim.assumed ? ' Assumed.' : ''),
+      assumed,
+      tip: clean(dim.reason) + (assumed ? ' (Estimated)' : ' (Verified)'),
     };
   }).filter(Boolean);
   return bars.length ? bars : scoreBars(idea);

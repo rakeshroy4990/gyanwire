@@ -6,12 +6,15 @@ import { useActionPlan } from '../composables/useActionPlan.js';
 import FlowRail from '../components/flow/FlowRail.vue';
 import PlanSummary from '../components/actionplan/PlanSummary.vue';
 import PlanTimeline from '../components/actionplan/PlanTimeline.vue';
+import PlanFlowCanvas from '../components/actionplan/PlanFlowCanvas.vue';
 import StepPanel from '../components/actionplan/StepPanel.vue';
 import BuildStages from '../components/ideas/BuildStages.vue';
 import ArticleLink from '../components/ui/ArticleLink.vue';
 import PageSkeleton from '../components/ui/PageSkeleton.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import AppDrawer from '../components/ui/AppDrawer.vue';
+import { Calendar, FileArchive, Maximize2, Workflow } from '@lucide/vue';
+import { exportCalendarIcs, exportStarterKitZip } from '../utils/starterKitExport.js';
 import { usePageNav } from '../composables/usePageNav.js';
 import {
   formatMinutes,
@@ -49,6 +52,22 @@ const {
 
 const isNarrow = useMediaQuery('(max-width: 1023px)');
 const drawerOpen = ref(false);
+const showFlowGraph = ref(true);
+const exportingZip = ref(false);
+
+async function onDownloadZip() {
+  if (!plan.value) return;
+  exportingZip.value = true;
+  try {
+    await exportStarterKitZip(plan.value);
+  } finally {
+    exportingZip.value = false;
+  }
+}
+
+function onDownloadIcs() {
+  if (plan.value) exportCalendarIcs(plan.value);
+}
 
 const summary = computed(() => planSummary(plan.value));
 const board = computed(() => timeline(steps.value, path.value));
@@ -148,6 +167,41 @@ function goBack() {
 
     <template v-else-if="plan">
       <PlanSummary :summary="summary" :remaining-min="remaining" />
+
+      <div v-if="!locked" class="plan-toolbar" role="toolbar" aria-label="Blueprint and export actions">
+        <RouterLink
+          v-if="plan.planId"
+          class="btn btn--primary"
+          :to="{ name: 'action-plan-blueprint', params: { id: plan.planId } }"
+        >
+          <Maximize2 class="ui-icon" aria-hidden="true" /> Full Blueprint
+        </RouterLink>
+        <button type="button" class="btn btn--ghost" :disabled="exportingZip" @click="onDownloadZip">
+          <FileArchive class="ui-icon" aria-hidden="true" />
+          {{ exportingZip ? 'Bundling…' : 'Starter Kit (.zip)' }}
+        </button>
+        <button type="button" class="btn btn--ghost" @click="onDownloadIcs">
+          <Calendar class="ui-icon" aria-hidden="true" /> Calendar (.ics)
+        </button>
+        <button
+          v-if="!isNarrow && steps.length > 1"
+          type="button"
+          class="btn btn--ghost plan-toolbar__graph-btn"
+          :aria-pressed="showFlowGraph"
+          @click="showFlowGraph = !showFlowGraph"
+        >
+          <Workflow class="ui-icon" aria-hidden="true" />
+          {{ showFlowGraph ? 'Hide flow graph' : 'Show flow graph' }}
+        </button>
+      </div>
+
+      <PlanFlowCanvas
+        v-if="!locked && !isNarrow && showFlowGraph && steps.length > 1"
+        :steps="steps"
+        :selected="selectedKey"
+        :locked="locked"
+        @select="select"
+      />
 
       <section v-if="isBuilding && !buildStopped" class="plan-board__building" aria-label="Plan build progress">
         <p class="plan-board__building-h">{{ stageText || 'Building your plan' }}…</p>

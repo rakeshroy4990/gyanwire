@@ -441,8 +441,13 @@ public class StepComposer {
                 slots.getOrDefault("cta", "")).trim();
         int words = script.isEmpty() ? 0 : script.split("\\s+").length;
         if (words < min) {
+            String entity = slots.getOrDefault("entity", "this shift").trim();
+            if (entity.isBlank()) {
+                entity = "this shift";
+            }
             slots.put("point_3", slots.getOrDefault("point_3", "")
-                    + " This update matters for people watching AI tools this week who need a plain read before the story goes stale.");
+                    + " This update matters for teams watching " + entity
+                    + " this week who need the practical facts before the window closes.");
             fitScriptWords(slots, min, max);
             return;
         }

@@ -122,14 +122,28 @@ public class ActionPlanStore {
         try {
             boolean lintPassed = plan.get("lint") instanceof Map<?, ?> lint
                     && Boolean.TRUE.equals(lint.get("passed"));
+            UUID ideaId = parseUuid(plan.get("ideaId"));
+            String planTrack = strOrNull(plan.get("planTrack"));
+            String distFormat = strOrNull(plan.get("distributionFormat"));
+            String ideaSnapJson = toJsonOrNull(plan.get("ideaSnapshot"));
+            String graphJson = toJsonOrNull(plan.get("visualGraph"));
+            String deliverablesJson = toJsonOrNull(plan.get("deliverables"));
             jdbc.update("""
                     INSERT INTO action_plans (
-                        id, user_id, news_url_hash, type, format, label, plan_json, lint_passed, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, now())
+                        id, user_id, news_url_hash, type, format, label, plan_json, lint_passed,
+                        idea_id, plan_track, idea_snapshot_json, visual_graph_json, deliverables_json, distribution_format,
+                        created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, now())
                     ON CONFLICT (id) DO UPDATE SET
                         plan_json = EXCLUDED.plan_json,
                         lint_passed = EXCLUDED.lint_passed,
-                        label = EXCLUDED.label
+                        label = EXCLUDED.label,
+                        idea_id = COALESCE(EXCLUDED.idea_id, action_plans.idea_id),
+                        plan_track = COALESCE(EXCLUDED.plan_track, action_plans.plan_track),
+                        idea_snapshot_json = COALESCE(EXCLUDED.idea_snapshot_json, action_plans.idea_snapshot_json),
+                        visual_graph_json = COALESCE(EXCLUDED.visual_graph_json, action_plans.visual_graph_json),
+                        deliverables_json = COALESCE(EXCLUDED.deliverables_json, action_plans.deliverables_json),
+                        distribution_format = COALESCE(EXCLUDED.distribution_format, action_plans.distribution_format)
                     """,
                     id,
                     userId,
@@ -138,7 +152,13 @@ public class ActionPlanStore {
                     String.valueOf(plan.getOrDefault("format", "short_vertical")),
                     String.valueOf(plan.getOrDefault("label", "")),
                     mapper.writeValueAsString(plan),
-                    lintPassed);
+                    lintPassed,
+                    ideaId,
+                    planTrack,
+                    ideaSnapJson,
+                    graphJson,
+                    deliverablesJson,
+                    distFormat);
             syncSteps(id, plan);
             return id;
         } catch (Exception ex) {
@@ -182,7 +202,8 @@ public class ActionPlanStore {
                 return null;
             }
             Map<String, Object> row = rows.get(0);
-            if (userId != null && row.get("userId") != null && !userId.toString().equals(row.get("userId"))) {
+            Object ownerId = row.get("userId");
+            if (ownerId != null && (userId == null || !userId.toString().equals(ownerId))) {
                 return null;
             }
             Map<String, Object> plan = mapper.readValue(String.valueOf(row.get("plan")), new TypeReference<>() {});
@@ -309,5 +330,91 @@ public class ActionPlanStore {
     private NewsBrief fromBriefJson(String json) throws Exception {
         Map<String, Object> map = mapper.readValue(json, new TypeReference<>() {});
         return NewsBrief.fromMap(map);
+    }
+
+    /** Calibrated timing from tool_step_effects / step_timings when at least 3 samples exist. */
+    public Integer calibratedMinutes(String stepKey) {
+        if (stepKey == null || stepKey.isBlank()) {
+            return null;
+        }
+        try {
+            List<Integer> rows = jdbc.query(
+                    """
+                    SELECT ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY minutes_actual))::int AS med
+                    FROM step_timings
+                    WHERE step_key = ?
+                    HAVING COUNT(*) >= 3
+                    """,
+                    (rs, i) -> rs.getInt("med"),
+                    stepKey);
+            return rows.isEmpty() ? null : rows.get(0);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public Map<String, Object> findStepDossier(UUID planId, String stepKey) {
+        if (planId == null || stepKey == null || stepKey.isBlank()) {
+            return null;
+        }
+        try {
+            List<String> rows = jdbc.query(
+                    "SELECT dossier_json::text FROM action_plan_step_dossiers WHERE plan_id = ? AND step_key = ?",
+                    (rs, i) -> rs.getString(1),
+                    planId,
+                    stepKey);
+            if (rows.isEmpty()) {
+                return null;
+            }
+            return mapper.readValue(rows.get(0), new TypeReference<>() {});
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public void saveStepDossier(UUID planId, String stepKey, Map<String, Object> dossier) {
+        if (planId == null || stepKey == null || stepKey.isBlank() || dossier == null) {
+            return;
+        }
+        try {
+            jdbc.update("""
+                    INSERT INTO action_plan_step_dossiers (plan_id, step_key, dossier_json, created_at)
+                    VALUES (?, ?, ?::jsonb, now())
+                    ON CONFLICT (plan_id, step_key) DO UPDATE SET
+                        dossier_json = EXCLUDED.dossier_json,
+                        created_at = now()
+                    """,
+                    planId,
+                    stepKey,
+                    mapper.writeValueAsString(dossier));
+        } catch (Exception ignored) {
+            // Dossier cache write is best-effort.
+        }
+    }
+
+    private static UUID parseUuid(Object raw) {
+        if (raw == null) return null;
+        String s = String.valueOf(raw).trim();
+        if (s.isBlank()) return null;
+        try {
+            return UUID.fromString(s);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static String strOrNull(Object raw) {
+        if (raw == null) return null;
+        String s = String.valueOf(raw).trim();
+        return s.isBlank() ? null : s;
+    }
+
+    private String toJsonOrNull(Object raw) {
+        if (raw == null) return null;
+        try {
+            return mapper.writeValueAsString(raw);
+        } catch (Exception ex) {
+            return null;
+        }
     }
 }

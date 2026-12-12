@@ -21,6 +21,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class NewsQueryService {
@@ -37,14 +38,23 @@ public class NewsQueryService {
     private final NewsProperties properties;
     private final Environment environment;
     private final NewsRelevanceService relevance;
+    private final NewsClassifier classifier;
     private final ExecutorService browsePools;
+    private final ExecutorService classifyBackfill;
+    private final AtomicBoolean backfillRunning = new AtomicBoolean(false);
+    private final Set<UUID> backfillAttempted = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
     private static final List<String[]> DEFAULT_POOLS = List.of(
             new String[]{"AI", null},
             new String[]{"Share Market", "IT"},
             new String[]{"Share Market", "EV"},
             new String[]{"Medical", "Cardiology"},
-            new String[]{"Medical", "Gynecology"}
+            new String[]{"IT", null},
+            new String[]{"Education", null},
+            new String[]{"Real Estate", null},
+            new String[]{"Social Media", null},
+            new String[]{"Space", null},
+            new String[]{"Gaming", null}
     );
 
     public NewsQueryService(
@@ -53,7 +63,8 @@ public class NewsQueryService {
             NewsSeedLoader seed,
             NewsProperties properties,
             Environment environment,
-            NewsRelevanceService relevance
+            NewsRelevanceService relevance,
+            NewsClassifier classifier
     ) {
         this.store = store;
         this.coordinator = coordinator;
@@ -61,8 +72,14 @@ public class NewsQueryService {
         this.properties = properties;
         this.environment = environment;
         this.relevance = relevance;
-        this.browsePools = Executors.newFixedThreadPool(DEFAULT_POOLS.size(), runnable -> {
+        this.classifier = classifier;
+        this.browsePools = Executors.newFixedThreadPool(Math.min(8, DEFAULT_POOLS.size()), runnable -> {
             Thread thread = new Thread(runnable, "news-browse");
+            thread.setDaemon(true);
+            return thread;
+        });
+        this.classifyBackfill = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "news-classify-backfill");
             thread.setDaemon(true);
             return thread;
         });
@@ -116,12 +133,9 @@ public class NewsQueryService {
             }
         }
         refreshRulesScores(rows, now);
-        // GitHub browse rotates the month-long pool; capping at pageSize*3 kept only the
-        // freshest mega-repos and made githubBrowseOrder a no-op for catalog depth.
-        int gateTopN = "GitHub".equals(industry)
-                ? MAX_POOL
-                : Math.max(NewsRelevanceService.DEFAULT_TOP_N, pageSize * 3);
-        rows = relevance.gate(industry, rows, now, hidden, gateTopN);
+        // Gate the full month pool BEFORE BrowseOptions filtering (window, signal, country,
+        // businessOnly, minImpact) so filters and pagination are never starved by a premature cap.
+        rows = relevance.gate(industry, rows, now, hidden, MAX_POOL);
         Prepared prepared = prepareBrowse(rows, pageNo, pageSize, now, code, !industryStocked, industry, opts);
         String freshness = prepared.freshness();
         Map<String, Object> body = payload(
@@ -142,6 +156,7 @@ public class NewsQueryService {
         }
         if (!"warming_up".equals(freshness) && !prepared.ranked().items().isEmpty()) {
             cache.put(key, new Cached(body, now.plusSeconds(Math.max(properties.getRank().getCacheSeconds(), 1))));
+            scheduleRuleBackfill(prepared.ranked().items(), now);
         }
         return body;
     }
@@ -208,6 +223,7 @@ public class NewsQueryService {
         body.put("isDefaultNews", true);
         if (!"warming_up".equals(prepared.freshness()) && !prepared.ranked().items().isEmpty()) {
             cache.put(key, new Cached(body, now.plusSeconds(Math.max(properties.getRank().getCacheSeconds(), 1))));
+            scheduleRuleBackfill(prepared.ranked().items(), now);
         }
         return body;
     }
@@ -240,15 +256,70 @@ public class NewsQueryService {
     }
 
     /**
+     * Asynchronously runs the cheap batch LIGHT NewsClassifier on up to 20 rule-scored rows
+     * currently shown on the feed so legacy rows get upfront opportunity screening without adding latency.
+     */
+    private void scheduleRuleBackfill(List<NewsRow> visible, Instant now) {
+        if (classifier == null || !classifier.isLlmEnabled() || visible == null || visible.isEmpty()) {
+            return;
+        }
+        List<NewsRow> candidates = new ArrayList<>();
+        Map<UUID, String> snippets = new LinkedHashMap<>();
+        for (NewsRow row : visible) {
+            if (row == null || row.id() == null) {
+                continue;
+            }
+            String scored = row.scoredBy() == null ? "" : row.scoredBy();
+            if ("llm".equals(scored) || "github".equals(scored) || "gate_rejected".equals(scored)) {
+                continue;
+            }
+            if (!worthIdea(row) || !backfillAttempted.add(row.id())) {
+                continue;
+            }
+            candidates.add(row);
+            snippets.put(row.id(), row.summary() == null ? "" : row.summary());
+            if (candidates.size() >= 20) {
+                break;
+            }
+        }
+        if (candidates.isEmpty() || !backfillRunning.compareAndSet(false, true)) {
+            return;
+        }
+        if (backfillAttempted.size() > 2_000) {
+            backfillAttempted.clear();
+        }
+        classifyBackfill.execute(() -> {
+            try {
+                classifier.enrich(candidates, snippets, now);
+                boolean updated = false;
+                for (NewsRow row : candidates) {
+                    if ("llm".equals(row.scoredBy())) {
+                        store.updateScore(row);
+                        updated = true;
+                    }
+                }
+                if (updated) {
+                    cache.clear();
+                }
+            } catch (Exception ignored) {
+                // Best-effort background backfill; never affect live browse traffic.
+            } finally {
+                backfillRunning.set(false);
+            }
+        });
+    }
+
+    /**
      * Re-applies the current rules cap to stored rule scores so a config change
-     * (e.g. rules-cap 55 → 100) shows up without re-ingest. LLM scores stay as stored.
+     * (e.g. rules-cap 55 → 100) shows up without re-ingest. LLM and gate-rejected scores stay as stored.
      */
     static void refreshRulesScores(List<NewsRow> rows, NewsProperties.Rank rank, Instant now) {
         if (rows == null || rows.isEmpty() || rank == null) {
             return;
         }
         for (NewsRow row : rows) {
-            if (row == null || "llm".equals(row.scoredBy())) {
+            if (row == null || "llm".equals(row.scoredBy()) || "github".equals(row.scoredBy())
+                    || "gate_rejected".equals(row.scoredBy())) {
                 continue;
             }
             String detected = SignalRules.detect(row.title());
@@ -257,6 +328,8 @@ public class NewsQueryService {
                 if (SignalRules.isFyi(detected)) {
                     row.whyIdea(SignalRules.whyIdea(detected, row.industry(), row.title()));
                 }
+            } else {
+                row.signalType(NewsRelevanceService.normalizeSignal(row.signalType()));
             }
             OpportunityScorer.Parts parts = OpportunityScorer.score(
                     rank,
@@ -551,7 +624,19 @@ public class NewsQueryService {
             return false;
         }
         boolean github = "github.com".equalsIgnoreCase(row.domain() == null ? "" : row.domain().trim());
-        return github || SignalRules.worthIdea(NewsRelevanceService.buyerSignal(row, row.signals()));
+        if (github) {
+            return true;
+        }
+        if ("gate_rejected".equalsIgnoreCase(row.scoredBy())) {
+            return false;
+        }
+        if (row.weakSignal()) {
+            return false;
+        }
+        if (row.opportunityScore() > 0 && row.opportunityScore() < 25) {
+            return false;
+        }
+        return SignalRules.worthIdea(NewsRelevanceService.buyerSignal(row, row.signals()));
     }
 
     /** Scores every row and drops the ones outside the window, signal, business, or impact filters. */
@@ -570,7 +655,7 @@ public class NewsQueryService {
                     && (row.publishedAt() == null || row.publishedAt().isBefore(cutoff))) {
                 continue;
             }
-            String signal = row.signalType() == null ? "other" : row.signalType().toLowerCase(Locale.ROOT);
+            String signal = NewsRelevanceService.normalizeSignal(row.signalType());
             if (!options.signals().isEmpty() && !options.signals().contains(signal)) {
                 continue;
             }
@@ -783,20 +868,22 @@ public class NewsQueryService {
         item.put("host", row.domain());
         item.put("publishedAt", row.publishedAt() == null ? null : row.publishedAt().toString());
         item.put("ageLabel", NewsTexts.ageLabel(row.publishedAt(), now));
-        item.put("signalType", row.signalType());
+        String signal = NewsRelevanceService.normalizeSignal(row.signalType());
+        item.put("signalType", signal);
         boolean github = "github.com".equalsIgnoreCase(row.domain() == null ? "" : row.domain().trim());
         String detail = github ? GitHubRepoMapper.projectDetail(row.summary()) : "";
-        String whyHere = detail.isBlank() ? buyerLine(row) : "";
-        if (SignalRules.isTemplateWhy(whyHere)) {
-            whyHere = "";
-        }
-        item.put("why", whyHere);
+        String buyerShift = github ? "" : resolveBuyerShift(row);
+        item.put("why", buyerShift);
+        item.put("buyerShift", buyerShift);
         item.put("worthIdea", worthIdea(row));
         item.put("description", !detail.isBlank() ? detail : row.summary());
         ImpactScorer.Result impact = row.impact();
+        item.put("opportunityScore", impact == null ? row.opportunityScore() : impact.total());
+        item.put("impactBusiness", impact == null ? row.opportunityScore() : impact.business());
         item.put("badges", impact == null ? List.of() : impact.badges());
         item.put("coverageCount", impact == null ? ImpactScorer.coverageCount(row) : impact.coverageCount());
         item.put("weakSignal", row.weakSignal());
+        item.put("scoredBy", row.scoredBy());
         item.put("sample", row.sample());
         item.put("industry", row.industry());
         item.put("sub", row.sub());
@@ -806,12 +893,46 @@ public class NewsQueryService {
         return item;
     }
 
-    /** Current buyer sentence for this signal, not a stored template. */
-    private static String buyerLine(NewsRow row) {
-        return SignalRules.whyIdea(
-                NewsRelevanceService.buyerSignal(row, row.signals()),
-                row.industry(),
-                row.title());
+    /** Real buyer-shift micro-line: prefers non-template whyIdea, then clean excerpt first sentence. */
+    static String resolveBuyerShift(NewsRow row) {
+        if (row == null) {
+            return "";
+        }
+        String storedWhy = row.whyIdea() == null ? "" : row.whyIdea().trim();
+        if (!storedWhy.isBlank() && !SignalRules.isTemplateWhy(storedWhy)) {
+            return truncateLine(storedWhy, 130);
+        }
+        String summary = row.summary() == null ? "" : row.summary().trim();
+        if (!summary.isBlank() && !isOwnSummaryFiller(summary)) {
+            String first = firstSentence(summary);
+            if (first.length() >= 24 && !first.equalsIgnoreCase(row.title() == null ? "" : row.title().trim())) {
+                return truncateLine(first, 130);
+            }
+        }
+        return "";
+    }
+
+    private static boolean isOwnSummaryFiller(String summary) {
+        String lower = summary.toLowerCase(Locale.ROOT);
+        return (lower.startsWith("a ") || lower.startsWith("an ")) && lower.contains(" from ") && lower.endsWith(".");
+    }
+
+    private static String firstSentence(String text) {
+        String clean = text.replaceAll("\\s+", " ").trim();
+        int idx = clean.indexOf(". ");
+        if (idx > 20 && idx < 130) {
+            return clean.substring(0, idx + 1).trim();
+        }
+        return clean;
+    }
+
+    private static String truncateLine(String text, int max) {
+        String clean = text.replaceAll("\\s+", " ").trim();
+        if (clean.length() <= max) {
+            return clean;
+        }
+        int cut = clean.lastIndexOf(' ', max - 3);
+        return (cut > 30 ? clean.substring(0, cut) : clean.substring(0, max - 3)).trim() + "...";
     }
 
     private record Prepared(

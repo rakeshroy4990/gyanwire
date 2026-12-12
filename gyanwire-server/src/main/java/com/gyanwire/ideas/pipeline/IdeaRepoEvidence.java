@@ -36,11 +36,18 @@ public class IdeaRepoEvidence {
         if (idea == null) {
             return;
         }
+        String angle = text(idea.get("angleType")).toLowerCase(Locale.ROOT);
         String title = text(idea.get("title"));
         String who = "";
         Object customer = idea.get("customer");
         if (customer instanceof Map<?, ?> map) {
             who = text(map.get("who"));
+        }
+        if (isNonSoftwareOffer(angle, title)) {
+            idea.put("projects", List.of());
+            idea.put("githubStatus", "not_applicable");
+            idea.put("githubGap", "");
+            return;
         }
         List<String> queries = queriesFor(title, who);
         if (queries.isEmpty()) {
@@ -105,8 +112,19 @@ public class IdeaRepoEvidence {
         if (result == null) {
             result = GitHubSearchResult.error();
         }
-        cache.put(query, new Cached(result, now.plus(TTL)));
+        // Only cache healthy GitHub responses — never poison a 24h slot with a transient 403/429.
+        if (result.ok()) {
+            cache.put(query, new Cached(result, now.plus(TTL)));
+        }
         return result;
+    }
+
+    static boolean isNonSoftwareOffer(String angle, String title) {
+        if (!"import_or_reseller".equals(angle) && !"accessories_or_addons".equals(angle)) {
+            return false;
+        }
+        String lower = title == null ? "" : title.toLowerCase(Locale.ROOT);
+        return !lower.matches(".*\\b(app|tool|api|sdk|software|tracker|bot|plugin|script|dashboard|automation)\\b.*");
     }
 
     private static void addQuery(List<String> out, String words) {

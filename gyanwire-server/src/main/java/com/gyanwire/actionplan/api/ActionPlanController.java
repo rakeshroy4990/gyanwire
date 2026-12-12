@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.actionplan.ActionPlanNdjson;
 import com.gyanwire.actionplan.ActionPlanPipeline;
 import com.gyanwire.actionplan.ActionPlanStore;
+import com.gyanwire.actionplan.StepDeepDiveService;
 import com.gyanwire.actionplan.StepDetailService;
 import com.gyanwire.auth.security.AuthUserPrincipal;
 import com.gyanwire.controller.dto.StandardApiResponse;
@@ -36,21 +37,29 @@ import java.util.UUID;
 public class ActionPlanController {
 
     private static final java.util.Set<String> STEP_PATHS = java.util.Set.of("open_source", "paid", "free", "mix");
+    private static final java.util.Set<String> BUSINESS_TRACKS = java.util.Set.of(
+            "mvp_tool", "b2b_service", "digital_product", "commerce_offer");
+    private static final java.util.Set<String> DISTRIBUTION_FORMATS = java.util.Set.of(
+            "linkedin_post", "short_vertical", "youtube_long", "carousel");
+    private static final int MAX_SNAPSHOT_BYTES = 16_384;
 
     private final ActionPlanPipeline pipeline;
     private final ActionPlanStore store;
     private final StepDetailService stepDetails;
+    private final StepDeepDiveService stepDeepDive;
     private final ObjectMapper mapper;
 
     public ActionPlanController(
             ActionPlanPipeline pipeline,
             ActionPlanStore store,
             StepDetailService stepDetails,
+            StepDeepDiveService stepDeepDive,
             ObjectMapper mapper
     ) {
         this.pipeline = pipeline;
         this.store = store;
         this.stepDetails = stepDetails;
+        this.stepDeepDive = stepDeepDive;
         this.mapper = mapper;
     }
 
@@ -74,23 +83,51 @@ public class ActionPlanController {
         response.setHeader("Cache-Control", "no-cache, no-transform");
         response.setHeader("X-Content-Type-Options", "nosniff");
 
+        boolean isBusinessLaunch = isBusinessLaunchRequest(body);
+        if (isBusinessLaunch) {
+            validateBusinessRequest(body);
+        }
+        UUID ideaUuid = parseUuid(body.ideaId());
+
         ActionPlanNdjson.write(
                 response.getOutputStream(),
                 mapper,
-                sink -> pipeline.generateStream(
-                        userId,
-                        ipHash,
-                        body.newsUrl(),
-                        body.title() == null ? "" : body.title(),
-                        body.source() == null ? "" : body.source(),
-                        budget,
-                        body.pastedText(),
-                        demo,
-                        save,
-                        body.format(),
-                        body.ideaTitle(),
-                        body.whyNow(),
-                        sink),
+                sink -> {
+                    if (isBusinessLaunch) {
+                        pipeline.generateBusinessStream(
+                                userId,
+                                ipHash,
+                                body.newsUrl(),
+                                body.title() == null ? "" : body.title(),
+                                body.source() == null ? "" : body.source(),
+                                body.pastedText(),
+                                save,
+                                ideaUuid,
+                                body.track(),
+                                body.budgetHours(),
+                                Boolean.TRUE.equals(body.includeDistribution()),
+                                body.distributionFormat(),
+                                body.ideaTitle(),
+                                body.whyNow(),
+                                body.ideaSnapshot(),
+                                sink);
+                    } else {
+                        pipeline.generateStream(
+                                userId,
+                                ipHash,
+                                body.newsUrl(),
+                                body.title() == null ? "" : body.title(),
+                                body.source() == null ? "" : body.source(),
+                                budget,
+                                body.pastedText(),
+                                demo,
+                                save,
+                                body.format(),
+                                body.ideaTitle(),
+                                body.whyNow(),
+                                sink);
+                    }
+                },
                 () -> {
                     try {
                         response.flushBuffer();
@@ -104,9 +141,6 @@ public class ActionPlanController {
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> get(@PathVariable UUID id) {
         UUID userId = optionalUserId();
         Map<String, Object> plan = store.findPlan(id, userId);
-        if (plan == null && userId != null) {
-            plan = store.findPlan(id, null);
-        }
         if (plan == null) {
             throw new ResearchException("Plan not found.", "NOT_FOUND", 404);
         }
@@ -164,9 +198,6 @@ public class ActionPlanController {
         }
         UUID userId = optionalUserId();
         Map<String, Object> plan = store.findPlan(id, userId);
-        if (plan == null && userId != null) {
-            plan = store.findPlan(id, null);
-        }
         if (plan == null) {
             throw new ResearchException("Plan not found.", "NOT_FOUND", 404);
         }
@@ -184,9 +215,6 @@ public class ActionPlanController {
     ) {
         UUID userId = optionalUserId();
         Map<String, Object> plan = store.findPlan(id, userId);
-        if (plan == null && userId != null) {
-            plan = store.findPlan(id, null);
-        }
         if (plan == null) {
             throw new ResearchException("Plan not found.", "NOT_FOUND", 404);
         }
@@ -213,6 +241,21 @@ public class ActionPlanController {
                 "minutes", minutes)));
     }
 
+    @PostMapping("/api/action-plans/{id}/steps/{stepKey}/deep-dive")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> stepDeepDive(
+            @PathVariable UUID id,
+            @PathVariable String stepKey,
+            @RequestParam(name = "refresh", defaultValue = "false") boolean refresh
+    ) {
+        UUID userId = optionalUserId();
+        Map<String, Object> plan = store.findPlan(id, userId);
+        if (plan == null) {
+            throw new ResearchException("Plan not found.", "NOT_FOUND", 404);
+        }
+        Map<String, Object> dossier = stepDeepDive.generate(id, userId, plan, stepKey, refresh);
+        return ResponseEntity.ok(StandardApiResponse.success("OK", dossier));
+    }
+
     @GetMapping("/api/action-plans/tools")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> tools(
             @RequestParam(name = "step", required = false) String step,
@@ -220,6 +263,53 @@ public class ActionPlanController {
     ) {
         return ResponseEntity.ok(StandardApiResponse.success("OK", Map.of(
                 "tools", stepDetails.toolsFor(step, format))));
+    }
+
+    private void validateBusinessRequest(CreateRequest body) {
+        if (body.track() != null && !body.track().isBlank()) {
+            String t = body.track().trim().toLowerCase(java.util.Locale.ROOT);
+            if (!BUSINESS_TRACKS.contains(t)) {
+                throw new ResearchException("Invalid launch track.", "VALIDATION_ERROR", 400);
+            }
+        }
+        if (body.distributionFormat() != null && !body.distributionFormat().isBlank()) {
+            String df = body.distributionFormat().trim().toLowerCase(java.util.Locale.ROOT);
+            if (!DISTRIBUTION_FORMATS.contains(df)) {
+                throw new ResearchException("Invalid distribution format.", "VALIDATION_ERROR", 400);
+            }
+        }
+        if (body.budgetHours() != null && (body.budgetHours() < 1 || body.budgetHours() > 80)) {
+            throw new ResearchException("Budget hours must be between 1 and 80.", "VALIDATION_ERROR", 400);
+        }
+        if (body.ideaSnapshot() != null && !body.ideaSnapshot().isEmpty()) {
+            try {
+                int len = mapper.writeValueAsBytes(body.ideaSnapshot()).length;
+                if (len > MAX_SNAPSHOT_BYTES) {
+                    throw new ResearchException("Idea snapshot exceeds size limit.", "VALIDATION_ERROR", 400);
+                }
+            } catch (ResearchException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                throw new ResearchException("Invalid idea snapshot.", "VALIDATION_ERROR", 400);
+            }
+        }
+    }
+
+    private static boolean isBusinessLaunchRequest(CreateRequest body) {
+        if (body == null) return false;
+        if ("business_launch".equalsIgnoreCase(body.type())) return true;
+        if (body.track() != null && !body.track().isBlank()) return true;
+        if (body.ideaId() != null && !body.ideaId().isBlank()) return true;
+        return body.ideaSnapshot() != null && !body.ideaSnapshot().isEmpty();
+    }
+
+    private static UUID parseUuid(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return UUID.fromString(raw.trim());
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     public record CreateRequest(
@@ -233,7 +323,13 @@ public class ActionPlanController {
             Boolean save,
             String format,
             String ideaTitle,
-            String whyNow
+            String whyNow,
+            String ideaId,
+            String track,
+            Integer budgetHours,
+            Boolean includeDistribution,
+            String distributionFormat,
+            Map<String, Object> ideaSnapshot
     ) {
     }
 }

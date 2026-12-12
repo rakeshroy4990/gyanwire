@@ -4,6 +4,8 @@ import com.gyanwire.news.NewsTexts;
 import com.gyanwire.news.RedirectResolver;
 import com.gyanwire.research.engine.HttpFetchClient;
 import com.gyanwire.research.engine.PageText;
+import net.dankito.readability4j.Article;
+import net.dankito.readability4j.extended.Readability4JExtended;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -109,7 +111,20 @@ public class NewsResolveService {
     }
 
     static String extract(String html, String baseUrl) {
-        Document doc = Jsoup.parse(html, baseUrl == null ? "" : baseUrl);
+        String safeHtml = html == null ? "" : html;
+        String safeUrl = baseUrl == null || baseUrl.isBlank() ? "https://example.com/" : baseUrl;
+        try {
+            Article parsed = new Readability4JExtended(safeUrl, safeHtml).parse();
+            if (parsed != null && parsed.getTextContent() != null) {
+                String readable = parsed.getTextContent().replaceAll("\\s+", " ").trim();
+                if (readable.length() >= MIN_CHARS) {
+                    return readable;
+                }
+            }
+        } catch (Exception ignored) {
+            // Fall through to Jsoup structural extraction.
+        }
+        Document doc = Jsoup.parse(safeHtml, baseUrl == null ? "" : baseUrl);
         doc.select("nav, footer, script, style, noscript, template, header, aside, form, iframe").remove();
         Element article = doc.selectFirst("article");
         if (article != null) {
@@ -130,6 +145,30 @@ public class NewsResolveService {
             return largest;
         }
         return PageText.visibleText(doc);
+    }
+
+    /** Clean short excerpt (<= 260 chars) using Readability4J metadata or first sentences. */
+    public static String extractExcerpt(String html, String baseUrl) {
+        if (html == null || html.isBlank()) {
+            return "";
+        }
+        String safeUrl = baseUrl == null || baseUrl.isBlank() ? "https://example.com/" : baseUrl;
+        try {
+            Article parsed = new Readability4JExtended(safeUrl, html).parse();
+            if (parsed != null) {
+                String excerpt = parsed.getExcerpt();
+                if (excerpt == null || excerpt.isBlank()) {
+                    excerpt = parsed.getTextContent();
+                }
+                if (excerpt != null && !excerpt.isBlank()) {
+                    String clean = excerpt.replaceAll("\\s+", " ").trim();
+                    return clean.length() > 260 ? clean.substring(0, 257).trim() + "..." : clean;
+                }
+            }
+        } catch (Exception ignored) {
+            // Ignore malformed HTML.
+        }
+        return "";
     }
 
     private static String largestBlock(Document doc) {

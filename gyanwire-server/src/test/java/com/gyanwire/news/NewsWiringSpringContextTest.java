@@ -55,6 +55,11 @@ class NewsWiringSpringContextTest {
         }
 
         @Bean
+        NewsClassifier newsClassifier() {
+            return mock(NewsClassifier.class);
+        }
+
+        @Bean
         ResearchIndustryService researchIndustryService() {
             return mock(ResearchIndustryService.class);
         }

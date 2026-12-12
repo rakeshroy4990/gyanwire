@@ -1,0 +1,62 @@
+industry: Education
+allow_domains: []
+require_keywords:
+  - education
+  - edtech
+  - university
+  - college
+  - school
+  - exam
+  - exams
+  - jee
+  - neet
+  - upsc
+  - cat
+  - gate
+  - cuet
+  - cbse
+  - icse
+  - ugc
+  - aicte
+  - nta
+  - ncert
+  - student
+  - students
+  - learning
+  - course
+  - courses
+  - coaching
+  - scholarship
+  - skill
+  - upskilling
+  - curriculum
+  - degree
+  - admission
+  - admissions
+  - campus
+  - teacher
+  - teachers
+  - physics wallah
+  - upgrad
+  - unacademy
+  - coursera
+  - duolingo
+require_signal_match: false
+deny:
+  domains: []
+  keywords:
+    - celebrity
+    - arrested
+    - match score
+    - horoscope
+    - gossip
+    - cricket score
+    - bollywood
+    - box office
+signals:
+  launch: [launches, introduces, rolls out, announces, unveils, new course, new platform, opens admission]
+  funding: [funding, raises, raised, seed round, series a, series b, acquires, valuation]
+  regulation: [ugc, aicte, nta, cbse, nep, guidelines, circular, mandate, policy, ban, accreditation]
+  pricing: [fee, fees, fee hike, fee cut, scholarship, free tier, pricing, tuition]
+  shortage: [shortage, paper leak, postponed, delay, backlog, glitch, outage, seat shortage]
+  tool: [ai tutor, app, sdk, open-source, open source, lms, assessment tool]

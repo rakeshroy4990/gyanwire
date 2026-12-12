@@ -12,6 +12,7 @@ const ProfilePage = () => import('../pages/ProfilePage.vue');
 const IdeaStudioPage = () => import('../pages/IdeaStudioPage.vue');
 const PlanPage = () => import('../pages/PlanPage.vue');
 const ActionPlanPage = () => import('../pages/ActionPlanPage.vue');
+const PlanBlueprintPage = () => import('../pages/PlanBlueprintPage.vue');
 const RoadmapPage = () => import('../pages/RoadmapPage.vue');
 const OutlinePage = () => import('../pages/OutlinePage.vue');
 const ProjectsPage = () => import('../pages/ProjectsPage.vue');
@@ -41,6 +42,7 @@ export const router = createRouter({
     { path: '/news/:id/ideas', name: 'news-ideas', component: IdeaStudioPage },
     { path: '/plan', name: 'plan', component: PlanPage },
     { path: '/action-plan/:id', name: 'action-plan', component: ActionPlanPage },
+    { path: '/action-plan/:id/blueprint', name: 'action-plan-blueprint', component: PlanBlueprintPage },
     {
       path: '/action-plan/:id/steps/:stepKey',
       name: 'action-plan-step',

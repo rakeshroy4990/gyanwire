@@ -150,20 +150,37 @@ public class NewsRelevanceService {
         return new Scored(points, reason, hit);
     }
 
-    /** Prefer a classified signal, then the headline, then the first pack hit. */
+    /** Normalize YAML pack signal aliases to canonical SignalRules tokens. */
+    public static String normalizeSignal(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "other";
+        }
+        return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+            case "money" -> "funding";
+            case "rule" -> "regulation";
+            case "pain" -> "shortage";
+            case "price" -> "pricing";
+            case "offer" -> "launch";
+            case "forks" -> "stars";
+            case "updated" -> "tool";
+            default -> raw.trim().toLowerCase(Locale.ROOT);
+        };
+    }
+
+    /** Prefer a classified signal, then the headline, then the first normalized pack hit. */
     static String buyerSignal(NewsRow row, List<String> hit) {
-        String signal = row == null ? "" : row.signalType();
-        if (signal == null || signal.isBlank() || "other".equalsIgnoreCase(signal)) {
+        String signal = row == null ? "" : normalizeSignal(row.signalType());
+        if (signal.isBlank() || "other".equalsIgnoreCase(signal)) {
             String detected = SignalRules.detect(row == null ? "" : row.title());
             if (detected != null && !"other".equals(detected)) {
                 signal = detected;
             }
         }
-        if ((signal == null || signal.isBlank() || "other".equalsIgnoreCase(signal))
+        if ((signal.isBlank() || "other".equalsIgnoreCase(signal))
                 && hit != null && !hit.isEmpty()) {
-            signal = hit.get(0);
+            signal = normalizeSignal(hit.get(0));
         }
-        return signal == null ? "other" : signal;
+        return signal == null || signal.isBlank() ? "other" : signal;
     }
 
     static int freshnessPoints(Instant published, Instant now) {

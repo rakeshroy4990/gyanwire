@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.actionplan.ActionPlanPipeline;
 import com.gyanwire.actionplan.ActionPlanSink;
 import com.gyanwire.actionplan.ActionPlanStore;
+import com.gyanwire.actionplan.StepDeepDiveService;
 import com.gyanwire.actionplan.StepDetailService;
 import com.gyanwire.auth.security.JwtAuthenticationFilter;
 import com.gyanwire.config.ApiExceptionHandler;
@@ -51,6 +52,8 @@ class ActionPlanControllerTest {
     ActionPlanStore store;
     @MockBean
     StepDetailService stepDetails;
+    @MockBean
+    StepDeepDiveService stepDeepDive;
     @MockBean
     JwtAuthenticationFilter jwtAuthenticationFilter;
 
