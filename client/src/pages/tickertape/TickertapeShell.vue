@@ -8,6 +8,7 @@ import KiteStatStrip from '../../components/mcp/KiteStatStrip.vue';
 import KiteNav from '../../components/mcp/KiteNav.vue';
 import KiteSubNav from '../../components/mcp/KiteSubNav.vue';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
+import { usePortfolioReference } from '../../composables/usePortfolioReference.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import { accountSummary } from '../../utils/mcpView.js';
@@ -17,6 +18,7 @@ const route = useRoute();
 const router = useRouter();
 const { book, location, select } = useTickertapeBook();
 const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
+const { fillQuotes } = usePortfolioReference();
 const {
   profile,
   connected,
@@ -123,6 +125,20 @@ onMounted(() => {
   load();
 });
 watch(() => profile.value.id, () => load());
+watch(
+  () => [
+    connected.value,
+    book.value,
+    (model.value.holdings || []).map((row) => `${row.symbol}:${row.quantity}`).join(','),
+  ],
+  () => {
+    if (!connected.value || book.value !== 'shares') return;
+    const holdings = (model.value.holdings || [])
+      .filter((row) => row.symbol)
+      .map((row) => ({ symbol: row.symbol, quantity: row.quantity }));
+    if (holdings.length) fillQuotes(holdings);
+  },
+);
 watch(() => route.query.connected, (value) => {
   if (value && (!window.opener || window.opener === window)) load();
 });
@@ -158,6 +174,7 @@ watch(
       :synced-label="syncedLabel"
       :values-hidden="valuesHidden"
       :loading="loading"
+      :busy="busy"
       @toggle-values="toggleValues"
       @refresh="refresh"
       @disconnect="disconnect"

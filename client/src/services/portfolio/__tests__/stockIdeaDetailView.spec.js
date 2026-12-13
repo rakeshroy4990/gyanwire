@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   consensusLabel,
   formatInsightInr,
+  hasSectorGrowth,
   normalizeInsight,
   ratingSplit,
   sourceLine,
@@ -27,6 +28,7 @@ function detailViewModel(insight, reason) {
     showAnalystBar: showBar,
     consensus: consensusLabel(split),
     upside: upsidePct(data.price.value, data.analyst.targetMeanInr),
+    showGrowth: hasSectorGrowth(data.sectorGrowth),
     degradedChip: Boolean(data.degraded),
     analystSource: sourceLine(data.analyst.source, data.analyst.asOf),
     growthSource: sourceLine(data.sectorGrowth.source, data.sectorGrowth.asOf),
@@ -67,6 +69,7 @@ describe('StockIdeaDetail presentation', () => {
     expect(view.priceText).toMatch(/₹/);
     expect(view.reason).toContain('Information Technology');
     expect(view.sectorTitle).toBe('Information Technology');
+    expect(view.showGrowth).toBe(true);
     expect(view.growthValue).toBe(12.4);
     expect(view.showAnalystBar).toBe(true);
     expect(view.consensus).toBe('Mostly Buy');
@@ -98,6 +101,7 @@ describe('StockIdeaDetail presentation', () => {
 
     expect(view.priceText).toBe('Not available');
     expect(view.sectorTitle).toBe('Sector not available');
+    expect(view.showGrowth).toBe(false);
     expect(view.growthValue).toBe('Not available');
     expect(view.showAnalystBar).toBe(false);
     expect(view.degradedChip).toBe(true);

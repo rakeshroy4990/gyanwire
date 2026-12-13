@@ -25,7 +25,8 @@ public enum AngleType {
     private static final Pattern BUSINESS = Pattern.compile(
             "\\b(clinics?|hospitals?|labs?|gyms?|retailers?|sellers?|shops?|stores?|distributors?|"
                     + "brands?|companies|businesses|employers?|startups?|manufacturers?|pharmacies|"
-                    + "insurers?|banks?|agencies|resellers?|importers?)\\b",
+                    + "insurers?|banks?|agencies|resellers?|importers?|smbs?|studios?|firms?|"
+                    + "enterprises?|organizations?|merchants?)\\b",
             Pattern.CASE_INSENSITIVE);
 
     public String label() {

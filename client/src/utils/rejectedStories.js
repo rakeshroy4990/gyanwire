@@ -1,6 +1,15 @@
-const STORAGE_KEY = 'gyanwire:no-opportunity:v1';
+const STORAGE_KEY = 'gyanwire:no-opportunity:v2';
+const LEGACY_KEYS = ['gyanwire:no-opportunity:v1'];
 const MAX_ENTRIES = 80;
 const memoryMap = new Map();
+
+if (typeof sessionStorage !== 'undefined') {
+  try {
+    LEGACY_KEYS.forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // Ignore storage cleanup errors.
+  }
+}
 
 function normalizeUrl(url) {
   const raw = String(url || '').trim();
@@ -58,6 +67,15 @@ export function rejectedStoryReason(url) {
 
 export function isRejectedStory(url) {
   return Boolean(rejectedStoryReason(url));
+}
+
+export function forgetRejectedStory(url) {
+  const key = normalizeUrl(url);
+  if (!key) return;
+  const map = readMap();
+  if (!(key in map)) return;
+  delete map[key];
+  writeMap(map);
 }
 
 export function clearRejectedStories() {

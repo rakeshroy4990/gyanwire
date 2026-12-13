@@ -3,6 +3,8 @@ import { assessQuality } from '../assessQuality.js';
 import { assessTrend } from '../assessTrend.js';
 import { assessValuation } from '../assessValuation.js';
 import { getAssessments } from '../assessmentService.js';
+import { keepReadyAssessment, noteSavedCopy } from '../shape.js';
+import { sliceBars } from '../providers/yahooProvider.js';
 import { createMockProvider } from '../providers/mockProvider.js';
 import { trimLadder } from '../../services/strategy/ladders.js';
 import { ASSESS_THRESHOLDS as T } from '../thresholds.js';
@@ -160,6 +162,43 @@ describe('assess SYNTHETIC', () => {
     expect(cold.detail.intoStrength).toBe(false);
   });
 
+  it('marks a saved fundamentals copy without dropping a later live read', async () => {
+    const facts = {
+      asOf: '2026-12-01',
+      source: 'tickertape',
+      fromCache: true,
+      sector: 'IT',
+      isFinancial: false,
+      price: 700,
+      eps_ttm: 50,
+      pe: 14,
+      pe_median_5y: 20,
+      pe_median_10y: 20,
+      sector_pe_median: 20,
+    };
+    const bars = syntheticBars(260);
+    bars.fromCache = true;
+    const provider = {
+      getFundamentals: async () => facts,
+      getPrices: async () => bars,
+      getIndexPrices: async () => syntheticBars(260),
+    };
+    const saved = await getAssessments('CAMS', '2026-12-06', { provider });
+    expect(saved.valuation.saved).toBe(true);
+    expect(saved.valuation.state).toBe('ready');
+    expect(saved.trend.saved).toBe(true);
+
+    const kept = keepReadyAssessment(saved.valuation, { state: 'error' });
+    expect(kept.state).toBe('ready');
+    expect(keepReadyAssessment(saved.valuation, { state: 'ready', saved: false }).saved).toBe(false);
+    expect(noteSavedCopy({ state: 'error' }, true).saved).toBeUndefined();
+    const priced = syntheticBars(3);
+    priced.fromCache = true;
+    const sliced = sliceBars(priced, 2);
+    expect(sliced).toHaveLength(2);
+    expect(sliced.fromCache).toBe(true);
+  });
+
   it('9. service isolates fundamentals failure from trend', async () => {
     const provider = createMockProvider({ failFundamentals: true });
     const result = await getAssessments('SYNTH', '2026-12-06', { provider });
@@ -185,8 +224,10 @@ describe('assess SYNTHETIC', () => {
         quality: { verdict: 'pass' },
       },
     });
-    expect(late[1].trigger.type).toBe('date');
-    expect(late[2].trigger.type).toBe('price>=');
+    expect(late.every((step) => step.trigger.type === 'price>=')).toBe(true);
+    expect(late[0].trigger.value).toBeGreaterThan(100);
+    expect(late[1].trigger.value).toBeGreaterThan(late[0].trigger.value);
+    expect(late[2].trigger.value).toBeGreaterThan(late[1].trigger.value);
     expect(late[1].earlyNote == null).toBe(true);
     expect(late[2].earlyNote == null).toBe(true);
 
@@ -198,9 +239,12 @@ describe('assess SYNTHETIC', () => {
         quality: { verdict: 'pass' },
       },
     });
-    expect(early[1].trigger.type).toBe('now');
-    expect(early[1].earlyNote).toMatch(/strength/i);
-    expect(early[2].trigger.type).toBe('now');
+    expect(early.every((step) => step.trigger.type === 'price>=')).toBe(true);
+    expect(early[0].trigger.value).toBeGreaterThan(100);
+    expect(early[1].trigger.value).toBeGreaterThan(early[0].trigger.value);
+    expect(early[1].earlyNote).toMatch(/strong/i);
+    expect(early[1].why).not.toMatch(/today/i);
     expect(early[2].earlyNote).toMatch(/fair value/i);
+    expect(early[2].trigger.value).toBeGreaterThan(early[1].trigger.value);
   });
 });

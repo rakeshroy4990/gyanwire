@@ -5,6 +5,7 @@ import {
   consensusLabel,
   formatInsightInr,
   formatInsightPct,
+  hasSectorGrowth,
   ratingSplit,
   sourceLine,
   upsidePct,
@@ -35,7 +36,8 @@ watch(() => props.symbol, (symbol) => {
 const data = computed(() => insight.value);
 const displayName = computed(() => data.value?.name || props.name || props.symbol);
 const displaySector = computed(() => data.value?.sector || props.sector || null);
-const priceText = computed(() => formatInsightInr(data.value?.price?.value) || 'Not available');
+const priceText = computed(() => formatInsightInr(data.value?.price?.value) || 'Not on file');
+const showGrowth = computed(() => hasSectorGrowth(data.value?.sectorGrowth));
 const priceAsOf = computed(() => data.value?.price?.asOf || null);
 
 const growth = computed(() => data.value?.sectorGrowth || {});
@@ -124,6 +126,7 @@ function retry() {
           </p>
         </div>
         <div class="sid__price">
+          <p class="sid__source">Current price</p>
           <p class="sid__price-value">{{ priceText }}</p>
           <p v-if="priceAsOf" class="sid__source">as of {{ priceAsOf }}</p>
         </div>
@@ -134,8 +137,8 @@ function retry() {
         <p class="sid__reason">{{ reason || 'Not available' }}</p>
       </section>
 
-      <section class="sid__card">
-        <h3>{{ displaySector || 'Sector not available' }}</h3>
+      <section v-if="showGrowth" class="sid__card">
+        <h3>{{ displaySector || 'Sector' }}</h3>
         <div class="sid__row">
           <span class="sid__label">
             {{ na(growth.metricLabel) }}

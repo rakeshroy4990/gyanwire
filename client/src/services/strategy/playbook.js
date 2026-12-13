@@ -2,6 +2,7 @@ import { assess } from './assess.js';
 import { decide } from './decision.js';
 import { addLadder, trimLadder } from './ladders.js';
 import { sharesForWeightGap } from './metrics.js';
+import { nameWeightLine } from './nameLine.js';
 import { BALANCED } from './thresholds.js';
 
 const CALLS = {
@@ -18,7 +19,9 @@ export function callLabel(call) {
 
 export function buildPlaybook(position, book, context = {}) {
   const thresholds = context.thresholds || BALANCED;
-  const view = assess(position, book, context, thresholds);
+  const line = nameWeightLine(position?.symbol, thresholds.W_CAP);
+  const analystTarget = publishedTarget(context.published);
+  const view = assess(position, book, { ...context, nameCap: line.cap }, thresholds);
   const decision = decide({
     weight: view.weight,
     price: position?.price,
@@ -37,11 +40,13 @@ export function buildPlaybook(position, book, context = {}) {
     regime: view.regime,
     confidence: view.confidence,
     thresholds,
+    nameCap: line.cap,
+    analystTarget,
     previous: context.previous || null,
   });
   const target = decision.rule === 'weight-cap' || decision.rule === 'risk-share-cap'
-    ? thresholds.W_CAP
-    : (view.wStar ?? thresholds.W_CAP);
+    ? line.cap
+    : (view.wStar ?? line.cap);
   const capShares = view.weight != null && position?.price != null
     ? sharesForWeightGap(view.weight, target, book.portfolioValue, position.price)
     : null;
@@ -97,7 +102,12 @@ export function buildPlaybook(position, book, context = {}) {
     call,
     label: callLabel(call),
     confidence: view.confidence,
-    summary: summaryFor(call, view, thresholds.W_CAP, unsizedTrim),
+    summary: summaryFor(call, view, decision.rule, unsizedTrim),
+    nameCap: line.cap,
+    rule: decision.rule,
+    heavyweight: line.heavyweight,
+    benchWeight: line.benchWeight,
+    benchLabel: line.benchLabel,
     steps,
     reviewOn: addDays(book?.asOf, 30),
     breakTriggers: view.breakTriggers,
@@ -111,12 +121,14 @@ export function buildPlaybook(position, book, context = {}) {
   };
 }
 
-function summaryFor(call, view, cap, unsizedTrim) {
+function summaryFor(call, view, rule, unsizedTrim) {
   const weightText = view.weight == null ? 'unknown' : percent(view.weight);
-  const capText = percent(cap);
-  if (call === 'TRIM') return `Weight is ${weightText} and the cap is ${capText}. Consider trimming the excess.`;
+  if (call === 'TRIM') return `Weight is ${weightText}. Consider selling.`;
   if (unsizedTrim) {
-    return `Weight is ${weightText} and the cap is ${capText}. The excess is under 1 share, so no sell is named.`;
+    return `Weight is ${weightText}. No sell is named.`;
+  }
+  if (call === 'REVIEW' && rule === 'above-analyst-target') {
+    return `Weight is ${weightText}. The price is above the analysts' target.`;
   }
   if (call === 'REVIEW') {
     const why = view.quality.failed?.length ? view.quality.failed.join(', ') : 'a thesis break';
@@ -127,7 +139,15 @@ function summaryFor(call, view, cap, unsizedTrim) {
     const mos = view.valuation ? `${percent(view.valuation.marginOfSafety)} margin of safety` : 'the rules';
     return `Consider adding. Weight is ${weightText}, under the target, with ${mos}.`;
   }
-  return `Weight is ${weightText}, inside the ${capText} cap.`;
+  return `Weight is ${weightText}. Size follows the quality score and the analysts' target.`;
+}
+
+function publishedTarget(published) {
+  const median = Number(published?.median);
+  const mean = Number(published?.target);
+  if (median > 0) return median;
+  if (mean > 0) return mean;
+  return null;
 }
 
 function checkStep(call, asOf, view) {
@@ -141,15 +161,26 @@ function checkStep(call, asOf, view) {
     trigger: { type: 'date', value: reviewOn },
     window: 'on the review date',
     why: call === 'HOLD'
-      ? `Weight is inside the cap. An add is not considered until ${missing} are assessed.`
+      ? `An add is not considered until ${missing} are assessed.`
       : 'This call has no share count yet.',
     cancelIf: 'A later reading assesses fair value and the quality gate.',
     taxNote: null,
   };
 }
 
-function percent(value) {
-  return `${(value * 100).toFixed(1)}%`;
+function percent(value, against = null) {
+  const pct = value * 100;
+  let digits = 1;
+  if (against != null && value > against) {
+    const other = against * 100;
+    while (digits < 4 && !(roundDigits(pct, digits) > roundDigits(other, digits))) digits += 1;
+  }
+  return `${roundDigits(pct, digits).toFixed(digits)}%`;
+}
+
+function roundDigits(value, digits) {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
 }
 
 function addDays(iso, days) {

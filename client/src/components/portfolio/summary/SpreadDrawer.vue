@@ -54,7 +54,7 @@ async function openDetail(row) {
     symbol: row.symbol,
     name: row.name || row.symbol,
     sector: row.sector || '',
-    reason: row.reason || '',
+    reason: row.why || row.reason || '',
   };
 }
 
@@ -184,8 +184,8 @@ onUnmounted(() => {
                   </span>
                   <span class="spread-drawer__line2">
                     <span class="spread-drawer__sector">{{ row.sector }}</span>
-                    <span>{{ row.reason }}</span>
                   </span>
+                  <span class="spread-drawer__why"><strong>Why. </strong>{{ row.why || row.reason }}</span>
                   <span class="spread-drawer__chevron" aria-hidden="true">›</span>
                 </button>
               </li>
@@ -388,6 +388,17 @@ onUnmounted(() => {
   align-items: center;
   font-size: 13px;
   color: var(--hs-ink-3);
+}
+
+.spread-drawer__why {
+  display: block;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--hs-ink);
+}
+
+.spread-drawer__why strong {
+  font-weight: 700;
 }
 
 .spread-drawer__sector {

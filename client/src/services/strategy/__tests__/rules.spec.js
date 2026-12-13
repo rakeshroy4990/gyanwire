@@ -177,7 +177,7 @@ describe('runBacktest', () => {
     expect(Number.isFinite(result.buyHoldReturn)).toBe(true);
     expect(Number.isFinite(result.equalWeightReturn)).toBe(true);
     expect(result.maxDrawdown).toBeLessThanOrEqual(0);
-    expect(result.turnover).toBeGreaterThan(0);
+    expect(result.turnover).toBe(0);
     expect(result.strategyReturnAfterTax).toBeLessThanOrEqual(result.strategyReturn);
   });
 });

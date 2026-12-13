@@ -1,7 +1,9 @@
 package com.gyanwire.stocks;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.cache.WebResponseStore;
 import com.gyanwire.tickertape.BriefJsonClient;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -25,14 +28,18 @@ public class FundamentalsService {
 
     private static final Pattern SYMBOL = Pattern.compile("^[A-Za-z0-9&-]{1,20}$");
     private static final Duration CACHE_TTL = Duration.ofHours(12);
+    private static final Duration SAVED_TTL = Duration.ofMinutes(1);
+    private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {};
 
     private final BriefJsonClient pages;
     private final ObjectMapper mapper;
+    private final WebResponseStore responses;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
 
-    public FundamentalsService(BriefJsonClient pages, ObjectMapper mapper) {
+    public FundamentalsService(BriefJsonClient pages, ObjectMapper mapper, WebResponseStore responses) {
         this.pages = pages;
         this.mapper = mapper;
+        this.responses = responses;
     }
 
     public Map<String, Object> fundamentals(String rawSymbol) {
@@ -47,9 +54,29 @@ public class FundamentalsService {
         if (hit != null && hit.until().isAfter(Instant.now())) {
             return hit.row();
         }
-        Map<String, Object> row = fetch(symbol);
-        cache.put(symbol, new Cached(Instant.now().plus(CACHE_TTL), row));
-        return row;
+        try {
+            Map<String, Object> row = fetch(symbol);
+            cache.put(symbol, new Cached(Instant.now().plus(CACHE_TTL), row));
+            responses.remember(WebResponseStore.fundamentals(symbol), row);
+            return row;
+        } catch (RuntimeException ex) {
+            Map<String, Object> saved = saved(symbol);
+            if (saved != null) return saved;
+            throw ex;
+        }
+    }
+
+    void clearMemoryForTest() {
+        cache.clear();
+    }
+
+    private Map<String, Object> saved(String symbol) {
+        Optional<Map<String, Object>> row = responses.recall(WebResponseStore.fundamentals(symbol), MAP);
+        if (row.isEmpty() || row.get().get("price") == null) return null;
+        Map<String, Object> copy = new LinkedHashMap<>(row.get());
+        copy.put("fromCache", true);
+        cache.put(symbol, new Cached(Instant.now().plus(SAVED_TTL), copy));
+        return copy;
     }
 
     private Map<String, Object> fetch(String symbol) {

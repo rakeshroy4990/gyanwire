@@ -8,6 +8,7 @@ defineProps({
   syncedLabel: { type: String, default: '' },
   valuesHidden: { type: Boolean, default: false },
   loading: { type: Boolean, default: false },
+  busy: { type: Boolean, default: false },
 });
 
 defineEmits(['toggle-values', 'refresh', 'disconnect']);
@@ -49,6 +50,7 @@ defineEmits(['toggle-values', 'refresh', 'disconnect']);
           class="kh__btn"
           type="button"
           aria-label="Refresh"
+          :disabled="busy"
           @click="$emit('refresh')"
         >
           <span aria-hidden="true">↻</span><span class="kh__btn-text">Refresh</span>
@@ -58,6 +60,7 @@ defineEmits(['toggle-values', 'refresh', 'disconnect']);
           class="kh__btn kh__btn--ghost"
           type="button"
           aria-label="Disconnect"
+          :disabled="busy"
           @click="$emit('disconnect')"
         >
           Disconnect
@@ -87,6 +90,7 @@ defineEmits(['toggle-values', 'refresh', 'disconnect']);
 .kh__actions { display: flex; gap: 8px; align-items: center; }
 .kh__btn { height: var(--kite-control-h); padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border-radius: var(--kite-radius-pill); border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: transparent; color: inherit; font: inherit; font-size: var(--kite-body-sm); cursor: pointer; }
 .kh__btn:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
+.kh__btn:disabled { opacity: .5; cursor: default; }
 .kh__btn:focus-visible { outline: 2px solid var(--accent, #e0a526); outline-offset: 2px; }
 .kh__btn--ghost { border-color: transparent; opacity: .8; }
 @keyframes kh-shimmer { 0%,100% { opacity: .5 } 50% { opacity: 1 } }

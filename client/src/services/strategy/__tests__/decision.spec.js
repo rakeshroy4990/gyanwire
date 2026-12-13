@@ -26,7 +26,7 @@ function input(overrides) {
 }
 
 describe('decide', () => {
-  it('trims when weight is over the cap, before any other rule', () => {
+  it('reviews a failed quality gate even when the weight is high', () => {
     const result = decide(input({
       weight: 0.12,
       gateFailed: true,
@@ -37,22 +37,41 @@ describe('decide', () => {
       daysToExit: 1,
       confidence: 'high',
     }));
-    expect(result.call).toBe('TRIM');
-    expect(result.rule).toBe('weight-cap');
+    expect(result.call).toBe('REVIEW');
+    expect(result.rule).toBe('quality-or-thesis');
   });
 
-  it('trims when risk share is over its cap', () => {
-    expect(decide(input({ weight: 0.08, riskShare: 0.21 })).call).toBe('TRIM');
-    expect(decide(input({ weight: 0.08, riskShare: 0.21 })).rule).toBe('risk-share-cap');
+  it('does not trim on weight alone', () => {
+    const result = decide(input({ weight: 0.2 }));
+    expect(result.call).not.toBe('TRIM');
+    expect(result.rule).not.toBe('weight-cap');
   });
 
-  it('does not wait for hysteresis on a cap breach', () => {
+  it('reviews when the price is above the analyst target', () => {
+    const result = decide(input({
+      weight: 0.113,
+      price: 1200,
+      analystTarget: 1100,
+      score: 72,
+      previous: { call: 'HOLD', score: 70 },
+    }));
+    expect(result.call).toBe('REVIEW');
+    expect(result.rule).toBe('above-analyst-target');
+  });
+
+  it('does not trim on risk share alone', () => {
+    const result = decide(input({ weight: 0.08, riskShare: 0.21 }));
+    expect(result.call).not.toBe('TRIM');
+    expect(result.rule).not.toBe('risk-share-cap');
+  });
+
+  it('does not treat a high weight as a breach that skips hysteresis', () => {
     const result = decide(input({
       weight: 0.12,
       score: 72,
       previous: { call: 'HOLD', score: 70 },
     }));
-    expect(result.call).toBe('TRIM');
+    expect(result.call).toBe('HOLD');
   });
 
   it('reviews when the quality gate failed', () => {
@@ -63,8 +82,9 @@ describe('decide', () => {
     expect(decide(input({ gateFailed: true, belowStop: true, score: 39 })).call).toBe('EXIT');
   });
 
-  it('trims when the price is above fair-value high', () => {
-    expect(decide(input({ priceAboveFvHigh: true, score: 80 })).rule).toBe('valuation-stretch');
+  it('does not trim just because a model fair value is below the price', () => {
+    const result = decide(input({ priceAboveFvHigh: true, score: 80 }));
+    expect(result.call).not.toBe('TRIM');
   });
 
   it('adds only when every add condition holds and confidence is not low', () => {

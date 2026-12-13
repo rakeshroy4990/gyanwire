@@ -28,10 +28,6 @@ export function fetchKiteSaved() {
   return send('/api/integrations/kite/data');
 }
 
-export function refreshKiteData() {
-  return send('/api/integrations/kite/refresh', { method: 'POST', body: '{}' });
-}
-
 export function disconnectKite() {
   return send('/api/integrations/kite/disconnect', { method: 'POST', body: '{}' });
 }

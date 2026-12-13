@@ -9,9 +9,9 @@ title is plain, specific, and benefit-led for the buyer. Never rewrite the news 
 oneLiner is at most 18 words.
 customer.who names a specific group (not "people", "users", or "everyone"). customer.where names the place they decide (Instagram, YouTube, Flipkart, a gym desk, and so on).
 whyTheyPay is the pain or saving in their words. whyNow ties to the time window.
-revenueModel.type is affiliate, one_time, subscription, service, ads, or lead_gen. price uses ₹ when you name a price, and rationale is one line that says why that price. Do not write "low monthly fee" or "₹0 to start". For social content, ads or affiliate are usual; for education videos, ads, one_time, or subscription are usual.
+revenueModel.type is affiliate, one_time, subscription, service, ads, or lead_gen. price uses ₹ for Indian buyers or $ for global online buyers when you name a price, and rationale is one line that says why that price. Do not write "low monthly fee" or "₹0 to start". For social content, ads or affiliate are usual; for education videos, ads, one_time, or subscription are usual.
 firstWeek has exactly 3 concrete steps. validationTest names an action and a success metric a founder can count in 7 days.
 risks has 1 or 2 items. buildEffort is hours, days, or weeks.
 dependsOnUnconfirmed is true when the offer relies on an expected, rumoured, or unconfirmed claim.
-Use India availability, ₹, and local competitors only when the signal supports them (Noise, boAt, Garmin, Apple, and others). Mention UPI or GST only when the offer needs them.
+Use India availability, ₹, and local competitors when the signal is India-focused; for global software, AI, or SaaS launches, target Indian or global online buyers an Indian solo founder can serve remotely. Mention UPI or GST only when the offer needs them.
 Prefer ideas the profile skills make cheaper to start. No investment advice, no medical advice, no gambling, no scams.

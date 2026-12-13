@@ -48,6 +48,15 @@ function pickFirstInSector(remaining, sector) {
   })[0];
 }
 
+/** Sectors the book does not already hold. If every sector is held, keep the full list. */
+function sectorsStillOpen(ranks, mappedSectorWeights = {}) {
+  const open = ranks.filter((sector) => {
+    if (!Object.prototype.hasOwnProperty.call(mappedSectorWeights, sector)) return true;
+    return mappedSectorWeights[sector] == null;
+  });
+  return open.length ? open : ranks;
+}
+
 function reasonFor(sector, mappedSectorWeights = {}) {
   const has = Object.prototype.hasOwnProperty.call(mappedSectorWeights, sector);
   const weight = mappedSectorWeights[sector];
@@ -56,6 +65,24 @@ function reasonFor(sector, mappedSectorWeights = {}) {
   }
   const rounded = Math.round(Number(weight) * 10) / 10;
   return `Only ${rounded}% of your mapped equity is in ${sector}`;
+}
+
+function joinNames(names) {
+  const list = [...new Set((names || []).map((name) => String(name || '').trim()).filter(Boolean))];
+  if (list.length <= 1) return list[0] || '';
+  if (list.length === 2) return `${list[0]} and ${list[1]}`;
+  return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
+}
+
+/** Why this name, and why new money should go here instead of into names already owned. */
+export function whyAdd({ symbol, sector, mappedSectorWeights = {}, overCapSymbols = [] } = {}) {
+  const gap = reasonFor(sector, mappedSectorWeights);
+  const stock = `${symbol} is the largest name in ${sector} that you do not already own.`;
+  const crowded = joinNames(overCapSymbols);
+  const add = crowded
+    ? `Add it with new money instead of putting more into ${crowded}.`
+    : 'Add it with new money so the book depends on more than the names you already hold.';
+  return `${gap}. ${stock} ${add}`;
 }
 
 /**
@@ -86,7 +113,7 @@ export function pickCandidates({
 
   if (!target || !pool.length) return [];
 
-  const ranks = sectorRank(pool, mappedSectorWeights);
+  const ranks = sectorsStillOpen(sectorRank(pool, mappedSectorWeights), mappedSectorWeights);
   const picked = [];
   const remaining = [...pool];
 
@@ -101,6 +128,12 @@ export function pickCandidates({
         name: next.name || next.symbol,
         sector: next.sector,
         reason: reasonFor(next.sector, mappedSectorWeights),
+        why: whyAdd({
+          symbol: next.symbol,
+          sector: next.sector,
+          mappedSectorWeights,
+          overCapSymbols,
+        }),
       });
       const idx = remaining.findIndex((row) => upper(row.symbol) === upper(next.symbol));
       if (idx >= 0) remaining.splice(idx, 1);

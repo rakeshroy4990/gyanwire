@@ -1,108 +1,48 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import { usePortfolioReference } from '../../composables/usePortfolioReference.js';
+import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
-import { fetchIndustryNews } from '../../services/news.service.js';
-import { fundsWithArticles, holdingsPage, learnFundSteps, learnSteps, symbolsWithArticles } from '../../utils/mcpView.js';
+import { buildBookFacts } from '../../services/portfolio/bookFacts.js';
+import { downloadExDividendCalendar } from '../../services/portfolio/exDividendCalendar.js';
+import { lessonsFor } from '../../services/portfolio/lessons.js';
 
+const route = useRoute();
 const { profile, connected, model } = useShareMarket();
+const { rupees } = useRupeePrivacy();
 const { book, location } = useTickertapeBook();
-const links = computed(() => ({
-  holdings: profile.value.routes.holdings,
-  news: profile.value.routes.news,
-  source: profile.value.title,
+const { reference } = usePortfolioReference();
+
+const facts = computed(() => buildBookFacts({
+  book: book.value,
+  rows: book.value === 'funds' ? (model.value.funds || []) : (model.value.holdings || []),
+  dividendYields: reference.value?.dividendYields || {},
 }));
-const steps = computed(() => (
-  book.value === 'funds'
-    ? learnFundSteps(model.value.funds, links.value)
-    : learnSteps(model.value.holdings, links.value)
-));
-const page = ref(1);
-const view = computed(() => holdingsPage(steps.value, page.value));
-const listed = computed(() => steps.value.some((step) => step.symbol || step.id));
-const feed = ref([]);
-const feedError = ref('');
-const feedLoading = ref(false);
-const storyKeys = computed(() => (
-  book.value === 'funds'
-    ? fundsWithArticles(model.value.funds, { accountNews: model.value.news, feed: feed.value })
-    : symbolsWithArticles(model.value.holdings, { accountNews: model.value.news, feed: feed.value })
-));
 
-function stepKey(step) {
-  return book.value === 'funds' ? step.id : step.symbol;
-}
-
-function nextStep(step) {
-  if (storyKeys.value.has(stepKey(step))) return step.title;
-  if (feedLoading.value) return 'Checking for a new story';
-  if (feedError.value) return 'Could not check for a story';
-  return 'No new story yet';
-}
-
-let feedAbort = null;
-let feedRequest = 0;
-
-watch(view, (next) => {
-  if (page.value !== next.page) page.value = next.page;
+const focus = computed(() => {
+  if (book.value === 'funds') return typeof route.query.fund === 'string' ? route.query.fund : '';
+  return typeof route.query.symbol === 'string' ? route.query.symbol.toUpperCase() : '';
 });
 
-watch(book, () => {
-  page.value = 1;
+const lessons = computed(() => {
+  const rows = lessonsFor(facts.value, { events: reference.value?.events || [] });
+  if (!focus.value) return rows;
+  return [...rows].sort((a, b) => {
+    const aHit = book.value === 'funds' ? a.id === focus.value : a.symbol.toUpperCase() === focus.value;
+    const bHit = book.value === 'funds' ? b.id === focus.value : b.symbol.toUpperCase() === focus.value;
+    return Number(bHit) - Number(aHit);
+  });
 });
 
-async function loadFeed() {
-  const requestId = ++feedRequest;
-  feedAbort?.abort();
-  const controller = new AbortController();
-  feedAbort = controller;
-  feed.value = [];
-  feedError.value = '';
-  if (!connected.value || !listed.value) {
-    feedLoading.value = false;
-    return;
+function stepTo(lesson) {
+  if (lesson.step === 'news') {
+    const query = book.value === 'funds' ? { fund: lesson.id } : { symbol: lesson.symbol };
+    return location({ name: profile.value.routes.news, query });
   }
-  feedLoading.value = true;
-  try {
-    const data = await fetchIndustryNews({
-      industry: 'Share Market',
-      limit: 40,
-      windowDays: 30,
-      page: 1,
-      signal: controller.signal,
-      onItem(item) {
-        if (requestId !== feedRequest || !item) return;
-        feed.value = [...feed.value, item];
-      },
-    });
-    if (requestId !== feedRequest) return;
-    const rows = data?.results || data?.items;
-    if (Array.isArray(rows) && rows.length && !feed.value.length) feed.value = rows;
-  } catch (err) {
-    if (requestId !== feedRequest || err?.name === 'AbortError') return;
-    feedError.value = err.message || 'Could not check for new stories.';
-  } finally {
-    if (requestId === feedRequest) feedLoading.value = false;
-  }
+  return location({ name: profile.value.routes.holdings });
 }
-
-watch(
-  () => [
-    connected.value,
-    book.value,
-    book.value === 'funds'
-      ? (model.value.funds || []).map((fund) => fund.id).join(',')
-      : model.value.holdings.map((row) => row.symbol).join(','),
-  ],
-  loadFeed,
-  { immediate: true },
-);
-
-onBeforeUnmount(() => {
-  feedRequest += 1;
-  feedAbort?.abort();
-});
 </script>
 
 <template>
@@ -113,47 +53,26 @@ onBeforeUnmount(() => {
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <section v-else-if="!listed" class="account-card">
+  <section v-else-if="!lessons.length" class="account-card">
     <h2>Learn</h2>
-    <p>{{ steps[0].detail }}</p>
-    <RouterLink class="btn btn--primary" :to="location(steps[0].to)">Open holdings</RouterLink>
+    <p>{{ profile.title }} has not sent a {{ book === 'funds' ? 'mutual fund' : 'share' }} we can explain yet.</p>
+    <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.holdings })">Open holdings</RouterLink>
   </section>
 
-  <section v-else class="mcp-holdings" aria-label="Learning steps">
-    <p v-if="feedError" class="account-notice form-error" role="alert">{{ feedError }}</p>
-    <p v-else-if="feedLoading" class="mcp-note">Looking for a new story on each {{ book === 'funds' ? 'mutual fund' : 'share' }}…</p>
-    <div class="mcp-holdings__scroll">
-      <table class="mcp-table">
-        <caption class="sr-only">
-          Next step for each {{ book === 'funds' ? 'mutual fund' : 'symbol' }}, {{ view.from }}–{{ view.to }} of {{ view.total }}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">{{ book === 'funds' ? 'Fund' : 'Symbol' }}</th>
-            <th scope="col">Next step</th>
-            <th scope="col"><span class="sr-only">Open</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="step in view.rows" :key="stepKey(step)">
-            <th scope="row">{{ book === 'funds' ? step.name : step.symbol }}</th>
-            <td class="name">{{ nextStep(step) }}</td>
-            <td>
-              <RouterLink v-if="storyKeys.has(stepKey(step))" :to="location(step.to)">News</RouterLink>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <nav v-if="view.pages > 1" class="results-pager" aria-label="Learning pages">
-      <button type="button" class="btn btn--ghost" :disabled="view.page <= 1" @click="page = view.page - 1">
-        Previous
+  <section v-else class="mcp-stack" aria-label="Lessons from your book">
+    <article v-for="lesson in lessons" :key="lesson.id" class="account-card">
+      <p class="account-page__kicker">{{ book === 'funds' ? 'Fund' : lesson.symbol }}</p>
+      <h2>{{ lesson.title }}</h2>
+      <p>{{ rupees(lesson.body) }}</p>
+      <button
+        v-if="lesson.step === 'calendar'"
+        type="button"
+        class="btn btn--primary"
+        @click="downloadExDividendCalendar(lesson.event)"
+      >
+        {{ lesson.stepLabel }}
       </button>
-      <p class="results-pager__status">{{ view.from }}–{{ view.to }} of {{ view.total }}</p>
-      <button type="button" class="btn btn--ghost" :disabled="view.page >= view.pages" @click="page = view.page + 1">
-        Next
-      </button>
-    </nav>
+      <RouterLink v-else class="btn btn--primary" :to="stepTo(lesson)">{{ lesson.stepLabel }}</RouterLink>
+    </article>
   </section>
 </template>

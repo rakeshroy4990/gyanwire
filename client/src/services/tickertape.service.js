@@ -28,10 +28,6 @@ export function fetchTickertapeSaved() {
   return send('/api/integrations/tickertape/data');
 }
 
-export function refreshTickertapeData() {
-  return send('/api/integrations/tickertape/refresh', { method: 'POST', body: '{}' });
-}
-
 export function fetchHoldingBrief(symbols) {
   return send('/api/integrations/tickertape/brief', {
     method: 'POST',

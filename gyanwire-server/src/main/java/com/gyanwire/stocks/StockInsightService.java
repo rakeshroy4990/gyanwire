@@ -34,6 +34,7 @@ public class StockInsightService {
 
     private final BriefJsonClient pages;
     private final ObjectMapper mapper;
+    private final YahooChartService charts;
     private final ExecutorService io = Executors.newFixedThreadPool(6, runnable -> {
         Thread thread = new Thread(runnable, "stock-insight-io");
         thread.setDaemon(true);
@@ -41,9 +42,10 @@ public class StockInsightService {
     });
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
 
-    public StockInsightService(BriefJsonClient pages, ObjectMapper mapper) {
+    public StockInsightService(BriefJsonClient pages, ObjectMapper mapper, YahooChartService charts) {
         this.pages = pages;
         this.mapper = mapper;
+        this.charts = charts;
     }
 
     public Map<String, Object> insight(String rawSymbol) {
@@ -113,7 +115,19 @@ public class StockInsightService {
         raw.put("analysts", consensus.analysts());
         raw.put("ratings", consensus.ratings());
         Double price = StockInsightMapper.priceFromInfo(info, symbol);
-        if (price != null) raw.put("lastPrice", price);
+        if (price != null) {
+            raw.put("lastPrice", price);
+        } else {
+            YahooChartService.ListedQuote listed = charts.listedQuote(symbol);
+            if (listed != null) {
+                raw.put("lastPrice", listed.price());
+                raw.put("priceAsOf", listed.asOf());
+                String name = String.valueOf(raw.getOrDefault("name", ""));
+                if ((name.isBlank() || name.equalsIgnoreCase(symbol)) && listed.name() != null) {
+                    raw.put("name", listed.name());
+                }
+            }
+        }
         if (!complete) raw.put("degraded", true);
         // TODO(detail-step-3): sector index return source not wired — sectorGrowth stays null
         return StockInsightMapper.normalize(raw, symbol);

@@ -10,6 +10,7 @@ import SummaryHeader from './SummaryHeader.vue';
 defineProps({
   model: { type: Object, required: true },
   pillars: { type: Array, default: () => [] },
+  showSteps: { type: Boolean, default: true },
 });
 
 const calcOpen = ref(false);
@@ -51,7 +52,7 @@ async function closeCalc() {
         :cap-pct="model.capPct"
       />
     </div>
-    <NextSteps :model="model" />
+    <NextSteps v-if="showSteps" :model="model" />
   </div>
 </template>
 

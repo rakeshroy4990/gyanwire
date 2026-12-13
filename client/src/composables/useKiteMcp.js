@@ -7,7 +7,6 @@ import {
   disconnectKite,
   fetchKiteSaved,
   fetchKiteStatus,
-  refreshKiteData,
 } from '../services/kite.service.js';
 import { kiteAccount, kiteNotice, kiteReturn, openKiteSignIn, safeKiteAuthorizeUrl } from '../utils/kiteView.js';
 import { shouldReconnectAfterRefresh } from './usePortfolioInsights.js';
@@ -38,8 +37,8 @@ export function useKiteMcp() {
     return '';
   }
 
-  async function load() {
-    loading.value = true;
+  async function load({ quiet = false } = {}) {
+    if (!quiet) loading.value = true;
     error.value = queryError();
     try {
       const status = await fetchKiteStatus();
@@ -69,10 +68,12 @@ export function useKiteMcp() {
   }
 
   async function connect() {
+    if (busy.value) return;
     if (!isAuthenticated.value) {
       openLoginPopup('Sign in to connect Kite.', { name: 'kite-mcp' });
       return;
     }
+    const alreadyConnected = connected.value;
     busy.value = true;
     connectError.value = '';
     try {
@@ -89,14 +90,14 @@ export function useKiteMcp() {
         busy.value = false;
         return;
       }
-      watchSignIn(opened.popup);
+      watchSignIn(opened.popup, alreadyConnected);
     } catch (err) {
       connectError.value = kiteNotice(err.message) || 'Kite blocked the connection. You can try again from this page.';
       busy.value = false;
     }
   }
 
-  function watchSignIn(popup) {
+  function watchSignIn(popup, alreadyConnected) {
     if (cancelSignIn) cancelSignIn();
     let settled = false;
     let closedAt = 0;
@@ -107,11 +108,16 @@ export function useKiteMcp() {
       window.clearInterval(timer);
       cancelSignIn = null;
       busy.value = false;
+      const reload = () => load(alreadyConnected ? { quiet: true } : undefined);
       if (message) {
+        if (alreadyConnected && message === 'Kite sign-in was closed before it finished.') {
+          reload();
+          return;
+        }
         connectError.value = message;
         return;
       }
-      load();
+      reload();
     }
     function onMessage(event) {
       const result = kiteReturn(event.data, event.origin, window.location.origin);
@@ -154,29 +160,11 @@ export function useKiteMcp() {
   }
 
   async function refresh() {
-    if (!connected.value) {
-      await connect();
-      return;
-    }
-    busy.value = true;
-    error.value = '';
-    let reconnect = false;
-    try {
-      const data = await refreshKiteData();
-      applySaved(data);
-      reconnect = shouldReconnectAfterRefresh(data);
-    } catch (err) {
-      notice.value = '';
-      error.value = kiteNotice(err.message) || 'Could not refresh the saved Kite data.';
-      needsReconnect.value = shouldReconnectAfterRefresh(null, err.code);
-      reconnect = needsReconnect.value;
-    } finally {
-      busy.value = false;
-    }
-    if (reconnect) await connect();
+    await connect();
   }
 
   async function disconnect() {
+    if (busy.value) return;
     busy.value = true;
     error.value = '';
     try {

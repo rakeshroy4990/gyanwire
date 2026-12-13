@@ -1,6 +1,8 @@
 package com.gyanwire.stocks;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.cache.MemoryWebResponseStore;
+import com.gyanwire.cache.WebResponseStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +21,11 @@ class YahooChartWiringSpringContextTest {
         @Bean
         ObjectMapper objectMapper() {
             return new ObjectMapper();
+        }
+
+        @Bean
+        WebResponseStore webResponseStore() {
+            return new MemoryWebResponseStore();
         }
     }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { pickCandidates } from '../spread/pickCandidates.js';
+import { pickCandidates, universeListFromRepo } from '../spread/pickCandidates.js';
+import { mappedSectorWeightsFrom } from '../summaryViewModel.js';
 
 const universe = [
   { symbol: 'A1', name: 'A1 Co', sector: 'Alpha', marketCapBucket: 'large', _index: 0 },
@@ -67,6 +68,73 @@ describe('pickCandidates', () => {
     });
     expect(out[0].symbol).toBe('EMPTY');
     expect(out[0].reason).toBe('You hold nothing in Empty yet');
+    expect(out[0].why).toBe(
+      'You hold nothing in Empty yet. EMPTY is the largest name in Empty that you do not already own. Add it with new money so the book depends on more than the names you already hold.',
+    );
+  });
+
+  it('counts a construction company from its name and a cement ticker from its ending', () => {
+    expect(mappedSectorWeightsFrom([
+      { symbol: 'AFCONS', name: 'Afcons Infrastructure Limited', value: 100 },
+    ]).Construction).toBeGreaterThan(0);
+    expect(mappedSectorWeightsFrom([
+      { symbol: 'HGINFRA', value: 100 },
+    ]).Construction).toBeGreaterThan(0);
+    expect(mappedSectorWeightsFrom([
+      { symbol: 'SHREDIGCEM', value: 100 },
+    ])['Construction Materials']).toBeGreaterThan(0);
+    expect(mappedSectorWeightsFrom([
+      { symbol: 'JKCEMENT', name: 'JK Cement', value: 100 },
+    ])['Construction Materials']).toBeGreaterThan(0);
+  });
+
+  it('does not offer LT when a construction holding is already in the book', () => {
+    const rows = [
+      { symbol: 'AFCONS', name: 'Afcons Infrastructure Limited', value: 200 },
+      { symbol: 'HDFCBANK', value: 800 },
+    ];
+    const weights = mappedSectorWeightsFrom(rows);
+    expect(weights.Construction).toBeGreaterThan(0);
+    const out = pickCandidates({
+      universe: universeListFromRepo(),
+      heldSymbols: ['AFCONS', 'HDFCBANK'],
+      mappedSectorWeights: weights,
+      count: 8,
+    });
+    expect(out.map((row) => row.symbol)).not.toContain('LT');
+    expect(out.every((row) => row.sector !== 'Construction')).toBe(true);
+  });
+
+  it('does not offer UltraTech when any cement ticker is already held', () => {
+    const rows = [
+      { symbol: 'SHREDIGCEM', value: 150 },
+      { symbol: 'INFY', value: 850 },
+    ];
+    const weights = mappedSectorWeightsFrom(rows);
+    expect(weights['Construction Materials']).toBeGreaterThan(0);
+    const out = pickCandidates({
+      universe: universeListFromRepo(),
+      heldSymbols: ['SHREDIGCEM', 'INFY'],
+      mappedSectorWeights: weights,
+      count: 8,
+    });
+    expect(out.map((row) => row.symbol)).not.toContain('ULTRACEMCO');
+    expect(out.every((row) => row.sector !== 'Construction Materials')).toBe(true);
+  });
+
+  it('says to add the name with new money instead of an over-cap holding', () => {
+    const out = pickCandidates({
+      universe: [
+        { symbol: 'SUNPHARMA', name: 'Sun Pharma', sector: 'Healthcare', marketCapBucket: 'large', _index: 0 },
+      ],
+      heldSymbols: [],
+      overCapSymbols: ['HDFCBANK', 'INFY'],
+      mappedSectorWeights: { Healthcare: 1.2 },
+      count: 1,
+    });
+    expect(out[0].why).toBe(
+      'Only 1.2% of your mapped equity is in Healthcare. SUNPHARMA is the largest name in Healthcare that you do not already own. Add it with new money instead of putting more into HDFCBANK and INFY.',
+    );
   });
 
   it('same input twice gives identical output', () => {

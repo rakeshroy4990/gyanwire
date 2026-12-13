@@ -53,11 +53,11 @@ const sinceText = computed(() => {
       <h3>Stress</h3>
       <p>{{ rupees(stressText) }}</p>
     </article>
-    <article v-if="dividend">
+    <article v-if="dividend && dividend.yearly > 0">
       <h3>Dividends</h3>
       <p>
         About {{ money(dividend.yearly) }} a year from yields on file.
-        <template v-if="dividend.skipped"> {{ dividend.skipped }} {{ dividend.skipped === 1 ? 'holding has' : 'holdings have' }} no yield on file.</template>
+        <template v-if="dividend.skipped"> We could not find a dividend for {{ dividend.skipped }} {{ dividend.skipped === 1 ? 'holding' : 'holdings' }}.</template>
       </p>
     </article>
     <article v-if="extras.newsCount > 0">

@@ -1,8 +1,8 @@
 import { computed, ref, unref, watch } from 'vue';
 import { useAuth } from './useAuth.js';
+import { usePortfolioReference } from './usePortfolioReference.js';
 import { portfolioInsights } from '../services/portfolio/insights.js';
 import { presentStats, visibleMargins } from '../services/portfolio/present.js';
-import { loadPortfolioReference } from '../services/portfolio/reference.js';
 import { isReviewSnoozed } from '../services/portfolio/cards.js';
 import { loadReviews, markReviewed, rememberVisit } from '../services/portfolio/snapshot.js';
 
@@ -36,7 +36,7 @@ export function kiteSessionExpired(notice, error) {
     .test(`${notice || ''} ${error || ''}`);
 }
 
-/** Refresh reopens OAuth only when the broker session itself is dead — not on a temporary block. */
+/** True when a saved refresh payload means the broker session is dead. */
 export function shouldReconnectAfterRefresh(data, errorCode = '') {
   if (data?.needsReconnect === true) return true;
   return errorCode === 'KITE_UNAUTHORIZED'
@@ -50,10 +50,9 @@ export function shouldReconnectAfterRefresh(data, errorCode = '') {
  */
 export function usePortfolioInsights(source) {
   const { userId } = useAuth();
-  const reference = ref(null);
+  const { reference, load } = usePortfolioReference();
   const sinceVisit = ref(null);
   const reviews = ref({});
-  let token = 0;
   let visitKey = '';
 
   async function reloadReviews() {
@@ -63,13 +62,8 @@ export function usePortfolioInsights(source) {
   reloadReviews();
 
   async function reloadReference() {
-    const current = ++token;
-    const data = await loadPortfolioReference();
-    if (current !== token) return;
-    reference.value = data;
+    await load();
   }
-
-  reloadReference();
 
   const base = computed(() => {
     const input = unref(source) || {};

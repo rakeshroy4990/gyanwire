@@ -142,7 +142,7 @@ public class OpportunityPipeline {
         }
         boolean force = Boolean.TRUE.equals(body.get("force")) || "true".equalsIgnoreCase(String.valueOf(body.get("force")));
         PipelineLog.start(userId, title, industry, force);
-        if (isFyiNews(signalType, title, description)) {
+        if (!force && isFyiNews(signalType, title, description)) {
             PipelineLog.gate(fyiGate());
             Map<String, Object> fyi = fyiResponse();
             IdeaNdjson.emitMap(out, fyi);
@@ -221,6 +221,14 @@ public class OpportunityPipeline {
 
         // Charge credit only after gate confirms a real commercial opportunity.
         chargeOnMiss.run();
+        if (newsStore != null && storedStory != null && "gate_rejected".equalsIgnoreCase(storedStory.scoredBy())
+                && url != null && !url.isBlank()) {
+            try {
+                newsStore.restoreFromGateRejection(url);
+            } catch (Exception ignored) {
+                // Best-effort feed restore when a re-checked story passes the gate.
+            }
+        }
 
         UUID runId = existing == null ? UUID.randomUUID() : existing;
         if (existing != null) {

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { getAssessments } from '../../assess/assessmentService.js';
-import { loadingAssessment } from '../../assess/shape.js';
+import { keepReadyAssessment, loadingAssessment } from '../../assess/shape.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import ConcentrationStrip from './ConcentrationStrip.vue';
 import HoldingActionCard from './HoldingActionCard.vue';
@@ -42,6 +42,9 @@ const assessments = ref({
   trend: loadingAssessment('trend'),
 });
 let assessToken = 0;
+let shownSymbol = '';
+
+const usingSavedTargets = computed(() => rows.value.some((row) => row.playbook?.published?.fromCache === true));
 
 const chips = computed(() => rows.value.map((row) => {
   const call = row.playbook?.call || '';
@@ -65,33 +68,51 @@ function holdingFrom(row) {
   return {
     ticker: row.playbook.symbol,
     symbol: row.playbook.symbol,
+    name: row.position?.name || row.playbook?.name || row.playbook.symbol,
     price: row.position?.price,
     shares: row.position?.quantity,
     avg: row.position?.averagePrice,
     value: row.position?.value,
     weight: row.playbook.weight,
-    cap: row.playbook.thresholds?.W_CAP ?? props.settings?.thresholds?.W_CAP,
+    cap: row.playbook.nameCap ?? row.playbook.thresholds?.W_CAP ?? props.settings?.thresholds?.W_CAP,
+    heavyweight: row.playbook.heavyweight === true,
+    benchWeight: row.playbook.benchWeight,
+    benchLabel: row.playbook.benchLabel,
     steps: row.playbook.steps,
     ratings: row.playbook.published?.ratings,
+    published: row.playbook.published,
     reviewOn: row.playbook.reviewOn,
     call: row.playbook.call,
+    rule: row.playbook.rule,
     detail: row.playbook.detail,
     notAssessed: row.playbook.notAssessed,
     playbook: row.playbook,
   };
 }
 
+function hasReady(value) {
+  return ['valuation', 'quality', 'trend'].some((key) => value?.[key]?.state === 'ready');
+}
+
 async function loadAssessments(symbol, { bypassCache = false } = {}) {
   if (!symbol) return;
   const token = ++assessToken;
-  assessments.value = {
-    valuation: loadingAssessment('valuation'),
-    quality: loadingAssessment('quality'),
-    trend: loadingAssessment('trend'),
-  };
+  const previous = shownSymbol === symbol ? assessments.value : null;
+  shownSymbol = symbol;
+  if (!hasReady(previous)) {
+    assessments.value = {
+      valuation: loadingAssessment('valuation'),
+      quality: loadingAssessment('quality'),
+      trend: loadingAssessment('trend'),
+    };
+  }
   const result = await getAssessments(symbol, today.value, { bypassCache });
   if (token !== assessToken) return;
-  assessments.value = result;
+  assessments.value = {
+    valuation: keepReadyAssessment(previous?.valuation, result.valuation),
+    quality: keepReadyAssessment(previous?.quality, result.quality),
+    trend: keepReadyAssessment(previous?.trend, result.trend),
+  };
 }
 
 watch(
@@ -124,7 +145,7 @@ function onRetryAssess() {
   if (props.active) loadAssessments(props.active, { bypassCache: true });
 }
 
-// TODO(wire): sell-now, mark-done, remind, estimate-tax
+// TODO(wire): sell-now, mark-done, remind
 function noopWire() {}
 </script>
 
@@ -132,6 +153,7 @@ function noopWire() {}
   <div class="play">
   <p v-if="briefState === 'error'" class="form-error" role="alert">{{ briefError }}</p>
   <p v-else-if="briefState === 'loading'" class="play-quiet">Checking published targets…</p>
+  <p v-else-if="usingSavedTargets" class="play-quiet">Showing the last saved targets.</p>
   <template v-if="rows.length">
     <div class="play-tools">
       <button
@@ -181,7 +203,6 @@ function noopWire() {}
       @sell-now="noopWire"
       @mark-done="noopWire"
       @remind="noopWire"
-      @estimate-tax="noopWire"
       @retry-assess="onRetryAssess"
     />
 

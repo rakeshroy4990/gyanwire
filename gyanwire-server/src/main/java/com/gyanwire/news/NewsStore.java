@@ -262,6 +262,18 @@ public class NewsStore {
                 """, url.trim());
     }
 
+    /** Restore a previously gate-rejected story when a re-check confirms a real commercial opportunity. */
+    public void restoreFromGateRejection(String url) {
+        if (url == null || url.isBlank()) {
+            return;
+        }
+        jdbc.update("""
+                UPDATE news_items
+                SET signal_type = 'other', opportunity_score = 0, scored_by = 'rules'
+                WHERE url = ? AND scored_by = 'gate_rejected'
+                """, url.trim());
+    }
+
     /**
      * Refresh star/fork summary on an existing GitHub listing. Keep
      * {@code published_at} stable on frequent polls (avoids mega stickiness),

@@ -124,6 +124,7 @@ function rowFrom(raw) {
   const dayPoints = num(raw.dayChangePercentage ?? raw.day_change_percentage ?? raw.dayChangePct);
   return {
     symbol,
+    name: String(raw.name || '').trim(),
     unpriced: false,
     quantity: qty,
     value,
@@ -136,6 +137,7 @@ function rowFrom(raw) {
     assetClass: assetClassOf(raw),
     beta: num(raw.beta),
     dividendYield: num(raw.dividendYield ?? raw.dividend_yield),
+    dividendPerShare: num(raw.dividendPerShare ?? raw.dividend_per_share),
     trades: Array.isArray(raw.trades) ? raw.trades : [],
   };
 }
@@ -156,6 +158,7 @@ function mergeRows(rows) {
     prev.trades.push(...row.trades);
     if (prev.sector && row.sector && prev.sector !== row.sector) prev.sector = '';
     else prev.sector = prev.sector || row.sector;
+    prev.name = prev.name || row.name;
     if (prev.assetClass && row.assetClass && prev.assetClass !== row.assetClass) prev.assetClass = 'other';
     else prev.assetClass = prev.assetClass || row.assetClass;
     if (prev.beta != null && row.beta != null && prev.beta !== row.beta) prev.beta = null;
@@ -163,6 +166,9 @@ function mergeRows(rows) {
     if (prev.dividendYield != null && row.dividendYield != null && prev.dividendYield !== row.dividendYield) {
       prev.dividendYield = null;
     } else if (prev.dividendYield == null) prev.dividendYield = row.dividendYield;
+    if (prev.dividendPerShare != null && row.dividendPerShare != null && prev.dividendPerShare !== row.dividendPerShare) {
+      prev.dividendPerShare = null;
+    } else if (prev.dividendPerShare == null) prev.dividendPerShare = row.dividendPerShare;
   }
   return [...map.values()].map((row) => ({
     ...row,

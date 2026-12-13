@@ -34,8 +34,6 @@ const {
   error,
   savedAt,
   connect,
-  disconnect,
-  refresh,
 } = useShareMarket();
 const { money } = useRupeePrivacy();
 const { book, location } = useTickertapeBook();
@@ -107,8 +105,6 @@ const expired = computed(() => Boolean(needsReconnect.value)
         :broker="profile.title"
         :synced-at="savedAt"
         :busy="busy"
-        @refresh="refresh"
-        @disconnect="disconnect"
         @connect="connect"
       />
     </template>
@@ -143,9 +139,6 @@ const expired = computed(() => Boolean(needsReconnect.value)
       <p v-else>No fund category has come back yet.</p>
     </template>
 
-    <div v-if="panel !== 'summary'" class="mcp-actions">
-      <button type="button" class="btn btn--ghost" :disabled="busy" @click="disconnect">Disconnect</button>
-    </div>
   </section>
 
   <section v-else :class="panel === 'summary' ? 'account-card account-card--health' : 'account-card'">
@@ -164,8 +157,6 @@ const expired = computed(() => Boolean(needsReconnect.value)
         :broker="profile.title"
         :synced-at="savedAt"
         :busy="busy"
-        @refresh="refresh"
-        @disconnect="disconnect"
         @connect="connect"
       />
     </template>
@@ -192,12 +183,8 @@ const expired = computed(() => Boolean(needsReconnect.value)
         :holdings="shareRows"
         :cash="equityCash"
         :published-sectors="sectors"
-        :broker="profile.title"
-        :synced-at="savedAt"
         :busy="busy"
         :news-route="profile.routes.news"
-        @refresh="refresh"
-        @disconnect="disconnect"
       />
     </template>
 
@@ -253,8 +240,5 @@ const expired = computed(() => Boolean(needsReconnect.value)
       <p v-else>Sectors you can add show up once a holding has a sector.</p>
     </template>
 
-    <div v-if="panel !== 'summary' && panel !== 'concentration'" class="mcp-actions">
-      <button type="button" class="btn btn--ghost" :disabled="busy" @click="disconnect">Disconnect</button>
-    </div>
   </section>
 </template>

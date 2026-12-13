@@ -25,7 +25,6 @@ public class Layer1McpController {
     private final String pubmedUrl;
     private final String trendPulseUrl;
     private final String playwrightUrl;
-    private final String excalidrawUrl;
 
     public Layer1McpController(
             McpStreamableClient mcp,
@@ -35,7 +34,7 @@ public class Layer1McpController {
             @Value("${app.mcp.pubmed-url:}") String pubmedUrl,
             @Value("${app.mcp.trend-pulse-url:}") String trendPulseUrl,
             @Value("${app.mcp.playwright-url:}") String playwrightUrl,
-            @Value("${app.mcp.excalidraw-url:}") String excalidrawUrl
+            @Value("${app.mcp.excalidraw-url:}") String ignoredExcalidrawUrl
     ) {
         this.mcp = mcp;
         this.gatewayUrl = clean(gatewayUrl);
@@ -44,7 +43,7 @@ public class Layer1McpController {
         this.pubmedUrl = clean(pubmedUrl);
         this.trendPulseUrl = clean(trendPulseUrl);
         this.playwrightUrl = clean(playwrightUrl);
-        this.excalidrawUrl = clean(excalidrawUrl);
+        // Excalidraw export is browser-side (starterKitExport); URL is accepted for env compatibility only.
     }
 
     @GetMapping("/api/mcp/layer1/status")
@@ -52,53 +51,60 @@ public class Layer1McpController {
         List<Map<String, Object>> servers = new ArrayList<>();
         servers.add(entry(
                 "arxiv", "arXiv Research Grounding", "Apache-2.0",
-                "Stage 1 & 4", "https://github.com/blazickjp/arxiv-mcp-server",
-                resolveMode(arxivUrl, "builtin_api"),
-                "CC0 preprint metadata for AI, Space, IT, and Education stories.",
-                "AI, Space, IT, and Education ideas need peer-adjacent proof—not an LLM inventing papers.",
-                "Clickable arXiv preprint citations in Idea Studio and in the Buyer Proof deep-dive, under a commercial-safe CC0/Apache stack."));
+                "Stage 2 & 3", "https://github.com/blazickjp/arxiv-mcp-server",
+                resolveMode(arxivUrl, "builtin_api"), "matters",
+                "Built-in arXiv API by default; optional Apache-2.0 MCP if you set MCP_ARXIV_URL.",
+                "AI, Space, IT, and Education ideas need real preprint citations—not invented papers.",
+                "Clickable arXiv links in Idea Studio (Story Panel) and Buyer Proof deep-dives.",
+                "Optional MCP repo"));
         servers.add(entry(
                 "pubmed", "PubMed Clinical Grounding", "Apache-2.0",
-                "Stage 1 & 4", "https://github.com/cyanheads/pubmed-mcp-server",
-                resolveMode(pubmedUrl, "builtin_api"),
-                "US Govt public-domain biomedical literature via NCBI E-utilities.",
-                "Health and clinical stories need public-domain literature so biomedical angles stay citeable and ToS-safe.",
-                "PubMed / NCBI grounding in Stage 1–4 proof surfaces whenever a story warrants clinical evidence."));
+                "Stage 2 & 3", "https://github.com/cyanheads/pubmed-mcp-server",
+                resolveMode(pubmedUrl, "builtin_api"), "matters",
+                "Built-in NCBI E-utilities by default; optional Apache-2.0 MCP if you set MCP_PUBMED_URL.",
+                "Health stories need citeable public-domain literature so clinical angles stay grounded.",
+                "PubMed / NCBI links in Idea Studio and Buyer Proof when the story warrants them.",
+                "Optional MCP repo"));
         servers.add(entry(
                 "trend-pulse", "Commercial-Safe Demand Pulse", "MIT",
-                "Stage 2", "https://github.com/claude-world/trend-pulse",
-                resolveMode(trendPulseUrl, "builtin_api"),
-                "HN Algolia, Stack Overflow, Wikipedia, npm & PyPI trend lifecycle.",
+                "Stage 2 & 3", "https://github.com/claude-world/trend-pulse",
+                resolveMode(trendPulseUrl, "builtin_api"), "matters",
+                "Built-in HN Algolia, Stack Overflow, Wikipedia, and npm. Optional MCP can add more public sources.",
                 "Demand scores should reflect real public discussion and package adoption—not assumed market size.",
-                "Live Demand Pulse plus a Trend Lifecycle badge (Rising / Steady / Early) on Idea Studio cards and plan deep-dives."));
+                "Live Demand Pulse and Trend Lifecycle (Rising wave / Steady demand / Early window) in Idea Studio and plan deep-dives.",
+                "Optional MCP repo"));
         servers.add(entry(
                 "playwright", "Playwright Public Pricing Audit", "Apache-2.0",
-                "Stage 2 & 4", "https://github.com/microsoft/playwright-mcp",
-                resolveMode(playwrightUrl, "optional_sidecar"),
-                "Optional Docker sidecar for live public competitor pricing snapshots.",
-                "Enable when you want Pricing & Competitors to use live public pages instead of static price anchors.",
-                "Optional live competitor pricing snapshots for deep-dives and Blueprint pricing work—no scraped market-data feeds."));
+                "Not wired yet", "https://github.com/microsoft/playwright-mcp",
+                optionalSidecarMode(), "enable",
+                "Optional Docker sidecar (`--profile intelligence`). Product screens do not call it yet.",
+                "Enable only if you are preparing the sidecar for a future live-pricing hook.",
+                "Sidecar can run today; Pricing & Competitors still uses static anchors until that wiring ships.",
+                "Sidecar repo"));
         servers.add(entry(
                 "excalidraw", "Excalidraw Whiteboard Studio", "MIT",
-                "Stage 4", "https://github.com/yctimlin/mcp_excalidraw",
-                resolveMode(excalidrawUrl, "builtin_client"),
-                "Exports editable .excalidraw architecture boards from every Blueprint.",
+                "Stage 4", "https://github.com/excalidraw/excalidraw",
+                "builtin_client", "matters",
+                "Browser-side export using the Excalidraw file format—not a live MCP connection.",
                 "Architecture should leave Gyanwire as something you can keep editing with your team.",
-                "One-click editable .excalidraw boards from every Blueprint and inside the Starter Kit zip."));
+                "One-click .excalidraw boards from Blueprint and inside the Starter Kit zip.",
+                "Format / library"));
         servers.add(entry(
                 "pptx-studio", "Pitch Deck Exporter (PptxGenJS)", "MIT",
                 "Stage 4", "https://github.com/gitbrent/PptxGenJS",
-                "builtin_client",
-                "1-click 7-slide editable PowerPoint (.pptx) deck per Week-1 Blueprint.",
+                "builtin_client", "matters",
+                "Browser-side PptxGenJS export—not a live MCP connection.",
                 "Co-founders and early buyers need a deck, not a wall of plan text.",
-                "A 7-slide editable .pptx pitch deck generated from each Week-1 Blueprint in one click."));
+                "A 7-slide editable .pptx from each Week-1 Blueprint in one click.",
+                "Library"));
         servers.add(entry(
                 "context-forge", "IBM ContextForge MCP Gateway", "Apache-2.0",
-                "Gateway", "https://github.com/IBM/mcp-context-forge",
-                resolveMode(gatewayUrl, "optional_sidecar"),
-                "Optional governed MCP proxy (--profile intelligence) with rate limits & audit.",
-                "Optional MCP sidecars should not hit the open internet ungoverned in production.",
-                "A rate-limited, auditable MCP proxy for the intelligence profile—license-safe ops without changing product UX."));
+                "Optional ops", "https://github.com/IBM/mcp-context-forge",
+                optionalSidecarMode(), "enable",
+                "Optional standalone MCP gateway you can run with `--profile intelligence`.",
+                "Enable when you want a self-hosted place to register and govern MCP servers yourself.",
+                "Gateway process and health probe only—Gyanwire does not route Layer 1 calls through it today.",
+                "Gateway repo"));
 
         return ResponseEntity.ok(StandardApiResponse.success("OK", Map.of(
                 "commercialSafe", true,
@@ -112,10 +118,19 @@ public class Layer1McpController {
         return fallbackMode;
     }
 
+    /**
+     * Optional sidecars that are not on the product request path.
+     * Always report optional_sidecar — never mcp_connected / mcp_offline_fallback,
+     * which would imply the app routes through them or has a fallback path.
+     */
+    private static String optionalSidecarMode() {
+        return "optional_sidecar";
+    }
+
     private static Map<String, Object> entry(
             String id, String title, String license, String stage,
-            String repoUrl, String mode, String description,
-            String why, String gains
+            String repoUrl, String mode, String whyKind, String description,
+            String why, String gains, String repoLabel
     ) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
@@ -124,7 +139,9 @@ public class Layer1McpController {
         m.put("commercialSafe", true);
         m.put("stage", stage);
         m.put("repoUrl", repoUrl);
+        m.put("repoLabel", repoLabel);
         m.put("mode", mode);
+        m.put("whyKind", whyKind);
         m.put("description", description);
         m.put("why", why);
         m.put("gains", gains);

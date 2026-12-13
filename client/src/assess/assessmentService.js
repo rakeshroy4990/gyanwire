@@ -1,7 +1,7 @@
 import { assessQuality } from './assessQuality.js';
 import { assessTrend } from './assessTrend.js';
 import { assessValuation } from './assessValuation.js';
-import { applyFreshness, errorAssessment, loadingAssessment } from './shape.js';
+import { applyFreshness, errorAssessment, loadingAssessment, noteSavedCopy } from './shape.js';
 import { cacheClear } from './providers/cache.js';
 import { provider as defaultProvider } from './providers/index.js';
 
@@ -37,8 +37,9 @@ export async function getAssessments(symbol, today, opts = {}) {
 
   const fundPromise = p.getFundamentals(key)
     .then((f) => {
-      const valuation = applyFreshness(assessValuation(f, today), today, 'fundamentals');
-      const quality = applyFreshness(assessQuality(f), today, 'fundamentals');
+      const saved = f?.fromCache === true;
+      const valuation = noteSavedCopy(applyFreshness(assessValuation(f, today), today, 'fundamentals'), saved);
+      const quality = noteSavedCopy(applyFreshness(assessQuality(f), today, 'fundamentals'), saved);
       return { valuation, quality };
     })
     .catch(() => ({
@@ -50,7 +51,10 @@ export async function getAssessments(symbol, today, opts = {}) {
     p.getPrices(key, 260),
     p.getIndexPrices(260),
   ])
-    .then(([bars, indexBars]) => applyFreshness(assessTrend(bars, indexBars), today, 'price'))
+    .then(([bars, indexBars]) => noteSavedCopy(
+      applyFreshness(assessTrend(bars, indexBars), today, 'price'),
+      bars?.fromCache === true || indexBars?.fromCache === true,
+    ))
     .catch(() => errorAssessment('trend', "Couldn't load data", 'yahoo'));
 
   // Keep loading shape available for callers that want first paint placeholders.

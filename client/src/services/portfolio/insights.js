@@ -21,16 +21,22 @@ function withReference(holdings, reference, resolveSector) {
     const sector = String(
       row?.sector || lookup(reference?.sectors, symbol) || resolveSector(symbol) || '',
     ).trim();
+    const name = String(row?.name || lookup(reference?.names, symbol) || '').trim();
     const beta = row?.beta != null && row.beta !== '' ? row.beta : lookup(reference?.betas, symbol);
     const dividendYield = row?.dividendYield != null && row.dividendYield !== ''
       ? row.dividendYield
       : lookup(reference?.dividendYields, symbol);
+    const dividendPerShare = row?.dividendPerShare != null && row.dividendPerShare !== ''
+      ? row.dividendPerShare
+      : lookup(reference?.dividendPerShare, symbol);
     return {
       ...row,
       symbol,
+      name,
       sector,
       beta: beta == null || beta === '' ? undefined : beta,
       dividendYield: dividendYield == null || dividendYield === '' ? undefined : dividendYield,
+      dividendPerShare: dividendPerShare == null || dividendPerShare === '' ? undefined : dividendPerShare,
     };
   });
 }
@@ -273,6 +279,7 @@ export function portfolioInsights({
     simulation: { rows: measured.rows, cash: measured.cash, news, watchlist },
     rows: measured.rows.map((row) => ({
       symbol: row.symbol,
+      name: row.name || '',
       weight: row.weight,
       returnPct: row.returnPct,
       value: row.value,

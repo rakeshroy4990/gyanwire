@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useConcentration } from '../../composables/useConcentration.js';
-import SyncStrip from '../portfolio/SyncStrip.vue';
 import CandidateCards from './CandidateCards.vue';
 import ClusterView from './ClusterView.vue';
 import ConcentrationSettings from './ConcentrationSettings.vue';
@@ -20,13 +19,9 @@ const props = defineProps({
   holdings: { type: Array, default: () => [] },
   cash: { default: null },
   publishedSectors: { type: Object, default: () => ({}) },
-  broker: { type: String, default: 'Broker' },
-  syncedAt: { type: String, default: '' },
   busy: { type: Boolean, default: false },
   newsRoute: { type: String, default: 'research' },
 });
-
-defineEmits(['refresh', 'disconnect']);
 
 const holdings = computed(() => props.holdings);
 const cash = computed(() => props.cash);
@@ -42,13 +37,6 @@ function choose(id) {
 
 <template>
   <div class="conc">
-    <SyncStrip
-      :broker="broker"
-      :synced-at="syncedAt"
-      :busy="busy"
-      @refresh="$emit('refresh')"
-      @disconnect="$emit('disconnect')"
-    />
     <div v-if="busy && !holdings.length" class="portfolio-skeleton" aria-hidden="true">
       <span /><span /><span />
     </div>

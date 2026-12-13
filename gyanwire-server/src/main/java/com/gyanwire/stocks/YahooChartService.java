@@ -1,7 +1,9 @@
 package com.gyanwire.stocks;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.cache.WebResponseStore;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -18,42 +20,315 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * Server-side Yahoo chart fetch (avoids browser CORS). Prices only — no scoring.
+ * Server-side Yahoo fetch (avoids browser CORS). Prices, trailing dividend yield, and the next ex-date. No scoring.
  */
 @Service
 public class YahooChartService {
 
     private static final Pattern SYMBOL = Pattern.compile("^[A-Za-z0-9^.=&-]{1,32}$");
     private static final Duration CACHE_TTL = Duration.ofHours(1);
+    private static final Duration SAVED_TTL = Duration.ofMinutes(1);
     private static final int MAX_CHARS = 2_000_000;
+    private static final TypeReference<List<Map<String, Object>>> BARS = new TypeReference<>() {};
 
     private final ObjectMapper mapper;
+    private final WebResponseStore responses;
     private final HttpClient http;
+    private RemoteGet remote = this::httpBody;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CachedQuote> quotes = new ConcurrentHashMap<>();
 
-    public YahooChartService(ObjectMapper mapper) {
+    public YahooChartService(ObjectMapper mapper, WebResponseStore responses) {
         this.mapper = mapper;
+        this.responses = responses;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(8))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
     }
 
-    public List<Map<String, Object>> bars(String rawSymbol, int days) {
+    /** Bars for the page, plus whether they came from the last saved copy. */
+    public record ChartRead(List<Map<String, Object>> bars, boolean fromCache) {}
+
+    public ChartRead bars(String rawSymbol, int days) {
         String symbol = normalizeSymbol(rawSymbol);
         int window = Math.max(30, Math.min(days, 1500));
         String cacheKey = symbol + "|" + window;
         Cached hit = cache.get(cacheKey);
         if (hit != null && hit.until().isAfter(Instant.now())) {
-            return hit.bars();
+            return new ChartRead(hit.bars(), hit.fromCache());
         }
-        List<Map<String, Object>> bars = fetchBars(symbol, window);
-        cache.put(cacheKey, new Cached(Instant.now().plus(CACHE_TTL), bars));
-        return bars;
+        try {
+            List<Map<String, Object>> bars = fetchBars(symbol, window);
+            cache.put(cacheKey, new Cached(Instant.now().plus(CACHE_TTL), bars, false));
+            responses.remember(WebResponseStore.chart(symbol, window), bars);
+            return new ChartRead(bars, false);
+        } catch (RuntimeException ex) {
+            ChartRead saved = savedBars(symbol, window, cacheKey);
+            if (saved != null) return saved;
+            throw ex;
+        }
+    }
+
+    void useFetcherForTest(RemoteGet remote) {
+        this.remote = remote;
+    }
+
+    void clearMemoryForTest() {
+        cache.clear();
+    }
+
+    /** Trailing yield as a ratio (0.02 = 2%) and the next ex-dividend date, when Yahoo has one. */
+    public Map<String, Object> quote(String rawSymbol) {
+        String symbol = normalizeSymbol(rawSymbol);
+        CachedQuote hit = quotes.get(symbol);
+        if (hit != null && hit.until().isAfter(Instant.now())) return hit.body();
+        Map<String, Object> body = fetchQuote(symbol);
+        quotes.put(symbol, new CachedQuote(Instant.now().plus(CACHE_TTL), body));
+        return body;
+    }
+
+    Map<String, Object> mapQuote(JsonNode root) {
+        JsonNode result = root.path("quoteSummary").path("result");
+        if (!result.isArray() || result.isEmpty()) {
+            throw new IllegalStateException("Yahoo quote empty");
+        }
+        JsonNode summary = result.get(0).path("summaryDetail");
+        Map<String, Object> quote = new LinkedHashMap<>();
+        quote.put("dividendYield", ratio(summary.path("trailingAnnualDividendYield")));
+        quote.put("dividendPerShare", cashAmount(summary.path("trailingAnnualDividendRate")));
+        quote.put("exDividendDate", epochDate(summary.path("exDividendDate")));
+        quote.put("lastDividendDate", null);
+        quote.put("lastDividendAmount", null);
+        return quote;
+    }
+
+    /**
+     * Trailing yield from dividends paid in the last year divided by the latest price.
+     * Chart history has no future ex-date, so that field stays empty.
+     */
+    Map<String, Object> mapDividends(JsonNode root, Instant now) {
+        JsonNode result = root.path("chart").path("result");
+        if (!result.isArray() || result.isEmpty()) {
+            throw new IllegalStateException("Yahoo chart empty");
+        }
+        JsonNode first = result.get(0);
+        Double price = number(first.path("meta").path("regularMarketPrice"));
+        long cutoff = now.minus(Duration.ofDays(365)).getEpochSecond();
+        double paid = 0;
+        JsonNode dividends = first.path("events").path("dividends");
+        String lastDate = null;
+        Double lastAmount = null;
+        long lastWhen = Long.MIN_VALUE;
+        if (dividends.isObject()) {
+            var fields = dividends.fields();
+            while (fields.hasNext()) {
+                JsonNode div = fields.next().getValue();
+                long when = div.path("date").asLong(0);
+                Double amount = number(div.path("amount"));
+                if (amount == null || amount <= 0 || when <= 0) continue;
+                if (when >= lastWhen) {
+                    lastWhen = when;
+                    lastAmount = amount;
+                    lastDate = Instant.ofEpochSecond(when).atZone(ZoneOffset.UTC).toLocalDate().toString();
+                }
+                if (when >= cutoff) paid += amount;
+            }
+        }
+        Double yield = price != null && price > 0 && paid > 0 ? paid / price : null;
+        if (yield != null && (yield < 0 || yield > 1)) yield = null;
+        Map<String, Object> quote = new LinkedHashMap<>();
+        quote.put("dividendYield", yield);
+        quote.put("dividendPerShare", paid > 0 ? paid : null);
+        quote.put("exDividendDate", null);
+        quote.put("lastDividendDate", lastDate);
+        quote.put("lastDividendAmount", lastAmount);
+        quote.put("name", companyName(first.path("meta")));
+        return quote;
+    }
+
+    /** Latest traded price from the chart we already proxy. */
+    public record ListedQuote(double price, String asOf, String name) {}
+
+    public ListedQuote listedQuote(String rawSymbol) {
+        String symbol = normalizeSymbol(rawSymbol);
+        ListedQuote quote = readListed(symbol);
+        if (quote != null) return quote;
+        String other = alternateListing(symbol);
+        if (other == null) return null;
+        return readListed(other);
+    }
+
+    static ListedQuote listedQuoteFromChart(JsonNode root) {
+        JsonNode result = root.path("chart").path("result");
+        if (!result.isArray() || result.isEmpty()) return null;
+        JsonNode meta = result.get(0).path("meta");
+        Double price = number(meta.path("regularMarketPrice"));
+        if (price == null || price <= 0) return null;
+        String name = text(meta.path("longName"));
+        if (name == null) name = text(meta.path("shortName"));
+        return new ListedQuote(price, epochDate(meta.path("regularMarketTime")), name);
+    }
+
+    private ListedQuote readListed(String symbol) {
+        try {
+            String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
+            JsonNode chart = getJson(URI.create(
+                    "https://query1.finance.yahoo.com/v8/finance/chart/"
+                            + encoded
+                            + "?interval=1d&range=5d"));
+            return listedQuoteFromChart(chart);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private static String companyName(JsonNode meta) {
+        String name = text(meta.path("longName"));
+        if (name == null) name = text(meta.path("shortName"));
+        return name;
+    }
+
+    private static String text(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) return null;
+        String value = node.asText("").trim();
+        return value.isEmpty() ? null : value;
+    }
+
+    /** NSE symbols with no Yahoo listing are often present on BSE, and the reverse. */
+    static String alternateListing(String symbol) {
+        if (symbol == null) return null;
+        if (symbol.endsWith(".NS")) return symbol.substring(0, symbol.length() - 3) + ".BO";
+        if (symbol.endsWith(".BO")) return symbol.substring(0, symbol.length() - 3) + ".NS";
+        return null;
+    }
+
+    /** Keep a dividend we already have. Otherwise take the other listing when it has one. */
+    static Map<String, Object> chooseQuote(Map<String, Object> primary, Map<String, Object> alternate) {
+        if (hasDividend(primary)) return primary;
+        if (hasDividend(alternate)) return alternate;
+        if (primary != null) return primary;
+        return alternate;
+    }
+
+    private static boolean hasDividend(Map<String, Object> quote) {
+        if (quote == null) return false;
+        if (quote.get("dividendYield") != null) return true;
+        Object rate = quote.get("dividendPerShare");
+        return rate instanceof Number && ((Number) rate).doubleValue() > 0;
+    }
+
+    private Map<String, Object> fetchQuote(String symbol) {
+        Map<String, Object> primary = readListing(symbol);
+        if (hasDividend(primary)) return primary;
+        String other = alternateListing(symbol);
+        Map<String, Object> alternate = other == null ? null : readListing(other);
+        Map<String, Object> chosen = chooseQuote(primary, alternate);
+        if (chosen != null) return chosen;
+        throw new IllegalStateException("Yahoo quote empty");
+    }
+
+    private Map<String, Object> readListing(String symbol) {
+        try {
+            return tryQuote(symbol);
+        } catch (IllegalStateException ignored) {
+            return null;
+        }
+    }
+
+    private Map<String, Object> tryQuote(String symbol) {
+        String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
+        Map<String, Object> fromSummary = null;
+        IllegalStateException summaryError = null;
+        try {
+            JsonNode summary = getJson(URI.create(
+                    "https://query1.finance.yahoo.com/v10/finance/quoteSummary/"
+                            + encoded
+                            + "?modules=summaryDetail"));
+            fromSummary = mapQuote(summary);
+            if (hasDividend(fromSummary)) return fromSummary;
+        } catch (IllegalStateException ex) {
+            summaryError = ex;
+        }
+        try {
+            JsonNode chart = getJson(URI.create(
+                    "https://query1.finance.yahoo.com/v8/finance/chart/"
+                            + encoded
+                            + "?interval=1d&range=1y&events=div"));
+            Map<String, Object> fromChart = mapDividends(chart, Instant.now());
+            if (hasDividend(fromChart)) {
+                if (fromSummary != null && fromChart.get("exDividendDate") == null) {
+                    fromChart.put("exDividendDate", fromSummary.get("exDividendDate"));
+                }
+                return fromChart;
+            }
+            if (fromSummary != null) {
+                fromSummary.put("lastDividendDate", fromChart.get("lastDividendDate"));
+                fromSummary.put("lastDividendAmount", fromChart.get("lastDividendAmount"));
+                if (fromChart.get("name") != null) fromSummary.put("name", fromChart.get("name"));
+                return fromSummary;
+            }
+            return fromChart;
+        } catch (IllegalStateException ex) {
+            if (fromSummary != null) return fromSummary;
+            throw summaryError != null ? summaryError : ex;
+        }
+    }
+
+    private JsonNode getJson(URI uri) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(uri)
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "Mozilla/5.0 (compatible; GyanwireAssess/1.0)")
+                    .GET()
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("Yahoo quote HTTP " + response.statusCode());
+            }
+            String body = response.body();
+            if (body == null || body.isBlank() || body.length() > MAX_CHARS) {
+                throw new IllegalStateException("Yahoo quote empty");
+            }
+            return mapper.readTree(body);
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Yahoo quote failed: " + ex.getMessage(), ex);
+        }
+    }
+
+    /** Rupees of dividend per share. A yield ratio is not an amount. */
+    private static Double cashAmount(JsonNode node) {
+        Double value = number(node);
+        if (value == null || value <= 0 || value > 100_000) return null;
+        return value;
+    }
+
+    private static Double ratio(JsonNode node) {
+        Double value = number(node);
+        if (value == null || value < 0 || value > 1) return null;
+        return value;
+    }
+
+    private static String epochDate(JsonNode node) {
+        Double epoch = number(node);
+        if (epoch == null || epoch <= 0) return null;
+        return Instant.ofEpochSecond(epoch.longValue()).atZone(ZoneOffset.UTC).toLocalDate().toString();
+    }
+
+    private static Double number(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) return null;
+        JsonNode raw = node.isObject() && node.has("raw") ? node.get("raw") : node;
+        if (raw == null || raw.isNull() || !raw.isNumber()) return null;
+        double value = raw.asDouble();
+        return Double.isFinite(value) ? value : null;
     }
 
     String normalizeSymbol(String raw) {
@@ -70,14 +345,20 @@ public class YahooChartService {
         return symbol.toUpperCase(Locale.ROOT) + ".NS";
     }
 
-    private List<Map<String, Object>> fetchBars(String symbol, int days) {
-        String range = days > 400 ? "5y" : days > 180 ? "2y" : "1y";
-        String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
-        URI uri = URI.create(
-                "https://query1.finance.yahoo.com/v8/finance/chart/"
-                        + encoded
-                        + "?interval=1d&range="
-                        + range);
+    private ChartRead savedBars(String symbol, int window, String cacheKey) {
+        Optional<List<Map<String, Object>>> row = responses.recall(WebResponseStore.chart(symbol, window), BARS);
+        if (row.isEmpty() || row.get().isEmpty()) return null;
+        List<Map<String, Object>> bars = List.copyOf(row.get());
+        cache.put(cacheKey, new Cached(Instant.now().plus(SAVED_TTL), bars, true));
+        return new ChartRead(bars, true);
+    }
+
+    @FunctionalInterface
+    interface RemoteGet {
+        String body(URI uri);
+    }
+
+    private String httpBody(URI uri) {
         try {
             HttpRequest request = HttpRequest.newBuilder(uri)
                     .timeout(Duration.ofSeconds(10))
@@ -89,7 +370,24 @@ public class YahooChartService {
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new IllegalStateException("Yahoo chart HTTP " + response.statusCode());
             }
-            String body = response.body();
+            return response.body();
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Yahoo chart failed: " + ex.getMessage(), ex);
+        }
+    }
+
+    private List<Map<String, Object>> fetchBars(String symbol, int days) {
+        String range = days > 400 ? "5y" : days > 180 ? "2y" : "1y";
+        String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
+        URI uri = URI.create(
+                "https://query1.finance.yahoo.com/v8/finance/chart/"
+                        + encoded
+                        + "?interval=1d&range="
+                        + range);
+        try {
+            String body = remote.body(uri);
             if (body == null || body.isBlank() || body.length() > MAX_CHARS) {
                 throw new IllegalStateException("Yahoo chart empty");
             }
@@ -146,5 +444,7 @@ public class YahooChartService {
         return Double.isFinite(value) ? value : fallback;
     }
 
-    private record Cached(Instant until, List<Map<String, Object>> bars) {}
+    private record Cached(Instant until, List<Map<String, Object>> bars, boolean fromCache) {}
+
+    private record CachedQuote(Instant until, Map<String, Object> body) {}
 }

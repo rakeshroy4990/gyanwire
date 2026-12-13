@@ -46,6 +46,17 @@ export function applyFreshness(assessment, today, kind) {
   };
 }
 
+export function noteSavedCopy(assessment, saved) {
+  if (!saved || !assessment || assessment.state !== 'ready') return assessment;
+  return { ...assessment, saved: true };
+}
+
+/** Keep the last ready tile when a later call fails. */
+export function keepReadyAssessment(previous, next) {
+  if (previous?.state === 'ready' && (!next || next.state !== 'ready')) return previous;
+  return next;
+}
+
 export function errorAssessment(kind, reason, source = 'assess') {
   return {
     kind,

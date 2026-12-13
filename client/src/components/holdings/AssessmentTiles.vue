@@ -21,7 +21,9 @@ const meta = computed(() => {
   if (!rows.length) return null;
   const asOf = rows[0].asOf;
   const source = rows[0].source;
-  return { asOf, source };
+  const savedCount = rows.filter((row) => row.saved).length;
+  const saved = savedCount === rows.length ? 'all' : savedCount ? 'some' : '';
+  return { asOf, source, saved };
 });
 
 function mosCaption(detail) {
@@ -106,7 +108,11 @@ function drawerText(row) {
         <p v-if="open === tile.key && tile.row?.state === 'ready'" class="at-drawer">{{ drawerText(tile.row) }}</p>
       </button>
     </div>
-    <p v-if="meta" class="at-meta">Updated {{ meta.asOf }} · {{ meta.source }}</p>
+    <p v-if="meta" class="at-meta">
+      Updated {{ meta.asOf }} · {{ meta.source }}
+      <template v-if="meta.saved === 'all'"> · last saved copy</template>
+      <template v-else-if="meta.saved === 'some'"> · some figures are a last saved copy</template>
+    </p>
     <p class="at-disclaimer">Screening aid, not investment advice.</p>
   </div>
 </template>

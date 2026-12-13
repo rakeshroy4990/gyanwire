@@ -1,6 +1,8 @@
 package com.gyanwire.stocks;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.cache.MemoryWebResponseStore;
+import com.gyanwire.cache.WebResponseStore;
 import com.gyanwire.tickertape.BriefJsonClient;
 import com.gyanwire.tickertape.HttpBriefJsonClient;
 import org.junit.jupiter.api.Test;
@@ -19,12 +21,18 @@ class StockInsightWiringSpringContextTest {
     @Import({
             StockInsightService.class,
             StockInsightController.class,
+            YahooChartService.class,
             HttpBriefJsonClient.class
     })
     static class Config {
         @Bean
         ObjectMapper objectMapper() {
             return new ObjectMapper();
+        }
+
+        @Bean
+        WebResponseStore webResponseStore() {
+            return new MemoryWebResponseStore();
         }
     }
 

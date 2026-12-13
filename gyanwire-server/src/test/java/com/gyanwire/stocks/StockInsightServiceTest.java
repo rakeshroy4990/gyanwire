@@ -19,11 +19,12 @@ import static org.mockito.Mockito.when;
 class StockInsightServiceTest {
 
     private final BriefJsonClient pages = mock(BriefJsonClient.class);
+    private final YahooChartService charts = mock(YahooChartService.class);
     private StockInsightService insights;
 
     @BeforeEach
     void setUp() {
-        insights = new StockInsightService(pages, new ObjectMapper());
+        insights = new StockInsightService(pages, new ObjectMapper(), charts);
         when(pages.get(contains("/stocks/info/INFY"))).thenReturn("""
                 {"success":true,"data":{"info":{"sector":"Information Technology","name":"Infosys Limited","ticker":"INFY","lastPrice":"1500.5"}}}
                 """);
@@ -57,6 +58,21 @@ class StockInsightServiceTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> growth = (Map<String, Object>) body.get("sectorGrowth");
         assertThat(growth.get("valuePct")).isNull();
+    }
+
+    @Test
+    void usesTheChartPriceWhenTickertapeHasNone() {
+        when(pages.get(contains("/stocks/info/WIPRO"))).thenReturn("{\"success\":false}");
+        when(pages.get(contains("query=WIPRO"))).thenReturn("{\"success\":0}");
+        when(charts.listedQuote("WIPRO")).thenReturn(
+                new YahooChartService.ListedQuote(250.5, "2026-12-11", "Wipro Limited"));
+
+        Map<String, Object> body = insights.insight("WIPRO");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> price = (Map<String, Object>) body.get("price");
+        assertThat(price.get("value")).isEqualTo(250.5);
+        assertThat(price.get("asOf")).isEqualTo("2026-12-11");
+        assertThat(body.get("name")).isEqualTo("Wipro Limited");
     }
 
     @Test

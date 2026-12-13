@@ -27,7 +27,7 @@ async function fetchChart(symbol, days) {
   if (!Array.isArray(bars) || !bars.length) {
     throw new ProviderError('Yahoo chart empty');
   }
-  return bars.map((bar) => ({
+  const mapped = bars.map((bar) => ({
     date: String(bar.date),
     open: Number(bar.open),
     high: Number(bar.high),
@@ -35,6 +35,14 @@ async function fetchChart(symbol, days) {
     close: Number(bar.close),
     volume: Number(bar.volume ?? 0),
   }));
+  if (payload.data.fromCache === true) mapped.fromCache = true;
+  return mapped;
+}
+
+export function sliceBars(bars, days) {
+  const sliced = bars.slice(-days);
+  if (bars?.fromCache) sliced.fromCache = true;
+  return sliced;
 }
 
 /**
@@ -46,14 +54,14 @@ export function createYahooProvider() {
     async getPrices(symbol, days = 260) {
       const key = yahooSymbol(symbol);
       const cached = cacheGet('yahoo-prices', key);
-      if (cached) return cached.slice(-days);
+      if (cached) return sliceBars(cached, days);
       const bars = await withRetries(() => fetchChart(key, days));
       return cacheSet('yahoo-prices', key, bars, pricesTtlMs());
     },
     async getIndexPrices(days = 260) {
       const key = '^NSEI';
       const cached = cacheGet('yahoo-index', key);
-      if (cached) return cached.slice(-days);
+      if (cached) return sliceBars(cached, days);
       const bars = await withRetries(() => fetchChart(key, days));
       return cacheSet('yahoo-index', key, bars, pricesTtlMs());
     },

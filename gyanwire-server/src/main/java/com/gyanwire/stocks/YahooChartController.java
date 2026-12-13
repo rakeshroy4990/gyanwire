@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestController
@@ -24,11 +24,29 @@ public class YahooChartController {
             @RequestParam(defaultValue = "260") int days
     ) {
         try {
-            List<Map<String, Object>> bars = charts.bars(symbol, days);
-            return ResponseEntity.ok(StandardApiResponse.success("OK", Map.of(
-                    "symbol", charts.normalizeSymbol(symbol),
-                    "bars", bars
-            )));
+            YahooChartService.ChartRead read = charts.bars(symbol, days);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("symbol", charts.normalizeSymbol(symbol));
+            body.put("bars", read.bars());
+            body.put("fromCache", read.fromCache());
+            return ResponseEntity.ok(StandardApiResponse.success("OK", body));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(
+                    StandardApiResponse.error(ex.getMessage(), "VALIDATION_ERROR"));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(502).body(
+                    StandardApiResponse.error(ex.getMessage(), "PROVIDER_ERROR"));
+        }
+    }
+
+    @GetMapping("/api/stocks/quote")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> quote(@RequestParam String symbol) {
+        try {
+            String normalized = charts.normalizeSymbol(symbol);
+            String bare = normalized.replaceFirst("\\.(NS|BO)$", "");
+            Map<String, Object> quote = new LinkedHashMap<>(charts.quote(symbol));
+            quote.put("symbol", bare);
+            return ResponseEntity.ok(StandardApiResponse.success("OK", quote));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(
                     StandardApiResponse.error(ex.getMessage(), "VALIDATION_ERROR"));

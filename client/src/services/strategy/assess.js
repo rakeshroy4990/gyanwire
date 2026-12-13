@@ -86,7 +86,9 @@ export function assess(position, book, context, thresholds) {
     score: score?.total ?? null,
     dispersion: valuation?.dispersion ?? null,
     gatePassed: quality.assessed ? quality.passed : null,
-    cap: thresholds.W_CAP,
+    cap: context.nameCap != null && Number.isFinite(Number(context.nameCap))
+      ? Number(context.nameCap)
+      : thresholds.W_CAP,
     heavyweight: context.heavyweight === true,
     idioVol: sigma,
     medianIdio: targetSigma,

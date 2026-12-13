@@ -33,8 +33,8 @@ public final class IdeaPipelineSchemas {
             "affiliate", "one_time", "subscription", "service", "ads", "lead_gen");
 
     static final List<String> DEFAULT_SUGGESTIONS = List.of(
-            "A launch, price change, or rule that names who in India has to act this month.",
-            "News that creates a dated buying moment, a shortage, or a new compliance task.");
+            "A product or AI tool launch, pricing shift, or open-source release that changes how a specific group works.",
+            "News that creates a buying, switching, or compliance moment — a new rule, shortage, or funding wave.");
 
     private IdeaPipelineSchemas() {
     }

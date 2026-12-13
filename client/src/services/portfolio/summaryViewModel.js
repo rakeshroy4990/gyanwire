@@ -1,3 +1,5 @@
+import { classifySymbol } from '../concentration/sectorMap.js';
+import { isSectorId, matchPublishedSector } from '../concentration/universe.js';
 import { gapToCap, holdingQuality } from './leverage.js';
 import { THRESHOLDS as T } from './thresholds.js';
 
@@ -66,18 +68,35 @@ function heldSymbolsFrom(rows) {
     .filter(Boolean);
 }
 
+/**
+ * Universe sector for a holding.
+ * A listed symbol wins. Otherwise the same word patterns run on the sector label,
+ * the company name, and the ticker, so an unlisted cement or construction name still counts.
+ */
+export function spreadSector(row) {
+  const classified = classifySymbol(row?.symbol);
+  if (classified?.sector && classified.sector !== 'Unclassified') return classified.sector;
+  const text = [row?.sector, row?.name, row?.symbol].filter(Boolean).join(' ');
+  const matched = matchPublishedSector(text);
+  if (matched) return matched;
+  const raw = String(row?.sector || '').trim();
+  return isSectorId(raw) ? raw : '';
+}
+
 /** Percent of mapped equity per sector (0–100). Unmapped rows are left out. */
 export function mappedSectorWeightsFrom(rows = []) {
-  const mapped = (rows || []).filter((row) => String(row?.sector || '').trim());
-  const total = mapped.reduce((sum, row) => sum + asNumber(row?.value, 0), 0);
+  const mapped = (rows || [])
+    .map((row) => ({ row, sector: spreadSector(row) }))
+    .filter((item) => item.sector);
+  const total = mapped.reduce((sum, item) => sum + asNumber(item.row?.value, 0), 0);
   const weights = {};
   if (!(total > 0)) return weights;
-  for (const row of mapped) {
-    const sector = String(row.sector).trim();
-    weights[sector] = (weights[sector] || 0) + asNumber(row.value, 0);
+  for (const item of mapped) {
+    weights[item.sector] = (weights[item.sector] || 0) + asNumber(item.row.value, 0);
   }
   for (const sector of Object.keys(weights)) {
-    weights[sector] = Math.round((weights[sector] / total) * 1000) / 10;
+    const pct = (weights[sector] / total) * 100;
+    weights[sector] = pct > 0 ? Math.max(0.1, Math.round(pct * 10) / 10) : 0;
   }
   return weights;
 }

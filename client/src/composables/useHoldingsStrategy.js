@@ -120,6 +120,12 @@ export function useHoldingsStrategy() {
       remember(symbols);
     }).catch((err) => {
       if (token !== request) return;
+      const covered = symbols.every((symbol) => brief.value[symbol]);
+      if (symbols.length && covered) {
+        briefError.value = '';
+        briefState.value = 'ready';
+        return;
+      }
       briefError.value = err.message || 'Could not load published targets.';
       briefState.value = 'error';
     });

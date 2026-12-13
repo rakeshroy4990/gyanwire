@@ -1,23 +1,17 @@
 import { BALANCED } from './thresholds.js';
 
-/** First matching rule wins. A cap breach is not delayed by hysteresis. */
+/** First matching rule wins. Quality and the analyst target are not delayed by hysteresis. */
 export function decide(raw) {
   const input = { thresholds: BALANCED, ...raw };
   const thresholds = input.thresholds;
-  if (input.weight != null && input.weight > thresholds.W_CAP) {
-    return { call: 'TRIM', rule: 'weight-cap' };
-  }
-  if (input.riskShare != null && input.riskShare > thresholds.RISK_SHARE_CAP) {
-    return { call: 'TRIM', rule: 'risk-share-cap' };
-  }
   if (input.gateFailed === true || input.thesisBroken === true) {
     const exit = input.belowStop === true
       && input.score != null
       && input.score < thresholds.SCORE_EXIT;
     return { call: exit ? 'EXIT' : 'REVIEW', rule: exit ? 'exit' : 'quality-or-thesis' };
   }
-  if (input.priceAboveFvHigh === true) {
-    return finish(input, { call: 'TRIM', rule: 'valuation-stretch' });
+  if (input.analystTarget > 0 && input.price > input.analystTarget) {
+    return { call: 'REVIEW', rule: 'above-analyst-target' };
   }
   if (addMatches(input)) {
     return finish(input, { call: 'ADD', rule: 'add' });

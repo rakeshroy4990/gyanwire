@@ -61,6 +61,7 @@ async function closeSpread() {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  scroll-margin-top: 7rem;
 }
 
 .hs-next h2 {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlaybook } from '../playbook.js';
 import { toBook, toPosition } from '../position.js';
+import { BALANCED } from '../thresholds.js';
 
 const asOf = '2026-12-05T00:00:00.000Z';
 
@@ -60,23 +61,19 @@ describe('toBook', () => {
 });
 
 describe('buildPlaybook', () => {
-  it('trims a 12% holding toward the 10% cap in three dated steps', () => {
+  it('does not trim a large holding down to a fixed share of the book', () => {
     const rows = [
       { symbol: 'HDFCBANK', name: 'HDFC Bank', quantity: 1000, price: 500, value: 500_000 },
       { symbol: 'INFY', name: 'Infosys', quantity: 100, price: 1000, value: 100_000 },
     ];
     const book = bookOf(rows);
     const playbook = buildPlaybook(book.positions[0], book, {});
-    expect(playbook.call).toBe('TRIM');
+    expect(playbook.call).toBe('HOLD');
     expect(playbook.confidence).toBe('low');
     expect(playbook.summary).toContain('83.3%');
-    expect(playbook.summary).toContain('10.0%');
-    expect(playbook.steps.map((step) => step.action)).toEqual(['SELL', 'SELL', 'SELL']);
-    expect(playbook.steps.reduce((sum, step) => sum + step.qty, 0)).toBe(880);
-    expect(playbook.steps[0].trigger).toEqual({ type: 'now', value: null });
-    expect(playbook.steps[1].trigger.type).toBe('date');
-    expect(playbook.steps[0].qty).toBeGreaterThan(0);
-    expect(playbook.steps[0].cancelIf).toMatch(/cap/i);
+    expect(playbook.summary).toContain('quality score and the analysts\' target');
+    expect(playbook.summary).not.toMatch(/10\.0%|12\.0%/);
+    expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
     expect(playbook.notAssessed).toEqual(expect.arrayContaining([
       'fair value',
       'quality gate',
@@ -84,7 +81,103 @@ describe('buildPlaybook', () => {
       'risk share',
       'tax',
     ]));
-    expect(playbook.thresholds.W_CAP).toBe(0.10);
+  });
+
+  it('keeps HDFC Bank at 11.3% inside the Nifty 500 line', () => {
+    const rows = [
+      { symbol: 'HDFCBANK', name: 'HDFC Bank', quantity: 812, price: 100, value: 1130 },
+      { symbol: 'INFY', name: 'Infosys', quantity: 1, price: 8870, value: 8870 },
+    ];
+    const playbook = buildPlaybook(bookOf(rows).positions[0], bookOf(rows), {});
+    expect(playbook.weight).toBeCloseTo(0.113, 5);
+    expect(playbook.heavyweight).toBe(true);
+    expect(playbook.nameCap).toBeCloseTo(0.12, 5);
+    expect(playbook.call).toBe('HOLD');
+    expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
+    expect(playbook.summary).toBe('Weight is 11.3%. Size follows the quality score and the analysts\' target.');
+  });
+
+  it('reviews HDFC Bank when the price is above the published analyst target', () => {
+    const rows = [
+      { symbol: 'HDFCBANK', name: 'HDFC Bank', quantity: 10, price: 1200, value: 12000 },
+      { symbol: 'INFY', name: 'Infosys', quantity: 10, price: 800, value: 8000 },
+    ];
+    const book = bookOf(rows);
+    const playbook = buildPlaybook(book.positions[0], book, {
+      published: { median: '1100', target: '1193' },
+    });
+    expect(playbook.call).toBe('REVIEW');
+    expect(playbook.rule).toBe('above-analyst-target');
+    expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
+    expect(playbook.summary).toContain('above the analysts\' target');
+  });
+
+  it('does not sell HDFC Bank at 11.3% down to the flat cap when price is above fair value', () => {
+    const rows = [
+      { symbol: 'HDFCBANK', name: 'HDFC Bank', quantity: 113, price: 100, value: 11300 },
+      { symbol: 'INFY', name: 'Infosys', quantity: 887, price: 100, value: 88700 },
+    ];
+    const book = bookOf(rows);
+    const playbook = buildPlaybook(book.positions[0], book, {
+      fundamentals: {
+        sector: 'Information Technology',
+        fwdEps: 1,
+        ownMedianPe: 10,
+        sectorMedianPe: 10,
+        ownPeP25: 8,
+        ownPeP75: 12,
+      },
+    });
+    expect(playbook.weight).toBeCloseTo(0.113, 5);
+    expect(playbook.nameCap).toBeCloseTo(0.12, 5);
+    expect(playbook.detail.wStar).toBeCloseTo(0.12, 5);
+    expect(playbook.call).toBe('HOLD');
+    expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
+    expect(playbook.summary).not.toMatch(/10\.0%|12\.0%/);
+  });
+
+  it('does not trim a heavyweight at 12.04% down to a fixed line', () => {
+    const rows = [
+      { symbol: 'HDFCBANK', name: 'HDFC Bank', quantity: 1204, price: 100, value: 120400 },
+      { symbol: 'INFY', name: 'Infosys', quantity: 8796, price: 100, value: 879600 },
+    ];
+    const book = bookOf(rows);
+    const playbook = buildPlaybook(book.positions[0], book, {});
+    expect(playbook.call).toBe('HOLD');
+    expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
+    expect(playbook.summary).toContain('quality score and the analysts\' target');
+  });
+
+  it('does not sell HDFC Bank at 11.3% down to 10% when its risk share is high', () => {
+    const rows = [
+      { symbol: 'HDFCBANK', name: 'HDFC Bank', quantity: 113, price: 100, value: 11300 },
+      { symbol: 'INFY', name: 'Infosys', quantity: 887, price: 100, value: 88700 },
+    ];
+    const book = bookOf(rows);
+    const playbook = buildPlaybook(book.positions[0], book, {
+      thresholds: { ...BALANCED, SHRINKAGE: 0 },
+      returns: {
+        HDFCBANK: [0.2, -0.2, 0.25, -0.25, 0.3, -0.3],
+        INFY: [0.001, -0.001, 0.001, -0.001, 0.001, -0.001],
+      },
+    });
+    expect(playbook.weight).toBeCloseTo(0.113, 5);
+    expect(playbook.detail.riskShare).toBeGreaterThan(0.2);
+    expect(playbook.call).not.toBe('TRIM');
+    expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
+  });
+
+  it('trims an ordinary name that is above the 10% line', () => {
+    const rows = [
+      { symbol: 'CAMS', name: 'CAMS', quantity: 110, price: 100, value: 1100 },
+      { symbol: 'INFY', name: 'Infosys', quantity: 890, price: 100, value: 8900 },
+    ];
+    const book = bookOf(rows);
+    const playbook = buildPlaybook(book.positions[0], book, {});
+    expect(playbook.heavyweight).toBe(false);
+    expect(playbook.call).toBe('HOLD');
+    expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
+    expect(playbook.summary).not.toMatch(/10\.0%/);
   });
 
   it('keeps a holding inside the cap and does not invent a buy', () => {
@@ -99,7 +192,7 @@ describe('buildPlaybook', () => {
     expect(playbook.steps[0].action).toBe('CHECK');
     expect(playbook.steps[0].qty).toBeNull();
     expect(playbook.steps.map((step) => step.action)).not.toContain('BUY');
-    expect(playbook.summary).toMatch(/inside the/i);
+    expect(playbook.summary).toMatch(/quality score and the analysts' target/i);
   });
 
   it('holds when the excess is under one share', () => {

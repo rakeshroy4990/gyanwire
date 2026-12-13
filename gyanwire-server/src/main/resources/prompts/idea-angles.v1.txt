@@ -16,4 +16,4 @@ b2b_service: a service sold to an affected business.
 data_or_tool: a calculator, tracker, or database.
 community_or_newsletter: a recurring list for one group.
 education_or_training: education videos, a course, or a workshop for one skill this news creates.
-Write for India. Never write "low monthly fee", "₹0 to start", or "because of this news".
+Write for an Indian solo founder serving Indian or global online buyers. Never write "low monthly fee", "₹0 to start", or "because of this news".

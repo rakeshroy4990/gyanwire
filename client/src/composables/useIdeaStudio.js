@@ -9,7 +9,7 @@ import { rateIdea } from '../services/newsIdeas.service.js';
 import { formatLabel } from '../utils/publishableDemo.js';
 import { storyFacts } from '../utils/storyFacts.js';
 import { loadWork, nextStepTitle, rememberWork } from '../utils/ideaDemoMemory.js';
-import { rememberRejectedStory } from '../utils/rejectedStories.js';
+import { forgetRejectedStory, rememberRejectedStory } from '../utils/rejectedStories.js';
 
 const MAX_COMPARE = 3;
 
@@ -199,6 +199,12 @@ export function useIdeaStudio() {
   watch(noOpportunity, (rejected) => {
     if (rejected && story.value.url) {
       rememberRejectedStory(story.value.url, ideasApi.gate.value?.reason);
+    }
+  });
+
+  watch(visibleIdeas, (list) => {
+    if (list.length > 0 && story.value.url) {
+      forgetRejectedStory(story.value.url);
     }
   });
 

@@ -1,4 +1,3 @@
-import { decide } from './decision.js';
 import { EQUITY_DELIVERY } from './taxRates.js';
 import { BALANCED } from './thresholds.js';
 
@@ -32,32 +31,7 @@ export function runBacktest({ prices, dates, thresholds = BALANCED, costBps = 10
     peak = Math.max(peak, strategy);
     maxDrawdown = Math.min(maxDrawdown, strategy / peak - 1);
     if (!isMonthEnd(dates, i)) continue;
-    const next = {};
-    for (const symbol of symbols) {
-      const history = prices[symbol].slice(0, i + 1);
-      const value = weights[symbol];
-      const decision = decide({
-        weight: value,
-        price: history[history.length - 1],
-        quantity: 1,
-        riskShare: null,
-        gateFailed: null,
-        thesisBroken: false,
-        belowStop: null,
-        score: null,
-        priceAboveFvHigh: null,
-        mos: null,
-        wStar: Math.min(thresholds.W_CAP, 1 / symbols.length),
-        rewardToRisk: null,
-        trend: null,
-        daysToExit: null,
-        confidence: 'low',
-        thresholds,
-        previous: null,
-      });
-      if (decision.call === 'TRIM' && value > thresholds.W_CAP) next[symbol] = thresholds.W_CAP;
-      else next[symbol] = value;
-    }
+    const next = { ...weights };
     const traded = symbols.reduce((acc, symbol) => acc + Math.abs((next[symbol] || 0) - (weights[symbol] || 0)), 0) / 2;
     turnover += traded;
     strategy *= 1 - traded * (costBps / 10000);

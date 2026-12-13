@@ -15,6 +15,10 @@ UI_ORIGIN: https://gyanwire-a4293.web.app
 # proxy /api, so this must be the Cloud Run URL. The callback then returns
 # the browser to UI_ORIGIN.
 TICKERTAPE_REDIRECT_URI: https://gyanwire-r5eanyyt6a-el.a.run.app/api/integrations/tickertape/callback
+# Kite has no refresh token, so Refresh starts sign-in again. The callback
+# must be this Cloud Run URL. The default in application.properties is
+# localhost, which sends the browser off the cloud site.
+KITE_REDIRECT_URI: https://gyanwire-r5eanyyt6a-el.a.run.app/api/integrations/kite/callback
 JWT_ACCESS_TTL_SECONDS: "43200"
 JWT_REFRESH_TTL_SECONDS: "2592000"
 LLM_BASE_URL: https://api.openai.com/v1

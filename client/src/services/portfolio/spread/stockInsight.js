@@ -196,6 +196,23 @@ export function formatInsightPct(value) {
   return `${sign}${Math.abs(n).toFixed(1)}%`;
 }
 
+/** Last daily close from the chart proxy. Null when the series is empty. */
+export function priceFromBars(bars) {
+  if (!Array.isArray(bars) || !bars.length) return null;
+  const last = bars[bars.length - 1];
+  const value = Number(last?.close);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  const asOf = last?.date == null ? null : String(last.date).trim() || null;
+  return { value, asOf };
+}
+
+export function hasSectorGrowth(growth) {
+  if (!growth || typeof growth !== 'object') return false;
+  if (growth.valuePct != null && growth.valuePct !== '') return true;
+  if (growth.benchmarkPct != null && growth.benchmarkPct !== '') return true;
+  return Boolean(asStringOrNull(growth.metricLabel));
+}
+
 export function sourceLine(source, asOf) {
   const src = asStringOrNull(source);
   if (!src) return null;

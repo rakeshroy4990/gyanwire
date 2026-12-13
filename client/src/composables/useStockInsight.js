@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import { fetchStockInsight } from '../services/stockInsight.service.js';
+import { fetchLastClose, fetchStockInsight } from '../services/stockInsight.service.js';
 import { normalizeInsight } from '../services/portfolio/spread/stockInsight.js';
 
 const sessionCache = new Map();
@@ -32,7 +32,16 @@ export function useStockInsight() {
     try {
       const raw = await fetchStockInsight(ticker);
       if (id !== requestId) return;
-      const normalized = normalizeInsight(raw, ticker);
+      let normalized = normalizeInsight(raw, ticker);
+      if (normalized.price?.value == null) {
+        try {
+          const quote = await fetchLastClose(ticker);
+          if (id !== requestId) return;
+          if (quote) normalized = { ...normalized, price: quote };
+        } catch {
+          // The detail still opens; the price line says it is not on file.
+        }
+      }
       sessionCache.set(ticker, normalized);
       insight.value = normalized;
     } catch {

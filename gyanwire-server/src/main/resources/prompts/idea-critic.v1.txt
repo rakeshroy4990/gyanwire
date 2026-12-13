@@ -5,6 +5,6 @@ Prefer keeping comparison_content (social media for YouTube, Instagram, or Linke
 Remove duplicates and near-duplicates, including the same offer sold as a Reel, a Short, a checklist, a briefing, and a template.
 Remove an idea when the customer or the trigger could fit any news story with no named product, rule, or event.
 Remove b2b_service when the signals do not name an affected business, clinic, lab, shop, or employer.
-Do not remove an idea only because it depends on an unconfirmed fact. Those stay, and the reason can say they are pre-launch.
+Do not remove an idea only because it depends on an unconfirmed fact or because its buyers are global online customers rather than exclusively in India. Those stay, and the reason can say they are pre-launch or global-remote.
 keep lists angleType values that stay. removed lists each dropped angleType and a short reason.
 Write reasons for an Indian founder. Never write "low monthly fee", "₹0 to start", or "because of this news".

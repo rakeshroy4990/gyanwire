@@ -52,6 +52,8 @@ public final class HoldingBriefTexts {
             "(?i)\\b(over[- ]?weight|under[- ]?weight|outperform|underperform|equal[- ]weight|neutral|buy|sell|hold)\\b");
     private static final Pattern RUPEE = Pattern.compile(
             "(?i)(?:₹|rs\\.?|inr)\\s*([0-9]{1,3}(?:,[0-9]{2,3})+|[0-9]{3,6})");
+    private static final Pattern HEADING_STANCE = Pattern.compile(
+            "(?i)\\b(accumulate|reduce|neutral|under[- ]?perform|under[- ]?weight|outperform|over[- ]?weight|sell|hold|buy)\\b");
 
     private static final Pattern SC_ID = Pattern.compile("[A-Za-z0-9]+");
     private static final Pattern ROUNDUP = Pattern.compile(
@@ -174,6 +176,118 @@ public final class HoldingBriefTexts {
         String label = data.path("finalRating").asText("").trim();
         if (label.isEmpty()) label = bestLabel;
         return new Consensus(label, number(data.path("analystCount").asText("")), List.copyOf(ratings));
+    }
+
+    /**
+     * Latest published call per house, newest date first.
+     * A later note replaces the kept one when its date is newer, so an older higher target cannot hide a sell.
+     * A blank flag still counts when the note itself says Buy, Sell, Hold, or Accumulate.
+     * A sell, and its lower target, stays. Older reprints of the same house are dropped.
+     */
+    public static List<Map<String, String>> calls(JsonNode root) {
+        if (root == null || root.path("success").asInt(0) != 1) return List.of();
+        JsonNode data = root.path("data");
+        if (!data.isArray()) return List.of();
+        Map<String, Map<String, String>> latest = new LinkedHashMap<>();
+        for (JsonNode row : data) {
+            String name = row.path("organization").asText("").trim();
+            String target = number(row.path("target_price").asText(""));
+            String stance = callStance(row);
+            if (name.isEmpty() || target.isEmpty()) continue;
+            String key = houseKey(name);
+            Map<String, String> call = new LinkedHashMap<>();
+            call.put("name", name);
+            if (!stance.isEmpty()) call.put("stance", stance);
+            call.put("target", plain(target));
+            String date = isoDate(row.path("target_price_date").asText(""));
+            if (!date.isEmpty()) call.put("date", date);
+            Map<String, String> kept = latest.get(key);
+            if (kept != null && !newerDatedCall(call, kept)) continue;
+            latest.put(key, call);
+        }
+        List<Map<String, String>> rows = new ArrayList<>(latest.values());
+        rows.sort((left, right) -> {
+            int byDate = compareDateDesc(left.get("date"), right.get("date"));
+            if (byDate != 0) return byDate;
+            return left.get("name").compareTo(right.get("name"));
+        });
+        return List.copyOf(rows);
+    }
+
+    /** Top-level flag, then the note's own flag, then a Buy/Sell/Hold word in the headline. */
+    private static String callStance(JsonNode row) {
+        String stance = stanceFlag(row.path("recommend_flag").asText(""));
+        if (!stance.isEmpty()) return stance;
+        stance = stanceFlag(row.path("stock_data").path("current").path("recommend_flag").asText(""));
+        if (!stance.isEmpty()) return stance;
+        return stanceInHeading(row.path("heading").asText(""));
+    }
+
+    /** A dated note replaces an older note, including one with no date. A missing date does not replace a dated note. */
+    private static boolean newerDatedCall(Map<String, String> candidate, Map<String, String> kept) {
+        String next = candidate.get("date");
+        String prev = kept.get("date");
+        boolean nextDated = next != null && !next.isEmpty();
+        boolean prevDated = prev != null && !prev.isEmpty();
+        if (nextDated && !prevDated) return true;
+        if (!nextDated || !prevDated) return false;
+        return next.compareTo(prev) > 0;
+    }
+
+    /** The first word when it is a stance, otherwise the first stance word in the note. */
+    private static String stanceInHeading(String heading) {
+        String text = heading == null ? "" : heading.trim();
+        String first = stanceFlag(headingWord(text));
+        if (!first.isEmpty()) return first;
+        java.util.regex.Matcher matcher = HEADING_STANCE.matcher(text);
+        if (!matcher.find()) return "";
+        return stanceFlag(matcher.group(1).replace("-", "").replace(" ", ""));
+    }
+
+    private static String headingWord(String heading) {
+        String text = heading == null ? "" : heading.trim();
+        int end = 0;
+        while (end < text.length() && Character.isLetter(text.charAt(end))) end++;
+        return end == 0 ? "" : text.substring(0, end);
+    }
+
+    /** "Anand Rathi" and "AnandRathi" are one house. A private-wealth desk stays separate. */
+    private static String houseKey(String name) {
+        StringBuilder key = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (Character.isWhitespace(c)) continue;
+            key.append(Character.toLowerCase(c));
+        }
+        return key.toString();
+    }
+
+    private static String stanceFlag(String raw) {
+        String key = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
+        if (key.equals("SELL") || key.equals("S") || key.equals("REDUCE") || key.equals("R")
+                || key.equals("UNDERPERFORM") || key.equals("UNDERWEIGHT")) return "Sell";
+        if (key.equals("HOLD") || key.equals("H") || key.equals("NEUTRAL") || key.equals("N")) return "Hold";
+        if (key.equals("BUY") || key.equals("B") || key.equals("ACCUMULATE") || key.equals("A")
+                || key.equals("OUTPERFORM") || key.equals("OVERWEIGHT")) return "Buy";
+        return "";
+    }
+
+    /** Newest ISO date first. A call with no date stays after the dated ones. */
+    private static int compareDateDesc(String left, String right) {
+        String a = left == null ? "" : left;
+        String b = right == null ? "" : right;
+        if (a.isEmpty() && b.isEmpty()) return 0;
+        if (a.isEmpty()) return 1;
+        if (b.isEmpty()) return -1;
+        return b.compareTo(a);
+    }
+
+    private static String isoDate(String raw) {
+        String text = raw == null ? "" : raw.trim();
+        if (text.matches("\\d{4}-\\d{2}-\\d{2}")) return text;
+        java.util.regex.Matcher slash = Pattern.compile("(\\d{2})/(\\d{2})/(\\d{4})").matcher(text);
+        if (slash.matches()) return slash.group(3) + "-" + slash.group(2) + "-" + slash.group(1);
+        return "";
     }
 
     public static String sector(JsonNode root, String symbol) {

@@ -6,7 +6,8 @@ const props = defineProps({
   broker: { type: String, default: 'Broker' },
   syncedAt: { type: String, default: '' },
   busy: { type: Boolean, default: false },
-  showDisconnect: { type: Boolean, default: true },
+  showRefresh: { type: Boolean, default: false },
+  showDisconnect: { type: Boolean, default: false },
 });
 
 defineEmits(['refresh', 'disconnect']);
@@ -43,7 +44,7 @@ const stale = computed(() => {
     <span>{{ broker }}</span>
     <span v-if="when">Synced {{ when }}</span>
     <span v-if="stale">Refresh for a newer copy.</span>
-    <button type="button" :disabled="busy" @click="$emit('refresh')">
+    <button v-if="showRefresh" type="button" :disabled="busy" @click="$emit('refresh')">
       {{ busy ? 'Refreshing…' : 'Refresh' }}
     </button>
     <button

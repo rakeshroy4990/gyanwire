@@ -1,6 +1,7 @@
 package com.gyanwire.tickertape;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.cache.MemoryWebResponseStore;
 import com.gyanwire.news.FeedFetcher;
 import com.gyanwire.news.FeedParser;
 import com.gyanwire.research.ResearchException;
@@ -30,11 +31,12 @@ class HoldingBriefServiceTest {
 
     private final BriefJsonClient pages = mock(BriefJsonClient.class);
     private final FeedFetcher feeds = mock(FeedFetcher.class);
+    private final MemoryWebResponseStore responses = new MemoryWebResponseStore();
     private HoldingBriefService briefs;
 
     @BeforeEach
     void setUp() {
-        briefs = new HoldingBriefService(pages, feeds, new ObjectMapper());
+        briefs = new HoldingBriefService(pages, feeds, new ObjectMapper(), responses);
         when(pages.get(contains("/stocks/info/INFY"))).thenReturn("""
                 {"success":true,"data":{"info":{"sector":"IT Services & Consulting","name":"Infosys Limited","ticker":"INFY"}}}
                 """);
@@ -52,6 +54,13 @@ class HoldingBriefServiceTest {
                 """);
         when(pages.get(contains("analyst-rating"))).thenReturn("""
                 {"success":1,"data":{"ratings":[{"name":"Hold","value":"41"}],"finalRating":"Outperform","analystCount":"41"}}
+                """);
+        when(pages.get(contains("stock-ideas"))).thenReturn("""
+                {"success":1,"data":[
+                  {"organization":"ICICI Securities","recommend_flag":"SELL","target_price":"940","target_price_date":"2026-07-24"},
+                  {"organization":"ICICI Securities","recommend_flag":"BUY","target_price":"1200","target_price_date":"2026-01-01"},
+                  {"organization":"Motilal Oswal","recommend_flag":"BUY","target_price":"1300","target_price_date":"2026-10-24"}
+                ]}
                 """);
         when(feeds.fetch(contains("news.google.com"), isNull(), isNull())).thenReturn(new FeedFetcher.Fetch(
                 200,
@@ -79,6 +88,10 @@ class HoldingBriefServiceTest {
         assertThat(row.get("consensus")).isEqualTo("Outperform");
         assertThat(row.get("analysts")).isEqualTo("41");
         @SuppressWarnings("unchecked")
+        List<Map<String, String>> calls = (List<Map<String, String>>) row.get("calls");
+        assertThat(calls).extracting(call -> call.get("name") + " " + call.get("stance") + " " + call.get("target"))
+                .containsExactly("Motilal Oswal Buy 1300", "ICICI Securities Sell 940");
+        @SuppressWarnings("unchecked")
         List<Map<String, String>> stories = (List<Map<String, String>>) row.get("stories");
         assertThat(stories).hasSize(1);
         assertThat(stories.get(0).get("kind")).isEqualTo("investor");
@@ -87,6 +100,7 @@ class HoldingBriefServiceTest {
 
         briefs.lookup(UUID.randomUUID(), List.of("INFY"));
         verify(pages, times(1)).get(contains("/stock/search?query=INFY"));
+        verify(pages).get(contains("stock-ideas?scId=IT&start=0&limit=200"));
     }
 
     @Test
@@ -187,5 +201,51 @@ class HoldingBriefServiceTest {
                 .isInstanceOf(ResearchException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "VALIDATION_ERROR");
         verify(pages, times(0)).get(anyString());
+    }
+
+    @Test
+    void returnsTheSavedBriefWhenTheWebCallsFail() {
+        Map<String, Object> first = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> live = ((List<Map<String, Object>>) first.get("holdings")).get(0);
+        assertThat(live.get("fromCache")).isNull();
+        assertThat(live.get("target")).isEqualTo("1193");
+
+        briefs.clearMemoryForTest();
+        when(pages.get(anyString())).thenThrow(new RuntimeException("tickertape down"));
+        when(feeds.fetch(anyString(), isNull(), isNull())).thenThrow(new RuntimeException("news down"));
+
+        Map<String, Object> second = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> saved = ((List<Map<String, Object>>) second.get("holdings")).get(0);
+        assertThat(saved.get("fromCache")).isEqualTo(true);
+        assertThat(saved.get("target")).isEqualTo("1193");
+        assertThat(saved.get("name")).isEqualTo("Infosys Limited");
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> calls = (List<Map<String, String>>) saved.get("calls");
+        assertThat(calls).extracting(call -> call.get("name") + " " + call.get("stance") + " " + call.get("target"))
+                .contains("ICICI Securities Sell 940");
+    }
+
+    @Test
+    void aSectorOnlyReplyDoesNotReplaceSavedTargets() {
+        briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        briefs.clearMemoryForTest();
+        when(pages.get(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.contains("/stocks/info/INFY")) {
+                return """
+                        {"success":true,"data":{"info":{"sector":"IT Services & Consulting","name":"Infosys Limited","ticker":"INFY"}}}
+                        """;
+            }
+            throw new RuntimeException("moneycontrol down");
+        });
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        assertThat(row.get("fromCache")).isEqualTo(true);
+        assertThat(row.get("target")).isEqualTo("1193");
+        assertThat(row.get("consensus")).isEqualTo("Outperform");
     }
 }

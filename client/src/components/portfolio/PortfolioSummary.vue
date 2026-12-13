@@ -4,6 +4,7 @@ import { usePortfolioInsights } from '../../composables/usePortfolioInsights.js'
 import { buildSummaryViewModel } from '../../services/portfolio/summaryViewModel.js';
 import SyncStrip from './SyncStrip.vue';
 import HealthSummary from './summary/HealthSummary.vue';
+import TodayStrip from './TodayStrip.vue';
 
 const props = defineProps({
   holdings: { type: Array, default: () => [] },
@@ -18,7 +19,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
 });
 
-defineEmits(['refresh', 'disconnect', 'connect']);
+defineEmits(['connect']);
 
 const source = computed(() => ({
   holdings: props.holdings,
@@ -48,21 +49,16 @@ const healthModel = computed(() => buildSummaryViewModel(view.value));
       :broker="broker"
       :synced-at="syncedAt"
       :busy="busy"
-      :show-disconnect="false"
-      @refresh="$emit('refresh')"
-      @disconnect="$emit('disconnect')"
     />
   </section>
 
   <div v-else class="portfolio-summary">
+    <TodayStrip :view="view" :model="healthModel" />
     <HealthSummary :model="healthModel" :pillars="view.score?.pillars || []" />
     <SyncStrip
       :broker="broker"
       :synced-at="syncedAt"
       :busy="busy"
-      :show-disconnect="false"
-      @refresh="$emit('refresh')"
-      @disconnect="$emit('disconnect')"
     />
   </div>
 </template>

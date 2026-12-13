@@ -2,9 +2,24 @@ import { describe, expect, it } from 'vitest';
 import {
   consensusLabel,
   normalizeInsight,
+  priceFromBars,
   ratingSplit,
   upsidePct,
 } from '../spread/stockInsight.js';
+
+describe('priceFromBars', () => {
+  it('uses the latest close', () => {
+    expect(priceFromBars([
+      { date: '2026-12-10', close: 100 },
+      { date: '2026-12-11', close: 1927 },
+    ])).toEqual({ value: 1927, asOf: '2026-12-11' });
+  });
+
+  it('returns null when there is no close', () => {
+    expect(priceFromBars([])).toBeNull();
+    expect(priceFromBars([{ date: '2026-12-11', close: 0 }])).toBeNull();
+  });
+});
 
 describe('upsidePct', () => {
   it('computes percent upside', () => {

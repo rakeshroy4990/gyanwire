@@ -89,6 +89,76 @@ class OpportunityPipelineStreamTest {
     }
 
     @Test
+    void forceRecheckBypassesPriorFyiShortCircuitAndRestoresGateRejectedRow() throws Exception {
+        FlowStore store = mock(FlowStore.class);
+        ActionPlanPipeline actionPlans = mock(ActionPlanPipeline.class);
+        NewsResolveService newsResolve = mock(NewsResolveService.class);
+        when(newsResolve.resolve(anyString(), anyString(), anyString(), anyInt()))
+                .thenReturn(ArticleText.empty("skip"));
+        DemandEvidenceService demand = mock(DemandEvidenceService.class);
+        when(demand.gatherAsync(anyString(), any(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(DemandPulse.estimated("Canva Cora")));
+        when(demand.await(any())).thenReturn(DemandPulse.estimated("Canva Cora"));
+        ScholarEvidenceService scholar = mock(ScholarEvidenceService.class);
+        when(scholar.gatherAsync(anyString(), any(), anyString()))
+                .thenReturn(CompletableFuture.completedFuture(ScholarEvidenceService.ScholarEvidence.notApplicable()));
+        when(scholar.await(any())).thenReturn(ScholarEvidenceService.ScholarEvidence.notApplicable());
+        when(store.findIdeaRun(anyString())).thenReturn(null);
+
+        UUID newsId = UUID.randomUUID();
+        com.gyanwire.news.NewsRow priorRejected = new com.gyanwire.news.NewsRow()
+                .id(newsId)
+                .url("https://techcrunch.com/2026/12/08/canva-launches-cora/")
+                .title("Canva launches Cora, a new AI assistant")
+                .summary("Canva released Cora across its design platform.")
+                .industry("AI")
+                .signalType("fyi")
+                .scoredBy("gate_rejected");
+        NewsStore newsStore = mock(NewsStore.class);
+        when(newsStore.findById(newsId)).thenReturn(priorRejected);
+
+        IdeaStageClient client = (userId, promptVersion, feature, system, user, tier) -> {
+            try {
+                if ("idea-signals".equals(feature)) {
+                    return jsonFor("idea-signals", true);
+                }
+                if ("idea-gate".equals(feature)) {
+                    return jsonFor("idea-gate", true);
+                }
+                if ("idea-angles".equals(feature)) {
+                    return mapper.readTree("{\"angles\":[\"data_or_tool\"]}");
+                }
+                return null;
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+        };
+
+        OpportunityPipeline pipeline = new OpportunityPipeline(
+                store, client, mapper, actionPlans, mock(IdeaRepoEvidence.class), newsResolve, newsStore,
+                demand, scholar);
+        AtomicInteger charged = new AtomicInteger();
+
+        Map<String, Object> result = pipeline.fromNews(
+                UUID.randomUUID(),
+                Map.of(
+                        "newsId", newsId.toString(),
+                        "url", "https://techcrunch.com/2026/12/08/canva-launches-cora/",
+                        "title", "Canva launches Cora, a new AI assistant",
+                        "signalType", "fyi",
+                        "force", true),
+                Map.of("persona", "working", "incomeBand", "0", "hoursPerWeek", 10),
+                IdeaSink.noop(),
+                charged::incrementAndGet);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> gate = (Map<String, Object>) result.get("gate");
+        assertThat(gate.get("proceed")).isEqualTo(true);
+        assertThat(charged.get()).isEqualTo(1);
+        verify(newsStore).restoreFromGateRejection("https://techcrunch.com/2026/12/08/canva-launches-cora/");
+    }
+
+    @Test
     void unreadableSignalReturnsUnreadableFlagWithoutDowngradingStoryOrChargingQuota() {
         FlowStore store = mock(FlowStore.class);
         NewsStore newsStore = mock(NewsStore.class);

@@ -12,6 +12,7 @@ function mapFundamentals(raw) {
   return {
     asOf: String(raw.asOf || new Date().toISOString().slice(0, 10)).slice(0, 10),
     source: String(raw.source || 'tickertape'),
+    fromCache: raw.fromCache === true,
     sector: String(raw.sector || 'Unknown'),
     isFinancial: raw.isFinancial === true,
     price: nullNum(raw.price),

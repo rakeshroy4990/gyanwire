@@ -385,7 +385,10 @@ describe('extras', () => {
     expect(stressTest(book).pct).toBeCloseTo(0.05);
     expect(dividendEstimate(book)).toMatchObject({ yearly: 20, skipped: 1 });
     expect(stressTest(measurePortfolio([holding('A', 100, 100)], null))).toBeNull();
-    expect(dividendEstimate(measurePortfolio([holding('A', 100, 100)], null))).toBeNull();
+    expect(dividendEstimate(measurePortfolio([holding('A', 100, 100)], null))).toMatchObject({
+      yearly: 0,
+      skipped: 1,
+    });
   });
 
   it('shows news and the next week of events, and hides an empty news count from the lines', () => {
@@ -429,7 +432,7 @@ describe('extras', () => {
 });
 
 describe('reference cache and last visit', () => {
-  it('refreshes a week-old cache and keeps stored betas', async () => {
+  it('keeps a week-old cache stale until quotes are stored', async () => {
     const week = 7 * 24 * 60 * 60 * 1000;
     expect(referenceIsStale(1000, 1000 + week - 1)).toBe(false);
     expect(referenceIsStale(1000, 1000 + week)).toBe(true);
@@ -441,15 +444,17 @@ describe('reference cache and last visit', () => {
     });
     expect(writes).toEqual([]);
     expect(fresh.betas.INFY).toBe(0.8);
-    const refreshed = [];
-    await loadPortfolioReference({
+    const held = [];
+    const stale = await loadPortfolioReference({
       now: 5000 + week + 1,
       read: async () => ({ savedAt: 5000, betas: { INFY: 0.9 }, dividendYields: { INFY: 0.02 }, sectors: {}, events: [] }),
-      write: async (value) => refreshed.push(value),
+      write: async (value) => held.push(value),
     });
-    expect(refreshed[0].betas.INFY).toBe(0.9);
-    expect(refreshed[0].dividendYields.INFY).toBe(0.02);
-    expect(refreshed[0].savedAt).toBe(5000 + week + 1);
+    expect(held).toEqual([]);
+    expect(stale.betas.INFY).toBe(0.9);
+    expect(stale.dividendYields.INFY).toBe(0.02);
+    expect(stale.savedAt).toBe(5000);
+    expect(referenceIsStale(stale.savedAt, 5000 + week + 1)).toBe(true);
   });
 
   it('shows a delta only after a snapshot from a different sync exists', async () => {
@@ -472,12 +477,29 @@ describe('reference cache and last visit', () => {
     expect(kiteSessionExpired('', 'Saved')).toBe(false);
   });
 
-  it('reopens OAuth from Refresh only when the broker session is dead', () => {
+  it('marks a dead broker session on a saved refresh payload', () => {
     expect(shouldReconnectAfterRefresh({ needsReconnect: true })).toBe(true);
     expect(shouldReconnectAfterRefresh({ needsReconnect: false, notice: 'Connect again' })).toBe(false);
     expect(shouldReconnectAfterRefresh(null, 'KITE_UNAUTHORIZED')).toBe(true);
     expect(shouldReconnectAfterRefresh(null, 'TICKERTAPE_UNAUTHORIZED')).toBe(true);
     expect(shouldReconnectAfterRefresh(null, 'KITE_BLOCKED')).toBe(false);
+  });
+
+  it('starts a new sign-in from Refresh and does not replay the download', () => {
+    for (const file of [
+      '../../../composables/useKiteMcp.js',
+      '../../../composables/useTickertapeMcp.js',
+    ]) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+      const refresh = source.slice(
+        source.indexOf('async function refresh'),
+        source.indexOf('async function disconnect'),
+      );
+      expect(refresh).toContain('await connect()');
+      expect(refresh).not.toContain('refreshKiteData');
+      expect(refresh).not.toContain('refreshTickertapeData');
+      expect(refresh).not.toContain('/refresh');
+    }
   });
 });
 

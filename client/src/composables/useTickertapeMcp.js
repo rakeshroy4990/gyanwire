@@ -7,7 +7,6 @@ import {
   disconnectTickertape,
   fetchTickertapeSaved,
   fetchTickertapeStatus,
-  refreshTickertapeData,
 } from '../services/tickertape.service.js';
 import { readTickertape, safeTickertapeAuthorizeUrl, tickertapeNotice } from '../utils/mcpView.js';
 import { shouldReconnectAfterRefresh } from './usePortfolioInsights.js';
@@ -67,12 +66,14 @@ export function useTickertapeMcp() {
   }
 
   async function connect() {
+    if (busy.value) return;
     if (!isAuthenticated.value) {
       openLoginPopup('Sign in to connect Tickertape.', { name: 'tickertape-mcp' });
       return;
     }
     busy.value = true;
     connectError.value = '';
+    let navigating = false;
     try {
       const data = await connectTickertape();
       const url = safeTickertapeAuthorizeUrl(data?.authorizeUrl);
@@ -81,10 +82,11 @@ export function useTickertapeMcp() {
         return;
       }
       window.location.assign(url);
+      navigating = true;
     } catch (err) {
       connectError.value = tickertapeNotice(err.message) || 'Tickertape blocked the connection. You can try again from this page.';
     } finally {
-      busy.value = false;
+      if (!navigating) busy.value = false;
     }
   }
 
@@ -104,29 +106,11 @@ export function useTickertapeMcp() {
   }
 
   async function refresh() {
-    if (!connected.value) {
-      await connect();
-      return;
-    }
-    busy.value = true;
-    error.value = '';
-    let reconnect = false;
-    try {
-      const data = await refreshTickertapeData();
-      applySaved(data);
-      reconnect = shouldReconnectAfterRefresh(data);
-    } catch (err) {
-      notice.value = '';
-      error.value = tickertapeNotice(err.message) || 'Could not refresh the saved Tickertape data.';
-      needsReconnect.value = shouldReconnectAfterRefresh(null, err.code);
-      reconnect = needsReconnect.value;
-    } finally {
-      busy.value = false;
-    }
-    if (reconnect) await connect();
+    await connect();
   }
 
   async function disconnect() {
+    if (busy.value) return;
     busy.value = true;
     error.value = '';
     try {

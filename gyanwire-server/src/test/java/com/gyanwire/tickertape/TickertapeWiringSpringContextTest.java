@@ -1,6 +1,8 @@
 package com.gyanwire.tickertape;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.cache.MemoryWebResponseStore;
+import com.gyanwire.cache.WebResponseStore;
 import com.gyanwire.news.FeedFetcher;
 import com.gyanwire.news.NewsProperties;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,11 @@ class TickertapeWiringSpringContextTest {
         @Bean
         ObjectMapper objectMapper() {
             return new ObjectMapper();
+        }
+
+        @Bean
+        WebResponseStore webResponseStore() {
+            return new MemoryWebResponseStore();
         }
 
         @Bean
