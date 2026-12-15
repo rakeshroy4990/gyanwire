@@ -41,6 +41,8 @@ dependencies {
     implementation 'io.opentelemetry:opentelemetry-sdk:1.43.0'
     implementation 'io.opentelemetry:opentelemetry-exporter-logging:1.43.0'
     implementation 'com.razorpay:razorpay-java:1.4.8'
+    implementation 'org.duckdb:duckdb_jdbc:1.2.1'
+    implementation 'com.google.cloud:google-cloud-storage:2.48.2'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
@@ -99,6 +101,15 @@ tasks.register('evalModelBakeoff', JavaExec) {
         env.putIfAbsent(k, v)
     }
     environment = env
+}
+
+tasks.register('prepareDuckDbExtensions', JavaExec) {
+    group = 'analytics'
+    description = 'Pre-install parquet, json, httpfs, and fts DuckDB extensions into ./.duckdb/extensions for offline locked-down local parity'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.gyanwire.analytics.duckdb.DuckDbExtensionBootstrapper'
+    workingDir = file("${project.projectDir}/..")
+    args project.hasProperty('duckdbExtDir') ? project.property('duckdbExtDir') : "${project.projectDir}/../.duckdb/extensions"
 }
 
 /** Load KEY=value pairs from .env (comments, blank lines, optional export prefix). */

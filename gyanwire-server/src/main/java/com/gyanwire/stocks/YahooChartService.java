@@ -35,6 +35,7 @@ public class YahooChartService {
     private static final Duration SAVED_TTL = Duration.ofMinutes(1);
     private static final int MAX_CHARS = 2_000_000;
     private static final TypeReference<List<Map<String, Object>>> BARS = new TypeReference<>() {};
+    private static final TypeReference<Map<String, Object>> QUOTE = new TypeReference<>() {};
 
     private final ObjectMapper mapper;
     private final WebResponseStore responses;
@@ -57,7 +58,7 @@ public class YahooChartService {
 
     public ChartRead bars(String rawSymbol, int days) {
         String symbol = normalizeSymbol(rawSymbol);
-        int window = Math.max(30, Math.min(days, 1500));
+        int window = Math.max(30, Math.min(days, 3700));
         String cacheKey = symbol + "|" + window;
         Cached hit = cache.get(cacheKey);
         if (hit != null && hit.until().isAfter(Instant.now())) {
@@ -81,16 +82,34 @@ public class YahooChartService {
 
     void clearMemoryForTest() {
         cache.clear();
+        quotes.clear();
     }
 
     /** Trailing yield as a ratio (0.02 = 2%) and the next ex-dividend date, when Yahoo has one. */
     public Map<String, Object> quote(String rawSymbol) {
         String symbol = normalizeSymbol(rawSymbol);
+        String bare = symbol.replaceFirst("\\.(NS|BO)$", "");
         CachedQuote hit = quotes.get(symbol);
         if (hit != null && hit.until().isAfter(Instant.now())) return hit.body();
-        Map<String, Object> body = fetchQuote(symbol);
-        quotes.put(symbol, new CachedQuote(Instant.now().plus(CACHE_TTL), body));
-        return body;
+        try {
+            Map<String, Object> body = fetchQuote(symbol);
+            quotes.put(symbol, new CachedQuote(Instant.now().plus(CACHE_TTL), body));
+            responses.remember(WebResponseStore.quote(bare), body);
+            return body;
+        } catch (RuntimeException ex) {
+            Map<String, Object> saved = savedQuote(symbol, bare);
+            if (saved != null) return saved;
+            throw ex;
+        }
+    }
+
+    private Map<String, Object> savedQuote(String symbol, String bare) {
+        Optional<Map<String, Object>> row = responses.recall(WebResponseStore.quote(bare), QUOTE);
+        if (row.isEmpty() || row.get().isEmpty()) return null;
+        Map<String, Object> copy = new LinkedHashMap<>(row.get());
+        copy.put("fromCache", true);
+        quotes.put(symbol, new CachedQuote(Instant.now().plus(SAVED_TTL), copy));
+        return copy;
     }
 
     Map<String, Object> mapQuote(JsonNode root) {
@@ -282,17 +301,7 @@ public class YahooChartService {
 
     private JsonNode getJson(URI uri) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(uri)
-                    .timeout(Duration.ofSeconds(10))
-                    .header("Accept", "application/json")
-                    .header("User-Agent", "Mozilla/5.0 (compatible; GyanwireAssess/1.0)")
-                    .GET()
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                throw new IllegalStateException("Yahoo quote HTTP " + response.statusCode());
-            }
-            String body = response.body();
+            String body = remote.body(uri);
             if (body == null || body.isBlank() || body.length() > MAX_CHARS) {
                 throw new IllegalStateException("Yahoo quote empty");
             }
@@ -379,7 +388,7 @@ public class YahooChartService {
     }
 
     private List<Map<String, Object>> fetchBars(String symbol, int days) {
-        String range = days > 400 ? "5y" : days > 180 ? "2y" : "1y";
+        String range = days > 1500 ? "10y" : days > 400 ? "5y" : days > 180 ? "2y" : "1y";
         String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
         URI uri = URI.create(
                 "https://query1.finance.yahoo.com/v8/finance/chart/"

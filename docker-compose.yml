@@ -63,5 +63,15 @@ services:
       - "8931:8931"
     command: ["--port", "8931", "--host", "0.0.0.0"]
 
+  # Optional local GCS emulator for testing GcsLakeStorage parity without live GCP (docker-compose --profile analytics up -d)
+  fake-gcs-server:
+    image: fsouza/fake-gcs-server:latest
+    container_name: gyanwire-fake-gcs
+    profiles: ["analytics"]
+    restart: unless-stopped
+    ports:
+      - "4443:4443"
+    command: ["-scheme", "http", "-port", "4443", "-external-url", "http://localhost:4443"]
+
 volumes:
   gyanwire_pg_data:

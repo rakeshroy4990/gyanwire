@@ -1,0 +1,95 @@
+import { apiUrl } from './apiBase.js';
+
+async function send(path, options = {}) {
+  const res = await fetch(apiUrl(path), {
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...options,
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || payload.success === false) {
+    const error = new Error(payload.message || 'Analytics request failed.');
+    error.status = res.status;
+    error.code = payload.errorCode;
+    throw error;
+  }
+  return payload.data !== undefined ? payload.data : payload;
+}
+
+export function fetchAnalyticsConfig() {
+  return send('/api/analytics/config');
+}
+
+export function fetchAvailableSymbols() {
+  return send('/api/analytics/symbols');
+}
+
+export function fetchStock10YAnalytics(symbol, years = 10) {
+  const q = new URLSearchParams({ years: String(years) });
+  return send(`/api/analytics/stocks/${encodeURIComponent(symbol)}/10y?${q.toString()}`);
+}
+
+export function fetchSectorAggregation() {
+  return send('/api/analytics/aggregations/sectors');
+}
+
+export function runStockScreener(criteria = {}) {
+  return send('/api/analytics/screener', {
+    method: 'POST',
+    body: JSON.stringify(criteria),
+  });
+}
+
+export function fetchDailyQuantReport(date = '') {
+  const suffix = date ? `?date=${encodeURIComponent(date)}` : '';
+  return send(`/api/analytics/reports/daily${suffix}`);
+}
+
+export function runQuantBacktest(payload = {}) {
+  return send('/api/analytics/backtest/run', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchMultiFactorScoreboard(asOfDate = '') {
+  const suffix = asOfDate ? `?asOfDate=${encodeURIComponent(asOfDate)}` : '';
+  return send(`/api/analytics/signals/scoreboard${suffix}`);
+}
+
+export function askQuantRag(question, symbol = '') {
+  return send('/api/analytics/rag/query', {
+    method: 'POST',
+    body: JSON.stringify({ question, symbol }),
+  });
+}
+
+export function generateDeepAnalysisMemo(symbol, question = '') {
+  return send('/api/analytics/deep-memo', {
+    method: 'POST',
+    body: JSON.stringify({ symbol, question }),
+  });
+}
+
+export function fetchSignalLedger(limit = 50) {
+  return send(`/api/analytics/ledger?limit=${encodeURIComponent(limit)}`);
+}
+
+export function fetchTaxLotDiagnostics() {
+  return send('/api/analytics/tax-lots');
+}
+
+export function fetchPrivacyConsent() {
+  return send('/api/analytics/privacy/consent');
+}
+
+export function updatePrivacyConsent(analyticsConsent, llmHoldingsConsent) {
+  return send('/api/analytics/privacy/consent', {
+    method: 'POST',
+    body: JSON.stringify({ analyticsConsent, llmHoldingsConsent }),
+  });
+}
+
+export function requestDpdpErasure() {
+  return send('/api/analytics/privacy/erase', { method: 'DELETE' });
+}

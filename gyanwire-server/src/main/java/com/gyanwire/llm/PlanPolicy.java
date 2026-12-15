@@ -20,7 +20,8 @@ public final class PlanPolicy {
         if ("rerank".equals(stage) && !"pro".equals(plan) && !"team".equals(plan)) {
             return ModelTier.LIGHT;
         }
-        if (("hardcase".equals(stage) || "plan_a".equals(stage)) && ("pro".equals(plan) || "team".equals(plan))) {
+        if (("hardcase".equals(stage) || "plan_a".equals(stage) || "quant_deep_analysis".equals(stage))
+                && ("pro".equals(plan) || "team".equals(plan))) {
             return ModelTier.MAIN;
         }
         if ("pro".equals(plan) || "team".equals(plan)) {

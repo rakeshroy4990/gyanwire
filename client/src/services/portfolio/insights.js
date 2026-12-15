@@ -26,9 +26,10 @@ function withReference(holdings, reference, resolveSector) {
     const dividendYield = row?.dividendYield != null && row.dividendYield !== ''
       ? row.dividendYield
       : lookup(reference?.dividendYields, symbol);
+    const savedRate = lookup(reference?.dividends, symbol)?.perShare;
     const dividendPerShare = row?.dividendPerShare != null && row.dividendPerShare !== ''
       ? row.dividendPerShare
-      : lookup(reference?.dividendPerShare, symbol);
+      : (lookup(reference?.dividendPerShare, symbol) ?? (Number(savedRate) > 0 ? savedRate : undefined));
     return {
       ...row,
       symbol,

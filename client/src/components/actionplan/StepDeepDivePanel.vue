@@ -1,9 +1,10 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue';
+import { defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { AlertTriangle, BookOpen, Cpu, RefreshCw, ShieldCheck, Sparkles, TrendingUp } from '@lucide/vue';
 import { requestStepDeepDive } from '../../services/actionPlan.service.js';
 import { safeHttpUrl } from '../../utils/safeUrl.js';
-import BlueprintDiagram from './BlueprintDiagram.vue';
+
+const BlueprintDiagram = defineAsyncComponent(() => import('./BlueprintDiagram.vue'));
 
 const props = defineProps({
   planId: { type: String, required: true },

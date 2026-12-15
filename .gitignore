@@ -12,3 +12,9 @@ break-audit-run.json
 
 # Voice clone recordings (never commit)
 audio/
+
+# DuckDB local analytics lake, spill scratch & cached extensions
+data/lake/
+data/duckdb-spill/
+.duckdb/
+

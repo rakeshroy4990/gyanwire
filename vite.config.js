@@ -25,6 +25,8 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: '../dist',
       emptyOutDir: true,
+      // Mermaid's ELK layout chunk is ~1.5 MB; keep the warning quiet for that vendor payload.
+      chunkSizeWarningLimit: 1600,
     },
   };
 });

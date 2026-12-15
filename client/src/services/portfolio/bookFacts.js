@@ -40,6 +40,30 @@ function fundValue(row) {
   return current != null && current > 0 ? current : null;
 }
 
+function bareSymbol(value) {
+  return String(value || '').trim().toUpperCase().replace(/\.(NS|BO)$/i, '');
+}
+
+function savedYearly(raw, dividends) {
+  if (!dividends) return null;
+  const symbol = bareSymbol(raw.symbol);
+  const row = dividends[symbol] ?? dividends[raw.symbol];
+  if (!row || typeof row !== 'object') return null;
+  return num(row.yearly);
+}
+
+function perShareYearly(raw, dividendPerShare) {
+  const qty = num(raw.quantity);
+  if (qty == null || qty <= 0) return null;
+  const own = num(raw.dividendPerShare ?? raw.dividend_per_share);
+  const mapped = dividendPerShare
+    ? num(dividendPerShare[bareSymbol(raw.symbol)] ?? dividendPerShare[raw.symbol])
+    : null;
+  const rate = own != null && own > 0 ? own : mapped;
+  if (rate == null || rate <= 0) return null;
+  return qty * rate;
+}
+
 function yieldFor(row, dividendYields) {
   const own = num(row.dividendYield ?? row.dividend_yield);
   if (own != null) return own;
@@ -57,13 +81,16 @@ function verbFor(kind, { overCap, mover, down }) {
 
 /**
  * One row of facts for a connected share or fund book.
- * Dividend rupees stay null when no yield is on file. The verb is a review step, not a trade.
+ * A saved yearly amount is shown as-is. A missing save falls back to shares times
+ * dividend per share, then to yield times value. The verb is a review step, not a trade.
  */
 export function buildBookFacts({
   book = 'shares',
   rows = [],
   cap = T.SINGLE_STOCK_OK,
   dividendYields = {},
+  dividends = {},
+  dividendPerShare = {},
 } = {}) {
   const kind = book === 'funds' ? 'fund' : 'share';
   const priced = [];
@@ -88,6 +115,9 @@ export function buildBookFacts({
     const pnl = pnlField != null ? pnlField : (invested != null ? value - invested : null);
     const dayRupees = kind === 'fund' ? null : num(raw.dayChange ?? raw.day_change);
     const yieldRatio = kind === 'fund' ? null : yieldFor(raw, dividendYields);
+    const saved = kind === 'fund' ? null : savedYearly(raw, dividends);
+    const fromShares = kind === 'fund' ? null : perShareYearly(raw, dividendPerShare);
+    const fromYield = yieldRatio != null ? value * yieldRatio : null;
     priced.push({
       id,
       symbol: kind === 'fund' ? '' : symbol,
@@ -100,7 +130,7 @@ export function buildBookFacts({
       pnl,
       dayRupees,
       dividendYield: yieldRatio,
-      dividendRupees: yieldRatio != null ? value * yieldRatio : null,
+      dividendRupees: saved != null ? saved : (fromShares != null ? fromShares : fromYield),
     });
   }
 

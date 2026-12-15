@@ -53,7 +53,7 @@ const healthModel = computed(() => buildSummaryViewModel(view.value));
   </section>
 
   <div v-else class="portfolio-summary">
-    <TodayStrip :view="view" :model="healthModel" />
+    <TodayStrip :view="view" :model="healthModel" :holdings="holdings" />
     <HealthSummary :model="healthModel" :pillars="view.score?.pillars || []" />
     <SyncStrip
       :broker="broker"

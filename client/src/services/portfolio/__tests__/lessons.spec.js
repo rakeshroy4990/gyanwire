@@ -33,6 +33,22 @@ describe('lessonsFor', () => {
     });
   });
 
+  it('does not turn a saved zero dividend into the lesson', () => {
+    const [lesson] = lessonsFor({
+      book: 'shares',
+      rows: [{
+        id: 'TCS',
+        symbol: 'TCS',
+        name: 'TCS',
+        weight: 0.04,
+        dividendRupees: 0,
+        breakEven: 0.2,
+        verb: 'breakeven',
+      }],
+    });
+    expect(lesson.body).toContain('is down');
+  });
+
   it('explains a fund with the investor’s own XIRR', () => {
     const [lesson] = lessonsFor({
       book: 'funds',

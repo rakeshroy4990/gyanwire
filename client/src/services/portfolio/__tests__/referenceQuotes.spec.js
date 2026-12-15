@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { applyQuotes, quotesToFetch, rememberDividends } from '../reference.js';
+import {
+  applyQuotes,
+  bookDividendTotal,
+  dividendPayloadFrom,
+  mergeDividendPayload,
+  quotesReturnedFor,
+  quotesToFetch,
+  rememberDividends,
+  savedDividendEstimate,
+  savedDividendTotal,
+} from '../reference.js';
 
 const week = 7 * 24 * 60 * 60 * 1000;
 
@@ -53,6 +63,14 @@ describe('quotesToFetch', () => {
       dividends: { NSDL: { quantity: 8, perShare: 0, yearly: 0 } },
     }, [{ symbol: 'NSDL', quantity: 8 }], 5000 + week)).toEqual([]);
   });
+
+  it('reads tradingsymbol the same way the strip reads the book', () => {
+    expect(quotesToFetch({
+      savedAt: 5000,
+      quoted: {},
+      dividends: {},
+    }, [{ tradingsymbol: 'TCS', quantity: 2 }])).toEqual(['TCS']);
+  });
 });
 
 describe('rememberDividends', () => {
@@ -70,6 +88,34 @@ describe('rememberDividends', () => {
       INFY: { quantity: 10, perShare: 18, yearly: 180 },
       NSDL: { quantity: 4, perShare: 0, yearly: 0 },
     });
+  });
+
+  it('does not recompute a saved dividend when an empty quote meets a new quantity', () => {
+    const reference = {
+      quoted: { INFY: true },
+      dividendPerShare: { INFY: 18 },
+      dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+    };
+    expect(rememberDividends(reference, [{ symbol: 'INFY', quantity: 12 }], [])).toBe(reference);
+  });
+
+  it('replaces a saved dividend with zero when the quote says zero', () => {
+    const next = rememberDividends({
+      quoted: { INFY: true },
+      dividendPerShare: { INFY: 0 },
+      dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+    }, [{ symbol: 'INFY', quantity: 10 }], ['INFY']);
+    expect(next.dividends.INFY).toEqual({ quantity: 10, perShare: 0, yearly: 0 });
+  });
+
+  it('keeps a saved dividend when a later quote has no per-share rate', () => {
+    const reference = {
+      quoted: { INFY: true },
+      dividendPerShare: {},
+      dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+    };
+    expect(rememberDividends(reference, [{ symbol: 'INFY', quantity: 10 }])).toBe(reference);
+    expect(savedDividendTotal(reference, ['INFY'])).toBe(180);
   });
 
   it('keeps the saved dividend when quantity and dividend per share are unchanged', () => {
@@ -119,5 +165,201 @@ describe('applyQuotes', () => {
     expect(next.dividendYields).toEqual({});
     expect(next.lastDividends).toEqual({ NSDL: { date: '2025-09-19', amount: 2 } });
     expect(next.names).toEqual({ NSDL: 'National Securities Depository' });
+  });
+
+  it('stores an explicit zero dividend per share from a successful quote', () => {
+    const next = applyQuotes({
+      dividendPerShare: { INFY: 18 },
+    }, [
+      { symbol: 'INFY', dividendPerShare: 0 },
+    ], 9000, '2026-12-13');
+    expect(next.dividendPerShare.INFY).toBe(0);
+  });
+
+  it('keeps a saved last dividend when the new quote has none', () => {
+    const next = applyQuotes({
+      dividendYields: { INFY: 0.02 },
+      dividendPerShare: { INFY: 18 },
+      lastDividends: { INFY: { date: '2025-06-01', amount: 18 } },
+      events: [],
+    }, [
+      { symbol: 'INFY', dividendYield: null, dividendPerShare: null },
+    ], 9000, '2026-12-13');
+    expect(next.dividendPerShare).toEqual({ INFY: 18 });
+    expect(next.lastDividends).toEqual({ INFY: { date: '2025-06-01', amount: 18 } });
+  });
+});
+
+describe('quotesReturnedFor', () => {
+  it('is true only when every requested symbol came back', () => {
+    expect(quotesReturnedFor(['INFY', 'TCS'], [
+      { symbol: 'INFY', dividendPerShare: 18 },
+      { symbol: 'tcs', dividendPerShare: 0 },
+    ])).toBe(true);
+    expect(quotesReturnedFor(['INFY', 'TCS'], [
+      { symbol: 'INFY', dividendPerShare: 18 },
+    ])).toBe(false);
+  });
+
+  it('is true for an empty todo and treats duplicate symbols as one need', () => {
+    expect(quotesReturnedFor([], [])).toBe(true);
+    expect(quotesReturnedFor(['INFY', 'INFY'], [{ symbol: 'INFY' }])).toBe(true);
+    expect(quotesReturnedFor(['INFY', 'TCS', 'INFY'], [{ symbol: 'INFY' }])).toBe(false);
+  });
+});
+
+describe('savedDividendTotal', () => {
+  it('keeps a saved yearly zero as a real last calc, not missing', () => {
+    expect(savedDividendTotal({
+      dividends: { NSDL: { quantity: 8, perShare: 0, yearly: 0 } },
+    }, ['NSDL'])).toBe(0);
+    expect(savedDividendTotal({
+      dividends: {
+        INFY: { quantity: 10, perShare: 18, yearly: 180 },
+        NSDL: { quantity: 8, perShare: 0, yearly: 0 },
+      },
+    }, ['INFY', 'NSDL', 'MISSING'])).toBe(180);
+  });
+});
+
+describe('bookDividendTotal', () => {
+  it('prefers the saved yearly map when present', () => {
+    expect(bookDividendTotal({
+      dividendPerShare: { INFY: 99 },
+      dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+    }, [{ symbol: 'INFY', quantity: 10 }])).toBe(180);
+  });
+
+  it('falls back to quantity times dividend per share when yearly rows are not saved yet', () => {
+    expect(bookDividendTotal({
+      dividendPerShare: { INFY: 18, TCS: 20 },
+      dividends: {},
+    }, [
+      { symbol: 'INFY', quantity: 10 },
+      { symbol: 'TCS', quantity: 5 },
+    ])).toBe(280);
+  });
+
+  it('falls back to value times yield when per-share is missing', () => {
+    expect(bookDividendTotal({
+      dividendYields: { INFY: 0.02 },
+      dividends: {},
+      dividendPerShare: {},
+    }, [
+      { symbol: 'INFY', quantity: 10, lastPrice: 1000 },
+    ])).toBe(200);
+  });
+
+  it('returns null when neither yearly rows nor per-share rates are on file', () => {
+    expect(bookDividendTotal({ dividends: {}, dividendPerShare: {} }, [
+      { symbol: 'INFY', quantity: 10 },
+    ])).toBeNull();
+  });
+
+  it('falls back to the saved book total when per-holding rows are not matched yet', () => {
+    expect(bookDividendTotal({
+      dividends: {},
+      totalYearly: 73429.87,
+    }, [{ symbol: 'INFY', quantity: 10 }])).toBe(73429.87);
+  });
+});
+
+describe('mergeDividendPayload / dividendPayloadFrom', () => {
+  it('keeps quantity × per share rows and the book total for the server', () => {
+    const payload = dividendPayloadFrom({
+      dividends: {
+        INFY: { quantity: 10, perShare: 18, yearly: 180 },
+        TCS: { quantity: 5, perShare: 20, yearly: 100 },
+      },
+      dividendPerShare: { INFY: 18, TCS: 20 },
+    });
+    expect(payload.totalYearly).toBe(280);
+    expect(payload.dividends.INFY).toEqual({ quantity: 10, perShare: 18, yearly: 180 });
+  });
+
+  it('merges a server payload so refresh can show the last calculation', () => {
+    const next = mergeDividendPayload({
+      key: 'reference',
+      dividends: {},
+      dividendPerShare: {},
+    }, {
+      dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+      dividendPerShare: { INFY: 18 },
+      totalYearly: 180,
+    });
+    expect(next.dividends.INFY.yearly).toBe(180);
+    expect(next.totalYearly).toBe(180);
+    expect(bookDividendTotal(next, [{ symbol: 'INFY', quantity: 10 }])).toBe(180);
+  });
+});
+
+describe('savedDividendEstimate', () => {
+  it('builds the last calculation for the drawer from saved yearly amounts', () => {
+    const estimate = savedDividendEstimate({
+      names: { INFY: 'Infosys' },
+      dividends: {
+        INFY: { quantity: 10, perShare: 18, yearly: 180 },
+        TCS: { quantity: 5, perShare: 20, yearly: 100 },
+        NSDL: { quantity: 8, perShare: 0, yearly: 0 },
+      },
+    }, [
+      { symbol: 'INFY', quantity: 10 },
+      { symbol: 'TCS', quantity: 5 },
+      { symbol: 'NSDL', quantity: 8 },
+    ]);
+    expect(estimate.yearly).toBe(280);
+    expect(estimate.monthly).toBeCloseTo(280 / 12);
+    expect(estimate.payers).toEqual([
+      {
+        symbol: 'INFY',
+        name: 'Infosys',
+        yearly: 180,
+        monthly: 15,
+        dividendPerShare: 18,
+        share: 180 / 280,
+      },
+      {
+        symbol: 'TCS',
+        name: '',
+        yearly: 100,
+        monthly: 100 / 12,
+        dividendPerShare: 20,
+        share: 100 / 280,
+      },
+    ]);
+  });
+
+  it('returns null when nothing has been saved yet', () => {
+    expect(savedDividendEstimate({ dividends: {} }, [{ symbol: 'INFY', quantity: 10 }])).toBeNull();
+  });
+
+  it('does not invent payers from the whole cache when the book is empty', () => {
+    expect(savedDividendEstimate({
+      dividends: {
+        INFY: { quantity: 10, perShare: 18, yearly: 180 },
+        TCS: { quantity: 5, perShare: 20, yearly: 100 },
+      },
+    }, [])).toBeNull();
+  });
+
+  it('uses tradingsymbol holdings so strip totals and drawer payers stay on the same book', () => {
+    const reference = {
+      names: { INFY: 'Infosys' },
+      dividends: {
+        INFY: { quantity: 10, perShare: 18, yearly: 180 },
+        TCS: { quantity: 5, perShare: 20, yearly: 100 },
+      },
+    };
+    const holdings = [{ tradingsymbol: 'INFY', quantity: 10 }];
+    expect(savedDividendTotal(reference, holdings.map((row) => row.tradingsymbol))).toBe(180);
+    const estimate = savedDividendEstimate(reference, holdings);
+    expect(estimate.yearly).toBe(180);
+    expect(estimate.payers.map((row) => row.symbol)).toEqual(['INFY']);
+  });
+
+  it('returns null for a saved yearly zero so the strip alone shows the last ₹0 calc', () => {
+    expect(savedDividendEstimate({
+      dividends: { NSDL: { quantity: 8, perShare: 0, yearly: 0 } },
+    }, [{ symbol: 'NSDL', quantity: 8 }])).toBeNull();
   });
 });

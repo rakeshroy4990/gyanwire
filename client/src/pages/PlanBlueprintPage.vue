@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   ArrowLeft,
@@ -17,12 +17,13 @@ import { useActionPlan } from '../composables/useActionPlan.js';
 import FlowRail from '../components/flow/FlowRail.vue';
 import PageSkeleton from '../components/ui/PageSkeleton.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
-import BlueprintDiagram from '../components/actionplan/BlueprintDiagram.vue';
 import LeanCanvasGrid from '../components/actionplan/LeanCanvasGrid.vue';
-import StepDeepDivePanel from '../components/actionplan/StepDeepDivePanel.vue';
 import LandingPreviewWidget from '../components/actionplan/LandingPreviewWidget.vue';
 import PricingCalcWidget from '../components/actionplan/PricingCalcWidget.vue';
 import OutreachCardsWidget from '../components/actionplan/OutreachCardsWidget.vue';
+
+const BlueprintDiagram = defineAsyncComponent(() => import('../components/actionplan/BlueprintDiagram.vue'));
+const StepDeepDivePanel = defineAsyncComponent(() => import('../components/actionplan/StepDeepDivePanel.vue'));
 import {
   downloadBlueprintMarkdown,
   exportCalendarIcs,

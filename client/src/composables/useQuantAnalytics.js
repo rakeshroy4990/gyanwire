@@ -1,0 +1,188 @@
+import { ref } from 'vue';
+import {
+  askQuantRag,
+  fetchAnalyticsConfig,
+  fetchAvailableSymbols,
+  fetchDailyQuantReport,
+  fetchMultiFactorScoreboard,
+  fetchPrivacyConsent,
+  fetchSectorAggregation,
+  fetchSignalLedger,
+  fetchStock10YAnalytics,
+  fetchTaxLotDiagnostics,
+  generateDeepAnalysisMemo,
+  requestDpdpErasure,
+  runQuantBacktest,
+  runStockScreener,
+  updatePrivacyConsent,
+} from '../services/analytics.service.js';
+
+export function useQuantAnalytics() {
+  const config = ref(null);
+  const symbols = ref([]);
+  const stock10Y = ref(null);
+  const sectorAgg = ref(null);
+  const screenerResult = ref(null);
+  const dailyReport = ref(null);
+  const backtestResult = ref(null);
+  const scoreboard = ref(null);
+  const ragAnswer = ref(null);
+  const deepMemo = ref(null);
+  const ledger = ref([]);
+  const taxLots = ref(null);
+  const consent = ref(null);
+  const loading = ref(false);
+  const error = ref('');
+
+  async function runGuarded(fn) {
+    loading.value = true;
+    error.value = '';
+    try {
+      return await fn();
+    } catch (err) {
+      error.value = err?.message || 'Unable to load quant analytics.';
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function loadBootstrap() {
+    return runGuarded(async () => {
+      const [cfg, syms] = await Promise.all([
+        fetchAnalyticsConfig().catch(() => null),
+        fetchAvailableSymbols().catch(() => []),
+      ]);
+      config.value = cfg;
+      symbols.value = Array.isArray(syms) ? syms : [];
+      return cfg;
+    });
+  }
+
+  async function loadStock10Y(symbol, years = 10) {
+    return runGuarded(async () => {
+      const needsSectorAgg = !sectorAgg.value;
+      const [s, agg] = await Promise.all([
+        fetchStock10YAnalytics(symbol, years),
+        needsSectorAgg ? fetchSectorAggregation().catch(() => null) : Promise.resolve(sectorAgg.value),
+      ]);
+      stock10Y.value = s;
+      if (needsSectorAgg && agg) {
+        sectorAgg.value = agg;
+      }
+      return s;
+    });
+  }
+
+  async function loadScreener(criteria) {
+    return runGuarded(async () => {
+      screenerResult.value = await runStockScreener(criteria);
+      return screenerResult.value;
+    });
+  }
+
+  async function loadDailyAndScoreboard(date = '') {
+    return runGuarded(async () => {
+      const [rep, sb] = await Promise.all([
+        fetchDailyQuantReport(date),
+        fetchMultiFactorScoreboard(date).catch(() => null),
+      ]);
+      dailyReport.value = rep;
+      scoreboard.value = sb;
+      return rep;
+    });
+  }
+
+  async function executeBacktest(payload) {
+    return runGuarded(async () => {
+      backtestResult.value = await runQuantBacktest(payload);
+      return backtestResult.value;
+    });
+  }
+
+  async function queryRag(question, symbol = '') {
+    return runGuarded(async () => {
+      ragAnswer.value = await askQuantRag(question, symbol);
+      return ragAnswer.value;
+    });
+  }
+
+  async function runDeepMemo(symbol, question = '') {
+    return runGuarded(async () => {
+      deepMemo.value = await generateDeepAnalysisMemo(symbol, question);
+      return deepMemo.value;
+    });
+  }
+
+  async function loadLedgerAndTaxes() {
+    return runGuarded(async () => {
+      const [l, t, c] = await Promise.all([
+        fetchSignalLedger(50).catch(() => []),
+        fetchTaxLotDiagnostics().catch(() => null),
+        fetchPrivacyConsent().catch(() => null),
+      ]);
+      ledger.value = Array.isArray(l) ? l : [];
+      taxLots.value = t;
+      consent.value = c;
+      return { ledger: ledger.value, taxLots: t, consent: c };
+    });
+  }
+
+  async function saveConsent(analyticsConsent, llmHoldingsConsent) {
+    return runGuarded(async () => {
+      consent.value = await updatePrivacyConsent(analyticsConsent, llmHoldingsConsent);
+      return consent.value;
+    });
+  }
+
+  async function eraseMyData() {
+    return runGuarded(async () => requestDpdpErasure());
+  }
+
+  function reset() {
+    config.value = null;
+    symbols.value = [];
+    stock10Y.value = null;
+    sectorAgg.value = null;
+    screenerResult.value = null;
+    dailyReport.value = null;
+    backtestResult.value = null;
+    scoreboard.value = null;
+    ragAnswer.value = null;
+    deepMemo.value = null;
+    ledger.value = [];
+    taxLots.value = null;
+    consent.value = null;
+    error.value = '';
+    loading.value = false;
+  }
+
+  return {
+    config,
+    symbols,
+    stock10Y,
+    sectorAgg,
+    screenerResult,
+    dailyReport,
+    backtestResult,
+    scoreboard,
+    ragAnswer,
+    deepMemo,
+    ledger,
+    taxLots,
+    consent,
+    loading,
+    error,
+    loadBootstrap,
+    loadStock10Y,
+    loadScreener,
+    loadDailyAndScoreboard,
+    executeBacktest,
+    queryRag,
+    runDeepMemo,
+    loadLedgerAndTaxes,
+    saveConsent,
+    eraseMyData,
+    reset,
+  };
+}

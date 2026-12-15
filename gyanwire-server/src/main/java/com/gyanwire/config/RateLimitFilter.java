@@ -32,8 +32,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        int perMinute = strict(request.getRequestURI()) ? 20 : 60;
-        String key = request.getRemoteAddr() + ":" + (strict(request.getRequestURI()) ? "llm" : "api");
+        String path = request.getRequestURI();
+        int perMinute = quotePath(path) ? 120 : (strict(path) ? 20 : 60);
+        String key = request.getRemoteAddr() + ":" + (quotePath(path) ? "quote" : (strict(path) ? "llm" : "api"));
         Bucket bucket = buckets.computeIfAbsent(key, ignored -> Bucket.builder()
                 .addLimit(Bandwidth.builder().capacity(perMinute).refillGreedy(perMinute, Duration.ofMinutes(1)).build())
                 .build());
@@ -56,5 +57,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/news/feedback")
                 || path.equals("/api/news/dismiss")
                 || (path.startsWith("/api/news/") && path.endsWith("/ideas"));
+    }
+
+    /** Dividend quote fills run many symbols; keep them off the shared 60/min API bucket. */
+    static boolean quotePath(String path) {
+        return path.startsWith("/api/stocks/quote");
     }
 }

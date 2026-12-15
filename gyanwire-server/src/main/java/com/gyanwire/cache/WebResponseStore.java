@@ -17,6 +17,10 @@ public interface WebResponseStore {
         return "/api/stocks/chart?symbol=" + symbol + "&days=" + days;
     }
 
+    static String quote(String symbol) {
+        return "/api/stocks/quote?symbol=" + symbol;
+    }
+
     static String brief(String symbol) {
         return "/api/integrations/tickertape/brief?symbol=" + symbol;
     }

@@ -49,6 +49,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/billing/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/billing/offers").permitAll()
                         .requestMatchers("/api/billing/**").authenticated()
+                        .requestMatchers("/api/analytics/**").authenticated()
                         .requestMatchers("/api/**").permitAll()
                         .anyRequest().permitAll()
                 )

@@ -1,5 +1,6 @@
 package com.gyanwire.tickertape;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -13,9 +14,11 @@ import java.util.UUID;
 public class JdbcTickertapeConnectionStore implements TickertapeConnectionStore {
 
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
-    public JdbcTickertapeConnectionStore(JdbcTemplate jdbc) {
+    public JdbcTickertapeConnectionStore(JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.events = events;
     }
 
     @Override
@@ -102,13 +105,17 @@ public class JdbcTickertapeConnectionStore implements TickertapeConnectionStore 
 
     @Override
     public void saveSnapshot(UUID userId, String broker, String symbol, String payload, Instant fetchedAt) {
+        String sym = symbol == null ? "" : symbol;
         jdbc.update("""
                 INSERT INTO tickertape_snapshots (user_id, broker, symbol, payload, fetched_at)
                 VALUES (?, ?, ?, ?::jsonb, ?)
                 ON CONFLICT (user_id, broker, symbol) DO UPDATE SET
                     payload = EXCLUDED.payload,
                     fetched_at = EXCLUDED.fetched_at
-                """, userId, broker, symbol == null ? "" : symbol, payload, Timestamp.from(fetchedAt));
+                """, userId, broker, sym, payload, Timestamp.from(fetchedAt));
+        if (events != null) {
+            events.publishEvent(new McpSnapshotCapturedEvent(userId, broker, sym, payload, fetchedAt));
+        }
     }
 
     @Override

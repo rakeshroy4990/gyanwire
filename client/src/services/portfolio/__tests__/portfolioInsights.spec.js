@@ -376,6 +376,17 @@ describe('fixtures', () => {
 });
 
 describe('extras', () => {
+  it('uses the last saved dividend per share when no yield is on file', () => {
+    const view = portfolioInsights({
+      holdings: [{ symbol: 'INFY', quantity: 10, lastPrice: 2000, averagePrice: 1000 }],
+      reference: {
+        dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+      },
+      watchlist: [],
+    });
+    expect(view.extras.dividendEstimate.yearly).toBe(180);
+  });
+
   it('stresses only holdings with a beta and estimates dividends only where a yield is on file', () => {
     const book = measurePortfolio([
       { ...holding('A', 1000, 1000), beta: 1, dividendYield: 0.02 },

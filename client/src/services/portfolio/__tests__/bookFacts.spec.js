@@ -49,6 +49,41 @@ describe('buildBookFacts', () => {
     expect(tcs.breakEven).toBeCloseTo(0.2);
   });
 
+  it('shows the saved yearly dividend when a yield is missing, including zero', () => {
+    const saved = buildBookFacts({
+      book: 'shares',
+      dividends: {
+        TCS: { quantity: 1, perShare: 20, yearly: 20 },
+        NSDL: { quantity: 8, perShare: 0, yearly: 0 },
+      },
+      rows: [
+        { symbol: 'TCS', quantity: 1, price: 100, pnl: -20, dayChange: 1 },
+        { symbol: 'NSDL', quantity: 8, price: 50, pnl: 1 },
+      ],
+    });
+    expect(saved.rows.find((row) => row.symbol === 'TCS').dividendRupees).toBe(20);
+    expect(saved.rows.find((row) => row.symbol === 'NSDL').dividendRupees).toBe(0);
+    expect(saved.dividendRupees).toBe(20);
+    expect(saved.dividendSkipped).toBe(0);
+
+    const fromRate = buildBookFacts({
+      book: 'shares',
+      dividendPerShare: { INFY: 18 },
+      rows: [{ symbol: 'INFY', quantity: 10, price: 100, pnl: 1 }],
+    });
+    expect(fromRate.rows[0].dividendRupees).toBe(180);
+  });
+
+  it('keeps the saved dividend when a yield is also on file', () => {
+    const facts = buildBookFacts({
+      book: 'shares',
+      dividendYields: { INFY: 0.5 },
+      dividends: { INFY: { quantity: 2, perShare: 18, yearly: 36 } },
+      rows: [{ symbol: 'INFY', quantity: 2, price: 500, pnl: 0 }],
+    });
+    expect(facts.rows[0].dividendRupees).toBe(36);
+  });
+
   it('uses the yield map and prefers the cap verb over the day’s move', () => {
     const facts = buildBookFacts({
       book: 'shares',

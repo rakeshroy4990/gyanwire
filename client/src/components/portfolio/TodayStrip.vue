@@ -5,6 +5,7 @@ import { usePortfolioReference } from '../../composables/usePortfolioReference.j
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import { downloadExDividendCalendar } from '../../services/portfolio/exDividendCalendar.js';
+import { bookDividendTotal, savedDividendEstimate } from '../../services/portfolio/reference.js';
 import { rupeeWhole } from '../../services/portfolio/metrics.js';
 import { pickOverviewStep } from '../../services/portfolio/overviewStep.js';
 import { buildNextStepCards } from '../../services/portfolio/summaryCopy.js';
@@ -15,6 +16,7 @@ import YieldGapDrawer from './summary/YieldGapDrawer.vue';
 const props = defineProps({
   view: { type: Object, required: true },
   model: { type: Object, required: true },
+  holdings: { type: Array, default: () => [] },
 });
 
 const { profile } = useShareMarket();
@@ -42,22 +44,48 @@ const investedText = computed(() => {
   return rupees(rupeeWhole(invested));
 });
 
-const dividend = computed(() => props.view?.extras?.dividendEstimate || null);
+const liveDividend = computed(() => props.view?.extras?.dividendEstimate || null);
+
+/** Same book for strip total and drawer so both show the last calculation together. */
+const bookHoldings = computed(() => {
+  const fromProps = props.holdings || [];
+  if (fromProps.some((row) => row?.symbol || row?.tradingsymbol)) return fromProps;
+  return (props.view?.rows || []).map((row) => ({
+    symbol: row.symbol,
+    quantity: row.quantity,
+  }));
+});
+
+const savedTotal = computed(() => bookDividendTotal(reference.value, bookHoldings.value));
+
+const showingSaved = computed(() => savedTotal.value != null);
+
+const dividend = computed(() => {
+  const saved = savedDividendEstimate(reference.value, bookHoldings.value);
+  if (saved) return saved;
+  // Last calc is on the strip (including ₹0) — do not hand the drawer a live, incomplete estimate.
+  if (showingSaved.value) return null;
+  return liveDividend.value;
+});
 
 const dividendText = computed(() => {
   if (book.value === 'funds') return '';
-  if (!dividend.value || !(dividend.value.yearly > 0)) return 'No dividend yet';
-  return rupees(rupeeWhole(dividend.value.yearly));
+  if (showingSaved.value) return rupees(rupeeWhole(savedTotal.value));
+  const live = Number(liveDividend.value?.yearly);
+  if (Number.isFinite(live) && live > 0) return rupees(rupeeWhole(live));
+  return 'No dividend yet';
 });
 
 const dividendNote = computed(() => {
-  const skipped = dividend.value?.skipped;
+  // Skip notes come from the live pass; hide them while the strip still shows the last save.
+  if (showingSaved.value) return '';
+  const skipped = liveDividend.value?.skipped;
   if (!skipped) return '';
   const noun = skipped === 1 ? 'holding' : 'holdings';
   return `We could not find a dividend for ${skipped} ${noun}.`;
 });
 
-const missingYield = computed(() => dividend.value?.missing || []);
+const missingYield = computed(() => (showingSaved.value ? [] : (liveDividend.value?.missing || [])));
 
 const events = computed(() => props.view?.extras?.events || []);
 
@@ -68,7 +96,14 @@ const facts = computed(() => [
 ].filter(Boolean));
 
 function openDividend() {
-  if (dividend.value?.yearly > 0) dividendOpen.value = true;
+  const saved = savedTotal.value;
+  if (saved != null && saved > 0) {
+    dividendOpen.value = true;
+    return;
+  }
+  if (showingSaved.value) return;
+  const shown = Number(dividend.value?.yearly);
+  if (Number.isFinite(shown) && shown > 0) dividendOpen.value = true;
   else if (missingYield.value.length) yieldOpen.value = true;
 }
 
@@ -144,6 +179,7 @@ function onStep() {
     <DividendDrawer
       :open="dividendOpen"
       :estimate="dividend"
+      :invested="view?.stats?.invested"
       @close="dividendOpen = false"
     />
   </section>

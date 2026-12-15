@@ -35,7 +35,7 @@ function lessonFor(row, { cap, book, events }) {
       event: null,
     };
   }
-  if (book !== 'funds' && row.dividendRupees != null) {
+  if (book !== 'funds' && row.dividendRupees > 0) {
     const event = exDate(row.symbol, events);
     return {
       id,

@@ -9,6 +9,7 @@ const TICKERTAPE = {
     analyst: 'tickertape-analyst',
     learn: 'tickertape-learn',
     news: 'tickertape-news',
+    deepAnalysis: 'tickertape-deep-analysis',
   },
 };
 
@@ -23,6 +24,7 @@ const KITE = {
     analyst: 'kite-analyst',
     learn: 'kite-learn',
     news: 'kite-news',
+    deepAnalysis: 'kite-deep-analysis',
   },
 };
 

@@ -1,6 +1,5 @@
 <script setup>
 import { nextTick, onMounted, ref, watch } from 'vue';
-import mermaid from 'mermaid';
 
 const props = defineProps({
   code: { type: String, required: true },
@@ -9,8 +8,21 @@ const props = defineProps({
 
 const svg = ref('');
 const failed = ref(false);
-let initialized = false;
+let mermaidApi = null;
 let renderSeq = 0;
+
+async function loadMermaid() {
+  if (mermaidApi) return mermaidApi;
+  const mod = await import('mermaid');
+  mermaidApi = mod.default;
+  mermaidApi.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    theme: 'neutral',
+    flowchart: { curve: 'basis', htmlLabels: false },
+  });
+  return mermaidApi;
+}
 
 async function renderDiagram() {
   const src = String(props.code || '').trim();
@@ -19,15 +31,7 @@ async function renderDiagram() {
     return;
   }
   try {
-    if (!initialized) {
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        theme: 'neutral',
-        flowchart: { curve: 'basis', htmlLabels: false },
-      });
-      initialized = true;
-    }
+    const mermaid = await loadMermaid();
     renderSeq += 1;
     const id = `gw-mmd-${Date.now()}-${renderSeq}`;
     const result = await mermaid.render(id, src);

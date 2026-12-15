@@ -103,6 +103,7 @@ public class LlmProperties {
             case "plan_b" -> stages.planB;
             case "whatif" -> stages.whatif;
             case "news_classify" -> stages.newsClassify;
+            case "quant_deep_analysis" -> stages.quantDeepAnalysis;
             default -> false;
         };
     }
@@ -119,6 +120,7 @@ public class LlmProperties {
         private boolean planB;
         private boolean whatif;
         private boolean newsClassify;
+        private boolean quantDeepAnalysis;
 
         public boolean isSharpen() {
             return sharpen;
@@ -174,6 +176,14 @@ public class LlmProperties {
 
         public void setNewsClassify(boolean newsClassify) {
             this.newsClassify = newsClassify;
+        }
+
+        public boolean isQuantDeepAnalysis() {
+            return quantDeepAnalysis;
+        }
+
+        public void setQuantDeepAnalysis(boolean quantDeepAnalysis) {
+            this.quantDeepAnalysis = quantDeepAnalysis;
         }
     }
 }

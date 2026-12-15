@@ -37,6 +37,7 @@ export async function loadPortfolioReference({
     lastDividends: cached?.lastDividends && typeof cached.lastDividends === 'object' ? cached.lastDividends : {},
     events: Array.isArray(cached?.events) ? cached.events : [],
     quoted: cached?.quoted && typeof cached.quoted === 'object' ? cached.quoted : {},
+    totalYearly: Number.isFinite(Number(cached?.totalYearly)) ? Number(cached.totalYearly) : null,
   };
   if (!cached) {
     next.savedAt = now;
@@ -57,7 +58,9 @@ function holdingsFrom(holdings) {
   const out = [];
   const seen = new Set();
   for (const item of holdings || []) {
-    const symbol = bareSymbol(typeof item === 'string' ? item : item?.symbol);
+    const symbol = bareSymbol(
+      typeof item === 'string' ? item : (item?.symbol || item?.tradingsymbol),
+    );
     if (!symbol || seen.has(symbol)) continue;
     seen.add(symbol);
     let quantity = null;
@@ -70,10 +73,195 @@ function holdingsFrom(holdings) {
   return out;
 }
 
-function knownPerShare(reference, symbol) {
-  const raw = reference?.dividendPerShare?.[symbol];
+function positiveRate(raw) {
   if (raw == null || raw === '' || !Number.isFinite(Number(raw)) || Number(raw) <= 0) return null;
   return Number(raw);
+}
+
+function knownPerShare(reference, symbol) {
+  const raw = reference?.dividendPerShare?.[symbol];
+  if (raw === 0 || raw === '0') return 0;
+  return positiveRate(raw) ?? positiveRate(reference?.dividends?.[symbol]?.perShare);
+}
+
+/** Sum of yearly dividends already saved for these symbols. Null when none are saved. */
+export function savedDividendTotal(reference, symbols) {
+  const saved = reference?.dividends;
+  if (!saved || typeof saved !== 'object') return null;
+  const keys = Array.isArray(symbols) ? symbols.map(bareSymbol).filter(Boolean) : Object.keys(saved);
+  const seen = new Set();
+  let total = 0;
+  let found = false;
+  for (const key of keys) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const yearly = saved[key]?.yearly;
+    if (yearly == null || yearly === '' || !Number.isFinite(Number(yearly))) continue;
+    total += Number(yearly);
+    found = true;
+  }
+  return found ? total : null;
+}
+
+/**
+ * Dividends / year for the open book.
+ * Prefer saved yearly rows. If those are missing after a refresh, fall back to
+ * quantity × dividend per share, then to value × yield, so the strip is not blank
+ * while quote batches are still catching up.
+ */
+export function bookDividendTotal(reference, holdings = []) {
+  const list = holdingsFrom(holdings);
+  const fromSaved = savedDividendTotal(reference, list.map((row) => row.symbol));
+  if (fromSaved != null) return fromSaved;
+  const yields = reference?.dividendYields || {};
+  let total = 0;
+  let found = false;
+  for (const item of holdings || []) {
+    const symbol = bareSymbol(typeof item === 'string' ? item : (item?.symbol || item?.tradingsymbol));
+    if (!symbol) continue;
+    const quantity = (() => {
+      if (!item || typeof item === 'string') return null;
+      const qty = Number(item.quantity);
+      return Number.isFinite(qty) && qty > 0 ? qty : null;
+    })();
+    const rate = knownPerShare(reference, symbol);
+    if (rate != null && rate > 0) {
+      if (quantity == null) continue;
+      total += quantity * rate;
+      found = true;
+      continue;
+    }
+    if (rate === 0) {
+      found = true;
+      continue;
+    }
+    const yieldRatio = Number(yields[symbol]);
+    if (!Number.isFinite(yieldRatio) || yieldRatio < 0) continue;
+    const direct = item && typeof item === 'object' ? Number(item.value) : NaN;
+    const price = item && typeof item === 'object'
+      ? Number(item.lastPrice ?? item.price ?? item.last)
+      : NaN;
+    const value = Number.isFinite(direct) && direct > 0
+      ? direct
+      : (quantity != null && Number.isFinite(price) && price > 0 ? quantity * price : null);
+    if (value == null) continue;
+    total += value * yieldRatio;
+    found = true;
+  }
+  if (found) return total;
+  const booked = Number(reference?.totalYearly);
+  return Number.isFinite(booked) && booked > 0 ? booked : null;
+}
+
+/** Merge a server-saved dividend book into the local reference cache. */
+export function mergeDividendPayload(reference, payload) {
+  if (!payload || typeof payload !== 'object') return reference;
+  const incoming = payload.dividends && typeof payload.dividends === 'object' ? payload.dividends : {};
+  const totalYearly = Number(payload.totalYearly);
+  const hasRows = Object.keys(incoming).length > 0;
+  const hasTotal = Number.isFinite(totalYearly) && totalYearly > 0;
+  if (!hasRows && !hasTotal) return reference;
+  return {
+    ...(reference || { key: 'reference' }),
+    dividends: { ...(reference?.dividends || {}), ...incoming },
+    dividendPerShare: {
+      ...(reference?.dividendPerShare || {}),
+      ...(payload.dividendPerShare && typeof payload.dividendPerShare === 'object' ? payload.dividendPerShare : {}),
+    },
+    dividendYields: {
+      ...(reference?.dividendYields || {}),
+      ...(payload.dividendYields && typeof payload.dividendYields === 'object' ? payload.dividendYields : {}),
+    },
+    quoted: {
+      ...(reference?.quoted || {}),
+      ...(payload.quoted && typeof payload.quoted === 'object' ? payload.quoted : {}),
+    },
+    names: {
+      ...(reference?.names || {}),
+      ...(payload.names && typeof payload.names === 'object' ? payload.names : {}),
+    },
+    lastDividends: {
+      ...(reference?.lastDividends || {}),
+      ...(payload.lastDividends && typeof payload.lastDividends === 'object' ? payload.lastDividends : {}),
+    },
+    events: Array.isArray(payload.events) ? payload.events : (reference?.events || []),
+    totalYearly: hasTotal ? totalYearly : (reference?.totalYearly ?? null),
+  };
+}
+
+/** Body for PUT /api/portfolio/dividends — quantity × per share plus book total. */
+export function dividendPayloadFrom(reference) {
+  const dividends = reference?.dividends && typeof reference.dividends === 'object' ? reference.dividends : {};
+  let totalYearly = 0;
+  let found = false;
+  for (const row of Object.values(dividends)) {
+    const yearly = Number(row?.yearly);
+    if (!Number.isFinite(yearly)) continue;
+    totalYearly += yearly;
+    found = true;
+  }
+  return {
+    dividends,
+    dividendPerShare: reference?.dividendPerShare || {},
+    dividendYields: reference?.dividendYields || {},
+    quoted: reference?.quoted || {},
+    names: reference?.names || {},
+    lastDividends: reference?.lastDividends || {},
+    events: Array.isArray(reference?.events) ? reference.events : [],
+    totalYearly: found ? totalYearly : (Number.isFinite(Number(reference?.totalYearly)) ? Number(reference.totalYearly) : 0),
+  };
+}
+
+/** True when every requested symbol has a quote row back (including a zero or empty dividend). */
+export function quotesReturnedFor(todo, quotes) {
+  const needed = (todo || []).map(bareSymbol).filter(Boolean);
+  if (!needed.length) return true;
+  const got = new Set((quotes || []).map((quote) => bareSymbol(quote?.symbol)).filter(Boolean));
+  return needed.every((symbol) => got.has(symbol));
+}
+
+/**
+ * Drawer-ready estimate from the last saved yearly amounts.
+ * Used on open so Dividends / year does not wait for the quote batch.
+ */
+export function savedDividendEstimate(reference, holdings = []) {
+  // Same book as the strip: never fall back to every cached symbol.
+  const symbols = holdingsFrom(holdings).map((row) => row.symbol);
+  const yearly = savedDividendTotal(reference, symbols);
+  if (yearly == null || !(yearly > 0)) return null;
+  const names = reference?.names || {};
+  const saved = reference?.dividends || {};
+  const payers = [];
+  const seen = new Set();
+  for (const key of symbols.map(bareSymbol).filter(Boolean)) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const row = saved[key];
+    const amount = Number(row?.yearly);
+    if (!row || !Number.isFinite(amount) || !(amount > 0)) continue;
+    const perShare = Number(row.perShare);
+    payers.push({
+      symbol: key,
+      name: String(names[key] || '').trim(),
+      yearly: amount,
+      monthly: amount / 12,
+      dividendPerShare: Number.isFinite(perShare) ? perShare : null,
+      share: amount / yearly,
+    });
+  }
+  payers.sort((a, b) => b.yearly - a.yearly || a.symbol.localeCompare(b.symbol));
+  return {
+    yearly,
+    monthly: yearly / 12,
+    used: payers.length,
+    skipped: 0,
+    missing: [],
+    payers,
+    invested: null,
+    bookValue: null,
+    yieldOnInvested: null,
+    yieldOnValue: null,
+  };
 }
 
 /**
@@ -103,22 +291,32 @@ export function quotesToFetch(reference, holdings) {
 /**
  * Persist quantity × dividend per share for the stocks currently invested.
  * A quoted stock with no dividend on file is saved as zero so the next visit does not ask again.
+ * A later empty quote leaves a saved yearly amount in place.
+ * `refreshSymbols` limits the write to quotes that returned a dividend per share, including zero.
  */
-export function rememberDividends(reference, holdings) {
+export function rememberDividends(reference, holdings, refreshSymbols = null) {
+  const refresh = refreshSymbols == null
+    ? null
+    : new Set((refreshSymbols || []).map(bareSymbol).filter(Boolean));
   const dividends = { ...(reference?.dividends || {}) };
   const quoted = reference?.quoted || {};
   let changed = false;
   for (const holding of holdingsFrom(holdings)) {
     if (holding.quantity == null) continue;
+    if (refresh && !refresh.has(holding.symbol)) continue;
     const rate = knownPerShare(reference, holding.symbol);
+    const prev = dividends[holding.symbol];
+    if (rate == null && prev && Number.isFinite(Number(prev.yearly)) && Number(prev.yearly) > 0) continue;
     if (rate == null && !quoted[holding.symbol]) continue;
+    // A quoted stock with a yield but no per-share rate still contributes via yield × value.
+    // Do not write a zero yearly row that would hide that fallback.
+    if (rate == null && positiveRate(reference?.dividendYields?.[holding.symbol]) != null) continue;
     const perShare = rate == null ? 0 : rate;
     const row = {
       quantity: holding.quantity,
       perShare,
       yearly: holding.quantity * perShare,
     };
-    const prev = dividends[holding.symbol];
     if (
       prev
       && Number(prev.quantity) === row.quantity
@@ -129,7 +327,12 @@ export function rememberDividends(reference, holdings) {
     changed = true;
   }
   if (!changed) return reference;
-  return { ...(reference || {}), dividends };
+  let totalYearly = 0;
+  for (const row of Object.values(dividends)) {
+    const yearly = Number(row?.yearly);
+    if (Number.isFinite(yearly)) totalYearly += yearly;
+  }
+  return { ...(reference || {}), dividends, totalYearly };
 }
 
 /**
@@ -155,7 +358,7 @@ export function applyQuotes(reference, quotes, now = Date.now(), today = '') {
     if (quote?.dividendYield != null && quote.dividendYield !== '' && Number.isFinite(Number(quote.dividendYield))) {
       dividendYields[symbol] = Number(quote.dividendYield);
     }
-    if (quote?.dividendPerShare != null && quote.dividendPerShare !== '' && Number(quote.dividendPerShare) > 0) {
+    if (quote?.dividendPerShare != null && quote.dividendPerShare !== '' && Number.isFinite(Number(quote.dividendPerShare)) && Number(quote.dividendPerShare) >= 0) {
       dividendPerShare[symbol] = Number(quote.dividendPerShare);
     }
     const company = String(quote?.name || '').trim();
@@ -164,8 +367,6 @@ export function applyQuotes(reference, quotes, now = Date.now(), today = '') {
     const paid = Number(quote?.lastDividendAmount);
     if (/^\d{4}-\d{2}-\d{2}$/.test(paidOn) && Number.isFinite(paid) && paid > 0) {
       lastDividends[symbol] = { date: paidOn, amount: paid };
-    } else {
-      delete lastDividends[symbol];
     }
     const date = String(quote?.exDividendDate || '');
     if (/^\d{4}-\d{2}-\d{2}$/.test(date) && (!today || date >= today)) {
@@ -184,5 +385,6 @@ export function applyQuotes(reference, quotes, now = Date.now(), today = '') {
     lastDividends,
     events,
     quoted,
+    totalYearly: reference?.totalYearly ?? null,
   };
 }

@@ -213,4 +213,34 @@ class YahooChartServiceTest {
         assertThat(saved.bars()).hasSize(2);
         assertThat(saved.bars().get(1).get("close")).isEqualTo(102.0);
     }
+
+    @Test
+    void returnsTheSavedQuoteWhenYahooFails() {
+        String summary = """
+                {"quoteSummary":{"result":[{"summaryDetail":{
+                  "trailingAnnualDividendYield":{"raw":0.02},
+                  "trailingAnnualDividendRate":{"raw":18.0},
+                  "exDividendDate":{"raw":1704067200}
+                }}]}}
+                """;
+        service.useFetcherForTest(uri -> {
+            if (uri.toString().contains("quoteSummary")) return summary;
+            throw new IllegalStateException("Yahoo chart HTTP 500");
+        });
+        Map<String, Object> live = service.quote("INFY");
+        assertThat(live.get("fromCache")).isNull();
+        assertThat(live.get("dividendPerShare")).isEqualTo(18.0);
+        assertThat(responses.recall(WebResponseStore.quote("INFY"), new TypeReference<Map<String, Object>>() {}))
+                .isPresent();
+
+        service.clearMemoryForTest();
+        service.useFetcherForTest(uri -> {
+            throw new IllegalStateException("Yahoo quote HTTP 429");
+        });
+
+        Map<String, Object> saved = service.quote("INFY");
+        assertThat(saved.get("fromCache")).isEqualTo(true);
+        assertThat(saved.get("dividendPerShare")).isEqualTo(18.0);
+        assertThat(saved.get("dividendYield")).isEqualTo(0.02);
+    }
 }

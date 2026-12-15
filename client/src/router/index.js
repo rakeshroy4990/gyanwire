@@ -27,6 +27,7 @@ const TickertapeHoldings = () => import('../pages/tickertape/TickertapeHoldings.
 const TickertapeAnalyst = () => import('../pages/tickertape/TickertapeAnalyst.vue');
 const TickertapeNews = () => import('../pages/tickertape/TickertapeNews.vue');
 const TickertapeLearn = () => import('../pages/tickertape/TickertapeLearn.vue');
+const TickertapeDeepAnalysis = () => import('../pages/tickertape/TickertapeDeepAnalysis.vue');
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -68,6 +69,7 @@ export const router = createRouter({
         { path: 'holdings/:symbol', name: 'kite-analyst', component: TickertapeAnalyst },
         { path: 'news', name: 'kite-news', component: TickertapeNews },
         { path: 'learn', name: 'kite-learn', component: TickertapeLearn },
+        { path: 'deep-analysis', name: 'kite-deep-analysis', component: TickertapeDeepAnalysis },
       ],
     },
     {
@@ -79,6 +81,7 @@ export const router = createRouter({
         { path: 'holdings/:symbol', name: 'tickertape-analyst', component: TickertapeAnalyst },
         { path: 'news', name: 'tickertape-news', component: TickertapeNews },
         { path: 'learn', name: 'tickertape-learn', component: TickertapeLearn },
+        { path: 'deep-analysis', name: 'tickertape-deep-analysis', component: TickertapeDeepAnalysis },
       ],
     },
     { path: '/admin/llm', name: 'llm-spend', component: LlmSpendPage },

@@ -18,7 +18,7 @@ const route = useRoute();
 const router = useRouter();
 const { book, location, select } = useTickertapeBook();
 const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
-const { fillQuotes } = usePortfolioReference();
+const { fillQuotes, load: loadReference } = usePortfolioReference();
 const {
   profile,
   connected,
@@ -45,6 +45,7 @@ const connectOpen = computed({
 const links = computed(() => [
   { name: profile.value.routes.overview, label: 'Overview' },
   { name: profile.value.routes.holdings, label: 'Holdings' },
+  { name: profile.value.routes.deepAnalysis, label: 'Deep Analysis' },
   { name: profile.value.routes.learn, label: 'Learn' },
   { name: profile.value.routes.news, label: 'News' },
 ]);
@@ -133,11 +134,17 @@ watch(
   ],
   () => {
     if (!connected.value || book.value !== 'shares') return;
-    const holdings = (model.value.holdings || [])
-      .filter((row) => row.symbol)
-      .map((row) => ({ symbol: row.symbol, quantity: row.quantity }));
-    if (holdings.length) fillQuotes(holdings);
+    const holdings = (model.value.holdings || []).flatMap((row) => {
+      const symbol = String(row?.symbol || '').trim();
+      const quantity = Number(row?.quantity);
+      if (!symbol || !Number.isFinite(quantity) || quantity <= 0) return [];
+      return [{ symbol, quantity }];
+    });
+    if (!holdings.length) return;
+    loadReference(profile.value.id);
+    fillQuotes(holdings, profile.value.id);
   },
+  { immediate: true },
 );
 watch(() => route.query.connected, (value) => {
   if (value && (!window.opener || window.opener === window)) load();

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'reka-ui';
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, FileText, LifeBuoy, Sparkles } from '@lucide/vue';
 import ArticleLink from '../ui/ArticleLink.vue';
@@ -10,7 +10,8 @@ import OssStarterCard from './OssStarterCard.vue';
 import LandingPreviewWidget from './LandingPreviewWidget.vue';
 import PricingCalcWidget from './PricingCalcWidget.vue';
 import OutreachCardsWidget from './OutreachCardsWidget.vue';
-import StepDeepDivePanel from './StepDeepDivePanel.vue';
+
+const StepDeepDivePanel = defineAsyncComponent(() => import('./StepDeepDivePanel.vue'));
 import {
   checklistFor,
   fileChips,

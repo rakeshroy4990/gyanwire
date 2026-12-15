@@ -1,0 +1,212 @@
+package com.gyanwire.analytics.rag;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gyanwire.analytics.duckdb.AnalyticsProperties;
+import com.gyanwire.analytics.duckdb.DuckDbQueryGuard;
+import com.gyanwire.analytics.market.MarketAnalyticsService;
+import com.gyanwire.analytics.mcp.McpLakeIngestionService;
+import com.gyanwire.analytics.quant.MultiFactorScoringService;
+import com.gyanwire.llm.LlmRequest;
+import com.gyanwire.llm.LlmResult;
+import com.gyanwire.llm.LlmService;
+import com.gyanwire.llm.ModelCatalog;
+import com.gyanwire.llm.ModelTier;
+import com.gyanwire.usage.UsageService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
+
+import java.nio.charset.StandardCharsets;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * High-End AI Deep Analysis Memo synthesizer wired strictly through `com.gyanwire.llm.LlmService`.
+ *
+ * Model routing (per `.cursor/rules/gyanwire.mdc` & frozen Plan v3):
+ * - Pro / Team (`UsageService.allowsHighModel(userId)`) + `LLM_STAGE_QUANT_DEEP_ANALYSIS=true`:
+ *   calls `ModelTier.MAIN` (`gpt-6.1-sol`) with `effortOverride = "high"`.
+ * - Free / Student or degraded spend cap: calls `ModelTier.LIGHT` (`gpt-6-luna`).
+ * - Flag off or unconfigured LLM key: produces a deterministic, 100% DuckDB-grounded memo.
+ * - Never sends user holdings to an external LLM unless BOTH DPDP consent AND `QUANT_LLM_HOLDINGS_DPA_READY=true`.
+ */
+@Service
+public class DeepAnalysisMemoService {
+
+    private final MarketAnalyticsService marketAnalytics;
+    private final MultiFactorScoringService scoringService;
+    private final McpLakeIngestionService mcpLake;
+    private final MetricCatalog metricCatalog;
+    private final LlmService llm;
+    private final ObjectProvider<UsageService> usageProvider;
+    private final AnalyticsProperties props;
+    private final ObjectMapper mapper;
+
+    public DeepAnalysisMemoService(
+            MarketAnalyticsService marketAnalytics,
+            MultiFactorScoringService scoringService,
+            McpLakeIngestionService mcpLake,
+            MetricCatalog metricCatalog,
+            LlmService llm,
+            ObjectProvider<UsageService> usageProvider,
+            AnalyticsProperties props,
+            ObjectMapper mapper) {
+        this.marketAnalytics = marketAnalytics;
+        this.scoringService = scoringService;
+        this.mcpLake = mcpLake;
+        this.metricCatalog = metricCatalog;
+        this.llm = llm;
+        this.usageProvider = usageProvider;
+        this.props = props;
+        this.mapper = mapper;
+    }
+
+    public Map<String, Object> synthesizeMemo(UUID userId, String rawSymbol, String focusQuestion) {
+        String symbol = DuckDbQueryGuard.requireSymbol(rawSymbol);
+        Map<String, Object> stock10Y = marketAnalytics.analyze10YStock(symbol, 10);
+        if (!Boolean.TRUE.equals(stock10Y.get("found"))) {
+            return Map.of(
+                    "symbol", symbol,
+                    "executiveSummary", "No 10Y analytical history is currently available in the lakehouse for " + symbol + ".",
+                    "risks", List.of("Dataset missing symbol coverage."),
+                    "citationCount", 0,
+                    "modelUsed", "deterministic-refusal",
+                    "reasoningEffort", "none");
+        }
+
+        Map<String, Object> compact10Y = new LinkedHashMap<>(stock10Y);
+        compact10Y.remove("recentSeries");
+
+        Map<String, Object> scoreboard = scoringService.computeScoreboard(LocalDate.now(), Set.of());
+        @SuppressWarnings("unchecked")
+        List<MultiFactorScoringService.StockScoreRow> rows =
+                (List<MultiFactorScoringService.StockScoreRow>) scoreboard.getOrDefault("scores", List.of());
+        MultiFactorScoringService.StockScoreRow matchedScore = rows.stream()
+                .filter(r -> symbol.equals(r.symbol()))
+                .findFirst()
+                .orElse(null);
+
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("symbol", symbol);
+        evidence.put("metrics10Y", compact10Y);
+        evidence.put("regime", scoreboard.get("regime"));
+        if (matchedScore != null) {
+            evidence.put("multiFactorScore", matchedScore);
+        }
+
+        // DPDP guard: include user holding context ONLY if both DPA is ready AND user granted consent
+        boolean includeHoldingsContext = userId != null
+                && props.isLlmHoldingsDpaReady()
+                && mcpLake.hasAnalyticsConsent(userId);
+        evidence.put("personalHoldingsIncluded", includeHoldingsContext);
+
+        String evidenceJson = toJson(evidence);
+        boolean highModelAllowed = isHighModelAllowed(userId);
+        ModelTier requestedTier = highModelAllowed ? ModelTier.MAIN : ModelTier.LIGHT;
+        String effort = highModelAllowed ? "high" : "low";
+
+        if (llm != null && llm.stageEnabled("quant_deep_analysis")) {
+            String system = loadPrompt("prompts/quant_deep_analysis.v1.txt",
+                    "Produce a grounded Deep Analysis Memo JSON strictly from the evidence.");
+            String input = "Focus: " + (focusQuestion == null || focusQuestion.isBlank() ? "Full institutional factor & risk synthesis." : focusQuestion)
+                    + "\n\nVerified Evidence JSON:\n" + evidenceJson;
+
+            LlmResult res = llm.callValidated(
+                    new LlmRequest("quant_deep_analysis", requestedTier, system, input, userId, null, effort, 1200),
+                    json -> json != null && json.has("executiveSummary"));
+            if (res.ok() && res.json() != null) {
+                JsonNode j = res.json();
+                String exec = j.path("executiveSummary").asText("");
+                if (metricCatalog.verifyNumbersGrounded(exec, evidenceJson)) {
+                    List<String> risks = readStringList(j.path("risks"));
+                    List<String> citations = readStringList(j.path("citations"));
+                    return Map.of(
+                            "symbol", symbol,
+                            "executiveSummary", exec,
+                            "factorBreakdown", readStringList(j.path("factorBreakdown")),
+                            "regimeContext", j.path("regimeContext").asText(""),
+                            "risks", risks,
+                            "citations", citations,
+                            "citationCount", citations.size(),
+                            "modelUsed", res.model(),
+                            "reasoningEffort", effort,
+                            "verifiedNumbers", true);
+                }
+            }
+        }
+
+        // Deterministic grounded memo fallback (when LLM stage flag is off or API key not configured)
+        List<String> citations = List.of(
+                "cagrPct=" + compact10Y.get("cagrPct") + "%",
+                "annualizedVolPct=" + compact10Y.get("annualizedVolPct") + "%",
+                "maxDrawdownPct=" + compact10Y.get("maxDrawdownPct") + "%",
+                "rsi14=" + compact10Y.get("rsi14"));
+        String exec = symbol + " delivered a " + compact10Y.get("cagrPct") + "% total-return CAGR with "
+                + compact10Y.get("annualizedVolPct") + "% annualized volatility and a "
+                + compact10Y.get("maxDrawdownPct") + "% max drawdown over the observed DuckDB lakehouse window. "
+                + (matchedScore != null
+                ? "Its 6-pillar composite percentile is " + matchedScore.compositeScore()
+                + " (Hysteresis: " + matchedScore.hysteresisState() + ")."
+                : "");
+
+        return Map.of(
+                "symbol", symbol,
+                "executiveSummary", exec.trim(),
+                "factorBreakdown", matchedScore != null ? List.of(
+                        "Momentum Z: " + matchedScore.momentumZ(),
+                        "Quality Z: " + matchedScore.qualityZ(),
+                        "Growth Z: " + matchedScore.growthZ()) : List.of(),
+                "regimeContext", String.valueOf(scoreboard.get("regime")),
+                "risks", List.of(
+                        "Historical drawdown reached " + compact10Y.get("maxDrawdownPct") + "%.",
+                        "Factor tilts rotate automatically under crash fast-path (VIX >= 30 or 10d DD <= -10%).",
+                        "Informational research memo only; not personalized investment advice."),
+                "citations", citations,
+                "citationCount", citations.size(),
+                "modelUsed", highModelAllowed ? ModelCatalog.MAIN_MODEL + " (stage-flag-off fallback)" : "duckdb-grounded-fallback",
+                "reasoningEffort", effort,
+                "verifiedNumbers", true);
+    }
+
+    private boolean isHighModelAllowed(UUID userId) {
+        if (userId == null) return false;
+        UsageService u = usageProvider == null ? null : usageProvider.getIfAvailable();
+        return u != null && u.allowsHighModel(userId);
+    }
+
+    private static List<String> readStringList(JsonNode node) {
+        List<String> out = new ArrayList<>();
+        if (node != null && node.isArray()) {
+            for (JsonNode n : node) {
+                if (n.isTextual()) out.add(n.asText());
+            }
+        }
+        return out;
+    }
+
+    private String toJson(Object obj) {
+        try {
+            return mapper.writeValueAsString(obj);
+        } catch (Exception ex) {
+            return "{}";
+        }
+    }
+
+    private static String loadPrompt(String resource, String fallback) {
+        try {
+            ClassPathResource res = new ClassPathResource(resource);
+            if (!res.exists()) return fallback;
+            String loaded = new String(res.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            return loaded.isBlank() ? fallback : loaded;
+        } catch (Exception ex) {
+            return fallback;
+        }
+    }
+}

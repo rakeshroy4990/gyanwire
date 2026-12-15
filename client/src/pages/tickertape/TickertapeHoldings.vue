@@ -41,6 +41,8 @@ const facts = computed(() => buildBookFacts({
   book: book.value,
   rows: book.value === 'funds' ? (model.value.funds || []) : (model.value.holdings || []),
   dividendYields: reference.value?.dividendYields || {},
+  dividends: reference.value?.dividends || {},
+  dividendPerShare: reference.value?.dividendPerShare || {},
 }));
 
 const columns = computed(() => (book.value === 'funds' ? FUND_COLUMNS : SHARE_COLUMNS));
