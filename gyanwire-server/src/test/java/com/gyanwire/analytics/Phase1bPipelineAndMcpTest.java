@@ -222,6 +222,346 @@ class Phase1bPipelineAndMcpTest {
         }
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void analyze10YPrefersRealYahooPricesOverSeededSampleLakeForSeededSymbols() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-seeded").toString());
+        props.setSpillDir(tempDir.resolve("spill-seeded").toString());
+
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        YahooChartService yahoo = mock(YahooChartService.class);
+        List<Map<String, Object>> bars = new java.util.ArrayList<>();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (int i = 59; i >= 0; i--) {
+            bars.add(Map.of("date", today.minusDays(i).toString(), "close", 860.0, "volume", 1_000_000.0));
+        }
+        when(yahoo.bars(eq("HDFCBANK.NS"), anyInt())).thenReturn(new YahooChartService.ChartRead(bars, false));
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+
+        try {
+            backfill.ensureSampleLakeReady(1);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+
+            Map<String, Object> result = market.analyze10YStock("HDFCBANK", 10);
+            assertThat(result.get("source")).isEqualTo("DUCKDB_YAHOO_CACHE");
+            assertThat(((Number) result.get("last_raw_close")).doubleValue()).isEqualTo(860.0);
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    @Test
+    void analyze10YDoesNotFallBackToUnadjustedLakeWhenYahooIsConfigured() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-yahoo-miss").toString());
+        props.setSpillDir(tempDir.resolve("spill-yahoo-miss").toString());
+
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        YahooChartService yahoo = mock(YahooChartService.class);
+        when(yahoo.bars(anyString(), anyInt())).thenReturn(new YahooChartService.ChartRead(List.of(), false));
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+
+        try {
+            backfill.ensureSampleLakeReady(1);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null)
+                    .analyze10YStock("HDFCBANK", 1);
+            assertThat(lakeOnly.get("found")).isEqualTo(true);
+            double lakeClose = ((Number) lakeOnly.get("last_raw_close")).doubleValue();
+
+            Map<String, Object> result = market.analyze10YStock("HDFCBANK", 1);
+            assertThat(result.get("found")).isEqualTo(false);
+            assertThat(result.get("source")).isNotEqualTo("DUCKDB_LAKE");
+            if (result.get("last_raw_close") instanceof Number close) {
+                assertThat(close.doubleValue()).isNotEqualTo(lakeClose);
+            }
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    @Test
+    void analyze10YDoesNotServePreSplitYahooCacheWhenYahooFetchFails() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-stale-presplit").toString());
+        props.setSpillDir(tempDir.resolve("spill-stale-presplit").toString());
+
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        YahooChartService yahoo = mock(YahooChartService.class);
+        java.time.LocalDate staleEnd = java.time.LocalDate.now().minusDays(10);
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+
+        try {
+            backfill.ensureSampleLakeReady(1);
+            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null)
+                    .analyze10YStock("HDFCBANK", 1);
+            double lakeClose = ((Number) lakeOnly.get("last_raw_close")).doubleValue();
+            List<Map<String, Object>> unadjusted = new java.util.ArrayList<>();
+            for (int i = 59; i >= 0; i--) {
+                unadjusted.add(Map.of("date", staleEnd.minusDays(i).toString(), "close", lakeClose, "volume", 1_000_000.0));
+            }
+            when(yahoo.bars(eq("HDFCBANK.NS"), anyInt())).thenReturn(new YahooChartService.ChartRead(unadjusted, false));
+
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            Map<String, Object> seeded = market.analyze10YStock("HDFCBANK", 1);
+            assertThat(seeded.get("found")).isEqualTo(true);
+
+            when(yahoo.bars(anyString(), anyInt())).thenReturn(new YahooChartService.ChartRead(List.of(), false));
+            Map<String, Object> result = market.analyze10YStock("HDFCBANK", 1);
+            assertThat(result.get("source")).isNotEqualTo("DUCKDB_LAKE");
+            assertThat(result.get("found")).isEqualTo(true);
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    @Test
+    void analyze10YDoesNotTreatSavedYahooBarsAsALiveRefresh() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-saved-yahoo").toString());
+        props.setSpillDir(tempDir.resolve("spill-saved-yahoo").toString());
+
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        YahooChartService yahoo = mock(YahooChartService.class);
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+
+        try {
+            backfill.ensureSampleLakeReady(1);
+            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null)
+                    .analyze10YStock("HDFCBANK", 1);
+            double lakeClose = ((Number) lakeOnly.get("last_raw_close")).doubleValue();
+            List<Map<String, Object>> saved = new java.util.ArrayList<>();
+            java.time.LocalDate staleEnd = java.time.LocalDate.now().minusDays(10);
+            for (int i = 59; i >= 0; i--) {
+                saved.add(Map.of("date", staleEnd.minusDays(i).toString(), "close", lakeClose, "volume", 1_000_000.0));
+            }
+            when(yahoo.bars(eq("HDFCBANK.NS"), anyInt())).thenReturn(new YahooChartService.ChartRead(saved, true));
+            when(yahoo.bars(eq("HDFCBANK.BO"), anyInt())).thenReturn(new YahooChartService.ChartRead(List.of(), true));
+
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            Map<String, Object> result = market.analyze10YStock("HDFCBANK", 1);
+            assertThat(result.get("source")).isNotEqualTo("DUCKDB_LAKE");
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void analyze10YAttachesLiveYahooFundamentalsWhenLocalTableMisses() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-livefund").toString());
+        props.setSpillDir(tempDir.resolve("spill-livefund").toString());
+
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        YahooChartService yahoo = mock(YahooChartService.class);
+        List<Map<String, Object>> bars = new java.util.ArrayList<>();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (int i = 59; i >= 0; i--) {
+            bars.add(Map.of("date", today.minusDays(i).toString(), "close", 1092.0, "volume", 1_000_000.0));
+        }
+        when(yahoo.bars(eq("SBIN.NS"), anyInt())).thenReturn(new YahooChartService.ChartRead(bars, false));
+        Map<String, Object> liveFundamentals = new java.util.LinkedHashMap<>();
+        liveFundamentals.put("symbol", "SBIN");
+        liveFundamentals.put("ttm_revenue_cr", 392442.41);
+        liveFundamentals.put("revenue_yoy_pct", 7.8);
+        liveFundamentals.put("roe_pct", 14.67);
+        liveFundamentals.put("opm_pct", 30.25);
+        liveFundamentals.put("debt_to_equity", 1.10);
+        when(yahoo.fundamentals("SBIN")).thenReturn(liveFundamentals);
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+
+        try {
+            backfill.ensureSampleLakeReady(1);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+
+            Map<String, Object> result = market.analyze10YStock("SBIN", 10);
+            verify(yahoo).fundamentals("SBIN");
+            assertThat(result.get("source")).isEqualTo("DUCKDB_YAHOO_CACHE");
+            Map<String, Object> fundamentals = (Map<String, Object>) result.get("fundamentals");
+            assertThat(fundamentals).isNotNull();
+            assertThat(((Number) fundamentals.get("revenue_yoy_pct")).doubleValue()).isEqualTo(7.8);
+            assertThat(((Number) fundamentals.get("roe_pct")).doubleValue()).isEqualTo(14.67);
+            assertThat(((Number) fundamentals.get("debt_to_equity")).doubleValue()).isEqualTo(1.10);
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void analyze10YKeepsDailyHighLowAndMarksUnrecoveredDrawdowns() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-ohlc").toString());
+        props.setSpillDir(tempDir.resolve("spill-ohlc").toString());
+
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        YahooChartService yahoo = mock(YahooChartService.class);
+        List<Map<String, Object>> bars = new java.util.ArrayList<>();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (int i = 79; i >= 0; i--) {
+            double close = i > 20 ? 100.0 + (80 - i) : 70.0;
+            bars.add(Map.of(
+                    "date", today.minusDays(i).toString(),
+                    "open", close,
+                    "high", close + 4.5,
+                    "low", close - 3.25,
+                    "close", close,
+                    "volume", 1_000_000.0));
+        }
+        when(yahoo.bars(eq("NSDL.NS"), anyInt()))
+                .thenReturn(new YahooChartService.ChartRead(List.of(), false));
+        when(yahoo.bars(eq("NSDL.BO"), anyInt()))
+                .thenReturn(new YahooChartService.ChartRead(bars, false));
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+
+        try {
+            backfill.ensureSampleLakeReady(1);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+
+            Map<String, Object> result = market.analyze10YStock("NSDL", 10);
+            assertThat(result.get("found")).isEqualTo(true);
+            assertThat(result.get("sma200")).isNull();
+            assertThat(result.get("sma50")).isNotNull();
+            assertThat(result.get("drawdownRecovered")).isEqualTo(false);
+            List<Map<String, Object>> series = (List<Map<String, Object>>) result.get("recentSeries");
+            assertThat(series).isNotEmpty();
+            Map<String, Object> latest = series.get(0);
+            assertThat(((Number) latest.get("raw_high")).doubleValue())
+                    .isGreaterThan(((Number) latest.get("raw_close")).doubleValue());
+            assertThat(((Number) latest.get("raw_low")).doubleValue())
+                    .isLessThan(((Number) latest.get("raw_close")).doubleValue());
+            assertThat(result.get("sma252")).isNull();
+            double[] closes = new double[bars.size()];
+            for (int i = 0; i < bars.size(); i++) {
+                closes[i] = ((Number) bars.get(i).get("close")).doubleValue();
+            }
+            assertThat(((Number) result.get("rsi14")).doubleValue())
+                    .isCloseTo(wilderRsi14(closes), org.assertj.core.data.Offset.offset(0.05));
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void analyze10YUses252DayMeanAndWilderRsi() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-avg").toString());
+        props.setSpillDir(tempDir.resolve("spill-avg").toString());
+
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        YahooChartService yahoo = mock(YahooChartService.class);
+        List<Map<String, Object>> bars = new java.util.ArrayList<>();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        for (int i = 299; i >= 0; i--) {
+            double close = 100.0 + ((299 - i) % 17) - (i < 20 ? 8.0 : 0.0);
+            bars.add(Map.of(
+                    "date", today.minusDays(i).toString(),
+                    "open", close,
+                    "high", close + 2.0,
+                    "low", close - 1.5,
+                    "close", close,
+                    "rawClose", close,
+                    "volume", 1_000_000.0));
+        }
+        when(yahoo.bars(eq("TCS.NS"), anyInt()))
+                .thenReturn(new YahooChartService.ChartRead(bars, false));
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+
+        try {
+            backfill.ensureSampleLakeReady(1);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+
+            Map<String, Object> result = market.analyze10YStock("TCS", 10);
+            double[] closes = new double[bars.size()];
+            double sum252 = 0.0;
+            for (int i = 0; i < bars.size(); i++) {
+                closes[i] = ((Number) bars.get(i).get("close")).doubleValue();
+            }
+            for (int i = closes.length - 252; i < closes.length; i++) {
+                sum252 += closes[i];
+            }
+            assertThat(result.get("sma252")).isNotNull();
+            assertThat(((Number) result.get("sma252")).doubleValue())
+                    .isCloseTo(sum252 / 252.0, org.assertj.core.data.Offset.offset(0.02));
+            assertThat(((Number) result.get("rsi14")).doubleValue())
+                    .isCloseTo(wilderRsi14(closes), org.assertj.core.data.Offset.offset(0.05));
+            assertThat(((Number) result.get("rsi14")).doubleValue())
+                    .isNotCloseTo(cutlerRsi14(closes), org.assertj.core.data.Offset.offset(0.2));
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    private static double wilderRsi14(double[] closes) {
+        int period = 14;
+        double gain = 0.0;
+        double loss = 0.0;
+        for (int i = 1; i <= period; i++) {
+            double diff = closes[i] - closes[i - 1];
+            if (diff > 0) gain += diff;
+            else loss -= diff;
+        }
+        double avgGain = gain / period;
+        double avgLoss = loss / period;
+        for (int i = period + 1; i < closes.length; i++) {
+            double diff = closes[i] - closes[i - 1];
+            avgGain = (avgGain * (period - 1) + Math.max(diff, 0.0)) / period;
+            avgLoss = (avgLoss * (period - 1) + Math.max(-diff, 0.0)) / period;
+        }
+        if (avgLoss <= 1e-12) return 100.0;
+        return 100.0 - (100.0 / (1.0 + avgGain / avgLoss));
+    }
+
+    private static double cutlerRsi14(double[] closes) {
+        double gain = 0.0;
+        double loss = 0.0;
+        for (int i = closes.length - 14; i < closes.length; i++) {
+            double diff = closes[i] - closes[i - 1];
+            if (diff > 0) gain += diff;
+            else loss -= diff;
+        }
+        if (loss <= 1e-12) return 100.0;
+        return 100.0 - (100.0 / (1.0 + (gain / 14.0) / (loss / 14.0)));
+    }
+
     private static LakeCatalogRepository inMemoryCatalog() {
         LakeCatalogRepository repo = mock(LakeCatalogRepository.class);
         Map<String, LakeCatalogRepository.ActiveDataset> store = new HashMap<>();

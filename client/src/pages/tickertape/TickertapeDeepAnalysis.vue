@@ -1,15 +1,33 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
+import DeepAnalysisGuide from '../../components/deep-analysis/DeepAnalysisGuide.vue';
+import StockActionPlan from '../../components/deep-analysis/StockActionPlan.vue';
 import { useAuth } from '../../composables/useAuth.js';
 import { useQuantAnalytics } from '../../composables/useQuantAnalytics.js';
+import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
-import { normalizeSearchSymbol, rankTopHoldings } from '../../utils/deepAnalysisHoldings.js';
+import {
+  matchPortfolioHolding,
+  normalizeSearchSymbol,
+  rankTopHoldings,
+  summarizePortfolioHoldings,
+} from '../../utils/deepAnalysisHoldings.js';
+import {
+  buildDeepAnalysisPlan,
+  computeGrowthProjection,
+  formatInrPlain,
+  formatPricePlain,
+  translateFactorStrength,
+  translateMarketRegime,
+  translateScoreStance,
+  translateTaxBucket,
+} from '../../utils/deepAnalysisPlan.js';
 
 const { isAuthenticated, openLoginPopup } = useAuth();
 const { profile, model } = useShareMarket();
+const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
 const {
-  config,
   symbols,
   stock10Y,
   sectorAgg,
@@ -26,6 +44,7 @@ const {
   error,
   loadBootstrap,
   loadStock10Y,
+  loadStrategyContext,
   loadScreener,
   loadDailyAndScoreboard,
   executeBacktest,
@@ -37,11 +56,16 @@ const {
   reset,
 } = useQuantAnalytics();
 
-const activeTab = ref('analytics10y');
+const activeTab = ref('plan');
 const selectedSymbol = ref('RELIANCE');
 const searchQuery = ref('');
 const userHasChosenSymbol = ref(false);
 const years = ref(10);
+const showGuide = ref(true);
+
+const riskStyle = ref('balanced');
+const customBudgetInr = ref(null);
+const customCashInr = ref(50000);
 
 const screenerForm = ref({
   minRevenueGrowthPct: 20,
@@ -53,29 +77,96 @@ const screenerForm = ref({
   sortDir: 'desc',
 });
 
+const screenerPresets = [
+  {
+    id: 'steady-growers',
+    label: 'Fast-Growing Steady Companies',
+    criteria: { minRevenueGrowthPct: 20, minTtmRevenueCr: 500, minRoePct: 15, maxDebtToEquity: 0.8, excludeInorganic: true, sortBy: 'revenue_yoy_pct', sortDir: 'desc' },
+  },
+  {
+    id: 'low-debt-leaders',
+    label: 'Low-Debt Profitable Leaders',
+    criteria: { minRevenueGrowthPct: 10, minTtmRevenueCr: 1000, minRoePct: 18, maxDebtToEquity: 0.5, excludeInorganic: true, sortBy: 'roe_pct', sortDir: 'desc' },
+  },
+  {
+    id: 'high-promoter',
+    label: 'High Founder Skin-in-the-Game',
+    criteria: { minRevenueGrowthPct: 12, minTtmRevenueCr: 200, minRoePct: 12, maxDebtToEquity: 1.0, excludeInorganic: true, sortBy: 'promoter_holding_pct', sortDir: 'desc' },
+  },
+];
+
 const backtestForm = ref({
   strategy: 'BASELINE_MOM_QUALITY',
-  initialCapitalInr: 1000000,
+  initialCapitalInr: 500000,
   rebalanceFrequency: 'MONTHLY',
   targetAnnualVolPct: 15,
   delistingHaircutPct: 60,
   years: 5,
 });
 
-const ragQuestion = ref('Which large-cap stocks show >20% organic revenue growth and strong ROE?');
+const ragQuestion = ref('How has this stock performed over the long term and how risky are its price drops?');
 const memoSymbol = ref('RELIANCE');
-const memoQuestion = ref('Synthesize 10Y trend, factor quality, regime risks, and valuation discipline.');
-const erasureNotice = ref('');
+const memoQuestion = ref('Give me a plain-English summary of growth, price safety, key risks, and what to watch next.');
+const privacyNotice = ref('');
 
 const subTabs = [
-  { id: 'analytics10y', label: '10Y Analytics' },
-  { id: 'screener', label: 'Screener (>20%)' },
-  { id: 'backtest', label: 'Backtest Lab' },
-  { id: 'report', label: 'Daily Report & AI Deep Memo' },
-  { id: 'ledger', label: 'Ledger, Tax & DPDP' },
+  { id: 'plan', label: 'Stock Plan & Next Steps' },
+  { id: 'screener', label: 'Find Strong Stocks' },
+  { id: 'assistant', label: 'Ask AI & Market Mood' },
+  { id: 'backtest', label: 'Test a Strategy' },
+  { id: 'taxes', label: 'Taxes & Privacy' },
 ];
 
 const topHoldings = computed(() => rankTopHoldings(model.value?.holdings || [], 5));
+const portfolioSummary = computed(() => summarizePortfolioHoldings(model.value?.holdings || []));
+const hasConnectedPortfolio = computed(() => portfolioSummary.value.totalValue > 0);
+
+const effectiveBudgetInr = computed(() => {
+  if (customBudgetInr.value != null && customBudgetInr.value > 0) return customBudgetInr.value;
+  return portfolioSummary.value.totalValue > 0 ? portfolioSummary.value.totalValue : 500000;
+});
+
+const activeHolding = computed(
+  () => matchPortfolioHolding(portfolioSummary.value, selectedSymbol.value) || null,
+);
+
+const isSelectedInTop5 = computed(
+  () => topHoldings.value.some((h) => h.symbol === selectedSymbol.value),
+);
+
+const matchedScoreRow = computed(() => {
+  const rows = scoreboard.value?.scores || [];
+  return rows.find((r) => String(r.symbol || '').toUpperCase() === selectedSymbol.value) || null;
+});
+
+const matchedTaxLot = computed(() => {
+  const lots = taxLots.value?.lots || [];
+  return lots.find((l) => String(l.symbol || '').toUpperCase() === selectedSymbol.value) || null;
+});
+
+const stockPlan = computed(() => buildDeepAnalysisPlan({
+  stock: stock10Y.value,
+  holding: activeHolding.value,
+  totalPortfolioInr: effectiveBudgetInr.value,
+  cashAvailableInr: customCashInr.value,
+  riskStyle: riskStyle.value,
+  scoreRow: matchedScoreRow.value,
+  regime: scoreboard.value?.regime || null,
+  taxLot: matchedTaxLot.value,
+  dailyBreadth: dailyReport.value?.macro ? { vix: dailyReport.value.macro.INDIA_VIX } : null,
+  hidePersonalAmounts: valuesHidden.value,
+}));
+
+const marketMoodInfo = computed(() => translateMarketRegime(scoreboard.value?.regime?.regime));
+
+const backtestProjection = computed(() => {
+  if (!backtestResult.value?.tearSheet) return null;
+  return computeGrowthProjection(
+    backtestForm.value.initialCapitalInr,
+    backtestResult.value.tearSheet.netCagrPct,
+    backtestForm.value.years,
+  );
+});
 
 const allSymbolSuggestions = computed(() => {
   const rankedTop = topHoldings.value.map((h) => h.symbol);
@@ -85,23 +176,61 @@ const allSymbolSuggestions = computed(() => {
   return [...new Set([...rankedTop, ...allHeld, ...symbols.value])];
 });
 
-function fmtPct(v) {
+const quickQuestions = computed(() => [
+  `How has ${selectedSymbol.value} performed over the last 10 years, and how big were its worst drops?`,
+  'Which fast-growing Indian companies have strong profits and low debt?',
+  'Is today’s overall market mood healthy for buying or should I go slow?',
+]);
+
+function fmtPct(v, digits = 1) {
   const n = Number(v);
   if (!Number.isFinite(n)) return '—';
-  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+  return `${n >= 0 ? '+' : ''}${n.toFixed(digits)}%`;
 }
 
-function fmtNum(v, digits = 2) {
+function fmtNum(v, digits = 1) {
   const n = Number(v);
   if (!Number.isFinite(n)) return '—';
   return n.toLocaleString('en-IN', { maximumFractionDigits: digits });
 }
 
-function promptSignIn() {
-  openLoginPopup('Sign in to analyze stocks in Deep Analysis.');
+function fmtMaskInr(v) {
+  if (valuesHidden.value) return '₹••••';
+  return formatInrPlain(v);
 }
 
-async function selectStock(rawSymbol, { markUserChoice = true } = {}) {
+function describeDebt(de) {
+  const n = Number(de);
+  if (!Number.isFinite(n)) return '—';
+  if (n <= 0.3) return `Very low (${n.toFixed(2)})`;
+  if (n <= 0.8) return `Comfortable (${n.toFixed(2)})`;
+  if (n <= 1.5) return `Moderate (${n.toFixed(2)})`;
+  return `High (${n.toFixed(2)})`;
+}
+
+function describeFearIndex(vix) {
+  const n = Number(vix);
+  if (!Number.isFinite(n)) return '—';
+  if (n < 15) return `${n.toFixed(1)} (Calm)`;
+  if (n < 22) return `${n.toFixed(1)} (Watchful)`;
+  return `${n.toFixed(1)} (Nervous)`;
+}
+
+function describeConsistency(sharpe, dsr) {
+  const s = Number(sharpe);
+  const d = Number(dsr);
+  if (!Number.isFinite(s)) return '—';
+  if (s >= 1.0 && (!Number.isFinite(d) || d >= 0.7)) return 'Strong & consistent';
+  if (s >= 0.5) return 'Steady vs safe deposit';
+  if (s >= 0.1) return 'Modest vs safe deposit';
+  return 'Weak vs safe deposit';
+}
+
+function promptSignIn() {
+  openLoginPopup('Sign in to get your step-by-step stock strategy in Deep Analysis.');
+}
+
+async function selectStock(rawSymbol, { markUserChoice = true, switchToPlan = false } = {}) {
   if (!isAuthenticated.value) {
     promptSignIn();
     return;
@@ -111,7 +240,8 @@ async function selectStock(rawSymbol, { markUserChoice = true } = {}) {
   if (markUserChoice) userHasChosenSymbol.value = true;
   selectedSymbol.value = sym;
   memoSymbol.value = sym;
-  if (activeTab.value === 'analytics10y') {
+  if (switchToPlan) activeTab.value = 'plan';
+  if (activeTab.value === 'plan') {
     await loadStock10Y(sym, years.value);
   }
 }
@@ -121,10 +251,21 @@ async function onSearchSubmit() {
     promptSignIn();
     return;
   }
-  const sym = normalizeSearchSymbol(searchQuery.value);
+  const matched = matchPortfolioHolding(portfolioSummary.value, searchQuery.value);
+  const sym = matched?.symbol || normalizeSearchSymbol(searchQuery.value);
   if (!sym) return;
   searchQuery.value = sym;
-  await selectStock(sym, { markUserChoice: true });
+  await selectStock(sym, { markUserChoice: true, switchToPlan: true });
+}
+
+async function onYearsChange(nextYears) {
+  years.value = nextYears;
+  await loadStock10Y(selectedSymbol.value, years.value);
+}
+
+async function applyScreenerPreset(preset) {
+  screenerForm.value = { ...screenerForm.value, ...preset.criteria };
+  await loadScreener(screenerForm.value);
 }
 
 async function onTabSelect(id) {
@@ -133,15 +274,20 @@ async function onTabSelect(id) {
     return;
   }
   activeTab.value = id;
-  if (id === 'analytics10y' && (!stock10Y.value || stock10Y.value.symbol !== selectedSymbol.value)) {
+  if (id === 'plan' && (!stock10Y.value || stock10Y.value.symbol !== selectedSymbol.value)) {
     await loadStock10Y(selectedSymbol.value, years.value);
   } else if (id === 'screener' && !screenerResult.value) {
     await loadScreener(screenerForm.value);
-  } else if (id === 'report' && !dailyReport.value) {
+  } else if (id === 'assistant' && !dailyReport.value) {
     await loadDailyAndScoreboard();
-  } else if (id === 'ledger') {
+  } else if (id === 'taxes') {
     await loadLedgerAndTaxes();
   }
+}
+
+async function onAskQuickQuestion(q) {
+  ragQuestion.value = q;
+  await queryRag(q, selectedSymbol.value);
 }
 
 async function onEraseData() {
@@ -151,7 +297,7 @@ async function onEraseData() {
   }
   const res = await eraseMyData();
   if (res) {
-    erasureNotice.value = `DPDP erasure completed: removed ${res.deletedPostgresEvents || 0} capture events and shredded user DEK.`;
+    privacyNotice.value = `All saved broker snapshots (${res.deletedPostgresEvents || 0} records) and encryption keys have been permanently deleted.`;
     await loadLedgerAndTaxes();
   }
 }
@@ -168,7 +314,10 @@ async function initializeWhenSignedIn() {
     || selectedSymbol.value;
   selectedSymbol.value = preferred;
   memoSymbol.value = preferred;
-  await loadStock10Y(preferred, years.value);
+  await Promise.all([
+    loadStock10Y(preferred, years.value),
+    loadStrategyContext(),
+  ]);
 }
 
 onMounted(initializeWhenSignedIn);
@@ -197,498 +346,615 @@ watch(
 </script>
 
 <template>
-  <section class="deep-analysis" aria-label="Deep Analysis Quant Lakehouse">
+  <section class="deep-analysis" aria-label="Deep Analysis Stock Strategy">
     <header class="deep-analysis__head">
       <div>
-        <p class="deep-analysis__eyebrow">{{ profile.title }} · DuckDB Analytical Lakehouse</p>
+        <p class="deep-analysis__eyebrow">{{ profile.title }} · Plain-English Investment Strategy</p>
         <h2 class="deep-analysis__title">Deep Analysis</h2>
         <p class="deep-analysis__sub">
-          Starts with your top 5 portfolio holdings by value, or search any NSE/BSE stock for 10-year analytics,
-          screening, backtesting, and grounded AI deep memos.
+          See clearly whether a stock looks good or risky right now, whether to buy, hold, or trim,
+          exact rupee ranges for your next move, and step-by-step price zones — with zero confusing jargon.
         </p>
-      </div>
-      <div v-if="isAuthenticated && config" class="deep-analysis__badges">
-        <span class="deep-badge">Engine: DuckDB Parquet</span>
-        <span class="deep-badge">Mode: {{ config.runtimeMode }}</span>
-        <span class="deep-badge">AI Model: {{ config.deepAnalysisModel }}</span>
       </div>
     </header>
 
     <EmptyState
       v-if="!isAuthenticated"
-      title="Sign in to use Deep Analysis"
-      text="Sign in to your Gyanwire account to analyze your top 5 portfolio holdings, search any NSE/BSE stock for 10-year analytics, run backtests, and generate grounded AI deep memos."
+      title="Sign in to see your step-by-step stock plan"
+      text="Sign in to check your top 5 holdings or any NSE/BSE company — with clear Good/Caution verdicts, buy or sell decisions, rupee amount ranges, and easy-to-follow next steps."
     >
       <button type="button" class="btn btn--primary" @click="promptSignIn">Sign in</button>
     </EmptyState>
 
     <template v-else>
-    <!-- Priority Stock Focus Bar: Top 5 User Holdings first, then Search Any Other Stock -->
-    <div class="deep-card deep-focus" aria-label="Top holdings and stock search">
-      <div class="deep-focus__top">
-        <div class="deep-focus__header">
-          <h3>Your Top 5 Holdings</h3>
-          <span v-if="topHoldings.length" class="deep-focus__hint">
-            Ranked by portfolio value · click any holding to analyze
-          </span>
-          <span v-else class="deep-focus__hint">
-            Connect {{ profile.title }} holdings to auto-prioritize your top 5 stocks
-          </span>
-        </div>
+      <DeepAnalysisGuide :open="showGuide" @toggle="showGuide = !showGuide" />
 
-        <div v-if="topHoldings.length" class="top-holdings" role="list" aria-label="Top 5 portfolio holdings">
-          <button
-            v-for="holding in topHoldings"
-            :key="holding.symbol"
-            type="button"
-            class="holding-pill"
-            :class="{ 'holding-pill--active': selectedSymbol === holding.symbol }"
-            @click="selectStock(holding.symbol)"
-          >
-            <span class="holding-pill__rank">#{{ holding.rank }}</span>
-            <strong class="holding-pill__sym">{{ holding.symbol }}</strong>
-            <span v-if="holding.weightPct != null" class="holding-pill__weight">
-              {{ holding.weightPct.toFixed(1) }}%
+      <!-- Stock Selector: Top 5 User Holdings + Search Any NSE/BSE Stock -->
+      <section class="deep-card deep-focus" aria-label="Choose a stock to analyze">
+        <div class="deep-focus__top">
+          <div class="deep-focus__header">
+            <h3>Start with Your Top 5 Holdings</h3>
+            <span v-if="topHoldings.length" class="deep-focus__hint">
+              Largest positions first · tap any holding to see your exact next steps
             </span>
+            <span v-else class="deep-focus__hint">
+              Connect {{ profile.title }} to see your top 5 holdings here, or search any stock below
+            </span>
+          </div>
+
+          <div v-if="topHoldings.length" class="top-holdings" role="list" aria-label="Top 5 portfolio holdings">
+            <button
+              v-for="holding in topHoldings"
+              :key="holding.symbol"
+              type="button"
+              class="holding-pill"
+              :class="{ 'holding-pill--active': selectedSymbol === holding.symbol }"
+              @click="selectStock(holding.symbol, { switchToPlan: true })"
+            >
+              <span class="holding-pill__rank">#{{ holding.rank }}</span>
+              <strong class="holding-pill__sym">{{ holding.symbol }}</strong>
+              <span v-if="holding.weightPct != null" class="holding-pill__weight">
+                {{ holding.weightPct.toFixed(1) }}%
+              </span>
+              <span v-if="holding.value > 0" class="holding-pill__val">
+                {{ fmtMaskInr(holding.value) }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <form class="deep-search" @submit.prevent="onSearchSubmit">
+          <label class="deep-field deep-search__input">
+            <span>Or search any Indian stock (symbol or company name — matches your full portfolio)</span>
+            <input
+              v-model="searchQuery"
+              type="search"
+              list="deep-stock-suggestions"
+              placeholder="Type a symbol or company name like SBIN, ITC, Tata Motors, HDFCBANK…"
+              autocomplete="off"
+            />
+          </label>
+          <datalist id="deep-stock-suggestions">
+            <option
+              v-for="sym in allSymbolSuggestions"
+              :key="sym"
+              :value="sym"
+              :label="portfolioSummary.bySymbol[sym] ? `${portfolioSummary.bySymbol[sym].name} · In your portfolio` : undefined"
+            />
+          </datalist>
+          <button type="submit" class="btn btn--primary" :disabled="loading || !searchQuery.trim()">
+            {{ loading ? 'Building plan…' : 'Build Stock Plan' }}
           </button>
-        </div>
-      </div>
+        </form>
 
-      <form class="deep-search" @submit.prevent="onSearchSubmit">
-        <label class="deep-field deep-search__input">
-          <span>Search any other stock (NSE/BSE symbol)</span>
-          <input
-            v-model="searchQuery"
-            type="search"
-            list="deep-stock-suggestions"
-            placeholder="e.g. SBIN, ITC, TATAMOTORS, ZOMATO…"
-            autocomplete="off"
-          />
-        </label>
-        <datalist id="deep-stock-suggestions">
-          <option v-for="sym in allSymbolSuggestions" :key="sym" :value="sym" />
-        </datalist>
-        <button type="submit" class="btn btn--primary" :disabled="loading || !searchQuery.trim()">
-          {{ loading ? 'Analyzing…' : 'Search & Analyze' }}
+        <div v-if="activeHolding" class="portfolio-match-bar" role="status">
+          <div class="portfolio-match-bar__head">
+            <span class="portfolio-match-bar__badge">In your portfolio</span>
+            <strong>{{ activeHolding.symbol }}</strong>
+            <span v-if="activeHolding.name && activeHolding.name !== activeHolding.symbol" class="portfolio-match-bar__name">
+              · {{ activeHolding.name }}
+            </span>
+            <span v-if="!isSelectedInTop5" class="portfolio-match-bar__note">
+              (outside top 5 — all portfolio numbers mapped below)
+            </span>
+          </div>
+          <div class="portfolio-match-bar__stats">
+            <span>
+              <strong>{{ valuesHidden ? '•••' : activeHolding.quantity.toLocaleString('en-IN') }}</strong> shares
+            </span>
+            <span v-if="activeHolding.value > 0">
+              Value: <strong>{{ fmtMaskInr(activeHolding.value) }}</strong>
+              <template v-if="activeHolding.weightPct != null"> ({{ activeHolding.weightPct.toFixed(1) }}%)</template>
+            </span>
+            <span v-if="activeHolding.averagePrice != null">
+              Avg buy: <strong>{{ formatPricePlain(activeHolding.averagePrice) }}</strong>
+            </span>
+            <span v-if="activeHolding.price != null">
+              Live price: <strong>{{ formatPricePlain(activeHolding.price) }}</strong>
+            </span>
+            <span v-if="activeHolding.pnl != null" :class="activeHolding.pnl >= 0 ? 'txt-good' : 'txt-caution'">
+              P&amp;L: {{ valuesHidden ? '₹••••' : `${activeHolding.pnl >= 0 ? '+' : '−'}${formatInrPlain(Math.abs(activeHolding.pnl))}` }}
+              <template v-if="activeHolding.profitLossPct != null">
+                ({{ activeHolding.profitLossPct >= 0 ? '+' : '' }}{{ activeHolding.profitLossPct }}%)
+              </template>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 Plain-English Workspace Tabs -->
+      <nav class="deep-tabs" role="tablist" aria-label="Deep Analysis sections">
+        <button
+          v-for="tab in subTabs"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.id"
+          class="deep-tab"
+          :class="{ 'deep-tab--active': activeTab === tab.id }"
+          @click="onTabSelect(tab.id)"
+        >
+          {{ tab.label }}
         </button>
-      </form>
-    </div>
+      </nav>
 
-    <nav class="deep-tabs" role="tablist" aria-label="Deep Analysis sections">
-      <button
-        v-for="tab in subTabs"
-        :key="tab.id"
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === tab.id"
-        class="deep-tab"
-        :class="{ 'deep-tab--active': activeTab === tab.id }"
-        @click="onTabSelect(tab.id)"
-      >
-        {{ tab.label }}
-      </button>
-    </nav>
+      <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
+      <p v-if="privacyNotice" class="account-notice" role="status">{{ privacyNotice }}</p>
 
-    <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
-    <p v-if="erasureNotice" class="account-notice" role="status">{{ erasureNotice }}</p>
-
-    <!-- UC1 + UC3: 10Y Analytics & Columnar Sector Aggregation -->
-    <div v-if="activeTab === 'analytics10y'" class="deep-panel">
-      <div class="deep-controls">
-        <div class="deep-active-stock">
-          <span class="deep-active-stock__label">Analyzing</span>
-          <strong>{{ selectedSymbol }}</strong>
-          <span v-if="stock10Y?.source === 'DUCKDB_LAKE'" class="deep-badge">DuckDB Lake</span>
-          <span v-else-if="stock10Y?.source === 'DUCKDB_YAHOO_CACHE'" class="deep-badge">DuckDB Cached</span>
-          <span v-else-if="stock10Y?.source === 'DUCKDB_YAHOO_CACHE_STALE'" class="deep-badge">DuckDB Offline Backup</span>
-          <span v-else-if="stock10Y?.source === 'YAHOO_LIVE'" class="deep-badge">Live NSE/BSE</span>
-        </div>
-        <label class="deep-field">
-          <span>Horizon (Years)</span>
-          <select v-model.number="years" @change="loadStock10Y(selectedSymbol, years)">
-            <option :value="1">1Y</option>
-            <option :value="3">3Y</option>
-            <option :value="5">5Y</option>
-            <option :value="10">10Y</option>
-          </select>
-        </label>
-        <button type="button" class="btn btn--ghost" :disabled="loading" @click="loadStock10Y(selectedSymbol, years)">
-          {{ loading ? 'Running…' : 'Refresh' }}
-        </button>
-      </div>
-
-      <p v-if="stock10Y && !stock10Y.found" class="account-notice" role="status">
-        {{ stock10Y.message || `No price history found for ${selectedSymbol}.` }}
-      </p>
-
-      <div v-if="stock10Y && stock10Y.found" class="deep-metrics">
-        <article class="metric-card">
-          <span>Total-Return CAGR</span>
-          <strong>{{ fmtPct(stock10Y.cagrPct) }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>Annualized Vol</span>
-          <strong>{{ fmtNum(stock10Y.annualizedVolPct) }}%</strong>
-        </article>
-        <article class="metric-card">
-          <span>Max Drawdown</span>
-          <strong>{{ fmtPct(stock10Y.maxDrawdownPct) }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>RSI (14)</span>
-          <strong>{{ fmtNum(stock10Y.rsi14, 1) }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>SMA 50 / 200</span>
-          <strong>₹{{ fmtNum(stock10Y.sma50, 0) }} / ₹{{ fmtNum(stock10Y.sma200, 0) }}</strong>
-        </article>
-        <article class="metric-card">
-          <span>Sharpe (vs 6.5% Rf)</span>
-          <strong>{{ fmtNum(stock10Y.sharpeVsRf65) }}</strong>
-        </article>
-      </div>
-
-      <div v-if="sectorAgg && sectorAgg.buckets?.length" class="deep-card">
-        <h3>Sector &amp; Cap-Tier Columnar Aggregation ({{ fmtNum(sectorAgg.totalRowsScanned, 0) }} rows scanned)</h3>
-        <div class="deep-table-wrap">
-          <table class="deep-table">
-            <thead>
-              <tr>
-                <th>Sector</th>
-                <th>Cap Tier</th>
-                <th>Stocks</th>
-                <th>Avg Return %</th>
-                <th>Avg Ann Vol %</th>
-                <th>ADV20 (₹ Cr)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(b, idx) in sectorAgg.buckets" :key="idx">
-                <td>{{ b.sector }}</td>
-                <td>{{ b.cap_tier }}</td>
-                <td>{{ b.stock_count }}</td>
-                <td>{{ fmtPct(b.avg_total_return_pct) }}</td>
-                <td>{{ fmtNum(b.avg_ann_vol_pct) }}%</td>
-                <td>₹{{ fmtNum(b.total_adv20_cr, 1) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- UC2: Screener -->
-    <div v-else-if="activeTab === 'screener'" class="deep-panel">
-      <form class="deep-controls" @submit.prevent="loadScreener(screenerForm)">
-        <label class="deep-field">
-          <span>Min Revenue Growth (%)</span>
-          <input v-model.number="screenerForm.minRevenueGrowthPct" type="number" step="1" />
-        </label>
-        <label class="deep-field">
-          <span>Min TTM Revenue (₹ Cr)</span>
-          <input v-model.number="screenerForm.minTtmRevenueCr" type="number" step="10" />
-        </label>
-        <label class="deep-field">
-          <span>Min ROE (%)</span>
-          <input v-model.number="screenerForm.minRoePct" type="number" step="1" />
-        </label>
-        <label class="deep-field">
-          <span>Max Debt / Equity</span>
-          <input v-model.number="screenerForm.maxDebtToEquity" type="number" step="0.1" />
-        </label>
-        <label class="deep-check">
-          <input v-model="screenerForm.excludeInorganic" type="checkbox" />
-          <span>Exclude inorganic M&amp;A jumps</span>
-        </label>
-        <button type="submit" class="btn btn--primary" :disabled="loading">
-          {{ loading ? 'Screening…' : 'Run Screener' }}
-        </button>
-      </form>
-
-      <div v-if="screenerResult" class="deep-card">
-        <p class="deep-disclosure">{{ screenerResult.disclosure }}</p>
-        <div class="deep-table-wrap">
-          <table class="deep-table">
-            <thead>
-              <tr>
-                <th>Symbol</th>
-                <th>Sector</th>
-                <th>TTM Rev (₹ Cr)</th>
-                <th>Rev YoY %</th>
-                <th>ROE %</th>
-                <th>OPM %</th>
-                <th>D/E</th>
-                <th>Promoter %</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in screenerResult.results" :key="row.symbol">
-                <td><strong>{{ row.symbol }}</strong></td>
-                <td>{{ row.sector }}</td>
-                <td>{{ fmtNum(row.ttm_revenue_cr, 0) }}</td>
-                <td>{{ fmtPct(row.revenue_yoy_pct) }}</td>
-                <td>{{ fmtNum(row.roe_pct, 1) }}%</td>
-                <td>{{ fmtNum(row.opm_pct, 1) }}%</td>
-                <td>{{ fmtNum(row.debt_to_equity, 2) }}</td>
-                <td>{{ fmtNum(row.promoter_holding_pct, 1) }}%</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- UC7: Hardened Backtest Lab -->
-    <div v-else-if="activeTab === 'backtest'" class="deep-panel">
-      <form class="deep-controls" @submit.prevent="executeBacktest(backtestForm)">
-        <label class="deep-field">
-          <span>Strategy</span>
-          <select v-model="backtestForm.strategy">
-            <option value="BASELINE_MOM_QUALITY">12-1M Momentum + Quality Baseline</option>
-            <option value="MULTI_FACTOR_6PILLAR">6-Pillar Regime-Aware Multi-Factor</option>
-          </select>
-        </label>
-        <label class="deep-field">
-          <span>Capital (₹)</span>
-          <input v-model.number="backtestForm.initialCapitalInr" type="number" step="100000" min="100000" />
-        </label>
-        <label class="deep-field">
-          <span>Target Vol (%)</span>
-          <input v-model.number="backtestForm.targetAnnualVolPct" type="number" step="1" min="5" max="30" />
-        </label>
-        <label class="deep-field">
-          <span>Delisting Haircut (%)</span>
-          <select v-model.number="backtestForm.delistingHaircutPct">
-            <option :value="30">-30%</option>
-            <option :value="60">-60% (Base)</option>
-            <option :value="100">-100% (Worst)</option>
-          </select>
-        </label>
-        <button type="submit" class="btn btn--primary" :disabled="loading">
-          {{ loading ? 'Simulating…' : 'Run Backtest' }}
-        </button>
-      </form>
-
-      <div v-if="backtestResult" class="deep-card">
-        <h3>Post-Cost &amp; Post-Tax Tear Sheet (T+1 Raw Open · Indian STT/Stamp/LTCG-STCG)</h3>
-        <div class="deep-metrics">
-          <article class="metric-card">
-            <span>Net CAGR (Post-Tax)</span>
-            <strong>{{ fmtPct(backtestResult.tearSheet?.netCagrPct) }}</strong>
-          </article>
-          <article class="metric-card">
-            <span>Sharpe (± NW SE)</span>
-            <strong>
-              {{ fmtNum(backtestResult.tearSheet?.sharpe) }}
-              <small>± {{ fmtNum(backtestResult.tearSheet?.sharpeNeweyWestSe) }}</small>
-            </strong>
-          </article>
-          <article class="metric-card">
-            <span>Deflated Sharpe (DSR)</span>
-            <strong>{{ fmtNum(backtestResult.tearSheet?.deflatedSharpeProb) }}</strong>
-          </article>
-          <article class="metric-card">
-            <span>Max Drawdown</span>
-            <strong>{{ fmtPct(backtestResult.tearSheet?.maxDrawdownPct) }}</strong>
-          </article>
-          <article class="metric-card">
-            <span>Total Costs + Taxes</span>
-            <strong>₹{{ fmtNum((backtestResult.totalCostsInr || 0) + (backtestResult.totalTaxesInr || 0), 0) }}</strong>
-          </article>
-          <article class="metric-card">
-            <span>Est. Capacity (5% ADV)</span>
-            <strong>₹{{ fmtNum(backtestResult.tearSheet?.estimatedCapacityCr, 1) }} Cr</strong>
-          </article>
-        </div>
-        <p class="deep-disclosure">
-          Simulated historical performance using effective-dated Indian transaction costs &amp; capital gains tax schedules
-          (including 23 Jul 2024 slabs, 31 Jan 2018 grandfathering, Apr–Mar FY exemption, and 4% cess). Past performance is not indicative of future results.
+      <!-- TAB 1: Stock Plan & Next Steps -->
+      <div v-if="activeTab === 'plan'" class="deep-panel">
+        <p v-if="stock10Y && !stock10Y.found" class="account-notice" role="status">
+          {{ stock10Y.message || `We could not find price history for ${selectedSymbol}. Double-check the NSE/BSE symbol and try again.` }}
         </p>
-      </div>
-    </div>
+        <p v-else-if="stock10Y && stock10Y.found && !stockPlan && !loading" class="account-notice" role="status">
+          Live prices for {{ selectedSymbol }} could not be loaded, so no plan is shown. Try again in a few minutes.
+        </p>
 
-    <!-- UC5 + UC6: Daily Report, Multi-Factor Scoreboard, RAG & High-End Deep Analysis Memo -->
-    <div v-else-if="activeTab === 'report'" class="deep-panel">
-      <div class="deep-split">
-        <div class="deep-card">
-          <h3>Grounded Quant RAG (DuckDB Evidence + Verified Numbers)</h3>
-          <form class="deep-stack" @submit.prevent="queryRag(ragQuestion, selectedSymbol)">
-            <textarea v-model="ragQuestion" rows="2" placeholder="Ask a data-backed question across prices, fundamentals, and news…" />
+        <div v-else-if="loading && !stockPlan" class="deep-card">
+          <p class="deep-disclosure">Reading price history and building your step-by-step plan for {{ selectedSymbol }}…</p>
+        </div>
+
+        <StockActionPlan
+          v-else-if="stockPlan"
+          :plan="stockPlan"
+          :sector-agg="sectorAgg"
+          :loading="loading"
+          :years="years"
+          :risk-style="riskStyle"
+          :budget-inr="effectiveBudgetInr"
+          :cash-inr="customCashInr"
+          :has-connected-portfolio="hasConnectedPortfolio"
+          :values-hidden="valuesHidden"
+          @update:years="onYearsChange"
+          @update:risk-style="riskStyle = $event"
+          @update:budget-inr="customBudgetInr = $event"
+          @update:cash-inr="customCashInr = $event"
+          @refresh="loadStock10Y(selectedSymbol, years)"
+          @toggle-values="toggleValues"
+          @open-screener="onTabSelect('screener')"
+          @select-stock="selectStock($event, { markUserChoice: true, switchToPlan: true })"
+        />
+      </div>
+
+      <!-- TAB 2: Find Strong Stocks -->
+      <div v-else-if="activeTab === 'screener'" class="deep-panel">
+        <section class="deep-card">
+          <div>
+            <h3>Find Strong, Growing Indian Companies</h3>
+            <p class="deep-disclosure">
+              Use a 1-click preset or adjust the simple rules below. Tap <strong>Open Plan</strong> on any company to get its full buy/sell steps and rupee ranges.
+            </p>
+          </div>
+
+          <div class="preset-row">
+            <button
+              v-for="preset in screenerPresets"
+              :key="preset.id"
+              type="button"
+              class="btn btn--ghost preset-btn"
+              :disabled="loading"
+              @click="applyScreenerPreset(preset)"
+            >
+              {{ preset.label }}
+            </button>
+          </div>
+
+          <form class="deep-controls" @submit.prevent="loadScreener(screenerForm)">
+            <label class="deep-field">
+              <span>Min yearly sales growth (%)</span>
+              <input v-model.number="screenerForm.minRevenueGrowthPct" type="number" step="1" />
+            </label>
+            <label class="deep-field">
+              <span>Min yearly company sales (₹ Cr)</span>
+              <input v-model.number="screenerForm.minTtmRevenueCr" type="number" step="50" />
+            </label>
+            <label class="deep-field">
+              <span>Min profit return on owners’ money (%)</span>
+              <input v-model.number="screenerForm.minRoePct" type="number" step="1" />
+            </label>
+            <label class="deep-field">
+              <span>Max debt vs own money</span>
+              <input v-model.number="screenerForm.maxDebtToEquity" type="number" step="0.1" min="0" />
+            </label>
+            <label class="deep-check">
+              <input v-model="screenerForm.excludeInorganic" type="checkbox" />
+              <span>Skip one-time merger jumps</span>
+            </label>
             <button type="submit" class="btn btn--primary" :disabled="loading">
-              {{ loading ? 'Querying…' : 'Ask Quant RAG' }}
+              {{ loading ? 'Searching…' : 'Find Stocks' }}
             </button>
           </form>
-          <div v-if="ragAnswer" class="deep-memo-box">
-            <p class="deep-meta">Model: {{ ragAnswer.modelUsed }} · Grounded: {{ ragAnswer.verifiedNumbers ? 'Verified' : 'Refused/Unverified' }}</p>
-            <p>{{ ragAnswer.answer }}</p>
-          </div>
-        </div>
+        </section>
 
-        <div class="deep-card">
-          <h3>High-End AI Deep Analysis Memo</h3>
-          <form class="deep-stack" @submit.prevent="runDeepMemo(normalizeSearchSymbol(memoSymbol) || selectedSymbol, memoQuestion)">
-            <div class="deep-controls">
-              <label class="deep-field">
-                <span>Stock Symbol</span>
-                <input
-                  v-model="memoSymbol"
-                  type="text"
-                  list="deep-stock-suggestions"
-                  placeholder="Symbol"
-                />
-              </label>
-              <button type="submit" class="btn btn--primary" :disabled="loading">
-                {{ loading ? 'Synthesizing…' : 'Generate Deep Memo' }}
+        <section v-if="screenerResult" class="deep-card">
+          <p class="deep-disclosure">
+            Found {{ screenerResult.results?.length || 0 }} matching companies based on reported business numbers.
+            Always check the full Stock Plan before buying.
+          </p>
+          <div v-if="screenerResult.results?.length" class="deep-table-wrap">
+            <table class="deep-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Sector</th>
+                  <th>Yearly Sales (₹ Cr)</th>
+                  <th>Sales Growth / Yr</th>
+                  <th>Profit Strength</th>
+                  <th>Core Profit Margin</th>
+                  <th>Debt Level</th>
+                  <th>Founders’ Stake</th>
+                  <th>Next Step</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in screenerResult.results" :key="row.symbol">
+                  <td><strong>{{ row.symbol }}</strong></td>
+                  <td>{{ row.sector }}</td>
+                  <td>₹{{ fmtNum(row.ttm_revenue_cr, 0) }} Cr</td>
+                  <td :class="Number(row.revenue_yoy_pct) >= 15 ? 'txt-good' : ''">
+                    {{ fmtPct(row.revenue_yoy_pct) }}
+                  </td>
+                  <td>{{ fmtNum(row.roe_pct, 1) }}%</td>
+                  <td>{{ fmtNum(row.opm_pct, 1) }}%</td>
+                  <td>{{ describeDebt(row.debt_to_equity) }}</td>
+                  <td>{{ fmtNum(row.promoter_holding_pct, 1) }}%</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn btn--ghost table-action-btn"
+                      @click="selectStock(row.symbol, { switchToPlan: true })"
+                    >
+                      Open Plan
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="deep-disclosure">
+            No companies matched those strict filters. Try lowering the minimum sales growth or choosing a preset above.
+          </p>
+        </section>
+      </div>
+
+      <!-- TAB 3: Ask AI & Market Mood -->
+      <div v-else-if="activeTab === 'assistant'" class="deep-panel">
+        <!-- Market Mood Overview -->
+        <section v-if="dailyReport || scoreboard" class="deep-card">
+          <div class="mood-head">
+            <div>
+              <h3>Today’s Overall Market Mood</h3>
+              <p class="deep-disclosure">{{ marketMoodInfo.shortNote }}</p>
+            </div>
+            <span class="pill-tag" :class="`pill-tag--${marketMoodInfo.tone}`">
+              {{ marketMoodInfo.label }}
+            </span>
+          </div>
+
+          <div v-if="dailyReport" class="deep-metrics">
+            <article class="metric-card">
+              <span>Stocks Up vs Down Today</span>
+              <strong>{{ dailyReport.breadth?.advancers ?? 0 }} up · {{ dailyReport.breadth?.decliners ?? 0 }} down</strong>
+              <small>More stocks up than down means healthy broad buying.</small>
+            </article>
+            <article class="metric-card">
+              <span>Stocks in a Long-Term Uptrend</span>
+              <strong>{{ fmtNum(dailyReport.breadth?.pct_above_sma200, 1) }}%</strong>
+              <small>Above 55% is healthy; below 40% means go slow on new buys.</small>
+            </article>
+            <article class="metric-card">
+              <span>Market Fear Level</span>
+              <strong>{{ describeFearIndex(dailyReport.macro?.INDIA_VIX) }}</strong>
+              <small>Under 15 is calm; above 22 means expect sharper daily swings.</small>
+            </article>
+            <article class="metric-card">
+              <span>Broad Indian Market Index</span>
+              <strong>{{ fmtNum(dailyReport.macro?.NIFTY_500_TRI, 0) }}</strong>
+              <small>Tracks the top 500 listed Indian companies including dividends.</small>
+            </article>
+          </div>
+        </section>
+
+        <!-- Ask Plain-English Question + Written Deep Research Summary -->
+        <div class="deep-split">
+          <section class="deep-card">
+            <h3>Ask a Question in Plain English</h3>
+            <p class="deep-disclosure">
+              Ask about {{ selectedSymbol }}, fast-growing companies, or today’s market mood. Every number comes strictly from verified market records.
+            </p>
+            <div class="chip-prompts">
+              <button
+                v-for="(q, idx) in quickQuestions"
+                :key="idx"
+                type="button"
+                class="prompt-chip"
+                :disabled="loading"
+                @click="onAskQuickQuestion(q)"
+              >
+                {{ q }}
               </button>
             </div>
-            <textarea v-model="memoQuestion" rows="2" />
-          </form>
-          <div v-if="deepMemo" class="deep-memo-box">
-            <p class="deep-meta">
-              Model: {{ deepMemo.modelUsed }} (effort: {{ deepMemo.reasoningEffort }}) · Citations: {{ deepMemo.citationCount }}
+            <form class="deep-stack" @submit.prevent="queryRag(ragQuestion, selectedSymbol)">
+              <textarea
+                v-model="ragQuestion"
+                rows="2"
+                placeholder="Ask anything about returns, safety, or market conditions…"
+              />
+              <button type="submit" class="btn btn--primary" :disabled="loading">
+                {{ loading ? 'Checking numbers…' : 'Get Plain-English Answer' }}
+              </button>
+            </form>
+            <div v-if="ragAnswer" class="deep-memo-box">
+              <p class="deep-meta">
+                {{ ragAnswer.verifiedNumbers ? 'Checked against verified market data' : 'Not enough verified data for that question' }}
+              </p>
+              <p class="memo-body">{{ ragAnswer.answer }}</p>
+            </div>
+          </section>
+
+          <section class="deep-card">
+            <h3>Full Written Summary for a Stock</h3>
+            <p class="deep-disclosure">
+              Generate a calm, easy-to-read research summary covering long-term performance, strengths, and key risks.
             </p>
-            <p><strong>Executive Thesis:</strong> {{ deepMemo.executiveSummary }}</p>
-            <p v-if="deepMemo.risks?.length"><strong>Key Risks:</strong> {{ deepMemo.risks.join(' · ') }}</p>
+            <form class="deep-stack" @submit.prevent="runDeepMemo(normalizeSearchSymbol(memoSymbol) || selectedSymbol, memoQuestion)">
+              <div class="deep-controls">
+                <label class="deep-field">
+                  <span>Stock symbol</span>
+                  <input
+                    v-model="memoSymbol"
+                    type="text"
+                    list="deep-stock-suggestions"
+                    placeholder="e.g. RELIANCE"
+                  />
+                </label>
+                <button type="submit" class="btn btn--primary" :disabled="loading">
+                  {{ loading ? 'Writing summary…' : 'Write Full Summary' }}
+                </button>
+              </div>
+              <textarea v-model="memoQuestion" rows="2" />
+            </form>
+            <div v-if="deepMemo" class="deep-memo-box">
+              <p class="deep-meta">
+                Verified summary · {{ deepMemo.citationCount || 0 }} checked data points
+              </p>
+              <p class="memo-body"><strong>Bottom Line:</strong> {{ deepMemo.executiveSummary }}</p>
+              <ul v-if="deepMemo.factorBreakdown?.length" class="memo-list">
+                <li v-for="(item, idx) in deepMemo.factorBreakdown" :key="idx">{{ item }}</li>
+              </ul>
+              <p v-if="deepMemo.regimeContext" class="memo-sub">
+                <strong>Market context:</strong> {{ deepMemo.regimeContext }}
+              </p>
+              <div v-if="deepMemo.risks?.length" class="memo-risks">
+                <strong>Key risks to keep in mind:</strong>
+                <ul>
+                  <li v-for="(risk, idx) in deepMemo.risks" :key="idx">{{ risk }}</li>
+                </ul>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Top Ranked Stocks Table -->
+        <section v-if="scoreboard && scoreboard.scores?.length" class="deep-card">
+          <h3>Top Ranked Stocks Right Now</h3>
+          <p class="deep-disclosure">
+            Ranked from 0 to 100 across growth, business quality, price direction, and calmness. Tap <strong>Open Plan</strong> on any stock for exact rupee ranges.
+          </p>
+          <div class="deep-table-wrap">
+            <table class="deep-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Overall Strength</th>
+                  <th>Suggested Stance</th>
+                  <th>Suggested Portfolio Share</th>
+                  <th>Price Trend</th>
+                  <th>Business Quality</th>
+                  <th>Next Step</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="s in (scoreboard.scores || []).slice(0, 12)" :key="s.symbol">
+                  <td><strong>{{ s.symbol }}</strong></td>
+                  <td>{{ fmtNum(s.compositeScore, 0) }} / 100</td>
+                  <td>
+                    <span class="pill-tag" :class="`pill-tag--${translateScoreStance(s.hysteresisState).tone}`">
+                      {{ translateScoreStance(s.hysteresisState).label }}
+                    </span>
+                  </td>
+                  <td>{{ fmtNum((s.targetWeight || 0) * 100, 1) }}%</td>
+                  <td>{{ translateFactorStrength(s.momentumZ).label }}</td>
+                  <td>{{ translateFactorStrength(s.qualityZ).label }}</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn btn--ghost table-action-btn"
+                      @click="selectStock(s.symbol, { switchToPlan: true })"
+                    >
+                      Open Plan
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        </div>
+        </section>
       </div>
 
-      <div v-if="scoreboard" class="deep-card">
-        <h3>Regime State &amp; Multi-Factor Scoreboard ({{ scoreboard.regime?.regime || 'NEUTRAL' }})</h3>
-        <div class="deep-table-wrap">
-          <table class="deep-table">
-            <thead>
-              <tr>
-                <th>Symbol</th>
-                <th>Composite Score</th>
-                <th>Hysteresis Action</th>
-                <th>Target Weight %</th>
-                <th>Momentum</th>
-                <th>Quality</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="s in (scoreboard.scores || []).slice(0, 12)" :key="s.symbol">
-                <td><strong>{{ s.symbol }}</strong></td>
-                <td>{{ fmtNum(s.compositeScore, 1) }}</td>
-                <td>{{ s.hysteresisState }}</td>
-                <td>{{ fmtNum((s.targetWeight || 0) * 100, 1) }}%</td>
-                <td>{{ fmtNum(s.momentumZ, 2) }}</td>
-                <td>{{ fmtNum(s.qualityZ, 2) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <!-- TAB 4: Test a Strategy -->
+      <div v-else-if="activeTab === 'backtest'" class="deep-panel">
+        <section class="deep-card">
+          <div>
+            <h3>Test a Rules-Based Strategy on Past Market History</h3>
+            <p class="deep-disclosure">
+              See how a disciplined investing rule would have performed after real Indian brokerage fees, stamp duty, and capital gains taxes.
+            </p>
+          </div>
+
+          <form class="deep-controls" @submit.prevent="executeBacktest(backtestForm)">
+            <label class="deep-field">
+              <span>Investing approach</span>
+              <select v-model="backtestForm.strategy">
+                <option value="BASELINE_MOM_QUALITY">Steady Winners + Quality Companies</option>
+                <option value="MULTI_FACTOR_6PILLAR">All-Weather Market-Mood Strategy</option>
+              </select>
+            </label>
+            <label class="deep-field">
+              <span>Starting amount (₹)</span>
+              <input v-model.number="backtestForm.initialCapitalInr" type="number" step="50000" min="100000" />
+            </label>
+            <label class="deep-field">
+              <span>Comfort with yearly price bumps (%)</span>
+              <input v-model.number="backtestForm.targetAnnualVolPct" type="number" step="1" min="5" max="30" />
+            </label>
+            <label class="deep-field">
+              <span>Stress-test loss if a company fails</span>
+              <select v-model.number="backtestForm.delistingHaircutPct">
+                <option :value="30">Mild (-30% loss)</option>
+                <option :value="60">Realistic (-60% loss)</option>
+                <option :value="100">Worst case (-100% total loss)</option>
+              </select>
+            </label>
+            <button type="submit" class="btn btn--primary" :disabled="loading">
+              {{ loading ? 'Running test…' : 'Run Historical Test' }}
+            </button>
+          </form>
+        </section>
+
+        <section v-if="backtestResult" class="deep-card">
+          <h3>Historical Result (After Brokerage Costs &amp; Indian Taxes)</h3>
+          <div class="deep-metrics">
+            <article class="metric-card">
+              <span>Yearly Return After Tax</span>
+              <strong>{{ fmtPct(backtestResult.tearSheet?.netCagrPct) }} / year</strong>
+              <small>Real take-home annual pace after costs and taxes.</small>
+            </article>
+            <article v-if="backtestProjection" class="metric-card">
+              <span>{{ formatInrPlain(backtestProjection.startInr) }} Grew To</span>
+              <strong>{{ formatInrPlain(backtestProjection.endInr) }}</strong>
+              <small>Estimated over {{ backtestProjection.years }} years at this pace.</small>
+            </article>
+            <article class="metric-card">
+              <span>Worst Peak-to-Bottom Drop</span>
+              <strong>{{ fmtPct(backtestResult.tearSheet?.maxDrawdownPct) }}</strong>
+              <small>Deepest temporary fall you had to stay calm through.</small>
+            </article>
+            <article class="metric-card">
+              <span>Total Fees &amp; Taxes Paid</span>
+              <strong>{{ formatInrPlain((backtestResult.totalCostsInr || 0) + (backtestResult.totalTaxesInr || 0)) }}</strong>
+              <small>Includes Indian securities tax, stamp duty, and capital gains tax.</small>
+            </article>
+            <article class="metric-card">
+              <span>Consistency vs Safe Deposit</span>
+              <strong>
+                {{ describeConsistency(backtestResult.tearSheet?.sharpe, backtestResult.tearSheet?.deflatedSharpeProb) }}
+              </strong>
+              <small>Checks whether gains were steady or mostly lucky spikes.</small>
+            </article>
+          </div>
+          <p class="deep-disclosure">
+            Historical simulation using current Indian stock tax rules (20% short-term, 12.5% long-term with ₹1.25 lakh yearly exemption) and trading charges. Past results never guarantee future returns.
+          </p>
+        </section>
       </div>
 
-      <div v-if="dailyReport" class="deep-card">
-        <h3>Daily Market Breadth ({{ dailyReport.breadth?.as_of_date || dailyReport.requestedDate }})</h3>
-        <div class="deep-metrics">
-          <article class="metric-card">
-            <span>Advancers / Decliners</span>
-            <strong>{{ dailyReport.breadth?.advancers ?? 0 }} / {{ dailyReport.breadth?.decliners ?? 0 }}</strong>
-          </article>
-          <article class="metric-card">
-            <span>% Above SMA-200</span>
-            <strong>{{ fmtNum(dailyReport.breadth?.pct_above_sma200, 1) }}%</strong>
-          </article>
-          <article class="metric-card">
-            <span>India VIX</span>
-            <strong>{{ fmtNum(dailyReport.macro?.INDIA_VIX, 2) }}</strong>
-          </article>
-          <article class="metric-card">
-            <span>NIFTY 500 TRI</span>
-            <strong>{{ fmtNum(dailyReport.macro?.NIFTY_500_TRI, 0) }}</strong>
-          </article>
-        </div>
-      </div>
-    </div>
+      <!-- TAB 5: Taxes & Privacy -->
+      <div v-else-if="activeTab === 'taxes'" class="deep-panel">
+        <section v-if="taxLots" class="deep-card">
+          <h3>Your Tax Timing Check (Short-Term vs Long-Term)</h3>
+          <p class="deep-disclosure">
+            In India, selling profitable shares within 12 months is taxed at 20%. Holding past 12 months drops the tax rate to 12.5%, with the first ₹1.25 lakh of yearly profit tax-free.
+          </p>
+          <div v-if="taxLots.lots?.length" class="deep-table-wrap">
+            <table class="deep-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Shares</th>
+                  <th>Days Held</th>
+                  <th>Tax Rate Today</th>
+                  <th>Days Left for Lower Tax</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(lot, i) in taxLots.lots" :key="i">
+                  <td><strong>{{ lot.symbol }}</strong></td>
+                  <td>{{ fmtNum(lot.quantity, 2) }}</td>
+                  <td>{{ lot.holdingDays }} days</td>
+                  <td>
+                    <span class="pill-tag" :class="`pill-tag--${translateTaxBucket(lot).tone}`">
+                      {{ translateTaxBucket(lot).isLongTerm ? 'Long-term (12.5%)' : 'Short-term (20%)' }}
+                    </span>
+                  </td>
+                  <td>
+                    {{ translateTaxBucket(lot).isLongTerm ? 'Already eligible' : `${lot.daysToLtcg} days left` }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="deep-disclosure">
+            No saved purchase-date snapshots yet. Once your connected broker holdings sync over time, holding days appear here automatically.
+          </p>
+        </section>
 
-    <!-- Signal Ledger, Descriptive Tax-Lot Diagnostics & DPDP Privacy Controls -->
-    <div v-else-if="activeTab === 'ledger'" class="deep-panel">
-      <div class="deep-card">
-        <h3>DPDP Data Consent &amp; Right to Erasure</h3>
-        <p class="deep-disclosure">
-          Broker holdings captured via Kite / Tickertape MCP are scrubbed of PII, encrypted with a per-user AES-256-GCM key,
-          and retained for {{ consent?.retentionMonths || 24 }} months. Erasing shreds your encryption key and rewrites Silver Parquet.
-        </p>
-        <div class="deep-controls">
-          <button
-            type="button"
-            class="btn btn--primary"
-            :disabled="loading"
-            @click="saveConsent(true, true)"
-          >
-            Grant Analytics &amp; AI Memo Consent
-          </button>
-          <button
-            type="button"
-            class="btn btn--ghost"
-            :disabled="loading"
-            @click="saveConsent(false, false)"
-          >
-            Withdraw Consent
-          </button>
-          <button type="button" class="btn btn--ghost" :disabled="loading" @click="onEraseData">
-            Delete All My Captured Data (DPDP)
-          </button>
-        </div>
-      </div>
+        <section class="deep-card">
+          <h3>Your Data &amp; Privacy Controls</h3>
+          <p class="deep-disclosure">
+            Holdings synced from Kite or Tickertape are stripped of personal details, encrypted with your private key, and kept for up to {{ consent?.retentionMonths || 24 }} months so you can track holding periods. You can pause or permanently delete them anytime.
+          </p>
+          <div class="deep-controls">
+            <button
+              type="button"
+              class="btn btn--primary"
+              :disabled="loading"
+              @click="saveConsent(true, true)"
+            >
+              Allow Portfolio Analysis
+            </button>
+            <button
+              type="button"
+              class="btn btn--ghost"
+              :disabled="loading"
+              @click="saveConsent(false, false)"
+            >
+              Pause Data Use
+            </button>
+            <button type="button" class="btn btn--ghost" :disabled="loading" @click="onEraseData">
+              Delete All My Saved Data
+            </button>
+          </div>
+        </section>
 
-      <div v-if="taxLots" class="deep-card">
-        <h3>Descriptive FIFO Tax-Lot Diagnostics (Informational)</h3>
-        <p class="deep-disclosure">{{ taxLots.disclosure }}</p>
-        <div class="deep-table-wrap" v-if="taxLots.lots?.length">
-          <table class="deep-table">
-            <thead>
-              <tr>
-                <th>Symbol</th>
-                <th>Qty</th>
-                <th>Holding Days</th>
-                <th>Classification</th>
-                <th>Days to LTCG</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="(lot, i) in taxLots.lots" :key="i">
-                <td>{{ lot.symbol }}</td>
-                <td>{{ fmtNum(lot.quantity, 2) }}</td>
-                <td>{{ lot.holdingDays }}</td>
-                <td>{{ lot.taxBucket }}</td>
-                <td>{{ lot.daysToLtcg }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <section class="deep-card">
+          <h3>Past Signal History</h3>
+          <p class="deep-disclosure">
+            Tamper-proof log of previous daily stock strength rankings so you can see how scores changed over time.
+          </p>
+          <div v-if="ledger.length" class="deep-table-wrap">
+            <table class="deep-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Stock</th>
+                  <th>Strength Score</th>
+                  <th>Record Proof</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="entry in ledger" :key="entry.id || entry.row_hash">
+                  <td>{{ entry.signal_date }}</td>
+                  <td><strong>{{ entry.symbol }}</strong></td>
+                  <td>{{ fmtNum(entry.composite_score, 0) }} / 100</td>
+                  <td><code>{{ String(entry.row_hash || '').slice(0, 12) }}…</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="deep-disclosure">No past signal records published yet.</p>
+        </section>
       </div>
-
-      <div class="deep-card">
-        <h3>Signed Hash-Chained Signal Ledger (WORM-Anchored)</h3>
-        <div v-if="ledger.length" class="deep-table-wrap">
-          <table class="deep-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Mode</th>
-                <th>Symbol</th>
-                <th>Score</th>
-                <th>Hash Prefix</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="entry in ledger" :key="entry.id || entry.row_hash">
-                <td>{{ entry.signal_date }}</td>
-                <td>{{ entry.ledger_mode }}</td>
-                <td>{{ entry.symbol }}</td>
-                <td>{{ fmtNum(entry.composite_score, 1) }}</td>
-                <td><code>{{ String(entry.row_hash || '').slice(0, 12) }}…</code></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p v-else class="deep-disclosure">No published ledger entries yet.</p>
-      </div>
-    </div>
     </template>
   </section>
 </template>
@@ -697,9 +963,10 @@ watch(
 .deep-analysis {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.15rem;
   min-width: 0;
 }
+
 .deep-analysis__head {
   display: flex;
   flex-wrap: wrap;
@@ -707,41 +974,53 @@ watch(
   gap: 1rem;
   align-items: flex-end;
 }
+
 .deep-analysis__eyebrow {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  opacity: 0.72;
+  letter-spacing: 0.07em;
+  color: var(--accent-text);
+  font-weight: 700;
   margin: 0 0 0.25rem;
 }
+
 .deep-analysis__title {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
 }
+
 .deep-analysis__sub {
   margin: 0.35rem 0 0;
-  opacity: 0.8;
-  max-width: 68ch;
+  color: var(--ink-soft);
+  max-width: 72ch;
 }
-.deep-analysis__badges {
+
+.deep-card {
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface);
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.85rem;
 }
-.deep-badge {
-  font-size: 0.78rem;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.28));
+
+.deep-card h3 {
+  margin: 0;
+  font-size: 1.04rem;
 }
+
 .deep-focus {
   gap: 0.9rem;
 }
+
 .deep-focus__top {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
 }
+
 .deep-focus__header {
   display: flex;
   flex-wrap: wrap;
@@ -749,192 +1028,385 @@ watch(
   justify-content: space-between;
   gap: 0.5rem;
 }
+
 .deep-focus__hint {
-  font-size: 0.82rem;
-  opacity: 0.72;
+  font-size: 0.83rem;
+  color: var(--ink-soft);
 }
+
 .top-holdings {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
 .holding-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.45rem 0.75rem;
+  padding: 0.48rem 0.82rem;
   border-radius: 999px;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.32));
-  background: transparent;
-  color: inherit;
+  border: 1px solid var(--line);
+  background: var(--canvas-lift);
+  color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
   cursor: pointer;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
+
 .holding-pill:hover {
-  border-color: var(--accent, #2563eb);
+  border-color: var(--accent);
 }
+
 .holding-pill--active {
-  border-color: var(--accent, #2563eb);
-  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
+
 .holding-pill__rank {
-  font-size: 0.75rem;
-  opacity: 0.72;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
 }
+
 .holding-pill__weight {
   font-size: 0.78rem;
-  opacity: 0.78;
+  color: var(--accent-text);
+  font-weight: 700;
 }
+
+.holding-pill__val {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
 .deep-search {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: flex-end;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--edge);
 }
+
 .deep-search__input {
-  flex: 1 1 260px;
+  flex: 1 1 280px;
 }
-.deep-active-stock {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.24));
-}
-.deep-active-stock__label {
-  font-size: 0.78rem;
-  opacity: 0.72;
-}
+
 .deep-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.22));
-  padding-bottom: 0.6rem;
+  gap: 0.45rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.65rem;
 }
+
 .deep-tab {
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
-  padding: 0.45rem 0.85rem;
+  border-radius: 9px;
+  padding: 0.48rem 0.9rem;
   cursor: pointer;
-  color: inherit;
+  color: var(--ink-soft);
   font: inherit;
+  font-size: 0.9rem;
 }
+
+.deep-tab:hover {
+  color: var(--ink);
+  background: var(--canvas-lift);
+}
+
 .deep-tab--active {
-  border-color: var(--accent, #2563eb);
-  font-weight: 600;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
 }
+
 .deep-panel {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.05rem;
 }
+
 .deep-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: flex-end;
 }
+
 .deep-field {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.85rem;
+  gap: 0.28rem;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
 }
+
 .deep-field input,
 .deep-field select,
 .deep-stack textarea {
-  padding: 0.45rem 0.6rem;
-  border-radius: 0.4rem;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.35));
-  background: transparent;
-  color: inherit;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--ink);
   font: inherit;
+  font-size: 0.92rem;
 }
+
 .deep-check {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   font-size: 0.88rem;
-  padding-bottom: 0.45rem;
+  padding-bottom: 0.5rem;
 }
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.preset-btn {
+  padding: 0.38rem 0.75rem;
+  font-size: 0.84rem;
+}
+
 .deep-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   gap: 0.75rem;
 }
+
 .metric-card {
-  padding: 0.85rem 1rem;
-  border-radius: 0.6rem;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.24));
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--canvas-lift);
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
 }
+
 .metric-card span {
-  font-size: 0.8rem;
-  opacity: 0.72;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-soft);
+  font-weight: 600;
 }
+
 .metric-card strong {
   font-size: 1.15rem;
 }
-.deep-card {
-  padding: 1rem 1.15rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.24));
+
+.metric-card small {
+  font-size: 0.79rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.mood-head {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
   gap: 0.75rem;
 }
-.deep-card h3 {
-  margin: 0;
-  font-size: 1rem;
+
+.pill-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid var(--line);
 }
+
+.pill-tag--good {
+  color: var(--good);
+  border-color: color-mix(in oklab, var(--good) 45%, var(--line));
+  background: color-mix(in oklab, var(--good) 12%, transparent);
+}
+
+.pill-tag--mixed {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 45%, var(--line));
+  background: color-mix(in oklab, var(--warn) 12%, transparent);
+}
+
+.pill-tag--caution {
+  color: var(--danger);
+  border-color: color-mix(in oklab, var(--danger) 45%, var(--line));
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+}
+
 .deep-split {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
   gap: 1rem;
 }
+
 .deep-stack {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.65rem;
 }
+
+.chip-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.prompt-chip {
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--canvas-lift);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.prompt-chip:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
 .deep-memo-box {
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border, rgba(128, 128, 128, 0.22));
-  font-size: 0.92rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--canvas-lift);
+  font-size: 0.91rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
+
 .deep-meta {
   font-size: 0.78rem;
-  opacity: 0.72;
-  margin: 0 0 0.4rem;
-}
-.deep-disclosure {
-  font-size: 0.82rem;
-  opacity: 0.75;
+  color: var(--accent-text);
+  font-weight: 600;
   margin: 0;
 }
+
+.memo-body,
+.memo-sub {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.memo-list,
+.memo-risks ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.deep-disclosure {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  margin: 0;
+  line-height: 1.5;
+}
+
 .deep-table-wrap {
   overflow-x: auto;
 }
+
 .deep-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 0.87rem;
 }
+
 .deep-table th,
 .deep-table td {
   text-align: left;
-  padding: 0.5rem 0.65rem;
-  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.16));
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid var(--edge);
   white-space: nowrap;
+}
+
+.deep-table th {
+  font-size: 0.77rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-soft);
+}
+
+.table-action-btn {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.81rem;
+}
+
+.txt-good {
+  color: var(--good);
+  font-weight: 600;
+}
+
+.txt-caution {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.portfolio-match-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--line));
+  background: color-mix(in oklab, var(--accent) 6%, var(--canvas-lift));
+}
+
+.portfolio-match-bar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.portfolio-match-bar__badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.portfolio-match-bar__name,
+.portfolio-match-bar__note {
+  color: var(--ink-soft);
+  font-size: 0.83rem;
+}
+
+.portfolio-match-bar__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.1rem;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
+.portfolio-match-bar__stats strong {
+  color: var(--ink);
 }
 </style>

@@ -106,6 +106,7 @@ public class JdbcTickertapeConnectionStore implements TickertapeConnectionStore 
     @Override
     public void saveSnapshot(UUID userId, String broker, String symbol, String payload, Instant fetchedAt) {
         String sym = symbol == null ? "" : symbol;
+        String previous = snapshot(userId, broker, sym).map(Snapshot::payload).orElse(null);
         jdbc.update("""
                 INSERT INTO tickertape_snapshots (user_id, broker, symbol, payload, fetched_at)
                 VALUES (?, ?, ?, ?::jsonb, ?)
@@ -115,6 +116,9 @@ public class JdbcTickertapeConnectionStore implements TickertapeConnectionStore 
                 """, userId, broker, sym, payload, Timestamp.from(fetchedAt));
         if (events != null) {
             events.publishEvent(new McpSnapshotCapturedEvent(userId, broker, sym, payload, fetchedAt));
+            if (sym.isEmpty()) {
+                events.publishEvent(new ShareBookRefreshedEvent(userId, broker, previous, payload, fetchedAt));
+            }
         }
     }
 

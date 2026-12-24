@@ -4844,6 +4844,15 @@ a.btn {
   text-decoration: none;
 }
 
+.mcp-table tbody tr.is-openable {
+  cursor: pointer;
+}
+
+.mcp-table tbody tr.is-openable:hover th,
+.mcp-table tbody tr.is-openable:hover td {
+  background: color-mix(in srgb, var(--accent, #e0a526) 8%, transparent);
+}
+
 .play {
   width: 100%;
   min-width: 0;

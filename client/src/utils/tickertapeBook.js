@@ -1,6 +1,7 @@
 /** Shares is the default book. Analyst pages stay on shares. */
 export function tickertapeBook(query, routeName) {
-  if (String(routeName || '').endsWith('-analyst')) return 'shares';
+  const name = String(routeName || '');
+  if (name.endsWith('-analyst') || name.endsWith('-history-share')) return 'shares';
   return query?.book === 'funds' ? 'funds' : 'shares';
 }
 

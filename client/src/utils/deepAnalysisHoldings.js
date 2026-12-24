@@ -9,7 +9,16 @@ export function normalizeSearchSymbol(raw) {
     .trim()
     .toUpperCase()
     .replace(/\.(NS|BO)$/i, '')
+    .replace(/-(EQ|BE|BZ|SM)$/i, '')
     .replace(/[^A-Z0-9.&^-]/g, '');
+}
+
+function normalizeNameText(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 }
 
 function holdingMarketValue(row) {
@@ -21,6 +30,21 @@ function holdingMarketValue(row) {
   );
   if (qty != null && price != null && qty > 0 && price > 0) return qty * price;
   return 0;
+}
+
+function holdingPrice(row) {
+  return toNumber(row?.price ?? row?.lastPrice ?? row?.last ?? row?.ltp);
+}
+
+function holdingAveragePrice(row, quantity, currentValue) {
+  const direct = toNumber(row?.averagePrice ?? row?.average ?? row?.average_price ?? row?.avgPrice);
+  if (direct != null && direct > 0) return direct;
+  const pnl = toNumber(row?.pnl);
+  if (pnl != null && currentValue > 0 && quantity != null && quantity > 0) {
+    const invested = currentValue - pnl;
+    if (invested > 0) return invested / quantity;
+  }
+  return null;
 }
 
 /**
@@ -36,15 +60,18 @@ export function rankTopHoldings(holdings, limit = 5) {
     const symbol = normalizeSearchSymbol(row?.symbol ?? row?.tradingsymbol ?? row?.ticker);
     if (!symbol) continue;
     const value = holdingMarketValue(row);
+    const quantity = toNumber(row?.quantity ?? row?.qty) || 0;
     totalValue += value;
     const existing = merged.get(symbol);
     if (existing) {
       existing.value += value;
+      existing.quantity += quantity;
     } else {
       merged.set(symbol, {
         symbol,
         name: String(row?.name || row?.company || symbol).trim(),
         value,
+        quantity,
       });
     }
   }
@@ -57,6 +84,130 @@ export function rankTopHoldings(holdings, limit = 5) {
       symbol: item.symbol,
       name: item.name,
       value: item.value,
+      quantity: item.quantity,
       weightPct: totalValue > 0 ? Math.round((item.value / totalValue) * 1000) / 10 : null,
     }));
+}
+
+/**
+ * Summarizes the user's connected share portfolio into total value and a lookup map by normalized symbol.
+ */
+export function summarizePortfolioHoldings(holdings) {
+  if (!Array.isArray(holdings) || !holdings.length) {
+    return { totalValue: 0, count: 0, bySymbol: {} };
+  }
+  const merged = new Map();
+  let totalValue = 0;
+
+  for (const row of holdings) {
+    const symbol = normalizeSearchSymbol(row?.symbol ?? row?.tradingsymbol ?? row?.ticker);
+    if (!symbol) continue;
+    const value = holdingMarketValue(row);
+    const quantity = toNumber(row?.quantity ?? row?.qty) || 0;
+    const price = holdingPrice(row);
+    const avg = holdingAveragePrice(row, quantity, value);
+    const pnl = toNumber(row?.pnl);
+    totalValue += value;
+
+    const existing = merged.get(symbol);
+    if (existing) {
+      const prevInvested = existing.investedValue || 0;
+      const addInvested = avg != null && quantity > 0 ? avg * quantity : (pnl != null ? value - pnl : 0);
+      existing.value += value;
+      existing.quantity += quantity;
+      existing.investedValue = prevInvested + Math.max(0, addInvested);
+      if (price != null && price > 0) existing.price = price;
+      if (existing.quantity > 0 && existing.investedValue > 0) {
+        existing.averagePrice = existing.investedValue / existing.quantity;
+      }
+      if (pnl != null) {
+        existing.pnl = (existing.pnl ?? 0) + pnl;
+      }
+    } else {
+      const investedValue = avg != null && quantity > 0
+        ? avg * quantity
+        : (pnl != null && value > 0 ? Math.max(0, value - pnl) : null);
+      merged.set(symbol, {
+        symbol,
+        name: String(row?.name || row?.company || symbol).trim(),
+        quantity,
+        price: price != null && price > 0 ? price : (quantity > 0 && value > 0 ? value / quantity : null),
+        averagePrice: avg,
+        value,
+        investedValue,
+        pnl: pnl != null ? pnl : (investedValue != null && value > 0 ? value - investedValue : null),
+      });
+    }
+  }
+
+  const bySymbol = {};
+  for (const [symbol, item] of merged.entries()) {
+    const weightPct = totalValue > 0 && item.value > 0
+      ? Math.round((item.value / totalValue) * 1000) / 10
+      : null;
+    const profitLossPct = item.investedValue != null && item.investedValue > 0 && item.pnl != null
+      ? Math.round((item.pnl / item.investedValue) * 1000) / 10
+      : null;
+    bySymbol[symbol] = {
+      ...item,
+      weightPct,
+      profitLossPct,
+    };
+  }
+
+  return {
+    totalValue: Math.round(totalValue),
+    count: merged.size,
+    bySymbol,
+  };
+}
+
+/**
+ * Matches a user search query (ticker symbol, exchange-suffixed symbol, or company name)
+ * against all holdings in a summarized portfolio.
+ */
+export function matchPortfolioHolding(summary, query) {
+  const bySymbol = summary?.bySymbol;
+  if (!bySymbol || !query) return null;
+
+  const sym = normalizeSearchSymbol(query);
+  if (sym && bySymbol[sym]) return bySymbol[sym];
+
+  const qNorm = normalizeNameText(query);
+  if (!qNorm) return null;
+
+  const items = Object.values(bySymbol);
+
+  // 1. Exact normalized company name match
+  const exactName = items.find((item) => normalizeNameText(item.name) === qNorm);
+  if (exactName) return exactName;
+
+  // 2. Compact alphanumeric match (e.g. "HDFC Bank" -> "hdfcbank" === symbol "HDFCBANK")
+  const compact = qNorm.replace(/\s+/g, '').toUpperCase();
+  if (compact && bySymbol[compact]) return bySymbol[compact];
+
+  if (qNorm.length < 3) return null;
+
+  // 3. Prefix match on symbol or company name (prefer largest holding if multiple)
+  const prefixMatches = items.filter((item) => {
+    const itemName = normalizeNameText(item.name);
+    return item.symbol.startsWith(sym || compact) || itemName.startsWith(qNorm);
+  });
+  if (prefixMatches.length) {
+    return prefixMatches.sort((a, b) => (b.value - a.value) || a.symbol.localeCompare(b.symbol))[0];
+  }
+
+  // 4. Substring match on company name (prefer largest holding)
+  const subMatches = items.filter((item) => normalizeNameText(item.name).includes(qNorm));
+  if (subMatches.length) {
+    return subMatches.sort((a, b) => (b.value - a.value) || a.symbol.localeCompare(b.symbol))[0];
+  }
+
+  return null;
+}
+
+export function findUserHolding(holdings, query) {
+  if (!query) return null;
+  const summary = summarizePortfolioHoldings(holdings);
+  return matchPortfolioHolding(summary, query);
 }

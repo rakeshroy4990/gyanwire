@@ -28,6 +28,8 @@ const TickertapeAnalyst = () => import('../pages/tickertape/TickertapeAnalyst.vu
 const TickertapeNews = () => import('../pages/tickertape/TickertapeNews.vue');
 const TickertapeLearn = () => import('../pages/tickertape/TickertapeLearn.vue');
 const TickertapeDeepAnalysis = () => import('../pages/tickertape/TickertapeDeepAnalysis.vue');
+const TickertapeHistory = () => import('../pages/tickertape/TickertapeHistory.vue');
+const TickertapeHistoryShare = () => import('../pages/tickertape/TickertapeHistoryShare.vue');
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -68,6 +70,8 @@ export const router = createRouter({
         { path: 'holdings', name: 'kite-holdings', component: TickertapeHoldings },
         { path: 'holdings/:symbol', name: 'kite-analyst', component: TickertapeAnalyst },
         { path: 'news', name: 'kite-news', component: TickertapeNews },
+        { path: 'history', name: 'kite-history', component: TickertapeHistory },
+        { path: 'history/:symbol', name: 'kite-history-share', component: TickertapeHistoryShare },
         { path: 'learn', name: 'kite-learn', component: TickertapeLearn },
         { path: 'deep-analysis', name: 'kite-deep-analysis', component: TickertapeDeepAnalysis },
       ],
@@ -80,6 +84,8 @@ export const router = createRouter({
         { path: 'holdings', name: 'tickertape-holdings', component: TickertapeHoldings },
         { path: 'holdings/:symbol', name: 'tickertape-analyst', component: TickertapeAnalyst },
         { path: 'news', name: 'tickertape-news', component: TickertapeNews },
+        { path: 'history', name: 'tickertape-history', component: TickertapeHistory },
+        { path: 'history/:symbol', name: 'tickertape-history-share', component: TickertapeHistoryShare },
         { path: 'learn', name: 'tickertape-learn', component: TickertapeLearn },
         { path: 'deep-analysis', name: 'tickertape-deep-analysis', component: TickertapeDeepAnalysis },
       ],

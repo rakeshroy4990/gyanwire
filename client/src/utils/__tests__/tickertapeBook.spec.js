@@ -6,6 +6,8 @@ describe('tickertapeBook', () => {
     expect(tickertapeBook({}, 'tickertape-mcp')).toBe('shares');
     expect(tickertapeBook({ book: 'funds' }, 'tickertape-holdings')).toBe('funds');
     expect(tickertapeBook({ book: 'funds' }, 'kite-analyst')).toBe('shares');
+    expect(tickertapeBook({ book: 'funds' }, 'kite-history-share')).toBe('shares');
+    expect(tickertapeBook({ book: 'funds' }, 'tickertape-history-share')).toBe('shares');
     expect(tickertapeBook({ book: 'other' }, 'kite-news')).toBe('shares');
   });
 

@@ -38,3 +38,10 @@ export function fetchHoldingBrief(symbols) {
 export function disconnectTickertape() {
   return send('/api/integrations/tickertape/disconnect', { method: 'POST', body: '{}' });
 }
+
+export function fetchTickertapeHistory(symbol) {
+  const path = symbol
+    ? `/api/integrations/tickertape/history/${encodeURIComponent(symbol)}`
+    : '/api/integrations/tickertape/history';
+  return send(path);
+}

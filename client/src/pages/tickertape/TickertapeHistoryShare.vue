@@ -1,0 +1,103 @@
+<script setup>
+import { computed, watch } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
+import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
+import { useShareHistory } from '../../composables/useShareHistory.js';
+import { useShareMarket } from '../../composables/useShareMarket.js';
+import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
+import { formatAmount } from '../../utils/mcpView.js';
+
+const route = useRoute();
+const { profile, connected, savedAt, model } = useShareMarket();
+const { location } = useTickertapeBook();
+const { money, hidden } = useRupeePrivacy();
+const { events, loading, error, load } = useShareHistory();
+const symbol = computed(() => String(route.params.symbol || '').toUpperCase());
+const holding = computed(() => (model.value.holdings || []).find((row) => row.symbol === symbol.value) || null);
+const historyTo = computed(() => location({ name: profile.value.routes.history }));
+
+watch(
+  () => [connected.value, profile.value.id, symbol.value, savedAt.value],
+  () => {
+    if (!connected.value || !symbol.value) return;
+    load(profile.value.id, symbol.value);
+  },
+  { immediate: true },
+);
+
+function when(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function rupee(value) {
+  return value == null ? '—' : money(value);
+}
+
+function signed(value) {
+  if (value == null) return '—';
+  const body = money(Math.abs(value));
+  if (hidden.value) return body;
+  if (value > 0) return `+${body}`;
+  if (value < 0) return `−${body}`;
+  return body;
+}
+</script>
+
+<template>
+  <section v-if="!connected" class="account-card">
+    <RouterLink class="page-back" :to="historyTo">← Back to History</RouterLink>
+    <h2>History</h2>
+    <p>Connect {{ profile.title }} so this page can show what was bought and sold in {{ symbol }}.</p>
+    <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
+  </section>
+
+  <template v-else>
+    <RouterLink class="page-back" :to="historyTo">← Back to History</RouterLink>
+
+    <header class="mcp-page-head">
+      <p class="account-page__kicker">{{ symbol }}</p>
+      <h2>{{ holding?.name || symbol }} history</h2>
+      <p>Buys and sells noticed on refresh for this share.</p>
+    </header>
+
+    <p v-if="holding" class="mcp-note">
+      <RouterLink :to="location({ name: profile.routes.analyst, params: { symbol } })">Open holding</RouterLink>
+    </p>
+
+    <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
+    <p v-else-if="loading" class="mcp-note">Loading {{ symbol }} history…</p>
+
+    <section v-else-if="!events.length" class="account-card">
+      <h2>No buys or sells yet</h2>
+      <p>This share has no recorded quantity change after a refresh.</p>
+    </section>
+
+    <section v-else class="mcp-holdings" :aria-label="`${symbol} buys and sells`">
+      <div class="mcp-holdings__scroll">
+        <table class="mcp-table">
+          <caption class="sr-only">{{ symbol }} history, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Bought/Sold</th>
+              <th scope="col" class="num">Quantity</th>
+              <th scope="col">Date</th>
+              <th scope="col" class="num">Price</th>
+              <th scope="col" class="num">Profit/loss</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, index) in events" :key="`${row.recordedAt}|${row.side}|${index}`">
+              <th scope="row">{{ row.sideLabel }}</th>
+              <td class="num">{{ formatAmount(row.quantity) }}</td>
+              <td>{{ when(row.recordedAt) }}</td>
+              <td class="num">{{ rupee(row.price) }}</td>
+              <td class="num">{{ signed(row.pnl) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </template>
+</template>

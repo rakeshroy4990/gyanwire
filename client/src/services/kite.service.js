@@ -31,3 +31,10 @@ export function fetchKiteSaved() {
 export function disconnectKite() {
   return send('/api/integrations/kite/disconnect', { method: 'POST', body: '{}' });
 }
+
+export function fetchKiteHistory(symbol) {
+  const path = symbol
+    ? `/api/integrations/kite/history/${encodeURIComponent(symbol)}`
+    : '/api/integrations/kite/history';
+  return send(path);
+}

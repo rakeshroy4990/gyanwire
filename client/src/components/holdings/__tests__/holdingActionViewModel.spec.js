@@ -116,6 +116,23 @@ describe('toActionViewModel', () => {
     expect(vm.calls.some((call) => call.target < 1500 && call.stance === 'Sell')).toBe(true);
   });
 
+  it('3d. drops a pre-split house target when the API cache is old', () => {
+    const vm = toActionViewModel(hdfcFixture({
+      published: {
+        target: 973,
+        median: 955,
+        calls: [
+          { name: 'ICICI Securities', stance: 'Buy', target: '920', date: '2026-10-18' },
+          { name: 'Geojit Financial Services', stance: 'Buy', target: '2192', date: '2025-05-06' },
+        ],
+      },
+    }), TODAY);
+    expect(vm.calls).toEqual([
+      { name: 'ICICI Securities', stance: 'Buy', target: 920, date: '18 Oct 2026' },
+    ]);
+    expect(vm.subline).not.toMatch(/2,?192/);
+  });
+
   it('4. marks tax missing when unestimated', () => {
     const vm = toActionViewModel(hdfcFixture(), TODAY);
     expect(vm.tax).toBe('missing');

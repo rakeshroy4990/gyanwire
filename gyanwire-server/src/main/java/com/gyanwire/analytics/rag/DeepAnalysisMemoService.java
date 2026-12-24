@@ -74,8 +74,8 @@ public class DeepAnalysisMemoService {
         if (!Boolean.TRUE.equals(stock10Y.get("found"))) {
             return Map.of(
                     "symbol", symbol,
-                    "executiveSummary", "No 10Y analytical history is currently available in the lakehouse for " + symbol + ".",
-                    "risks", List.of("Dataset missing symbol coverage."),
+                    "executiveSummary", "We do not have 10-year price history for " + symbol + " yet.",
+                    "risks", List.of("Price history is not available for this stock yet."),
                     "citationCount", 0,
                     "modelUsed", "deterministic-refusal",
                     "reasoningEffort", "none");
@@ -144,35 +144,57 @@ public class DeepAnalysisMemoService {
 
         // Deterministic grounded memo fallback (when LLM stage flag is off or API key not configured)
         List<String> citations = List.of(
-                "cagrPct=" + compact10Y.get("cagrPct") + "%",
-                "annualizedVolPct=" + compact10Y.get("annualizedVolPct") + "%",
-                "maxDrawdownPct=" + compact10Y.get("maxDrawdownPct") + "%",
-                "rsi14=" + compact10Y.get("rsi14"));
-        String exec = symbol + " delivered a " + compact10Y.get("cagrPct") + "% total-return CAGR with "
-                + compact10Y.get("annualizedVolPct") + "% annualized volatility and a "
-                + compact10Y.get("maxDrawdownPct") + "% max drawdown over the observed DuckDB lakehouse window. "
+                "Yearly growth=" + compact10Y.get("cagrPct") + "%",
+                "Yearly price swing=±" + compact10Y.get("annualizedVolPct") + "%",
+                "Worst past drop=" + compact10Y.get("maxDrawdownPct") + "%",
+                "Buying heat=" + compact10Y.get("rsi14") + "/100");
+        String stanceLabel = matchedScore == null ? "" : switch (String.valueOf(matchedScore.hysteresisState())) {
+            case "ENTER" -> "Ready to consider buying in steps";
+            case "HOLD" -> "Steady enough to keep holding";
+            case "EXIT" -> "Review closely and consider trimming";
+            default -> "Keep on your watchlist for now";
+        };
+        String exec = symbol + " has grown at an average of " + compact10Y.get("cagrPct") + "% per year over this window, "
+                + "with typical yearly price swings of about ±" + compact10Y.get("annualizedVolPct")
+                + "% and a worst peak-to-bottom drop of " + compact10Y.get("maxDrawdownPct") + "%. "
                 + (matchedScore != null
-                ? "Its 6-pillar composite percentile is " + matchedScore.compositeScore()
-                + " (Hysteresis: " + matchedScore.hysteresisState() + ")."
+                ? "Compared with other tracked Indian stocks, it ranks higher than " + matchedScore.compositeScore()
+                + "% of the list (" + stanceLabel + ")."
                 : "");
 
         return Map.of(
                 "symbol", symbol,
                 "executiveSummary", exec.trim(),
                 "factorBreakdown", matchedScore != null ? List.of(
-                        "Momentum Z: " + matchedScore.momentumZ(),
-                        "Quality Z: " + matchedScore.qualityZ(),
-                        "Growth Z: " + matchedScore.growthZ()) : List.of(),
-                "regimeContext", String.valueOf(scoreboard.get("regime")),
+                        "Price trend strength: " + describeStrength(matchedScore.momentumZ()),
+                        "Business quality: " + describeStrength(matchedScore.qualityZ()),
+                        "Sales & profit growth: " + describeStrength(matchedScore.growthZ())) : List.of(),
+                "regimeContext", describeRegime(scoreboard.get("regime")),
                 "risks", List.of(
-                        "Historical drawdown reached " + compact10Y.get("maxDrawdownPct") + "%.",
-                        "Factor tilts rotate automatically under crash fast-path (VIX >= 30 or 10d DD <= -10%).",
-                        "Informational research memo only; not personalized investment advice."),
+                        "In past market slumps, the stock fell as much as " + compact10Y.get("maxDrawdownPct") + "% from its peak before recovering.",
+                        "When market fear rises sharply (fear index at or above 30, or a 10% quick market drop), slow down new purchases and keep positions smaller.",
+                        "Educational research summary based on historical numbers — not personalized investment advice."),
                 "citations", citations,
                 "citationCount", citations.size(),
-                "modelUsed", highModelAllowed ? ModelCatalog.MAIN_MODEL + " (stage-flag-off fallback)" : "duckdb-grounded-fallback",
+                "modelUsed", highModelAllowed ? ModelCatalog.MAIN_MODEL + " (verified data summary)" : "verified-data-summary",
                 "reasoningEffort", effort,
                 "verifiedNumbers", true);
+    }
+
+    private static String describeStrength(double z) {
+        if (z >= 0.8) return "Very strong compared with peers";
+        if (z >= 0.2) return "Above average";
+        if (z >= -0.3) return "Around average";
+        if (z >= -0.8) return "Below average";
+        return "Weak compared with peers";
+    }
+
+    private static String describeRegime(Object regimeObj) {
+        String raw = String.valueOf(regimeObj);
+        if (raw.contains("BULL_RISK_ON")) return "Overall market mood is healthy and rising — normal step-by-step buying works well.";
+        if (raw.contains("CRISIS")) return "Overall market mood is fearful after a sharp drop — protect cash and only add in small pieces.";
+        if (raw.contains("BEAR_RISK_OFF")) return "Overall market mood is cautious and weak — keep new buys smaller and spread them out.";
+        return "Overall market mood is mixed and selective — stick to strong companies and buy on mild dips.";
     }
 
     private boolean isHighModelAllowed(UUID userId) {

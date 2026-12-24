@@ -2,20 +2,20 @@
 import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { ArrowUpDown, ChevronDown, ChevronUp } from '@lucide/vue';
-import HoldingsMap from '../../components/portfolio/HoldingsMap.vue';
 import { usePortfolioReference } from '../../composables/usePortfolioReference.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import { buildBookFacts } from '../../services/portfolio/bookFacts.js';
 import { percentText } from '../../services/portfolio/metrics.js';
+import { holdingStepTo, shareStepLabel } from '../../utils/holdingStep.js';
 import { formatAmount, holdingsPage } from '../../utils/mcpView.js';
 
 const SHARE_COLUMNS = [
   { key: 'symbol', label: 'Symbol', numeric: false },
-  { key: 'weight', label: 'Share', numeric: true },
-  { key: 'pnl', label: 'Versus cost', numeric: true },
-  { key: 'dayRupees', label: 'Today', numeric: true },
+  { key: 'quantity', label: 'Quantity', numeric: true },
+  { key: 'averagePrice', label: 'Avg. buy price', numeric: true },
+  { key: 'invested', label: 'Total invested', numeric: true },
   { key: 'dividendRupees', label: 'Dividends / year', numeric: true },
 ];
 
@@ -34,7 +34,8 @@ const { reference } = usePortfolioReference();
 const positions = computed(() => model.value.positions || []);
 const books = { day: 'Day', net: 'Net' };
 const page = ref(1);
-const sortKey = ref('weight');
+const defaultSortKey = computed(() => (book.value === 'funds' ? 'weight' : 'invested'));
+const sortKey = ref(defaultSortKey.value);
 const sortDir = ref('desc');
 
 const facts = computed(() => buildBookFacts({
@@ -49,11 +50,6 @@ const columns = computed(() => (book.value === 'funds' ? FUND_COLUMNS : SHARE_CO
 
 const ordered = computed(() => sortFacts(facts.value.rows, sortKey.value, sortDir.value));
 const view = computed(() => holdingsPage(ordered.value, page.value));
-const mapCaption = computed(() => (
-  book.value === 'funds'
-    ? 'Each block is one fund. Bigger means more of this fund book. Green is ahead of what you invested.'
-    : 'Each block is one holding. Bigger means more of the book. Green is up today, red is down.'
-));
 
 const sortCaption = computed(() => {
   const column = columns.value.find((item) => item.key === sortKey.value) || columns.value[1];
@@ -70,12 +66,12 @@ watch(view, (next) => {
 
 watch(book, () => {
   page.value = 1;
-  sortKey.value = 'weight';
+  sortKey.value = defaultSortKey.value;
   sortDir.value = 'desc';
 });
 
 function sortFacts(rows, key, dir) {
-  const column = columns.value.some((item) => item.key === key) ? key : 'weight';
+  const column = columns.value.some((item) => item.key === key) ? key : defaultSortKey.value;
   const numeric = !['symbol', 'name', 'category'].includes(column);
   const sign = dir === 'asc' ? 1 : -1;
   return [...(rows || [])].sort((a, b) => {
@@ -113,6 +109,10 @@ function share(row) {
   return percentText(row.weight) || '—';
 }
 
+function rupee(value) {
+  return value == null ? '—' : money(value);
+}
+
 function signed(value) {
   if (value == null || value === '') return '—';
   const body = money(Math.abs(value));
@@ -138,9 +138,7 @@ function plain(value) {
 }
 
 function stepTo(row) {
-  const name = row.step === 'news' ? profile.value.routes.news : profile.value.routes.learn;
-  const query = book.value === 'funds' ? { fund: row.id } : { symbol: row.symbol };
-  return location({ name, query });
+  return location(holdingStepTo(row, { book: book.value, routes: profile.value.routes }));
 }
 
 function rowLabel(row) {
@@ -168,7 +166,6 @@ function rowLabel(row) {
 
   <div v-else class="mcp-books">
     <section v-if="facts.rows.length" class="mcp-holdings" :aria-label="book === 'funds' ? 'Mutual funds' : 'Shares'">
-      <HoldingsMap :rows="facts.rows" :caption="mapCaption" />
       <p v-if="book === 'shares' && facts.dividendSkipped" class="mcp-note">
         We could not find a dividend for {{ facts.dividendSkipped }} {{ facts.dividendSkipped === 1 ? 'holding' : 'holdings' }}.
       </p>
@@ -192,28 +189,25 @@ function rowLabel(row) {
                 </button>
               </th>
               <th scope="col">Step</th>
-              <th v-if="book === 'shares'" scope="col" class="mcp-table__action"><span class="sr-only">Analysts</span></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in view.rows" :key="row.id">
               <th scope="row">{{ rowLabel(row) }}</th>
-              <td class="num">{{ share(row) }}</td>
               <template v-if="book === 'funds'">
+                <td class="num">{{ share(row) }}</td>
                 <td class="name">{{ row.category || '—' }}</td>
                 <td class="num">{{ xirr(row) }}</td>
                 <td class="num">{{ signed(row.pnl) }}</td>
               </template>
               <template v-else>
-                <td class="num">{{ signed(row.pnl) }}</td>
-                <td class="num">{{ signed(row.dayRupees) }}</td>
+                <td class="num">{{ plain(row.quantity) }}</td>
+                <td class="num">{{ rupee(row.averagePrice) }}</td>
+                <td class="num">{{ rupee(row.invested) }}</td>
                 <td class="num">{{ dividend(row) }}</td>
               </template>
               <td>
-                <RouterLink :to="stepTo(row)">{{ row.verbLabel }}</RouterLink>
-              </td>
-              <td v-if="book === 'shares'">
-                <RouterLink :to="location({ name: profile.routes.analyst, params: { symbol: row.symbol } })">Analysts</RouterLink>
+                <RouterLink :to="stepTo(row)">{{ book === 'funds' ? row.verbLabel : shareStepLabel() }}</RouterLink>
               </td>
             </tr>
           </tbody>

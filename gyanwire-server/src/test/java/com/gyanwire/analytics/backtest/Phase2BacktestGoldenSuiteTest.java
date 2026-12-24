@@ -168,6 +168,53 @@ class Phase2BacktestGoldenSuiteTest {
         }
     }
 
+    @Test
+    void backtestParametersProduceDistinctSensitivitiesOnLake() {
+        AnalyticsProperties props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.resolve("lake-sens").toString());
+        props.setSpillDir(tempDir.resolve("spill-sens").toString());
+        DuckDbEngine duckDb = new DuckDbEngine(props);
+        LocalLakeStorage storage = new LocalLakeStorage(props);
+        LakeCatalogRepository catalog = inMemoryCatalog();
+        HistoricalPriceBackfillService backfill = new HistoricalPriceBackfillService(duckDb, storage, catalog);
+
+        try {
+            backfill.ensureSampleLakeReady(3);
+            BacktestEngineService engine = new BacktestEngineService(
+                    duckDb, storage, catalog, backfill,
+                    new IndianCostModel(), new IndianTaxModel(), new PortfolioRiskSizer(),
+                    new TearSheetCalculator(), mock(JdbcTemplate.class), props);
+
+            UUID userId = UUID.randomUUID();
+            var base = engine.runFromLake(userId, new BacktestEngineService.BacktestRequest(
+                    "BASELINE_MOM_QUALITY", 1_000_000.0, "MONTHLY", 15.0, 60.0, 3, 1));
+            var multiFactor = engine.runFromLake(userId, new BacktestEngineService.BacktestRequest(
+                    "MULTI_FACTOR_6PILLAR", 1_000_000.0, "MONTHLY", 15.0, 60.0, 3, 1));
+            var lowVol = engine.runFromLake(userId, new BacktestEngineService.BacktestRequest(
+                    "BASELINE_MOM_QUALITY", 1_000_000.0, "MONTHLY", 5.0, 60.0, 3, 1));
+            var highVol = engine.runFromLake(userId, new BacktestEngineService.BacktestRequest(
+                    "BASELINE_MOM_QUALITY", 1_000_000.0, "MONTHLY", 25.0, 60.0, 3, 1));
+            var delist30 = engine.runFromLake(userId, new BacktestEngineService.BacktestRequest(
+                    "BASELINE_MOM_QUALITY", 1_000_000.0, "MONTHLY", 15.0, 30.0, 3, 1));
+            var delist100 = engine.runFromLake(userId, new BacktestEngineService.BacktestRequest(
+                    "BASELINE_MOM_QUALITY", 1_000_000.0, "MONTHLY", 15.0, 100.0, 3, 1));
+            var quarterly = engine.runFromLake(userId, new BacktestEngineService.BacktestRequest(
+                    "BASELINE_MOM_QUALITY", 1_000_000.0, "QUARTERLY", 15.0, 60.0, 3, 1));
+
+            // Strategy changes outcome
+            assertThat(multiFactor.finalEquityInr()).isNotEqualTo(base.finalEquityInr());
+            // Volatility target changes outcome
+            assertThat(lowVol.finalEquityInr()).isNotEqualTo(highVol.finalEquityInr());
+            // Delisting haircut is strictly monotonic: -30% > -60% > -100%
+            assertThat(delist30.finalEquityInr()).isGreaterThan(base.finalEquityInr());
+            assertThat(base.finalEquityInr()).isGreaterThan(delist100.finalEquityInr());
+            // Rebalance cadence changes outcome
+            assertThat(quarterly.executedFills()).isNotEqualTo(base.executedFills());
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
     private BacktestEngineService standaloneEngine() {
         AnalyticsProperties props = new AnalyticsProperties();
         props.setLocalDir(tempDir.resolve("lake-g").toString());

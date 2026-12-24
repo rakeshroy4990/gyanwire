@@ -102,15 +102,20 @@ export function buildBookFacts({
       ? String(raw.id || raw.name || '').trim()
       : symbol;
     if (!id) continue;
+    const quantity = kind === 'fund' ? null : num(raw.quantity);
+    const rawAverage = kind === 'fund' ? null : num(raw.average ?? raw.averagePrice ?? raw.average_price);
     const invested = kind === 'fund'
       ? num(raw.invested ?? raw.averagePrice)
       : (() => {
-        const average = num(raw.average ?? raw.averagePrice);
-        const qty = num(raw.quantity);
-        if (average != null && qty != null) return qty * average;
+        if (rawAverage != null && quantity != null) return quantity * rawAverage;
         const pnl = num(raw.pnl);
         return pnl != null ? value - pnl : null;
       })();
+    const averagePrice = kind === 'fund'
+      ? null
+      : (rawAverage != null
+        ? rawAverage
+        : (invested != null && quantity != null && quantity > 0 ? invested / quantity : null));
     const pnlField = num(raw.pnl);
     const pnl = pnlField != null ? pnlField : (invested != null ? value - invested : null);
     const dayRupees = kind === 'fund' ? null : num(raw.dayChange ?? raw.day_change);
@@ -125,6 +130,8 @@ export function buildBookFacts({
       kind,
       category: kind === 'fund' ? String(raw.category || '').trim() : '',
       xirr: kind === 'fund' ? num(raw.xirr) : null,
+      quantity,
+      averagePrice,
       value,
       invested,
       pnl,

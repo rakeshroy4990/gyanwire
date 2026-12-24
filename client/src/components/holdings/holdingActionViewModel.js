@@ -218,10 +218,27 @@ function newerDatedCall(next, prev) {
   return next > prev;
 }
 
-/** Latest named target per house, newest date first. A sell and its lower target stay on the list. */
-function namedCallsFrom(holding) {
-  const rows = holding?.published?.calls || holding?.calls || [];
+function monthsBefore(today, months) {
+  const stamp = callSortDate(today) || '';
+  if (!stamp) return '';
+  const date = new Date(`${stamp}T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() - months);
+  return date.toISOString().slice(0, 10);
+}
+
+function recentHouseRows(rows, today) {
   if (!Array.isArray(rows)) return [];
+  const cutoff = monthsBefore(today, 12);
+  return rows.filter((row) => {
+    const day = callSortDate(row?.date);
+    return Boolean(day) && (!cutoff || day >= cutoff);
+  });
+}
+
+/** Latest named target per house, newest date first. A sell and its lower target stay on the list. */
+function namedCallsFrom(holding, today) {
+  const rows = recentHouseRows(holding?.published?.calls || holding?.calls || [], today);
+  if (!rows.length) return [];
   const best = new Map();
   for (const row of rows) {
     const name = String(row?.name || '').trim();
@@ -330,7 +347,7 @@ function weightGap(weightNow, weightCap, shares, price, value, { round = 'floor'
   return { shares: count, amount: Math.round(gapValue) };
 }
 
-function readAnalystTarget(holding) {
+function readAnalystTarget(holding, today) {
   const published = holding?.published || holding?.playbook?.published || null;
   if (!published) return null;
   const median = asNumber(published.median);
@@ -541,7 +558,7 @@ export function toActionViewModel(holding, today, assessments = null) {
     weightNow,
     price,
     quality: readQuality(live),
-    target: readAnalystTarget(holding),
+    target: readAnalystTarget(holding, today),
   });
   let headline = story.headline;
   let subline = story.subline;
@@ -589,7 +606,7 @@ export function toActionViewModel(holding, today, assessments = null) {
     keptShares,
     spanWeeks: null,
     analysts: analystsFrom(holding),
-    calls: namedCallsFrom(holding),
+    calls: namedCallsFrom(holding, today),
     tax: checks.tax,
     afterSlice,
     room,

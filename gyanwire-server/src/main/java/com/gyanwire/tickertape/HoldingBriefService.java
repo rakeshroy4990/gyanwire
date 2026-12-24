@@ -93,11 +93,11 @@ public class HoldingBriefService {
 
     private Map<String, Object> one(String symbol) {
         Cached cached = cache.get(symbol);
-        if (cached != null && cached.until().isAfter(Instant.now())) {
-            return cached.row();
+        if (cached != null && cached.until().isAfter(Instant.now()) && named(cached.row())) {
+            return current(cached.row());
         }
         CompletableFuture<JsonNode> infoFuture = CompletableFuture.supplyAsync(
-                () -> fetch("https://api.tickertape.in/stocks/info/" + encode(symbol)), io);
+                () -> fetch(infoUrl(symbol)), io);
         CompletableFuture<String> medianFuture = CompletableFuture.supplyAsync(
                 () -> HoldingBriefTexts.median(fetch(
                         "https://stockanalysis.com/quote/nse/" + encode(symbol) + "/forecast/__data.json")),
@@ -118,13 +118,17 @@ public class HoldingBriefService {
                     "https://api.moneycontrol.com/mcapi/v1/stock/estimates/analyst-rating?deviceType=W&scId="
                             + encode(scId) + "&ex=N"));
         }, io);
-        CompletableFuture<List<Map<String, String>>> callsFuture = searchFuture.thenApplyAsync(search -> {
+        CompletableFuture<JsonNode> ideasFuture = searchFuture.thenApplyAsync(search -> {
             String scId = HoldingBriefTexts.scId(search, symbol);
-            if (scId.isEmpty()) return List.of();
-            return HoldingBriefTexts.calls(fetch(
+            if (scId.isEmpty()) return null;
+            return fetch(
                     "https://api.moneycontrol.com/mcapi/v1/broker-research/stock-ideas?scId="
-                            + encode(scId) + "&start=0&limit=200"));
+                            + encode(scId) + "&start=0&limit=200");
         }, io);
+        CompletableFuture<List<Map<String, String>>> callsFuture = ideasFuture.thenApplyAsync(
+                ideas -> HoldingBriefTexts.calls(ideas), io);
+        CompletableFuture<List<Map<String, String>>> notesFuture = ideasFuture.thenApplyAsync(
+                ideas -> HoldingBriefTexts.notes(ideas), io);
         CompletableFuture<List<Map<String, String>>> storiesFuture = infoFuture.thenApplyAsync(info -> {
             try {
                 return stories(symbol, HoldingBriefTexts.companyName(info, symbol));
@@ -135,7 +139,8 @@ public class HoldingBriefService {
 
         boolean complete = false;
         try {
-            CompletableFuture.allOf(infoFuture, targetFuture, consensusFuture, callsFuture, storiesFuture, medianFuture)
+            CompletableFuture.allOf(
+                    infoFuture, targetFuture, consensusFuture, callsFuture, notesFuture, storiesFuture, medianFuture)
                     .get(20, TimeUnit.SECONDS);
             complete = true;
         } catch (Exception ex) {
@@ -143,7 +148,9 @@ public class HoldingBriefService {
             searchFuture.cancel(true);
             targetFuture.cancel(true);
             consensusFuture.cancel(true);
+            ideasFuture.cancel(true);
             callsFuture.cancel(true);
+            notesFuture.cancel(true);
             storiesFuture.cancel(true);
             medianFuture.cancel(true);
         }
@@ -157,6 +164,7 @@ public class HoldingBriefService {
                 consensusFuture, new HoldingBriefTexts.Consensus("", "", List.of()));
         List<Map<String, String>> stories = finished(storiesFuture, List.of());
         List<Map<String, String>> calls = finished(callsFuture, List.of());
+        List<Map<String, String>> notes = finished(notesFuture, List.of());
         Map<String, Object> row = blank(symbol);
         row.put("sector", sector);
         row.put("name", name);
@@ -167,8 +175,9 @@ public class HoldingBriefService {
         row.put("consensus", consensus.label());
         row.put("analysts", consensus.analysts());
         row.put("ratings", consensus.ratings());
-        row.put("calls", calls);
-        row.put("stories", stories);
+        row.put("calls", HoldingBriefTexts.recentNotes(calls, java.time.LocalDate.now()));
+        row.put("notes", HoldingBriefTexts.recentNotes(notes, java.time.LocalDate.now()));
+        row.put("stories", HoldingBriefTexts.recentStories(stories, Instant.now()));
         boolean hit = useful(row);
         Map<String, Object> stored = Map.copyOf(shallow(row));
         Map<String, Object> previous = recallBrief(symbol);
@@ -192,16 +201,39 @@ public class HoldingBriefService {
 
     private Map<String, Object> recallBrief(String symbol) {
         Optional<Map<String, Object>> row = responses.recall(WebResponseStore.brief(symbol), MAP);
-        if (row.isEmpty() || !useful(row.get())) return null;
-        return row.get();
+        if (row.isEmpty() || !useful(row.get()) || !named(row.get())) return null;
+        return current(row.get());
     }
 
     private Map<String, Object> markSaved(String symbol, Map<String, Object> row) {
-        Map<String, Object> copy = new LinkedHashMap<>(row);
+        Map<String, Object> copy = new LinkedHashMap<>(current(row));
         copy.remove("fromCache");
         copy.put("fromCache", true);
         cache.put(symbol, new Cached(Instant.now().plus(SAVED), copy));
         return copy;
+    }
+
+    private static boolean named(Map<String, Object> row) {
+        Object name = row == null ? null : row.get("name");
+        return name instanceof String text && !text.isBlank();
+    }
+
+    private static Map<String, Object> current(Map<String, Object> row) {
+        Map<String, Object> copy = new LinkedHashMap<>(row);
+        copy.put("calls", HoldingBriefTexts.recentNotes(asRows(row.get("calls")), java.time.LocalDate.now()));
+        copy.put("notes", HoldingBriefTexts.recentNotes(asRows(row.get("notes")), java.time.LocalDate.now()));
+        copy.put("stories", HoldingBriefTexts.recentStories(asRows(row.get("stories")), Instant.now()));
+        return copy;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, String>> asRows(Object value) {
+        if (!(value instanceof List<?> list)) return List.of();
+        List<Map<String, String>> rows = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> map) rows.add((Map<String, String>) map);
+        }
+        return rows;
     }
 
     private static int richness(Map<String, Object> row) {
@@ -210,7 +242,7 @@ public class HoldingBriefService {
             Object value = row.get(key);
             if (value instanceof String text && !text.isBlank()) score++;
         }
-        for (String key : List.of("stories", "calls", "ratings")) {
+        for (String key : List.of("stories", "calls", "notes", "ratings")) {
             Object value = row.get(key);
             if (value instanceof List<?> list && !list.isEmpty()) score++;
         }
@@ -223,7 +255,7 @@ public class HoldingBriefService {
             Object value = row.get(key);
             if (value instanceof String text && !text.isBlank()) return true;
         }
-        for (String key : List.of("stories", "calls", "ratings")) {
+        for (String key : List.of("stories", "calls", "notes", "ratings")) {
             Object value = row.get(key);
             if (value instanceof List<?> list && !list.isEmpty()) return true;
         }
@@ -240,6 +272,13 @@ public class HoldingBriefService {
         }
     }
 
+    private String infoUrl(String symbol) {
+        String sid = HoldingBriefTexts.tickertapeSid(
+                fetch("https://api.tickertape.in/stocks/search?text=" + encode(symbol)), symbol);
+        if (sid.isEmpty()) sid = symbol;
+        return "https://api.tickertape.in/stocks/info/" + encode(sid);
+    }
+
     private JsonNode fetch(String url) {
         try {
             return read(pages.get(url));
@@ -252,6 +291,7 @@ public class HoldingBriefService {
         Map<String, Object> copy = new LinkedHashMap<>(row);
         copy.put("ratings", List.copyOf((List<?>) row.get("ratings")));
         copy.put("calls", List.copyOf((List<?>) row.get("calls")));
+        copy.put("notes", List.copyOf((List<?>) row.get("notes")));
         copy.put("stories", List.copyOf((List<?>) row.get("stories")));
         return copy;
     }
@@ -284,7 +324,8 @@ public class HoldingBriefService {
             if (!headline.stance().isEmpty()) story.put("stance", headline.stance());
             if (!headline.target().isEmpty()) story.put("target", headline.target());
             Instant published = PublishedDates.parse(item.publishedRaw());
-            if (published != null) story.put("publishedAt", published.toString());
+            if (published == null || published.isBefore(Instant.now().minus(java.time.Duration.ofDays(30)))) continue;
+            story.put("publishedAt", published.toString());
             if (repeatOf(calls, story) || repeatOf(rest, story)) continue;
             if ("broker".equals(headline.kind())) calls.add(story);
             else rest.add(story);
@@ -362,6 +403,7 @@ public class HoldingBriefService {
         row.put("analysts", "");
         row.put("ratings", List.of());
         row.put("calls", List.of());
+        row.put("notes", List.of());
         row.put("stories", List.of());
         return row;
     }

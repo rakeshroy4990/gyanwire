@@ -12,6 +12,7 @@ import {
   settingsFromPreset,
 } from '../services/strategyStore.js';
 import { fetchHoldingBrief } from '../services/tickertape.service.js';
+import { currentBrief } from '../utils/holdingStep.js';
 import { buildPlaybook } from '../services/strategy/playbook.js';
 import { toBook } from '../services/strategy/position.js';
 import { sequenceActions } from '../services/strategy/sequence.js';
@@ -48,7 +49,7 @@ export function useHoldingsStrategy() {
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
     const playbooks = top.map((position) => {
-      const row = brief.value[position.symbol];
+      const row = currentBrief(brief.value[position.symbol]);
       const previous = logs.value[position.symbol];
       return buildPlaybook(position, built, {
         thresholds: settings.value.thresholds,

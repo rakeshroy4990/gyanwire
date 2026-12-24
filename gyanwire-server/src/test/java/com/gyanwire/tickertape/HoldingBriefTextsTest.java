@@ -122,12 +122,49 @@ class HoldingBriefTextsTest {
     }
 
     @Test
+    void keepsEveryHouseNoteWithItsHeadingAndResearchPdf() throws Exception {
+        List<Map<String, String>> notes = HoldingBriefTexts.notes(mapper.readTree("""
+                {"success":1,"data":[
+                  {"organization":"ICICI Securities","recommend_flag":"BUY","target_price":"920","target_price_date":"2026-10-18","heading":"Buy HDFC Bank; target of Rs 920: ICICI Securities","attachment":"https://images.moneycontrol.com/static-mcnews/2026/10/hdfc-icici.pdf"},
+                  {"organization":"ICICI Securities","recommend_flag":"BUY","target_price":"900","target_price_date":"2026-10-04","heading":"Buy HDFC Bank; target of Rs 900: ICICI Securities","attachment":"https://images.moneycontrol.com/static-mcnews/2026/10/hdfc-icici-old.pdf"},
+                  {"organization":"Emkay Global Financial Services","recommend_flag":"BUY","target_price":"1050","target_price_date":"2026-10-18","heading":"Buy HDFC Bank; target of Rs 1050: Emkay Global Financial","attachment":"javascript:alert(1)"},
+                  {"organization":"Axis Securities","recommend_flag":"","target_price":"","heading":"","attachment":"https://images.moneycontrol.com/static-mcnews/2026/10/hdfc-axis.pdf"},
+                  {"organization":"","recommend_flag":"SELL","target_price":"800","heading":"No house"}
+                ]}
+                """));
+        assertThat(notes).extracting(row -> row.get("name") + " " + row.get("target") + " " + row.get("heading"))
+                .containsExactly(
+                        "ICICI Securities 920 Buy HDFC Bank; target of Rs 920: ICICI Securities",
+                        "Emkay Global Financial Services 1050 Buy HDFC Bank; target of Rs 1050: Emkay Global Financial",
+                        "ICICI Securities 900 Buy HDFC Bank; target of Rs 900: ICICI Securities",
+                        "Axis Securities null null");
+        assertThat(notes.get(0).get("url")).isEqualTo("https://images.moneycontrol.com/static-mcnews/2026/10/hdfc-icici.pdf");
+        assertThat(notes.get(1).get("url")).isNull();
+        assertThat(notes.get(3).get("url")).isEqualTo("https://images.moneycontrol.com/static-mcnews/2026/10/hdfc-axis.pdf");
+        assertThat(notes.get(0).get("stance")).isEqualTo("Buy");
+        assertThat(notes.get(0).get("date")).isEqualTo("2026-10-18");
+        assertThat(HoldingBriefTexts.notes(mapper.readTree("{\"success\":0}"))).isEmpty();
+    }
+
+    @Test
     void keepsSectorOnlyForTheSameTicker() throws Exception {
         var info = mapper.readTree("""
                 {"success":true,"data":{"info":{"sector":"IT Services & Consulting","name":"Infosys Limited","ticker":"INFY"}}}
                 """);
         assertThat(HoldingBriefTexts.sector(info, "INFY")).isEqualTo("IT Services & Consulting");
         assertThat(HoldingBriefTexts.companyName(info, "TCS")).isEmpty();
+    }
+
+    @Test
+    void readsTheTickertapeSidForTheSameTicker() throws Exception {
+        var search = mapper.readTree("""
+                {"success":true,"data":{"searchResults":[
+                  {"sid":"HDBK","stock":{"info":{"ticker":"HDFCBANK"}}},
+                  {"sid":"HDFC","stock":{"info":{"ticker":"HDFC"}}}
+                ]}}
+                """);
+        assertThat(HoldingBriefTexts.tickertapeSid(search, "HDFCBANK")).isEqualTo("HDBK");
+        assertThat(HoldingBriefTexts.tickertapeSid(search, "TCS")).isEmpty();
     }
 
     @Test
@@ -216,5 +253,29 @@ class HoldingBriefTextsTest {
         assertThat(HoldingBriefTexts.sameStory(
                 "Promoter cuts stake in Infosys",
                 "Fidelity sells 2.69% stake in Infosys")).isFalse();
+    }
+
+    @Test
+    void dropsUndatedAndPreSplitNotesAndKeepsADatetimeStamp() {
+        List<Map<String, String>> notes = HoldingBriefTexts.recentNotes(List.of(
+                Map.of("name", "ICICI Securities", "target", "920", "date", "2026-10-18"),
+                Map.of("name", "Geojit Financial Services", "target", "2192", "date", "2025-05-06"),
+                Map.of("name", "Sharekhan", "target", "2100", "date", "2025-05-06T00:00:00"),
+                Map.of("name", "LKP Securities", "target", "2173")
+        ), java.time.LocalDate.of(2026, 12, 24));
+        assertThat(notes).extracting(row -> row.get("name") + " " + row.get("target"))
+                .containsExactly("ICICI Securities 920");
+    }
+
+    @Test
+    void dropsUndatedAndOldHeadlinesIncludingRfcDatesFromASavedBrief() {
+        List<Map<String, String>> stories = HoldingBriefTexts.recentStories(List.of(
+                Map.of("title", "HDFC Bank raises deposit rates", "publishedAt", "2026-12-15T10:00:00Z"),
+                Map.of("title", "HDFC Bank merger update", "publishedAt", "Tue, 02 Dec 2025 10:00:00 GMT"),
+                Map.of("title", "HDFC Bank old broker note", "publishedAt", "2026-10-04T07:00:00Z"),
+                Map.of("title", "HDFC Bank undated headline")
+        ), java.time.Instant.parse("2026-12-24T00:00:00Z"));
+        assertThat(stories).extracting(row -> row.get("title"))
+                .containsExactly("HDFC Bank raises deposit rates");
     }
 }

@@ -48,6 +48,7 @@ const links = computed(() => [
   { name: profile.value.routes.deepAnalysis, label: 'Deep Analysis' },
   { name: profile.value.routes.learn, label: 'Learn' },
   { name: profile.value.routes.news, label: 'News' },
+  { name: profile.value.routes.history, label: 'History' },
 ]);
 const assets = [
   { key: 'shares', label: 'Shares' },
@@ -56,6 +57,7 @@ const assets = [
 const sections = computed(() => links.value.map((link) => ({ key: link.name, label: link.label })));
 const activeSection = computed(() => {
   if (route.name === profile.value.routes.analyst) return profile.value.routes.holdings;
+  if (route.name === profile.value.routes.historyShare) return profile.value.routes.history;
   return route.name;
 });
 const onOverview = computed(() => route.name === profile.value.routes.overview);

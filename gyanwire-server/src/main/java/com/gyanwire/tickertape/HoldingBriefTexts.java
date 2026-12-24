@@ -1,6 +1,7 @@
 package com.gyanwire.tickertape;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.gyanwire.research.engine.PublishedDates;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -214,6 +215,42 @@ public final class HoldingBriefTexts {
         return List.copyOf(rows);
     }
 
+    /**
+     * Every published house note, newest date first.
+     * The heading and the https research PDF stay with the note so the page can show the strategy, not only the target.
+     */
+    public static List<Map<String, String>> notes(JsonNode root) {
+        if (root == null || root.path("success").asInt(0) != 1) return List.of();
+        JsonNode data = root.path("data");
+        if (!data.isArray()) return List.of();
+        List<Map<String, String>> rows = new ArrayList<>();
+        for (JsonNode row : data) {
+            String name = row.path("organization").asText("").trim();
+            if (name.isEmpty()) continue;
+            String heading = row.path("heading").asText("").trim();
+            String target = number(row.path("target_price").asText(""));
+            String stance = callStance(row);
+            String url = httpsUrl(row.path("attachment").asText(""));
+            if (heading.isEmpty() && target.isEmpty() && stance.isEmpty() && url.isEmpty()) continue;
+            Map<String, String> note = new LinkedHashMap<>();
+            note.put("name", name);
+            if (!heading.isEmpty()) note.put("heading", heading);
+            if (!stance.isEmpty()) note.put("stance", stance);
+            if (!target.isEmpty()) note.put("target", plain(target));
+            String date = isoDate(row.path("target_price_date").asText(""));
+            if (!date.isEmpty()) note.put("date", date);
+            if (!url.isEmpty()) note.put("url", url);
+            rows.add(note);
+        }
+        rows.sort((left, right) -> compareDateDesc(left.get("date"), right.get("date")));
+        return List.copyOf(rows);
+    }
+
+    private static String httpsUrl(String raw) {
+        String text = raw == null ? "" : raw.trim();
+        return text.startsWith("https://") ? text : "";
+    }
+
     /** Top-level flag, then the note's own flag, then a Buy/Sell/Hold word in the headline. */
     private static String callStance(JsonNode row) {
         String stance = stanceFlag(row.path("recommend_flag").asText(""));
@@ -284,10 +321,56 @@ public final class HoldingBriefTexts {
 
     private static String isoDate(String raw) {
         String text = raw == null ? "" : raw.trim();
-        if (text.matches("\\d{4}-\\d{2}-\\d{2}")) return text;
+        if (text.length() >= 10) {
+            String day = text.substring(0, 10);
+            if (day.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                try {
+                    java.time.LocalDate.parse(day);
+                    return day;
+                } catch (RuntimeException ignored) {
+                    return "";
+                }
+            }
+        }
         java.util.regex.Matcher slash = Pattern.compile("(\\d{2})/(\\d{2})/(\\d{4})").matcher(text);
         if (slash.matches()) return slash.group(3) + "-" + slash.group(2) + "-" + slash.group(1);
         return "";
+    }
+
+    /** House notes and calls from the last twelve months. Older targets can still be pre-split. */
+    public static List<Map<String, String>> recentNotes(List<Map<String, String>> rows, java.time.LocalDate today) {
+        return recentDated(rows, today == null ? java.time.LocalDate.now() : today, 12);
+    }
+
+    /** Headlines published in the last thirty days. A missing or unread date is dropped, including from a saved brief. */
+    public static List<Map<String, String>> recentStories(List<Map<String, String>> rows, java.time.Instant now) {
+        if (rows == null || rows.isEmpty()) return List.of();
+        java.time.Instant cutoff = (now == null ? java.time.Instant.now() : now).minus(java.time.Duration.ofDays(30));
+        List<Map<String, String>> kept = new ArrayList<>();
+        for (Map<String, String> row : rows) {
+            if (row == null) continue;
+            java.time.Instant published = PublishedDates.parse(row.get("publishedAt"));
+            if (published != null && !published.isBefore(cutoff)) kept.add(row);
+        }
+        return List.copyOf(kept);
+    }
+
+    private static List<Map<String, String>> recentDated(
+            List<Map<String, String>> rows, java.time.LocalDate today, int months) {
+        if (rows == null || rows.isEmpty()) return List.of();
+        java.time.LocalDate cutoff = today.minusMonths(months);
+        List<Map<String, String>> kept = new ArrayList<>();
+        for (Map<String, String> row : rows) {
+            if (row == null) continue;
+            String date = isoDate(row.get("date"));
+            if (date.isEmpty()) continue;
+            try {
+                if (!java.time.LocalDate.parse(date).isBefore(cutoff)) kept.add(row);
+            } catch (RuntimeException ignored) {
+                // An unread date cannot prove the target is post-split.
+            }
+        }
+        return List.copyOf(kept);
     }
 
     public static String sector(JsonNode root, String symbol) {
@@ -296,6 +379,20 @@ public final class HoldingBriefTexts {
 
     public static String companyName(JsonNode root, String symbol) {
         return info(root, symbol, "name");
+    }
+
+    /** Tickertape info pages use a sid such as HDBK, not the NSE ticker. */
+    public static String tickertapeSid(JsonNode root, String symbol) {
+        if (root == null || symbol == null || !root.path("success").asBoolean(false)) return "";
+        JsonNode results = root.path("data").path("searchResults");
+        if (!results.isArray()) return "";
+        String wanted = symbol.trim();
+        for (JsonNode row : results) {
+            String ticker = row.path("stock").path("info").path("ticker").asText("").trim();
+            String sid = row.path("sid").asText("").trim();
+            if (!sid.isEmpty() && ticker.equalsIgnoreCase(wanted)) return sid;
+        }
+        return "";
     }
 
     /**

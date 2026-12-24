@@ -90,7 +90,7 @@ public class QuantRagService {
         // Empty-evidence refusal guard (never hallucinate without lakehouse data)
         if (evidence.isEmpty()) {
             return Map.of(
-                    "answer", "Insufficient verified lakehouse evidence to answer this question accurately. Try selecting a symbol or asking about 10Y performance, >20% organic revenue screeners, or market breadth.",
+                    "answer", "We do not have enough verified stock data to answer that specific question yet. Try picking a stock above or asking about long-term growth, fast-growing low-debt companies, or today's market mood.",
                     "verifiedNumbers", false,
                     "insufficientEvidence", true,
                     "modelUsed", "deterministic-refusal",
@@ -155,23 +155,24 @@ public class QuantRagService {
         StringBuilder sb = new StringBuilder();
         if (evidence.containsKey("stock10Y")) {
             Map<String, Object> s = (Map<String, Object>) evidence.get("stock10Y");
-            sb.append(s.get("symbol")).append(": Total-Return CAGR ")
-                    .append(s.get("cagrPct")).append("%, Annualized Vol ")
-                    .append(s.get("annualizedVolPct")).append("%, Max Drawdown ")
-                    .append(s.get("maxDrawdownPct")).append("%, RSI(14) ")
-                    .append(s.get("rsi14")).append(". ");
+            sb.append(s.get("symbol")).append(" has grown about ")
+                    .append(s.get("cagrPct")).append("% per year on average, with typical yearly price swings of ±")
+                    .append(s.get("annualizedVolPct")).append("%, a worst past drop of ")
+                    .append(s.get("maxDrawdownPct")).append("%, and a current buying heat score of ")
+                    .append(s.get("rsi14")).append(" out of 100. ");
         }
         if (evidence.containsKey("screener")) {
             Map<String, Object> sc = (Map<String, Object>) evidence.get("screener");
             List<Map<String, Object>> rows = (List<Map<String, Object>>) sc.getOrDefault("results", List.of());
-            sb.append("Organic >20% revenue growth screener matched ").append(rows.size()).append(" stocks");
+            sb.append("Fast-growing companies (over 20% yearly sales growth without one-time merger spikes) matched ")
+                    .append(rows.size()).append(" stocks");
             if (!rows.isEmpty()) {
-                sb.append(" led by ");
+                sb.append(", led by ");
                 for (int i = 0; i < Math.min(3, rows.size()); i++) {
                     if (i > 0) sb.append(", ");
                     sb.append(rows.get(i).get("symbol"))
-                            .append(" (Rev YoY ").append(rows.get(i).get("revenue_yoy_pct"))
-                            .append("%, ROE ").append(rows.get(i).get("roe_pct")).append("%)");
+                            .append(" (yearly sales growth ").append(rows.get(i).get("revenue_yoy_pct"))
+                            .append("%, profit return ").append(rows.get(i).get("roe_pct")).append("%)");
                 }
             }
             sb.append(". ");
@@ -179,9 +180,9 @@ public class QuantRagService {
         if (evidence.containsKey("dailyBreadth")) {
             Map<String, Object> br = (Map<String, Object>) evidence.get("dailyBreadth");
             if (br != null && !br.isEmpty()) {
-                sb.append("Market breadth: ").append(br.get("advancers")).append(" advancers vs ")
-                        .append(br.get("decliners")).append(" decliners, ")
-                        .append(br.get("pct_above_sma200")).append("% above SMA-200.");
+                sb.append("Today's market mood: ").append(br.get("advancers")).append(" stocks went up vs ")
+                        .append(br.get("decliners")).append(" stocks down, and ")
+                        .append(br.get("pct_above_sma200")).append("% of tracked stocks remain in a long-term upward trend.");
             }
         }
         return sb.toString().trim();

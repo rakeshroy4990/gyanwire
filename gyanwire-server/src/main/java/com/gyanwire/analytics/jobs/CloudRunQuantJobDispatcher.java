@@ -3,19 +3,21 @@ package com.gyanwire.analytics.jobs;
 import com.gyanwire.analytics.duckdb.AnalyticsProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Cloud Run Jobs dispatcher (`QUANT_JOB_DISPATCHER=cloud_run_jobs`).
+ * Cloud Run Jobs dispatcher (`QUANT_JOB_DISPATCHER=cloud_run_jobs` or `cloud_run_job`).
  * Triggers `gyanwire-quant-job` (16 GiB / 4 vCPU, direct GCS writes) without ever running
  * heavy DuckDB compute inside the 2 GiB `api` Cloud Run service.
  */
 @Component
-@ConditionalOnProperty(name = "app.analytics.job-dispatcher", havingValue = "cloud_run_jobs")
+@ConditionalOnExpression(
+        "'${app.analytics.job-dispatcher:local}'.equalsIgnoreCase('cloud_run_jobs') "
+                + "or '${app.analytics.job-dispatcher:local}'.equalsIgnoreCase('cloud_run_job')")
 public class CloudRunQuantJobDispatcher implements QuantJobDispatcher {
 
     private static final Logger log = LoggerFactory.getLogger(CloudRunQuantJobDispatcher.class);

@@ -137,6 +137,12 @@ public class BacktestEngineService {
         this.props = props;
     }
 
+    public record FundamentalPillars(
+            double qualityScore,
+            double growthScore,
+            double valuationScore,
+            double flowScore) {}
+
     public SimulationResult runFromLake(UUID userId, BacktestRequest req) {
         int sweeps = Math.max(1, req.parameterSweepCount());
         if (sweeps > MAX_SWEEP_SETS) {
@@ -145,29 +151,27 @@ public class BacktestEngineService {
         Path pricesPath = resolvePricesPath();
         int lookbackYrs = Math.max(1, Math.min(req.years() <= 0 ? 5 : req.years(), 10));
 
-        List<Map<String, Object>> rawRows = duckDb.queryRows("""
-                SELECT symbol, sector, trade_date, raw_open, raw_close,
-                       split_adj_close, tr_adj_close, adv20_inr, circuit_locked
-                FROM read_parquet(?)
-                WHERE trade_date >= (SELECT MAX(trade_date) FROM read_parquet(?)) - CAST(? AS INTEGER) * INTERVAL '365' DAY
-                ORDER BY trade_date, symbol
-                """, List.of(pricesPath.toAbsolutePath().toString(), pricesPath.toAbsolutePath().toString(), lookbackYrs), 500_000);
-
-        // Note: queryRows clamps at MAX_API_ROWS=5000 for API endpoints; for full backtest simulation
-        // read through duckDb.query directly with bounded memory!
+        // Read through duckDb.query directly with bounded memory (avoiding MAX_API_ROWS=5000 clamp).
         TreeMap<LocalDate, Map<String, DailyBar>> byDate = loadBarsDirect(pricesPath, lookbackYrs);
-        Map<String, Double> qualityScores = loadQualityScores();
+        Map<String, FundamentalPillars> fundamentals = loadFundamentalPillars();
+        Map<String, Double> qualityScores = new HashMap<>();
+        for (var e : fundamentals.entrySet()) {
+            qualityScores.put(e.getKey(), e.getValue().qualityScore());
+        }
 
         int trialCount = recordAndCountUserTrials(userId, req.strategy(), sweeps);
         return simulateBaseline(
                 byDate,
                 List.of(),
                 qualityScores,
+                fundamentals,
                 req.initialCapitalInr() <= 0 ? 1_000_000.0 : req.initialCapitalInr(),
                 req.targetAnnualVolPct() <= 0 ? 0.15 : req.targetAnnualVolPct() / 100.0,
                 req.delistingHaircutPct() <= 0 ? 0.60 : req.delistingHaircutPct() / 100.0,
                 trialCount,
-                req.strategy() == null ? "BASELINE_MOM_QUALITY" : req.strategy());
+                req.strategy() == null ? "BASELINE_MOM_QUALITY" : req.strategy(),
+                req.rebalanceFrequency(),
+                true);
     }
 
     /**
@@ -183,6 +187,32 @@ public class BacktestEngineService {
             double delistingHaircut,
             int userTrialCount,
             String strategyName) {
+        return simulateBaseline(
+                barsByDate,
+                corporateActions,
+                qualityScores,
+                Map.of(),
+                initialCapitalInr,
+                targetAnnualVol,
+                delistingHaircut,
+                userTrialCount,
+                strategyName,
+                "MONTHLY",
+                false);
+    }
+
+    public SimulationResult simulateBaseline(
+            TreeMap<LocalDate, Map<String, DailyBar>> barsByDate,
+            List<CorporateActionEvent> corporateActions,
+            Map<String, Double> qualityScores,
+            Map<String, FundamentalPillars> fundamentals,
+            double initialCapitalInr,
+            double targetAnnualVol,
+            double delistingHaircut,
+            int userTrialCount,
+            String strategyName,
+            String rebalanceFrequency,
+            boolean applySyntheticDelistingStress) {
 
         Map<LocalDate, List<CorporateActionEvent>> caByDate = new HashMap<>();
         for (CorporateActionEvent ca : corporateActions) {
@@ -207,6 +237,12 @@ public class BacktestEngineService {
         List<Double> equityCurve = new ArrayList<>();
         List<Map<String, Object>> curveSample = new ArrayList<>();
         List<Double> advSamples = new ArrayList<>();
+        int rebalanceStep = rebalanceStepDays(rebalanceFrequency);
+        int totalDays = barsByDate.size();
+        int syntheticStressDay = (applySyntheticDelistingStress && delistingHaircut > 0.0 && totalDays > 280)
+                ? 252 + ((totalDays - 252) / 2)
+                : -1;
+        boolean syntheticStressApplied = false;
         int dayIdx = 0;
 
         for (var entry : barsByDate.entrySet()) {
@@ -327,6 +363,40 @@ public class BacktestEngineService {
                     }
                 }
             }
+            // Survivorship-bias stress test for lake runs when the universe has 0 natural delistings
+            if (syntheticStressDay > 0 && !syntheticStressApplied && dayIdx >= syntheticStressDay
+                    && delistingLiquidations == 0 && !lotsBySymbol.isEmpty()) {
+                String worstSym = null;
+                double worstReturn = Double.POSITIVE_INFINITY;
+                for (var symEntry : lotsBySymbol.entrySet()) {
+                    if (totalShares(symEntry.getValue()) < 1.0) continue;
+                    DailyBar b = todayBars.get(symEntry.getKey());
+                    if (b == null || b.rawClose() <= 0) continue;
+                    TaxLot firstLot = symEntry.getValue().peekFirst();
+                    double ret = firstLot != null && firstLot.costBasisPerShare > 0
+                            ? (b.rawClose() / firstLot.costBasisPerShare) - 1.0
+                            : 0.0;
+                    if (ret < worstReturn) {
+                        worstReturn = ret;
+                        worstSym = symEntry.getKey();
+                    }
+                }
+                if (worstSym != null) {
+                    DailyBar b = todayBars.get(worstSym);
+                    Deque<TaxLot> symLots = lotsBySymbol.remove(worstSym);
+                    if (symLots != null && !symLots.isEmpty() && b != null) {
+                        double recoveryPrice = b.rawClose() * Math.max(0.0, 1.0 - delistingHaircut);
+                        while (!symLots.isEmpty()) {
+                            TaxLot lot = symLots.pollFirst();
+                            taxModel.settleRealizedLot(taxState, lot.buyDate, date, lot.quantity,
+                                    lot.costBasisPerShare, lot.fmvJan312018, recoveryPrice);
+                            cash += lot.quantity * recoveryPrice;
+                        }
+                        delistingLiquidations++;
+                        syntheticStressApplied = true;
+                    }
+                }
+            }
 
             // 5. Mark-to-market equity & record history (using raw_close on raw-share lots)
             double holdingsValue = 0.0;
@@ -347,10 +417,10 @@ public class BacktestEngineService {
                 if (b.adv20Inr() > 0) advSamples.add(b.adv20Inr());
             }
 
-            // 6. Monthly signal generation (rebalance every 21 trading days after warmup) -> queued for T+1 raw_open
-            if (dayIdx >= 252 && dayIdx % 21 == 0) {
-                enqueueMonthlyRebalanceOrders(todayBars, trHistory, qualityScores, lotsBySymbol,
-                        Math.max(1.0, cash + holdingsValue), targetAnnualVol, pendingOrders);
+            // 6. Periodic signal generation (rebalance every rebalanceStep trading days after warmup) -> queued for T+1 raw_open
+            if (dayIdx >= 252 && (dayIdx - 252) % rebalanceStep == 0) {
+                enqueueRebalanceOrders(todayBars, trHistory, qualityScores, fundamentals, lotsBySymbol,
+                        Math.max(1.0, cash + holdingsValue), targetAnnualVol, strategyName, pendingOrders);
             }
             dayIdx++;
         }
@@ -380,29 +450,101 @@ public class BacktestEngineService {
     }
 
     /**
-     * 12-1M Momentum + Quality baseline with unified hysteresis (`enter >= 90`, `hold >= 60`, `exit < 60`)
-     * and constrained QP risk sizing.
+     * Strategy signal generator supporting:
+     * - `BASELINE_MOM_QUALITY`: 12-1M Momentum + Quality baseline
+     * - `MULTI_FACTOR_6PILLAR`: 6-pillar (Momentum, Quality, Growth, Valuation, Low-Vol, Flow)
+     *   regime-aware scoring using trailing 200D market breadth
+     * with unified hysteresis (`enter >= 90`, `hold >= 60`, `exit < 60`) and constrained QP risk sizing.
      */
-    private void enqueueMonthlyRebalanceOrders(
+    private void enqueueRebalanceOrders(
             Map<String, DailyBar> todayBars,
             Map<String, List<Double>> trHistory,
             Map<String, Double> qualityScores,
+            Map<String, FundamentalPillars> fundamentals,
             Map<String, Deque<TaxLot>> lotsBySymbol,
             double nav,
             double targetAnnualVol,
+            String strategyName,
             List<PendingOrder> pendingOrders) {
 
+        boolean isMultiFactor = strategyName != null && strategyName.toUpperCase().contains("MULTI_FACTOR");
         record Candidate(String symbol, String sector, double rawComposite, double closePrice) {}
         List<Candidate> cands = new ArrayList<>();
-        for (DailyBar bar : todayBars.values()) {
-            List<Double> hist = trHistory.get(bar.symbol());
-            if (hist == null || hist.size() < 252) continue;
-            double p21 = hist.get(hist.size() - 22);
-            double p252 = hist.get(hist.size() - 252);
-            if (p252 <= 0 || p21 <= 0) continue;
-            double mom12_1 = (p21 / p252) - 1.0;
-            double qual = qualityScores.getOrDefault(bar.symbol(), 0.5);
-            cands.add(new Candidate(bar.symbol(), bar.sector(), 0.6 * mom12_1 + 0.4 * qual, bar.rawClose()));
+        double effectiveTargetVol = targetAnnualVol;
+
+        if (isMultiFactor) {
+            record RawPillar(String symbol, String sector, double closePrice,
+                             double mom, double qual, double growth, double val, double lowVol, double flow) {}
+            List<RawPillar> rawList = new ArrayList<>();
+            int aboveSma200 = 0;
+            int totalWithSma = 0;
+
+            for (DailyBar bar : todayBars.values()) {
+                List<Double> hist = trHistory.get(bar.symbol());
+                if (hist == null || hist.size() < 252) continue;
+                int sz = hist.size();
+                double pNow = hist.get(sz - 1);
+                double p21 = hist.get(sz - 22);
+                double p63 = hist.get(sz - 64);
+                double p252 = hist.get(sz - 252);
+                if (p252 <= 0 || p21 <= 0 || pNow <= 0) continue;
+
+                double sma200Sum = 0.0;
+                for (int k = sz - 200; k < sz; k++) sma200Sum += hist.get(k);
+                double sma200 = sma200Sum / 200.0;
+                if (pNow > sma200) aboveSma200++;
+                totalWithSma++;
+
+                double mom12_1 = (p21 / p252) - 1.0;
+                double vol60 = trailingAnnualizedVol(hist, 60);
+                FundamentalPillars fp = fundamentals.get(bar.symbol());
+                double qual = fp != null ? fp.qualityScore() : qualityScores.getOrDefault(bar.symbol(), 0.5);
+                double growth = fp != null ? fp.growthScore() : (p63 > 0 ? (pNow / p63) - 1.0 : 0.0);
+                double val = (fp != null ? fp.valuationScore() : qual * 0.5) - 0.25 * mom12_1;
+                double flow = fp != null ? fp.flowScore() : 0.5;
+                rawList.add(new RawPillar(bar.symbol(), bar.sector(), bar.rawClose(),
+                        mom12_1, qual, growth, val, -vol60, flow));
+            }
+            if (rawList.isEmpty()) return;
+
+            double breadthPct = totalWithSma == 0 ? 50.0 : (100.0 * aboveSma200 / totalWithSma);
+            double wMom, wQual, wGrowth, wVal, wLowVol, wFlow;
+            if (breadthPct >= 60.0) {
+                // Risk-on breadth
+                wMom = 0.30; wQual = 0.20; wGrowth = 0.20; wVal = 0.10; wLowVol = 0.10; wFlow = 0.10;
+            } else if (breadthPct < 40.0) {
+                // Defensive / risk-off regime: tilt to low-vol + quality and trim target vol
+                wMom = 0.05; wQual = 0.30; wGrowth = 0.00; wVal = 0.20; wLowVol = 0.35; wFlow = 0.10;
+                effectiveTargetVol = targetAnnualVol * 0.75;
+            } else {
+                // Neutral regime
+                wMom = 0.20; wQual = 0.25; wGrowth = 0.10; wVal = 0.15; wLowVol = 0.20; wFlow = 0.10;
+            }
+
+            double[] zMom = zScore(rawList.stream().mapToDouble(RawPillar::mom).toArray());
+            double[] zQual = zScore(rawList.stream().mapToDouble(RawPillar::qual).toArray());
+            double[] zGrowth = zScore(rawList.stream().mapToDouble(RawPillar::growth).toArray());
+            double[] zVal = zScore(rawList.stream().mapToDouble(RawPillar::val).toArray());
+            double[] zLowVol = zScore(rawList.stream().mapToDouble(RawPillar::lowVol).toArray());
+            double[] zFlow = zScore(rawList.stream().mapToDouble(RawPillar::flow).toArray());
+
+            for (int i = 0; i < rawList.size(); i++) {
+                RawPillar r = rawList.get(i);
+                double comp = wMom * zMom[i] + wQual * zQual[i] + wGrowth * zGrowth[i]
+                        + wVal * zVal[i] + wLowVol * zLowVol[i] + wFlow * zFlow[i];
+                cands.add(new Candidate(r.symbol(), r.sector(), comp, r.closePrice()));
+            }
+        } else {
+            for (DailyBar bar : todayBars.values()) {
+                List<Double> hist = trHistory.get(bar.symbol());
+                if (hist == null || hist.size() < 252) continue;
+                double p21 = hist.get(hist.size() - 22);
+                double p252 = hist.get(hist.size() - 252);
+                if (p252 <= 0 || p21 <= 0) continue;
+                double mom12_1 = (p21 / p252) - 1.0;
+                double qual = qualityScores.getOrDefault(bar.symbol(), 0.5);
+                cands.add(new Candidate(bar.symbol(), bar.sector(), 0.6 * mom12_1 + 0.4 * qual, bar.rawClose()));
+            }
         }
         if (cands.isEmpty()) return;
 
@@ -417,7 +559,7 @@ public class BacktestEngineService {
                 selected.add(c);
             }
         }
-        // If strict 90th percentile yields < 3 names on small universes, include top 3
+        // If strict 90th percentile yields < 3 names on small universes, include top 4
         if (selected.size() < Math.min(3, n)) {
             selected = new ArrayList<>(cands.subList(Math.max(0, n - 4), n));
         }
@@ -443,8 +585,11 @@ public class BacktestEngineService {
             }
         }
         double[][] cov = riskSizer.ledoitWolfWeeklyCovariance(weekly, 0.25);
+        // Adapt single-stock/sector caps for small universes so targetAnnualVol can actually deploy capital
+        double maxSingleWeight = Math.max(0.15, Math.min(0.35, 1.0 / Math.max(1, m)));
+        double maxSectorWeight = Math.max(0.35, Math.min(0.60, maxSingleWeight * 1.5));
         PortfolioRiskSizer.SizingResult sized = riskSizer.solveConstrainedWeights(
-                scores, cov, sectors, targetAnnualVol, 0.15, 0.35);
+                scores, cov, sectors, effectiveTargetVol, maxSingleWeight, maxSectorWeight);
 
         Map<String, Double> targetWeights = new HashMap<>();
         for (int i = 0; i < m; i++) {
@@ -477,6 +622,7 @@ public class BacktestEngineService {
 
     private TreeMap<LocalDate, Map<String, DailyBar>> loadBarsDirect(Path pricesPath, int years) {
         TreeMap<LocalDate, Map<String, DailyBar>> map = new TreeMap<>();
+        Map<String, LocalDate> lastDateBySymbol = new HashMap<>();
         duckDb.query(conn -> {
             String sql = """
                     SELECT symbol, sector, trade_date, raw_open, raw_close,
@@ -492,8 +638,9 @@ public class BacktestEngineService {
                 try (var rs = ps.executeQuery()) {
                     while (rs.next()) {
                         LocalDate d = rs.getDate("trade_date").toLocalDate();
+                        String sym = rs.getString("symbol");
                         DailyBar bar = new DailyBar(
-                                rs.getString("symbol"),
+                                sym,
                                 rs.getString("sector"),
                                 d,
                                 rs.getDouble("raw_open"),
@@ -504,32 +651,108 @@ public class BacktestEngineService {
                                 rs.getBoolean("circuit_locked"),
                                 0.0,
                                 false);
-                        map.computeIfAbsent(d, k -> new LinkedHashMap<>()).put(bar.symbol(), bar);
+                        map.computeIfAbsent(d, k -> new LinkedHashMap<>()).put(sym, bar);
+                        lastDateBySymbol.put(sym, d);
                     }
                 }
             }
             return null;
         });
+        if (!map.isEmpty()) {
+            LocalDate maxDate = map.lastKey();
+            LocalDate delistCutoff = maxDate.minusDays(30);
+            for (var e : lastDateBySymbol.entrySet()) {
+                if (e.getValue().isBefore(delistCutoff)) {
+                    Map<String, DailyBar> dayBars = map.get(e.getValue());
+                    if (dayBars != null) {
+                        DailyBar orig = dayBars.get(e.getKey());
+                        if (orig != null) {
+                            dayBars.put(e.getKey(), new DailyBar(
+                                    orig.symbol(), orig.sector(), orig.date(),
+                                    orig.rawOpen(), orig.rawClose(), orig.splitAdjClose(), orig.trAdjClose(),
+                                    orig.adv20Inr(), orig.circuitLocked(), orig.cashDividendPerShare(), true));
+                        }
+                    }
+                }
+            }
+        }
         return map;
     }
 
-    private Map<String, Double> loadQualityScores() {
-        Map<String, Double> scores = new HashMap<>();
+    private Map<String, FundamentalPillars> loadFundamentalPillars() {
+        Map<String, FundamentalPillars> scores = new HashMap<>();
         var active = catalog.findActiveDataset(HistoricalPriceBackfillService.DATASET_FUNDAMENTALS_CURRENT);
         if (active.isEmpty()) return scores;
         Path p = storage.resolveReadablePath(active.get().activeUri());
         if (!Files.exists(p)) return scores;
         var rows = duckDb.queryRows(
-                "SELECT symbol, roe_pct, debt_to_equity, opm_pct FROM read_parquet(?)",
+                "SELECT * FROM read_parquet(?)",
                 List.of(p.toAbsolutePath().toString()), 500);
         for (var r : rows) {
             String sym = String.valueOf(r.get("symbol"));
-            double roe = r.get("roe_pct") instanceof Number n ? n.doubleValue() : 15.0;
-            double de = r.get("debt_to_equity") instanceof Number n ? n.doubleValue() : 0.5;
-            double opm = r.get("opm_pct") instanceof Number n ? n.doubleValue() : 15.0;
-            scores.put(sym, (roe / 40.0) + (opm / 40.0) - (de * 0.2));
+            double roe = numOr(r.get("roe_pct"), 15.0);
+            double de = numOr(r.get("debt_to_equity"), 0.5);
+            double opm = numOr(r.get("opm_pct"), 15.0);
+            double revYoy = numOr(r.get("revenue_yoy_pct"), 12.0);
+            double divYield = numOr(r.get("dividend_yield_pct"), 1.0);
+            double promoter = numOr(r.get("promoter_holding_pct"), 50.0);
+
+            double quality = (roe / 40.0) + (opm / 40.0) - (de * 0.2);
+            double growth = revYoy / 30.0;
+            double valuation = (divYield / 5.0) + (roe / 40.0);
+            double flow = promoter / 100.0;
+            scores.put(sym, new FundamentalPillars(quality, growth, valuation, flow));
         }
         return scores;
+    }
+
+    private static double numOr(Object v, double fallback) {
+        return v instanceof Number n ? n.doubleValue() : fallback;
+    }
+
+    private static int rebalanceStepDays(String rebalanceFrequency) {
+        if (rebalanceFrequency == null || rebalanceFrequency.isBlank()) return 21;
+        return switch (rebalanceFrequency.trim().toUpperCase()) {
+            case "WEEKLY" -> 5;
+            case "BIWEEKLY" -> 10;
+            case "QUARTERLY" -> 63;
+            case "SEMIANNUAL", "SEMI_ANNUAL" -> 126;
+            default -> 21; // MONTHLY
+        };
+    }
+
+    private static double trailingAnnualizedVol(List<Double> hist, int window) {
+        int end = hist.size() - 1;
+        int start = Math.max(1, end - window + 1);
+        int count = end - start + 1;
+        if (count < 5) return 0.25;
+        double[] rets = new double[count];
+        double sum = 0.0;
+        for (int i = 0; i < count; i++) {
+            double p0 = hist.get(start + i - 1);
+            double p1 = hist.get(start + i);
+            rets[i] = p0 > 0 ? (p1 / p0 - 1.0) : 0.0;
+            sum += rets[i];
+        }
+        double mean = sum / count;
+        double varSum = 0.0;
+        for (double r : rets) varSum += (r - mean) * (r - mean);
+        return Math.sqrt((varSum / Math.max(1, count - 1)) * 252.0);
+    }
+
+    private static double[] zScore(double[] values) {
+        int n = values.length;
+        double[] out = new double[n];
+        if (n == 0) return out;
+        double mean = 0.0;
+        for (double v : values) mean += v;
+        mean /= n;
+        double var = 0.0;
+        for (double v : values) var += (v - mean) * (v - mean);
+        double sd = Math.sqrt(var / Math.max(1, n));
+        if (sd < 1e-9) return out;
+        for (int i = 0; i < n; i++) out[i] = (values[i] - mean) / sd;
+        return out;
     }
 
     private int recordAndCountUserTrials(UUID userId, String strategy, int sweepCount) {

@@ -1,0 +1,1638 @@
+/**
+ * Plain-English Investment Strategy Engine for Deep Analysis.
+ *
+ * Turns raw historical price numbers, trend averages, volatility, market mood,
+ * tax-lot holding days, and the user's actual position into:
+ *  - A clear Good / Mixed / Be Careful verdict
+ *  - A concrete Buy / Add / Hold / Trim / Sell / Avoid action
+ *  - Exact rupee amount ranges and approximate share counts
+ *  - Step-by-step price zones and cancellation rules
+ *  - Everyday-language explanations with zero finance jargon
+ */
+
+const RISK_PROFILES = {
+  careful: {
+    id: 'careful',
+    label: 'Careful & Steady',
+    maxSinglePct: 8,
+    coreMinPct: 3.5,
+    coreMaxPct: 6,
+    mixedMaxPct: 3,
+    defaultCashShare: 0.08,
+  },
+  balanced: {
+    id: 'balanced',
+    label: 'Balanced',
+    maxSinglePct: 12,
+    coreMinPct: 5,
+    coreMaxPct: 9.5,
+    mixedMaxPct: 4.5,
+    defaultCashShare: 0.12,
+  },
+  growth: {
+    id: 'growth',
+    label: 'Growth-Focused',
+    maxSinglePct: 16,
+    coreMinPct: 7,
+    coreMaxPct: 13,
+    mixedMaxPct: 6,
+    defaultCashShare: 0.16,
+  },
+};
+
+export const RISK_STYLE_OPTIONS = Object.values(RISK_PROFILES);
+
+function num(value, fallback = null) {
+  if (value == null || value === '') return fallback;
+  const parsed = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function clamp(value, low, high) {
+  return Math.min(high, Math.max(low, value));
+}
+
+/** Rounds a share price cleanly for NSE limit orders. */
+export function roundPrice(value) {
+  const n = num(value);
+  if (n == null || n <= 0) return null;
+  if (n >= 5000) return Math.round(n / 10) * 10;
+  if (n >= 500) return Math.round(n / 5) * 5;
+  if (n >= 50) return Math.round(n);
+  return Math.round(n * 10) / 10;
+}
+
+/** Rounds rupee investment amounts to clean, human-friendly bands. */
+export function roundRupees(value) {
+  const n = num(value, 0);
+  if (n <= 0) return 0;
+  if (n >= 200000) return Math.round(n / 5000) * 5000;
+  if (n >= 50000) return Math.round(n / 1000) * 1000;
+  if (n >= 10000) return Math.round(n / 500) * 500;
+  if (n >= 1000) return Math.round(n / 100) * 100;
+  return Math.round(n / 50) * 50 || Math.round(n);
+}
+
+export function formatInrPlain(value) {
+  const n = num(value);
+  if (n == null) return '—';
+  return `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(n))}`;
+}
+
+export function formatPricePlain(value) {
+  const n = num(value);
+  if (n == null) return '—';
+  const hasPaise = Math.abs(n - Math.round(n)) > 0.001;
+  return `₹${new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: hasPaise ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(n)}`;
+}
+
+function formatHeatPlain(value) {
+  const n = num(value);
+  if (n == null) return '—';
+  return (Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+}
+
+function resolveHistoryWindow(stock, yearsRequested) {
+  const days = num(stock?.trading_days, 0);
+  if (days > 0) {
+    const years = days / 252;
+    if (years < 0.95) {
+      const months = Math.max(1, Math.round(days / 21));
+      return {
+        years: Math.round(years * 10) / 10,
+        label: `${months} month${months === 1 ? '' : 's'}`,
+        exampleYears: null,
+      };
+    }
+    const rounded = Math.round(years * 10) / 10;
+    const whole = Math.abs(rounded - Math.round(rounded)) < 0.05;
+    const shown = whole ? Math.round(rounded) : rounded;
+    return {
+      years: shown,
+      label: `${shown} year${shown === 1 ? '' : 's'}`,
+      exampleYears: Math.min(5, Math.max(1, Math.floor(years))),
+    };
+  }
+  if (stock?.start_date && stock?.end_date) {
+    const start = Date.parse(String(stock.start_date).slice(0, 10));
+    const end = Date.parse(String(stock.end_date).slice(0, 10));
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      const inferredDays = Math.max(1, Math.round(((end - start) / 86400000) * (252 / 365)));
+      return resolveHistoryWindow({ trading_days: inferredDays }, yearsRequested);
+    }
+  }
+  return {
+    years: null,
+    label: 'available price history',
+    exampleYears: null,
+  };
+}
+
+export function formatSharesLabel(minShares, maxShares) {
+  const lo = Math.max(0, Math.round(num(minShares, 0)));
+  const hi = Math.max(lo, Math.round(num(maxShares, lo)));
+  if (hi <= 0) return 'Less than 1 share at today’s price';
+  if (lo === hi) return lo === 1 ? 'about 1 share' : `about ${lo.toLocaleString('en-IN')} shares`;
+  return `about ${lo.toLocaleString('en-IN')}–${hi.toLocaleString('en-IN')} shares`;
+}
+
+export function translateDataSource(source) {
+  switch (String(source || '').toUpperCase()) {
+    case 'DUCKDB_LAKE':
+      return 'Practice sample data (not real market prices)';
+    case 'DUCKDB_YAHOO_CACHE':
+      return 'Saved NSE/BSE market history';
+    case 'DUCKDB_YAHOO_CACHE_STALE':
+      return 'Offline backup market history';
+    case 'YAHOO_LIVE':
+      return 'Live NSE/BSE market history';
+    default:
+      return 'Market price history';
+  }
+}
+
+export function translateMarketRegime(regimeCode) {
+  switch (String(regimeCode || '').toUpperCase()) {
+    case 'BULL_RISK_ON':
+      return {
+        label: 'Healthy & Rising',
+        tone: 'good',
+        shortNote: 'Most stocks are trending up. Normal step-by-step buying works well.',
+        buyMultiplier: 1.0,
+      };
+    case 'BEAR_RISK_OFF':
+      return {
+        label: 'Weak & Cautious',
+        tone: 'caution',
+        shortNote: 'Many stocks are falling. Keep new buys smaller and spread them over more weeks.',
+        buyMultiplier: 0.7,
+      };
+    case 'CRISIS':
+      return {
+        label: 'High Fear / Sharp Fall',
+        tone: 'caution',
+        shortNote: 'Market swings are very sharp right now. Protect cash and buy only in small pieces.',
+        buyMultiplier: 0.5,
+      };
+    default:
+      return {
+        label: 'Mixed / Sideways',
+        tone: 'mixed',
+        shortNote: 'The market is selective right now. Stick to strong companies and buy on mild dips.',
+        buyMultiplier: 0.9,
+      };
+  }
+}
+
+export function translateScoreStance(hysteresisState) {
+  switch (String(hysteresisState || '').toUpperCase()) {
+    case 'ENTER':
+      return { label: 'Ready to buy', tone: 'good' };
+    case 'HOLD':
+      return { label: 'Keep holding', tone: 'good' };
+    case 'EXIT':
+      return { label: 'Review & consider selling', tone: 'caution' };
+    case 'WATCH':
+    default:
+      return { label: 'Keep on watchlist', tone: 'mixed' };
+  }
+}
+
+export function translateFactorStrength(zScore) {
+  const z = num(zScore);
+  if (z == null) return { label: 'Not rated', tone: 'mixed' };
+  if (z >= 0.8) return { label: 'Very strong', tone: 'good' };
+  if (z >= 0.2) return { label: 'Above average', tone: 'good' };
+  if (z >= -0.3) return { label: 'Average', tone: 'mixed' };
+  if (z >= -0.8) return { label: 'Below average', tone: 'caution' };
+  return { label: 'Weak', tone: 'caution' };
+}
+
+export function translateTaxBucket(lot) {
+  if (!lot) return null;
+  const days = Math.max(0, Math.round(num(lot.holdingDays, 0)));
+  const daysLeft = Math.max(0, Math.round(num(lot.daysToLtcg, 0)));
+  const isLongTerm = days > 365 || String(lot.taxBucket || '').toUpperCase().startsWith('LTCG');
+  if (isLongTerm) {
+    return {
+      isLongTerm: true,
+      badge: 'Lower long-term tax (12.5%)',
+      tone: 'good',
+      daysHeld: days,
+      daysToLowerTax: 0,
+      sentence: `Held for ${days} days (over 1 year). Profits qualify for the lower 12.5% long-term tax rate, and the first ₹1.25 lakh of yearly long-term stock gains is tax-free.`,
+    };
+  }
+  return {
+    isLongTerm: false,
+    badge: `Higher short-term tax (20%) · ${daysLeft}d left`,
+    tone: 'mixed',
+    daysHeld: days,
+    daysToLowerTax: daysLeft,
+    sentence: `Held for ${days} days so far. Selling profitable shares before 1 year triggers 20% short-term tax. Waiting ${daysLeft} more days lowers the tax rate to 12.5%.`,
+  };
+}
+
+export function computeGrowthProjection(initialInr, yearlyReturnPct, years) {
+  const start = num(initialInr, 0);
+  const rate = num(yearlyReturnPct);
+  const yrs = Math.max(1, num(years, 5));
+  if (!(start > 0) || rate == null) return null;
+  const endValue = start * Math.pow(1 + rate / 100, yrs);
+  if (!Number.isFinite(endValue)) return null;
+  return {
+    startInr: Math.round(start),
+    endInr: Math.round(endValue),
+    profitInr: Math.round(endValue - start),
+    years: yrs,
+  };
+}
+
+function parseTradeTime(row) {
+  const raw = row?.trade_date ?? row?.date;
+  if (raw == null || raw === '') return null;
+  const parsed = Date.parse(String(raw).slice(0, 10));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function oneYearRangeWindow(recentSeries) {
+  const times = recentSeries.map(parseTradeTime).filter((t) => t != null);
+  if (!times.length) {
+    return recentSeries.slice(0, Math.min(252, recentSeries.length));
+  }
+  const latest = Math.max(...times);
+  const cutoff = latest - 364 * 86400000;
+  return recentSeries.filter((row) => {
+    const t = parseTradeTime(row);
+    return t != null && t >= cutoff;
+  });
+}
+
+function resolveOneYearAverage(stock) {
+  const reported = num(stock?.sma252, null);
+  if (reported > 0) return reported;
+  const series = stock?.recentSeries;
+  if (!Array.isArray(series) || series.length < 252) return null;
+  const closes = series
+    .slice(0, 252)
+    .map((row) => num(row?.raw_close ?? row?.split_adj_close ?? row?.close))
+    .filter((v) => v != null && v > 0);
+  if (closes.length < 252) return null;
+  return closes.reduce((sum, value) => sum + value, 0) / closes.length;
+}
+
+function deriveRecentStats(recentSeries, currentPrice) {
+  if (!Array.isArray(recentSeries) || recentSeries.length < 2) {
+    return {
+      recent1mPct: null,
+      recent3mPct: null,
+      recent1yPct: null,
+      high52w: null,
+      low52w: null,
+      avgDailyMovePct: 1.8,
+    };
+  }
+  // Backend sends recentSeries ordered newest-first (DESC)
+  const closes = recentSeries
+    .map((r) => num(r?.raw_close ?? r?.split_adj_close ?? r?.close))
+    .filter((v) => v != null && v > 0);
+  if (closes.length < 2) {
+    return {
+      recent1mPct: null,
+      recent3mPct: null,
+      recent1yPct: null,
+      high52w: null,
+      low52w: null,
+      avgDailyMovePct: 1.8,
+    };
+  }
+  const latest = closes[0];
+  const pctFrom = (idx) => {
+    const past = closes[Math.min(idx, closes.length - 1)];
+    if (!(past > 0)) return null;
+    return Math.round(((latest - past) / past) * 1000) / 10;
+  };
+  const window = oneYearRangeWindow(recentSeries);
+  const highs = [];
+  const lows = [];
+  let rangedDays = 0;
+  for (const row of window) {
+    const close = num(row?.raw_close ?? row?.split_adj_close ?? row?.close);
+    const high = num(row?.raw_high ?? row?.high);
+    const low = num(row?.raw_low ?? row?.low);
+    if (high != null && high > 0) highs.push(high);
+    if (low != null && low > 0) lows.push(low);
+    if (close > 0 && high > 0 && low > 0
+      && (Math.abs(high - close) >= 0.011 || Math.abs(low - close) >= 0.011)) {
+      rangedDays += 1;
+    }
+  }
+  const hasDailyRange = rangedDays > 0 && highs.length > 0 && lows.length > 0;
+  const high52w = hasDailyRange ? Math.max(...highs) : null;
+  const low52w = hasDailyRange ? Math.min(...lows) : null;
+
+  let moveSum = 0;
+  let moveCount = 0;
+  for (let i = 0; i < Math.min(20, closes.length - 1); i += 1) {
+    const diff = Math.abs(closes[i] - closes[i + 1]) / closes[i + 1];
+    if (Number.isFinite(diff)) {
+      moveSum += diff * 100;
+      moveCount += 1;
+    }
+  }
+  const avgDailyMovePct = moveCount > 0 ? clamp(moveSum / moveCount, 0.7, 5.0) : 1.8;
+
+  return {
+    recent1mPct: closes.length > 21 ? pctFrom(21) : null,
+    recent3mPct: closes.length > 63 ? pctFrom(63) : null,
+    recent1yPct: closes.length > 200 ? pctFrom(Math.min(251, closes.length - 1)) : null,
+    high52w,
+    low52w,
+    avgDailyMovePct: Math.round(avgDailyMovePct * 10) / 10,
+  };
+}
+
+function buildHealthChecks({
+  stock,
+  currentPrice,
+  history,
+  recent,
+  scoreRow,
+}) {
+  const cagr = num(stock?.cagrPct);
+  const vol = num(stock?.annualizedVolPct);
+  const maxDd = num(stock?.maxDrawdownPct); // negative percentage e.g. -32.4
+  const rsi = num(stock?.rsi14);
+  const latestClose = Array.isArray(stock?.recentSeries) && stock.recentSeries.length
+    ? num(stock.recentSeries[0]?.raw_close ?? stock.recentSeries[0]?.split_adj_close ?? stock.recentSeries[0]?.close, 0)
+    : 0;
+  const effectivePrice = currentPrice > 0 ? currentPrice : latestClose;
+  const sma50 = num(stock?.sma50, null);
+  const sma200 = resolveOneYearAverage(stock);
+  const hasTrendData = effectivePrice > 0 && (sma50 > 0 || sma200 > 0);
+  const sharpe = num(stock?.sharpeVsRf65);
+  const adv20Cr = (num(stock?.adv20_inr, 0) || 0) / 1e7;
+
+  // 1. Long-term growth power
+  const hasGrowthData = cagr != null;
+  let growthScore = hasGrowthData ? clamp(Math.round(40 + cagr * 2.6), 10, 98) : null;
+  const growthTone = !hasGrowthData ? 'mixed' : (cagr >= 13 ? 'good' : (cagr >= 7 ? 'mixed' : 'caution'));
+  const growthStatus = !hasGrowthData
+    ? 'Growth history unavailable'
+    : (cagr >= 16
+      ? 'Strong long-term grower'
+      : (cagr >= 11 ? 'Healthy steady grower' : (cagr >= 6 ? 'Modest growth' : 'Weak past growth')));
+  const growthExampleYears = history?.exampleYears;
+  const proj = hasGrowthData && growthExampleYears
+    ? computeGrowthProjection(100000, cagr, growthExampleYears)
+    : null;
+  const growthExample = proj
+    ? `At this pace, ₹1,00,000 put in ${growthExampleYears} ${growthExampleYears === 1 ? 'year' : 'years'} ago would be around ${formatInrPlain(proj.endInr)} today.`
+    : (history?.label
+      ? `This uses the ${history.label} of price history available for this stock.`
+      : '');
+
+  // 2. Price direction (Trend)
+  const above50 = effectivePrice > 0 && sma50 > 0 && effectivePrice >= sma50;
+  const above200 = effectivePrice > 0 && sma200 > 0 && effectivePrice >= sma200;
+  const shortAboveLong = sma50 > 0 && sma200 > 0 && sma50 >= sma200;
+  let trendScore = 50;
+  let trendTone = 'mixed';
+  let trendStatus = 'Moving sideways';
+  let trendPlain = '';
+  if (!hasTrendData) {
+    trendScore = 50;
+    trendTone = 'mixed';
+    trendStatus = 'Not enough recent price history';
+    trendPlain = 'Recent average price levels are not available yet for this stock, so treat price direction with extra care.';
+  } else if (above50 && above200 && shortAboveLong) {
+    trendScore = 88;
+    trendTone = 'good';
+    trendStatus = 'Clear upward trend';
+    trendPlain = `Today’s price (${formatPricePlain(effectivePrice)}) sits above both its 2.5-month average (${formatPricePlain(sma50)}) and 1-year average (${formatPricePlain(sma200)}). Buyers are clearly in control.`;
+  } else if (above50 && above200) {
+    trendScore = 74;
+    trendTone = 'good';
+    trendStatus = 'Price is above both averages';
+    trendPlain = `Today’s price (${formatPricePlain(effectivePrice)}) sits above both its 2.5-month average (${formatPricePlain(sma50)}) and 1-year average (${formatPricePlain(sma200)}). The 2.5-month average is still below the 1-year average, so keep new buys gradual.`;
+  } else if (above200) {
+    trendScore = 66;
+    trendTone = 'good';
+    trendStatus = 'Long-term trend intact, short-term pause';
+    trendPlain = `Price (${formatPricePlain(effectivePrice)}) is still above its 1-year average (${formatPricePlain(sma200)}), though it has cooled near its 2.5-month average (${formatPricePlain(sma50)}). Often a calmer spot to add gradually.`;
+  } else if (above50 && !above200) {
+    trendScore = 52;
+    trendTone = 'mixed';
+    trendStatus = 'Early recovery attempt';
+    trendPlain = `Price has climbed back above its 2.5-month average (${formatPricePlain(sma50)}), but is still below its 1-year average (${formatPricePlain(sma200)}). Wait for stronger proof before committing big money.`;
+  } else {
+    trendScore = 24;
+    trendTone = 'caution';
+    trendStatus = 'Downward trend';
+    trendPlain = `Price (${formatPricePlain(effectivePrice)}) is below both its 2.5-month average (${formatPricePlain(sma50)}) and 1-year average (${formatPricePlain(sma200)}). Avoid catching a falling stock in one lump sum.`;
+  }
+
+  // 3. Price calmness & safety
+  const hasSafetyData = vol != null && maxDd != null;
+  const absDd = hasSafetyData ? Math.abs(maxDd) : null;
+  const volPenalty = hasSafetyData ? Math.max(0, (vol - 16) * 1.45) : 0;
+  const ddPenalty = hasSafetyData ? Math.max(0, (absDd - 20) * 0.85) : 0;
+  const safetyScore = hasSafetyData ? clamp(Math.round(92 - volPenalty - ddPenalty), 15, 95) : null;
+  const safetyTone = !hasSafetyData ? 'mixed' : (safetyScore >= 65 ? 'good' : (safetyScore >= 42 ? 'mixed' : 'caution'));
+  const safetyStatus = !hasSafetyData
+    ? 'Swing history unavailable'
+    : (safetyScore >= 65 ? 'Calm & steady' : (safetyScore >= 42 ? 'Normal ups & downs' : 'Bumpy / high swings'));
+  const worstRemaining = hasSafetyData ? Math.max(5000, Math.round(100000 * (1 - absDd / 100))) : null;
+  const recovered = stock?.drawdownRecovered;
+  const safetyExample = !hasSafetyData
+    ? ''
+    : (recovered === false
+      ? `In its worst historical slump, ₹1,00,000 temporarily dropped to about ${formatInrPlain(worstRemaining)} and has not fully recovered to the old peak.`
+      : (recovered === true
+        ? `In its worst historical slump, ₹1,00,000 temporarily dropped to about ${formatInrPlain(worstRemaining)} before recovering.`
+        : `In its worst historical slump, ₹1,00,000 temporarily dropped to about ${formatInrPlain(worstRemaining)}.`));
+
+  // 4. Reward vs safe bank FD
+  const hasRewardData = sharpe != null;
+  const fdScore = hasRewardData ? clamp(Math.round(45 + sharpe * 42), 12, 95) : null;
+  const fdTone = !hasRewardData ? 'mixed' : (sharpe >= 0.55 ? 'good' : (sharpe >= 0.2 ? 'mixed' : 'caution'));
+  const fdStatus = !hasRewardData
+    ? 'Deposit comparison unavailable'
+    : (sharpe >= 0.75
+      ? 'Strong reward for the risk'
+      : (sharpe >= 0.35 ? 'Decent reward vs safe deposit' : 'Weak reward vs safe 6.5% deposit'));
+  const fdPlain = !hasRewardData
+    ? 'The extra-return comparison with a safe bank deposit is not available for this stock yet.'
+    : (sharpe >= 0.55
+      ? 'Historically, this stock has paid meaningfully more than a safe 6.5% fixed deposit even after accounting for price bumps.'
+      : (sharpe >= 0.2
+        ? 'Returns have modestly beaten a safe 6.5% bank deposit, though you had to sit through noticeable ups and downs.'
+        : 'Historically, the extra return over a safe 6.5% bank deposit has been thin compared to the price drops you had to endure.'));
+
+  // 5. Buying heat & entry comfort right now
+  const hasTimingData = rsi != null;
+  let timingScore = hasTimingData ? 72 : null;
+  let timingTone = hasTimingData ? 'good' : 'mixed';
+  let timingStatus = hasTimingData ? 'Comfortable entry zone' : 'Buying heat unavailable';
+  let timingPlain = hasTimingData ? '' : 'Today’s buying-heat reading is not available, so do not treat this as a calm or overheated entry.';
+  if (!hasTimingData) {
+    // Keep the unscored copy above.
+  } else if (rsi >= 72) {
+    timingScore = 36;
+    timingTone = 'caution';
+    timingStatus = 'Overheated right now';
+    timingPlain = `Buying pressure is very hot (${formatHeatPlain(rsi)} out of 100). Chasing with a lump sum today carries a high chance of a short-term dip right after you buy.`;
+  } else if (rsi >= 62) {
+    timingScore = 62;
+    timingTone = 'mixed';
+    timingStatus = 'Warm — do not chase';
+    timingPlain = `Recent buying has been brisk (${formatHeatPlain(rsi)} out of 100). Good trend, so split any purchase into smaller steps rather than buying all at once.`;
+  } else if (rsi >= 40) {
+    timingScore = 84;
+    timingTone = 'good';
+    timingStatus = 'Balanced — not overheated';
+    timingPlain = `Buying pressure is right in the calm middle (${formatHeatPlain(rsi)} out of 100). Neither overheated nor panicking, which makes phased buying comfortable.`;
+  } else if (rsi >= 30) {
+    timingScore = 54;
+    timingTone = 'mixed';
+    timingStatus = 'Recently sold off';
+    timingPlain = `Sellers have pushed the price down recently (${formatHeatPlain(rsi)} out of 100). Can offer better prices if the business is strong, but enter slowly.`;
+  } else {
+    timingScore = 34;
+    timingTone = 'caution';
+    timingStatus = 'Heavy selling pressure';
+    timingPlain = `Price has fallen sharply (${formatHeatPlain(rsi)} out of 100). Wait for a few calm green days so you are not buying right into bad news.`;
+  }
+
+  const checks = [
+    {
+      id: 'growth',
+      title: 'Long-Term Growth Power',
+      score: growthScore,
+      tone: growthTone,
+      statusLabel: growthStatus,
+      headlineValue: hasGrowthData ? `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}% per year` : 'Growth rate unavailable',
+      plainMeaning: hasGrowthData
+        ? `Over the last ${history?.label || 'available price history'}, this stock grew at an average of ${cagr.toFixed(1)}% a year (including dividends).`
+        : 'The long-term growth rate could not be calculated from the price history available for this stock.',
+      exampleSentence: growthExample,
+      hasData: hasGrowthData,
+    },
+    {
+      id: 'trend',
+      title: 'Price Direction Right Now',
+      score: trendScore,
+      tone: trendTone,
+      statusLabel: trendStatus,
+      headlineValue: !hasTrendData ? 'Average price unavailable' : (above200 ? 'Above 1-year average' : 'Below 1-year average'),
+      plainMeaning: trendPlain,
+      exampleSentence: recent.recent3mPct != null
+        ? `Over the last 3 months, the price has moved ${recent.recent3mPct >= 0 ? '+' : ''}${recent.recent3mPct.toFixed(1)}%.`
+        : '',
+    },
+    {
+      id: 'safety',
+      title: 'Price Calmness & Drop Risk',
+      score: safetyScore,
+      tone: safetyTone,
+      statusLabel: safetyStatus,
+      headlineValue: hasSafetyData
+        ? `±${Math.round(vol)}% typical yearly swing · ${Math.round(maxDd)}% worst fall`
+        : 'Swing history unavailable',
+      plainMeaning: hasSafetyData
+        ? `In a normal year, the share price moves roughly ±${Math.round(vol)}%. Its deepest peak-to-bottom fall was ${Math.round(absDd)}%.`
+        : 'Yearly swing and worst-fall figures are not available for this stock yet.',
+      exampleSentence: safetyExample,
+      hasData: hasSafetyData,
+    },
+    {
+      id: 'reward',
+      title: 'Reward vs Safe Bank Deposit',
+      score: fdScore,
+      tone: fdTone,
+      statusLabel: fdStatus,
+      headlineValue: hasRewardData ? `${sharpe.toFixed(2)} extra-return score` : 'Deposit comparison unavailable',
+      plainMeaning: fdPlain,
+      hasData: hasRewardData,
+      exampleSentence: adv20Cr > 0
+        ? `About ₹${adv20Cr >= 10 ? Math.round(adv20Cr).toLocaleString('en-IN') : adv20Cr.toFixed(1)} crore of shares trade daily — ${adv20Cr >= 5 ? 'very easy to buy or sell anytime.' : 'smaller trading volume, so always set a fixed maximum price (limit order).'}`
+        : '',
+    },
+    {
+      id: 'timing',
+      title: 'Buying Heat Today',
+      score: timingScore,
+      tone: timingTone,
+      statusLabel: timingStatus,
+      headlineValue: hasTimingData ? `${formatHeatPlain(rsi)} / 100 heat level` : 'Buying heat unavailable',
+      plainMeaning: timingPlain,
+      hasData: hasTimingData,
+      exampleSentence: recent.high52w > 0 && currentPrice > 0
+        ? `Currently ${Math.abs(Math.round(((currentPrice - recent.high52w) / recent.high52w) * 100))}% ${currentPrice >= recent.high52w * 0.99 ? 'near' : 'below'} its 1-year high of ${formatPricePlain(recent.high52w)}.`
+        : '',
+    },
+  ];
+
+  // Business & financial health checks (recent growth, profit, order book / demand, finance)
+  const f = stock.fundamentals || null;
+  const revYoY = num(f?.revenue_yoy_pct);
+  const ttmRevCr = num(f?.ttm_revenue_cr);
+  const roePct = num(f?.roe_pct);
+  const opmPct = num(f?.opm_pct);
+  const debtToEq = num(f?.debt_to_equity);
+  const founderStakePct = num(f?.promoter_holding_pct);
+  const divYieldPct = num(f?.dividend_yield_pct);
+  const hasMergerJump = Boolean(f?.inorganic_ma_flag);
+
+  // 6. Recent Business Growth
+  if (revYoY != null) {
+    const rawGrowthScore = clamp(Math.round(35 + revYoY * 2.1 - (hasMergerJump ? 12 : 0)), 10, 96);
+    const rgTone = rawGrowthScore >= 68 ? 'good' : (rawGrowthScore >= 45 ? 'mixed' : 'caution');
+    const rgStatus = revYoY >= 18
+      ? 'Fast recent sales growth'
+      : (revYoY >= 8 ? 'Steady recent sales growth' : (revYoY >= 0 ? 'Slow recent sales growth' : 'Sales are shrinking'));
+    checks.push({
+      id: 'recentGrowth',
+      title: 'Recent Business Growth',
+      score: rawGrowthScore,
+      tone: rgTone,
+      statusLabel: rgStatus,
+      headlineValue: `${revYoY >= 0 ? '+' : ''}${revYoY.toFixed(1)}% yearly sales growth`,
+      plainMeaning: hasMergerJump
+        ? `Yearly sales grew ${revYoY.toFixed(1)}%, though part of this jump came from a one-time merger or acquisition. Watch the next 2 quarters to confirm normal growth.`
+        : (revYoY >= 15
+          ? 'The company is adding new business briskly, which usually supports share price growth over time.'
+          : (revYoY >= 6
+            ? 'Sales are moving forward at a steady pace without major hiccups.'
+            : 'Recent sales momentum is sluggish — wait for business growth to pick up before sizing up.')),
+      exampleSentence: ttmRevCr != null && ttmRevCr > 0
+        ? `Total yearly sales stand at roughly ₹${Math.round(ttmRevCr).toLocaleString('en-IN')} crore.`
+        : '',
+      hasData: true,
+    });
+  } else {
+    checks.push({
+      id: 'recentGrowth',
+      title: 'Recent Business Growth',
+      score: null,
+      tone: 'mixed',
+      statusLabel: 'Live filings not available yet',
+      headlineValue: 'Check latest quarterly sales',
+      plainMeaning: 'Recent company sales numbers could not be loaded live for this stock yet. Check whether quarterly sales grew at least 10%–15% over last year before investing.',
+      exampleSentence: '',
+      hasData: false,
+    });
+  }
+
+  // 7. Profit & Margins
+  if (roePct != null || opmPct != null) {
+    const profitBits = [];
+    if (roePct != null) profitBits.push(`${roePct.toFixed(1)}% profit return`);
+    if (opmPct != null) profitBits.push(`${opmPct.toFixed(1)}% margin`);
+    const profScore = clamp(Math.round(
+      20
+      + (roePct != null ? roePct * 2.1 : 0)
+      + (opmPct != null ? opmPct * 0.9 : 0)
+      + (roePct == null || opmPct == null ? 12 : 0),
+    ), 10, 96);
+    const profTone = profScore >= 68 ? 'good' : (profScore >= 45 ? 'mixed' : 'caution');
+    const profStatus = (roePct == null || roePct >= 18) && (opmPct == null || opmPct >= 15) && (roePct != null || opmPct != null)
+      ? 'Strong profit engine'
+      : ((roePct == null || roePct >= 12) ? 'Healthy profitability' : 'Thin profit margins');
+    const profitMeaning = roePct != null && opmPct != null
+      ? (roePct >= 15
+        ? `The business earns ₹${Math.round(roePct)} in profit for every ₹100 of owners' money and keeps about ₹${Math.round(opmPct)} operating profit per ₹100 of sales.`
+        : `The business earns ₹${Math.round(roePct)} per ₹100 of owners' money with ₹${Math.round(opmPct)} operating profit per ₹100 of sales — modest compared to top compounders.`)
+      : (roePct != null
+        ? `The business earns ₹${Math.round(roePct)} in profit for every ₹100 of owners' money.`
+        : `The company keeps about ₹${Math.round(opmPct)} operating profit per ₹100 of sales.`);
+    checks.push({
+      id: 'profitability',
+      title: 'Profit & Margins',
+      score: profScore,
+      tone: profTone,
+      statusLabel: profStatus,
+      headlineValue: profitBits.join(' · '),
+      plainMeaning: profitMeaning,
+      exampleSentence: opmPct != null && opmPct >= 20
+        ? 'High margins give the company a cushion when raw-material or wage costs rise.'
+        : (opmPct != null && opmPct < 10 ? 'Thin margins mean small cost increases can squeeze profits quickly.' : ''),
+      hasData: true,
+    });
+  } else {
+    checks.push({
+      id: 'profitability',
+      title: 'Profit & Margins',
+      score: null,
+      tone: 'mixed',
+      statusLabel: 'Live filings not available yet',
+      headlineValue: 'Check profit return & margin',
+      plainMeaning: 'Profitability figures could not be loaded live for this stock yet. Look for steady net profit growth and healthy operating margins in the latest quarterly results.',
+      exampleSentence: '',
+      hasData: false,
+    });
+  }
+
+  // 8. Order Book & Demand Visibility
+  if (revYoY != null || opmPct != null) {
+    const scaleBonus = ttmRevCr != null && ttmRevCr >= 1000 ? 8 : (ttmRevCr != null && ttmRevCr >= 300 ? 4 : 0);
+    const obScore = clamp(Math.round(
+      32
+      + (revYoY != null ? revYoY * 1.6 : 0)
+      + (opmPct != null ? opmPct * 0.7 : 0)
+      + scaleBonus
+      + (revYoY == null || opmPct == null ? 8 : 0),
+    ), 12, 95);
+    const obTone = obScore >= 68 ? 'good' : (obScore >= 45 ? 'mixed' : 'caution');
+    const obStatus = obScore >= 68
+      ? 'Strong demand & order pipeline'
+      : (obScore >= 45 ? 'Steady order visibility' : 'Soft demand signals');
+    const demandMeaning = revYoY != null && opmPct != null
+      ? (obScore >= 68
+        ? `Strong sales growth (+${revYoY.toFixed(1)}%) alongside solid operating margins (${opmPct.toFixed(1)}%) signals healthy order inflows and customer demand.`
+        : `Moderate sales pace (${revYoY >= 0 ? '+' : ''}${revYoY.toFixed(1)}%) and ${opmPct.toFixed(1)}% operating margin point to steady rather than surging order inflows.`)
+      : (revYoY != null
+        ? `Latest yearly sales moved ${revYoY >= 0 ? '+' : ''}${revYoY.toFixed(1)}%. Confirm order inflows in the latest quarterly presentation.`
+        : `Operating margin is ${opmPct.toFixed(1)}%. Confirm order inflows in the latest quarterly presentation.`);
+    checks.push({
+      id: 'orderBook',
+      title: 'Order Book & Demand Visibility',
+      score: obScore,
+      tone: obTone,
+      statusLabel: obStatus,
+      headlineValue: obScore >= 68
+        ? 'Growing orders with pricing power'
+        : (obScore >= 45 ? 'Stable customer demand' : 'Demand needs watching'),
+      plainMeaning: demandMeaning,
+      exampleSentence: 'Tip: For exact order-book backlog (in ₹ crore) and new contract wins, confirm the latest quarterly investor presentation.',
+      hasData: true,
+    });
+  } else {
+    checks.push({
+      id: 'orderBook',
+      title: 'Order Book & Demand Visibility',
+      score: null,
+      tone: 'mixed',
+      statusLabel: 'Check quarterly order updates',
+      headlineValue: 'Verify order backlog in filings',
+      plainMeaning: 'Exchange price feeds do not publish company order-book totals automatically. Check the latest quarterly presentation for order inflows and backlog-to-sales ratio.',
+      exampleSentence: '',
+      hasData: false,
+    });
+  }
+
+  // 9. Financial Health & Debt
+  if (debtToEq != null || founderStakePct != null) {
+    const debtScore = debtToEq == null
+      ? 60
+      : (debtToEq <= 0.2 ? 90 : (debtToEq <= 0.6 ? 78 : (debtToEq <= 1.2 ? 58 : 30)));
+    const stakeBonus = founderStakePct == null
+      ? 0
+      : (founderStakePct >= 50 ? 6 : (founderStakePct >= 30 ? 2 : -4));
+    const finScore = clamp(Math.round(debtScore + stakeBonus), 12, 96);
+    const finTone = finScore >= 68 ? 'good' : (finScore >= 45 ? 'mixed' : 'caution');
+    const finStatus = debtToEq == null
+      ? 'Debt figure unavailable'
+      : (debtToEq <= 0.3
+        ? 'Very strong balance sheet'
+        : (debtToEq <= 0.8 ? 'Comfortable debt level' : 'Heavy debt — watch interest costs'));
+    const debtHeadline = [
+      debtToEq != null ? `${debtToEq.toFixed(2)}x debt vs own money` : null,
+      founderStakePct != null ? `${Math.round(founderStakePct)}% founders' stake` : null,
+    ].filter(Boolean).join(' · ');
+    const debtMeaning = debtToEq == null
+      ? `Founders own about ${Math.round(founderStakePct)}% of the company. The debt-to-equity figure is not available yet.`
+      : (debtToEq <= 0.3
+        ? 'The company carries very little debt compared to its own money, making it resilient during market downturns or high interest rates.'
+        : (debtToEq <= 0.8
+          ? 'Debt is at a manageable level relative to the company’s own money.'
+          : 'Debt is on the higher side. If profits dip or interest rates stay high, debt repayments can pressure the stock.'));
+    checks.push({
+      id: 'financialHealth',
+      title: 'Financial Health & Debt',
+      score: finScore,
+      tone: finTone,
+      statusLabel: finStatus,
+      headlineValue: debtHeadline,
+      plainMeaning: debtMeaning,
+      exampleSentence: divYieldPct != null && divYieldPct > 0.2
+        ? `Also pays roughly ${divYieldPct.toFixed(1)}% yearly cash dividend.`
+        : '',
+      hasData: true,
+    });
+  } else {
+    checks.push({
+      id: 'financialHealth',
+      title: 'Financial Health & Debt',
+      score: null,
+      tone: 'mixed',
+      statusLabel: 'Live filings not available yet',
+      headlineValue: 'Check debt & cash position',
+      plainMeaning: 'Balance-sheet numbers could not be loaded live for this stock yet. Prefer companies with low debt compared to their own money and steady cash flow.',
+      exampleSentence: '',
+      hasData: false,
+    });
+  }
+
+  // Optional check when the stock is in the multi-factor ranking
+  if (scoreRow && num(scoreRow.compositeScore) != null) {
+    const rankScore = clamp(Math.round(num(scoreRow.compositeScore)), 1, 99);
+    const rankTone = rankScore >= 70 ? 'good' : (rankScore >= 45 ? 'mixed' : 'caution');
+    const quality = translateFactorStrength(scoreRow.qualityZ);
+    const growthF = translateFactorStrength(scoreRow.growthZ);
+    checks.push({
+      id: 'peerRank',
+      title: 'Standing vs Other Tracked Stocks',
+      score: rankScore,
+      tone: rankTone,
+      statusLabel: `Stronger than ${rankScore}% of tracked stocks`,
+      headlineValue: `${rankScore} / 100 overall rank`,
+      plainMeaning: `Business quality looks ${quality.label.toLowerCase()} and sales growth looks ${growthF.label.toLowerCase()} compared with other tracked NSE stocks.`,
+      exampleSentence: '',
+    });
+  }
+
+  return {
+    checks,
+    raw: { cagr, vol, maxDd, absDd, rsi, sma50, sma200, sharpe, adv20Cr, above50, above200, shortAboveLong },
+  };
+}
+
+function buildPriceZones(currentPrice, sma50, sma200, recent) {
+  const price = currentPrice > 0 ? currentPrice : 100;
+  const stepPct = clamp((recent.avgDailyMovePct || 1.8) * 2.2, 3.0, 7.5) / 100;
+
+  const anchorLow = Math.min(
+    price * (1 - stepPct),
+    sma50 > 0 && sma50 < price && sma50 > price * 0.85 ? sma50 : price * (1 - stepPct),
+  );
+  const normalBuyHigh = roundPrice(price);
+  const normalBuyLow = roundPrice(Math.min(anchorLow, price * (1 - Math.max(0.03, stepPct))));
+
+  const deepAnchor = sma200 > 0 && sma200 < normalBuyLow && sma200 > price * 0.75
+    ? sma200
+    : normalBuyLow * (1 - Math.max(0.04, stepPct));
+  const strongBuyHigh = roundPrice(Math.min(normalBuyLow * 0.99, price * (1 - stepPct * 1.4)));
+  const strongBuyLow = roundPrice(Math.min(deepAnchor, strongBuyHigh * 0.94));
+
+  const trimBase = Math.max(
+    price * (1 + Math.max(0.08, stepPct * 2.0)),
+    recent.high52w > price * 1.05 ? recent.high52w : price * 1.12,
+  );
+  const trimReviewPrice = roundPrice(trimBase);
+  const stretchSellPrice = roundPrice(trimReviewPrice * (1 + Math.max(0.08, stepPct * 1.5)));
+
+  const safetyFloorCandidate = sma200 > 0 && sma200 < price
+    ? Math.min(sma200 * 0.96, price * 0.88)
+    : price * (1 - Math.max(0.10, stepPct * 2.4));
+  let safetyFloorPrice = roundPrice(Math.max(price * 0.72, Math.min(safetyFloorCandidate, strongBuyLow * 0.95)));
+
+  // Enforce clean monotonic price bands so zones never invert after rounding
+  const minTick = price >= 5000 ? 10 : (price >= 500 ? 5 : (price >= 50 ? 1 : 0.5));
+  const curRounded = roundPrice(price);
+  let nbHigh = curRounded;
+  let nbLow = Math.min(normalBuyLow, nbHigh - minTick);
+  let sbHigh = Math.min(strongBuyHigh, nbLow - minTick);
+  let sbLow = Math.min(strongBuyLow, sbHigh - minTick);
+  safetyFloorPrice = Math.min(safetyFloorPrice, sbLow - minTick);
+  let trimReview = Math.max(trimReviewPrice, nbHigh + minTick);
+  let stretchSell = Math.max(stretchSellPrice, trimReview + minTick);
+
+  return {
+    currentPrice: price,
+    strongBuyLow: Math.max(minTick, sbLow),
+    strongBuyHigh: Math.max(minTick * 2, sbHigh),
+    normalBuyLow: Math.max(minTick * 3, nbLow),
+    normalBuyHigh: nbHigh,
+    trimReviewPrice: trimReview,
+    stretchSellPrice: stretchSell,
+    safetyFloorPrice: Math.max(minTick * 0.5, safetyFloorPrice),
+    high52w: recent.high52w > 0 ? recent.high52w : null,
+    low52w: recent.low52w > 0 ? recent.low52w : null,
+    avg50: sma50 > 0 ? sma50 : null,
+    avg200: sma200 > 0 ? sma200 : null,
+    recent1mPct: recent.recent1mPct,
+    recent3mPct: recent.recent3mPct,
+    recent1yPct: recent.recent1yPct,
+  };
+}
+
+function splitIntoTranches(minTotal, maxTotal, weights) {
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  return weights.map((w) => ({
+    minInr: roundRupees((minTotal * w) / sum),
+    maxInr: roundRupees((maxTotal * w) / sum),
+  }));
+}
+
+function sharesRange(minInr, maxInr, price) {
+  if (!(price > 0)) return { minShares: 0, maxShares: 0 };
+  const minShares = Math.max(0, Math.floor(minInr / price));
+  const maxShares = Math.max(minShares, Math.round(maxInr / price));
+  return { minShares, maxShares };
+}
+
+/**
+ * Main entry point: builds the full Deep Analysis strategy plan for one stock.
+ */
+export function buildDeepAnalysisPlan({
+  stock,
+  holding = null,
+  totalPortfolioInr = 0,
+  cashAvailableInr = null,
+  riskStyle = 'balanced',
+  scoreRow = null,
+  regime = null,
+  taxLot = null,
+  dailyBreadth = null,
+  hidePersonalAmounts = false,
+} = {}) {
+  if (!stock || !stock.found) return null;
+
+  const brokerPrice = num(holding?.price);
+  // Practice-lake closes are unadjusted. HDFCBANK still prints ~₹1995 there after the split.
+  if (String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE' && !(brokerPrice > 0)) {
+    return null;
+  }
+
+  const fmtPersonalInr = (value) => (hidePersonalAmounts ? '₹••••' : formatInrPlain(value));
+  const symbol = String(stock.symbol || '').toUpperCase();
+  const profile = RISK_PROFILES[riskStyle] || RISK_PROFILES.balanced;
+  const yearsRequested = Math.max(1, Math.round(num(stock.yearsRequested, 10)));
+  const history = resolveHistoryWindow(stock, yearsRequested);
+  const fallbackSeriesPrice = Array.isArray(stock.recentSeries) && stock.recentSeries.length
+    ? num(stock.recentSeries[0]?.raw_close ?? stock.recentSeries[0]?.split_adj_close ?? stock.recentSeries[0]?.close, 0)
+    : 0;
+  const stockHistoryPrice = num(stock.last_raw_close) || fallbackSeriesPrice || 0;
+  const currentPrice = (brokerPrice != null && brokerPrice > 0) ? brokerPrice : stockHistoryPrice;
+
+  // If live broker price diverges from historical close (e.g., corporate bonus/split or offline fallback),
+  // align historical reference prices to the live broker price so zones and share counts stay accurate.
+  const priceScale = (brokerPrice != null && brokerPrice > 0 && stockHistoryPrice > 0
+    && Math.abs(brokerPrice - stockHistoryPrice) / brokerPrice > 0.1)
+    ? (brokerPrice / stockHistoryPrice)
+    : 1;
+  const alignedStock = priceScale === 1
+    ? stock
+    : {
+      ...stock,
+      last_raw_close: brokerPrice,
+      sma50: num(stock.sma50) > 0 ? num(stock.sma50) * priceScale : stock.sma50,
+      sma200: num(stock.sma200) > 0 ? num(stock.sma200) * priceScale : stock.sma200,
+      sma252: num(stock.sma252) > 0 ? num(stock.sma252) * priceScale : stock.sma252,
+    };
+
+  const recentRaw = deriveRecentStats(stock.recentSeries, stockHistoryPrice || currentPrice);
+  const recent = priceScale === 1
+    ? recentRaw
+    : {
+      ...recentRaw,
+      high52w: recentRaw.high52w > 0 ? recentRaw.high52w * priceScale : null,
+      low52w: recentRaw.low52w > 0 ? recentRaw.low52w * priceScale : null,
+    };
+  const marketMood = translateMarketRegime(regime?.regime);
+
+  // 1. Score the stock across 5–6 plain-English pillars
+  const { checks, raw } = buildHealthChecks({
+    stock: alignedStock,
+    currentPrice,
+    history,
+    recent,
+    scoreRow,
+  });
+
+  const weightMap = {
+    growth: 0.22,
+    trend: 0.22,
+    safety: 0.16,
+    reward: 0.12,
+    timing: 0.12,
+    recentGrowth: 0.14,
+    profitability: 0.14,
+    orderBook: 0.10,
+    financialHealth: 0.14,
+    peerRank: 0.12,
+  };
+  let weightedSum = 0;
+  let weightTotal = 0;
+  let scoredChecksCount = 0;
+  for (const c of checks) {
+    if (c.hasData === false || c.score == null) continue;
+    const w = weightMap[c.id] || 0.15;
+    weightedSum += c.score * w;
+    weightTotal += w;
+    scoredChecksCount += 1;
+  }
+  const overallScore = clamp(Math.round(weightedSum / (weightTotal || 1)), 1, 99);
+
+  // Determine overall Good / Mixed / Be Careful verdict
+  let verdictCode = 'mixed';
+  if (overallScore >= 64 && raw.above200 && raw.cagr >= 8) {
+    verdictCode = 'good';
+  } else if (overallScore < 45 || (!raw.above200 && !raw.above50 && raw.cagr < 7)) {
+    verdictCode = 'caution';
+  } else {
+    verdictCode = 'mixed';
+  }
+
+  const verdictMeta = {
+    good: {
+      label: 'Good',
+      headline: `${symbol} looks healthy and steady right now`,
+      summary: raw.cagr != null
+        ? `Strong long-term track record (+${raw.cagr.toFixed(1)}%/yr) with buyers supporting the price above its 1-year average.`
+        : 'Buyers are supporting the price above its 1-year average.',
+    },
+    mixed: {
+      label: 'Mixed — Watch Carefully',
+      headline: `${symbol} has both strengths and warning signs`,
+      summary: !raw.above200
+        ? `Long-term history has merit, but the price is currently below its 1-year average (${formatPricePlain(raw.sma200)}). Avoid rushing in.`
+        : `Decent business track record, though either recent price heat or bumpiness means you should size carefully and not overpay.`,
+    },
+    caution: {
+      label: 'Be Careful (Weak / Risky)',
+      headline: `${symbol} is weak or high-risk right now`,
+      summary: `Weak recent trend or thin reward for the bumps (${Math.round(raw.absDd)}% worst drop). Protect your capital instead of putting fresh money at risk.`,
+    },
+  }[verdictCode];
+
+  // One overall rating that sits beside the health-check heading, derived
+  // from the same overall score and coloured with the same verdict tone.
+  const totalChecksCount = checks.length;
+  const basisNote = scoredChecksCount < totalChecksCount
+    ? `Based on ${scoredChecksCount} of ${totalChecksCount} checks (price history only; unsynced filings excluded).`
+    : `Based on all ${totalChecksCount} checks (price history + company filings).`;
+  const overallRating = (() => {
+    if (verdictCode === 'good') {
+      return overallScore >= 80
+        ? { score: overallScore, label: 'Excellent', tone: verdictCode, summary: 'Very strong overall — most checks below are working in your favour.', scoredChecksCount, totalChecksCount, basisNote }
+        : { score: overallScore, label: 'Good', tone: verdictCode, summary: 'Solid overall — the strengths outweigh the warning signs.', scoredChecksCount, totalChecksCount, basisNote };
+    }
+    if (verdictCode === 'caution') {
+      return overallScore >= 45
+        ? { score: overallScore, label: 'Weak', tone: verdictCode, summary: 'Weak overall — more warning signs than strengths, so protect your money first.', scoredChecksCount, totalChecksCount, basisNote }
+        : { score: overallScore, label: 'Very weak', tone: verdictCode, summary: 'Poor overall — avoid fresh buying and protect the money you already have.', scoredChecksCount, totalChecksCount, basisNote };
+    }
+    return overallScore >= 55
+      ? { score: overallScore, label: 'Fair', tone: verdictCode, summary: 'Mixed overall — there are real strengths, but you should proceed carefully.', scoredChecksCount, totalChecksCount, basisNote }
+      : { score: overallScore, label: 'Mixed', tone: verdictCode, summary: 'Mixed overall — neither clearly strong nor clearly weak, so size carefully.', scoredChecksCount, totalChecksCount, basisNote };
+  })();
+
+  // 2. Position sizing & rupee base
+  const ownedShares = Math.max(0, num(holding?.quantity, 0) || 0);
+  const ownedValue = ownedShares > 0
+    ? (num(holding?.value) || (currentPrice > 0 ? ownedShares * currentPrice : 0))
+    : 0;
+  const owned = ownedShares > 0 && ownedValue > 0;
+  const avgBuyPrice = num(holding?.averagePrice);
+  const investedValue = owned
+    ? (num(holding?.investedValue) || (avgBuyPrice != null ? avgBuyPrice * ownedShares : null))
+    : null;
+  const profitLossInr = owned && investedValue != null ? Math.round(ownedValue - investedValue) : num(holding?.pnl);
+  const profitLossPct = owned && investedValue > 0 && profitLossInr != null
+    ? Math.round((profitLossInr / investedValue) * 1000) / 10
+    : null;
+
+  const portfolioBaseInr = Math.max(
+    50000,
+    Math.round(num(totalPortfolioInr) > 0 ? num(totalPortfolioInr) : (ownedValue > 0 ? Math.max(ownedValue * 5, 500000) : 500000)),
+  );
+  const effectiveCashInr = Math.max(
+    0,
+    Math.round(
+      cashAvailableInr != null && num(cashAvailableInr) != null
+        ? num(cashAvailableInr)
+        : Math.max(25000, portfolioBaseInr * profile.defaultCashShare),
+    ),
+  );
+  const currentWeightPct = owned && portfolioBaseInr > 0
+    ? Math.round((ownedValue / portfolioBaseInr) * 1000) / 10
+    : 0;
+
+  // Volatility & quality adjustment for safe target weight %
+  const volFactor = raw.vol > 35 ? 0.72 : (raw.vol > 26 ? 0.88 : 1.05);
+  let targetMinPct = 0;
+  let targetMaxPct = 0;
+  if (verdictCode === 'good') {
+    targetMinPct = Math.round(clamp(profile.coreMinPct * volFactor, 2.5, profile.maxSinglePct - 2) * 10) / 10;
+    targetMaxPct = Math.round(clamp(profile.coreMaxPct * volFactor, targetMinPct + 2, profile.maxSinglePct) * 10) / 10;
+  } else if (verdictCode === 'mixed') {
+    targetMinPct = Math.round(clamp(profile.mixedMaxPct * 0.45 * volFactor, 1.5, 4) * 10) / 10;
+    targetMaxPct = Math.round(clamp(profile.mixedMaxPct * volFactor, targetMinPct + 1.5, profile.maxSinglePct * 0.6) * 10) / 10;
+  } else {
+    targetMinPct = 0;
+    targetMaxPct = Math.round(clamp(2.0 * volFactor, 0, 2.5) * 10) / 10;
+  }
+
+  const targetValueMinInr = roundRupees((portfolioBaseInr * targetMinPct) / 100);
+  const targetValueMaxInr = roundRupees((portfolioBaseInr * targetMaxPct) / 100);
+  const hardCapInr = roundRupees((portfolioBaseInr * profile.maxSinglePct) / 100);
+
+  // 3. Price zones
+  const priceZones = buildPriceZones(currentPrice, raw.sma50, raw.sma200, recent);
+  const taxInfo = translateTaxBucket(taxLot);
+
+  // 4. Concrete Action Decision + Amount Range + Next Steps
+  const isOverheated = raw.rsi >= 70;
+  let action;
+  let amountRange;
+  let nextSteps = [];
+
+  if (owned) {
+    if (verdictCode === 'caution') {
+      // Owned & weak/risky -> Sell down or exit
+      const sellLow = roundRupees(ownedValue * 0.5);
+      const sellHigh = Math.round(ownedValue);
+      const sh = sharesRange(sellLow, sellHigh, currentPrice);
+      const tranches = splitIntoTranches(sellLow, sellHigh, [0.4, 0.35, 0.25]);
+      action = {
+        code: 'sell',
+        badge: 'Trim or Exit',
+        title: 'Reduce your holding on strength',
+        subtitle: `This stock looks weak right now. Free up ${fmtPersonalInr(sellLow)} to ${fmtPersonalInr(sellHigh)} instead of holding a large risky position.`,
+        tone: 'caution',
+      };
+      amountRange = {
+        kind: 'sell',
+        label: 'Suggested amount to sell',
+        minInr: sellLow,
+        maxInr: sellHigh,
+        minShares: sh.minShares,
+        maxShares: Math.min(Math.round(ownedShares), sh.maxShares || Math.round(ownedShares)),
+        note: taxInfo && !taxInfo.isLongTerm && taxInfo.daysToLowerTax <= 60
+          ? `Only ${taxInfo.daysToLowerTax} days left for lower long-term tax — if you are in profit, consider waiting for the 1-year mark unless price breaks ${formatPricePlain(priceZones.safetyFloorPrice)}.`
+          : 'Sell in 2–3 calm pieces on green days rather than dumping everything in panic.',
+      };
+      nextSteps = [
+        {
+          stepNumber: 1,
+          actionLabel: 'Sell first slice',
+          timing: 'This week, on a green day',
+          triggerPrice: priceZones.currentPrice,
+          triggerText: `Near ${formatPricePlain(priceZones.currentPrice)} or higher`,
+          amountMinInr: tranches[0].minInr,
+          amountMaxInr: tranches[0].maxInr,
+          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, currentPrice),
+          reason: 'Immediately lowers your exposure so one bad earnings week cannot hurt your portfolio.',
+          cancelIf: `Pause selling only if the stock climbs back above its 1-year average (${formatPricePlain(priceZones.avg200)}) with strong business news.`,
+        },
+        {
+          stepNumber: 2,
+          actionLabel: 'Sell second slice on bounce',
+          timing: 'Next 2–4 weeks',
+          triggerPrice: roundPrice(currentPrice * 1.05),
+          triggerText: `If price bounces toward ${formatPricePlain(roundPrice(currentPrice * 1.05))}`,
+          amountMinInr: tranches[1].minInr,
+          amountMaxInr: tranches[1].maxInr,
+          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, currentPrice),
+          reason: 'Uses temporary rebounds to exit at a better price instead of selling at the bottom.',
+          cancelIf: `If price falls below ${formatPricePlain(priceZones.safetyFloorPrice)}, do not wait for a bounce — review exiting the rest.`,
+        },
+        {
+          stepNumber: 3,
+          actionLabel: 'Move freed cash to a stronger stock',
+          timing: 'After selling',
+          triggerPrice: null,
+          triggerText: 'Check "Find Strong Stocks" tab',
+          amountMinInr: tranches[2].minInr,
+          amountMaxInr: tranches[2].maxInr,
+          minShares: 0,
+          maxShares: 0,
+          reason: 'Put the freed rupees into a steady, growing business instead of leaving capital trapped in a weak stock.',
+          cancelIf: 'Keep the cash in your account if the overall market mood turns sharply fearful.',
+        },
+      ];
+    } else if (ownedValue > hardCapInr || (verdictCode === 'mixed' && ownedValue > targetValueMaxInr * 1.25)) {
+      // Owned & overweight -> Trim some to lock gains & balance portfolio
+      const excessMin = Math.max(roundRupees(ownedValue - hardCapInr), roundRupees(ownedValue * 0.15));
+      const excessMax = Math.max(excessMin, roundRupees(ownedValue - targetValueMaxInr));
+      const trimLow = Math.max(1, Math.min(Math.round(ownedValue * 0.6) || 1, excessMin || Math.round(ownedValue * 0.15) || 1));
+      const trimHigh = Math.max(trimLow, Math.min(Math.round(ownedValue * 0.75) || trimLow, Math.max(trimLow, excessMax)));
+      const sh = sharesRange(trimLow, trimHigh, currentPrice);
+      const tranches = splitIntoTranches(trimLow, trimHigh, [0.5, 0.5]);
+
+      action = {
+        code: 'trim',
+        badge: 'Trim Some (Book Partial Profit)',
+        title: `Keep ${symbol}, but trim the oversized portion`,
+        subtitle: `This stock is ${currentWeightPct.toFixed(1)}% of your stock budget — above your ${profile.maxSinglePct}% safe limit. Selling a slice protects your gains while keeping your core stake.`,
+        tone: 'mixed',
+      };
+      amountRange = {
+        kind: 'sell',
+        label: 'Suggested amount to trim',
+        minInr: trimLow,
+        maxInr: trimHigh,
+        minShares: sh.minShares,
+        maxShares: Math.min(Math.round(ownedShares), sh.maxShares),
+        note: `After trimming, you will still hold roughly ${fmtPersonalInr(Math.max(0, ownedValue - trimHigh))}–${fmtPersonalInr(Math.max(0, ownedValue - trimLow))} (${targetMinPct}%–${targetMaxPct}% safe core size).`,
+      };
+      nextSteps = [
+        {
+          stepNumber: 1,
+          actionLabel: 'Trim first half into strength',
+          timing: 'On any strong up-day',
+          triggerPrice: priceZones.currentPrice,
+          triggerText: `At or above ${formatPricePlain(priceZones.currentPrice)}`,
+          amountMinInr: tranches[0].minInr,
+          amountMaxInr: tranches[0].maxInr,
+          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, currentPrice),
+          reason: 'Brings single-stock risk down without giving up your long-term winning seat.',
+          cancelIf: 'Skip this step if you already raised your single-stock comfort limit to Growth-Focused.',
+        },
+        {
+          stepNumber: 2,
+          actionLabel: 'Trim second half at higher target',
+          timing: 'Over next 1–2 months',
+          triggerPrice: priceZones.trimReviewPrice,
+          triggerText: `Near ${formatPricePlain(priceZones.trimReviewPrice)}`,
+          amountMinInr: tranches[1].minInr,
+          amountMaxInr: tranches[1].maxInr,
+          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, currentPrice),
+          reason: 'Rewards patience by selling the rest of the extra slice only if the stock rallies further.',
+          cancelIf: `Cancel if the stock drops back to ${formatPricePlain(priceZones.normalBuyLow)} and its portfolio share falls under ${profile.maxSinglePct}%.`,
+        },
+        {
+          stepNumber: 3,
+          actionLabel: 'Keep your core stake untouched',
+          timing: 'Long term',
+          triggerPrice: priceZones.safetyFloorPrice,
+          triggerText: `Hold while above ${formatPricePlain(priceZones.safetyFloorPrice)}`,
+          amountMinInr: Math.max(0, roundRupees(ownedValue - trimHigh)),
+          amountMaxInr: Math.max(0, roundRupees(ownedValue - trimLow)),
+          ...sharesRange(Math.max(0, ownedValue - trimHigh), Math.max(0, ownedValue - trimLow), currentPrice),
+          reason: 'Lets a quality business keep compounding for you while your portfolio stays balanced.',
+          cancelIf: `Re-check company results if price falls below ${formatPricePlain(priceZones.safetyFloorPrice)}.`,
+        },
+      ];
+    } else if (verdictCode === 'good' && ownedValue < targetValueMinInr * 0.92 && effectiveCashInr >= Math.max(2000, currentPrice)) {
+      // Owned, good stock, and underweight -> Add in steps (or wait for dip if overheated)
+      const roomLow = Math.max(roundRupees(targetValueMinInr - ownedValue), roundRupees(portfolioBaseInr * 0.015));
+      const roomHigh = Math.max(roomLow, roundRupees(targetValueMaxInr - ownedValue));
+      const scaledLow = roundRupees(Math.min(effectiveCashInr, roomLow * marketMood.buyMultiplier));
+      const scaledHigh = roundRupees(Math.min(effectiveCashInr, Math.max(scaledLow, roomHigh * marketMood.buyMultiplier)));
+      const sh = sharesRange(scaledLow, scaledHigh, currentPrice);
+      const tranches = splitIntoTranches(scaledLow, scaledHigh, isOverheated ? [0.25, 0.40, 0.35] : [0.40, 0.35, 0.25]);
+
+      action = isOverheated
+        ? {
+          code: 'buy_wait_dip',
+          badge: 'Hold Now · Add on a Dip',
+          title: `Good stock, but wait for a cooler price to add more`,
+          subtitle: `You currently hold ${currentWeightPct.toFixed(1)}%, below your safe ${targetMinPct}%–${targetMaxPct}% range. Because recent buying is overheated, set fixed-price buy orders (limit orders) slightly below today’s price.`,
+          tone: 'good',
+        }
+        : {
+          code: 'add',
+          badge: 'Buy More in Steps',
+          title: `Gradually add to your ${symbol} position`,
+          subtitle: `This is a healthy stock and your current holding (${currentWeightPct.toFixed(1)}%) still has comfortable room up to ${targetMaxPct}%. Add in 3 spaced steps.`,
+          tone: 'good',
+        };
+      amountRange = {
+        kind: 'buy',
+        label: 'Suggested amount to add',
+        minInr: scaledLow,
+        maxInr: scaledHigh,
+        minShares: sh.minShares,
+        maxShares: sh.maxShares,
+        note: `Keeps your total stake inside the safe ${fmtPersonalInr(targetValueMinInr)}–${fmtPersonalInr(targetValueMaxInr)} band and within your ${fmtPersonalInr(effectiveCashInr)} cash budget.`,
+      };
+      nextSteps = [
+        {
+          stepNumber: 1,
+          actionLabel: isOverheated ? 'Small starter add on mild pullback' : 'Buy Step 1 now',
+          timing: isOverheated ? 'Wait for mild dip' : 'Today / this week',
+          triggerPrice: isOverheated ? priceZones.normalBuyLow : priceZones.currentPrice,
+          triggerText: isOverheated
+            ? `At or below ${formatPricePlain(priceZones.normalBuyLow)}`
+            : `Near ${formatPricePlain(priceZones.currentPrice)} (set a fixed max price)`,
+          amountMinInr: tranches[0].minInr,
+          amountMaxInr: tranches[0].maxInr,
+          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, isOverheated ? priceZones.normalBuyLow : currentPrice),
+          reason: isOverheated
+            ? 'Avoids paying peak short-term excitement prices.'
+            : 'Builds your position calmly while the trend is healthy.',
+          cancelIf: `Pause if the stock drops below ${formatPricePlain(priceZones.safetyFloorPrice)} on weak results.`,
+        },
+        {
+          stepNumber: 2,
+          actionLabel: 'Buy Step 2 on normal dip',
+          timing: 'Over the next 2–3 weeks',
+          triggerPrice: priceZones.normalBuyLow,
+          triggerText: `At or below ${formatPricePlain(priceZones.normalBuyLow)}`,
+          amountMinInr: tranches[1].minInr,
+          amountMaxInr: tranches[1].maxInr,
+          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, priceZones.normalBuyLow),
+          reason: 'Lowers your average buy price during normal market breathing room.',
+          cancelIf: 'Skip if the price rallies sharply above the trim zone without pulling back.',
+        },
+        {
+          stepNumber: 3,
+          actionLabel: 'Keep final step for deeper value dip',
+          timing: 'Next 1–2 months',
+          triggerPrice: priceZones.strongBuyHigh,
+          triggerText: `Between ${formatPricePlain(priceZones.strongBuyLow)} and ${formatPricePlain(priceZones.strongBuyHigh)}`,
+          amountMinInr: tranches[2].minInr,
+          amountMaxInr: tranches[2].maxInr,
+          ...sharesRange(tranches[2].minInr, tranches[2].maxInr, priceZones.strongBuyHigh),
+          reason: 'Keeps cash ready to buy at a better discount if the broader market dips.',
+          cancelIf: `Cancel if price closes below ${formatPricePlain(priceZones.safetyFloorPrice)} for several days.`,
+        },
+      ];
+    } else {
+      // Owned & right-sized (Good or Mixed), OR underweight good stock with no ready cash -> Hold & Wait
+      const isUnderweightNoCash = verdictCode === 'good' && ownedValue < targetValueMinInr * 0.92 && effectiveCashInr < Math.max(2000, currentPrice);
+      const dipAddLow = roundRupees(Math.min(effectiveCashInr, Math.max(5000, portfolioBaseInr * 0.015)));
+      const dipAddHigh = roundRupees(Math.min(effectiveCashInr, Math.max(dipAddLow, portfolioBaseInr * 0.03)));
+      const trimSliceLow = roundRupees(ownedValue * 0.2);
+      const trimSliceHigh = roundRupees(ownedValue * 0.35);
+
+      action = {
+        code: 'hold',
+        badge: isUnderweightNoCash ? 'Hold · Add When Cash Ready' : 'Hold & Let It Work',
+        title: isUnderweightNoCash
+          ? `Hold ${symbol} for now — add more once you have fresh cash`
+          : `No urgent buy or sell needed for ${symbol} today`,
+        subtitle: isUnderweightNoCash
+          ? `This stock looks healthy and your current holding (${currentWeightPct.toFixed(1)}%) still has room up to ${targetMaxPct}%, but your ready cash is currently ${fmtPersonalInr(effectiveCashInr)}. Hold steady until you set aside fresh cash.`
+          : `Your position (${currentWeightPct.toFixed(1)}% of your portfolio) sits comfortably in the safe zone. Stay patient and act only if price reaches the trigger levels below.`,
+        tone: verdictCode === 'good' ? 'good' : 'mixed',
+      };
+      amountRange = {
+        kind: 'hold',
+        label: 'Action today',
+        minInr: 0,
+        maxInr: 0,
+        minShares: 0,
+        maxShares: 0,
+        note: isUnderweightNoCash
+          ? `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. Enter available cash above whenever you are ready to add up to ${fmtPersonalInr(Math.max(0, targetValueMaxInr - ownedValue))}.`
+          : (dipAddHigh > 0
+            ? `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. Only add ${fmtPersonalInr(dipAddLow)}–${fmtPersonalInr(dipAddHigh)} on a clear dip, or trim ${fmtPersonalInr(trimSliceLow)}–${fmtPersonalInr(trimSliceHigh)} on a big rally.`
+            : `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. Only trim ${fmtPersonalInr(trimSliceLow)}–${fmtPersonalInr(trimSliceHigh)} on a big rally.`),
+      };
+      nextSteps = [
+        {
+          stepNumber: 1,
+          actionLabel: 'Do nothing today — hold steady',
+          timing: 'Right now',
+          triggerPrice: priceZones.currentPrice,
+          triggerText: `Between ${formatPricePlain(priceZones.normalBuyLow)} and ${formatPricePlain(priceZones.trimReviewPrice)}`,
+          amountMinInr: 0,
+          amountMaxInr: 0,
+          minShares: 0,
+          maxShares: 0,
+          reason: 'Most investing mistakes come from over-trading. Your position size is already sensible.',
+          cancelIf: 'Review early only if major company news changes the business outlook.',
+        },
+        {
+          stepNumber: 2,
+          actionLabel: 'Optional buy only on a meaningful dip',
+          timing: 'Only if price pulls back',
+          triggerPrice: priceZones.strongBuyHigh,
+          triggerText: `Near ${formatPricePlain(priceZones.strongBuyLow)}–${formatPricePlain(priceZones.strongBuyHigh)}`,
+          amountMinInr: dipAddLow,
+          amountMaxInr: dipAddHigh,
+          ...sharesRange(dipAddLow, dipAddHigh, priceZones.strongBuyHigh),
+          reason: 'Lets you accumulate more shares only when the market hands you a real discount.',
+          cancelIf: `Do not add if your total stake in ${symbol} would cross ${profile.maxSinglePct}% of your portfolio.`,
+        },
+        {
+          stepNumber: 3,
+          actionLabel: 'Optional partial profit booking on a strong rally',
+          timing: 'Only if price surges',
+          triggerPrice: priceZones.trimReviewPrice,
+          triggerText: `At or above ${formatPricePlain(priceZones.trimReviewPrice)}`,
+          amountMinInr: trimSliceLow,
+          amountMaxInr: trimSliceHigh,
+          ...sharesRange(trimSliceLow, trimSliceHigh, priceZones.trimReviewPrice),
+          reason: 'Locks in gains gradually so one stock does not become too heavy in your account.',
+          cancelIf: 'Hold longer if you are within 60 days of crossing the 1-year lower-tax mark.',
+        },
+      ];
+    }
+  } else {
+    // NOT OWNED YET
+    if (verdictCode === 'caution') {
+      action = {
+        code: 'avoid',
+        badge: 'Do Not Buy Right Now',
+        title: `Skip ${symbol} for now and protect your cash`,
+        subtitle: `Both trend and risk-reward look weak right now. Better companies are available in "Find Strong Stocks".`,
+        tone: 'caution',
+      };
+      amountRange = {
+        kind: 'none',
+        label: 'Suggested amount to invest now',
+        minInr: 0,
+        maxInr: 0,
+        minShares: 0,
+        maxShares: 0,
+        note: 'Keep ₹0 in this stock until the price climbs back above its 1-year average and steadies.',
+      };
+      nextSteps = [
+        {
+          stepNumber: 1,
+          actionLabel: 'Stay on the sidelines',
+          timing: 'Right now',
+          triggerPrice: null,
+          triggerText: 'Keep ₹0 invested',
+          amountMinInr: 0,
+          amountMaxInr: 0,
+          minShares: 0,
+          maxShares: 0,
+          reason: 'Buying a stock in a downward trend often locks up money for months.',
+          cancelIf: `Re-evaluate only after ${symbol} stays above ${formatPricePlain(priceZones.avg200)} for 2–3 weeks.`,
+        },
+        {
+          stepNumber: 2,
+          actionLabel: 'Compare stronger alternatives',
+          timing: 'Today',
+          triggerPrice: null,
+          triggerText: 'Open "Find Strong Stocks" tab',
+          amountMinInr: 0,
+          amountMaxInr: 0,
+          minShares: 0,
+          maxShares: 0,
+          reason: 'Look for companies with steady sales growth, low debt, and an upward price trend.',
+          cancelIf: 'No action needed if you are happy holding cash.',
+        },
+      ];
+    } else if (verdictCode === 'mixed') {
+      // Unowned & Mixed -> Watchlist or tiny starter test
+      const smallLow = roundRupees(Math.min(effectiveCashInr, Math.max(targetValueMinInr * 0.6, 5000)));
+      const smallHigh = roundRupees(Math.min(effectiveCashInr, Math.max(smallLow, targetValueMaxInr * marketMood.buyMultiplier)));
+      const sh = sharesRange(smallLow, smallHigh, currentPrice);
+      const tranches = splitIntoTranches(smallLow, smallHigh, [0.4, 0.6]);
+
+      action = {
+        code: 'buy_wait_dip',
+        badge: 'Watchlist · Small Test Only',
+        title: `Keep ${symbol} on your watchlist — or start very small`,
+        subtitle: `Signals are mixed right now. Either wait for clearer strength, or limit any test purchase strictly to ${fmtPersonalInr(smallLow)}–${fmtPersonalInr(smallHigh)}.`,
+        tone: 'mixed',
+      };
+      amountRange = {
+        kind: 'buy',
+        label: 'Maximum starter range (optional)',
+        minInr: smallLow,
+        maxInr: smallHigh,
+        minShares: sh.minShares,
+        maxShares: sh.maxShares,
+        note: `Capped at ${targetMinPct}%–${targetMaxPct}% of your budget until price trend and buying heat both turn clearly green.`,
+      };
+      nextSteps = [
+        {
+          stepNumber: 1,
+          actionLabel: 'Wait for a dip (or buy a tiny tracker)',
+          timing: 'Next 1–2 weeks',
+          triggerPrice: priceZones.normalBuyLow,
+          triggerText: `At or below ${formatPricePlain(priceZones.normalBuyLow)}`,
+          amountMinInr: tranches[0].minInr,
+          amountMaxInr: tranches[0].maxInr,
+          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, priceZones.normalBuyLow),
+          reason: 'Keeps risk tiny while you watch how the stock behaves around its average price.',
+          cancelIf: `Do not buy if it breaks below ${formatPricePlain(priceZones.safetyFloorPrice)}.`,
+        },
+        {
+          stepNumber: 2,
+          actionLabel: 'Add the rest only after clear proof',
+          timing: 'After price turns clearly upward',
+          triggerPrice: Math.max(priceZones.avg50 || priceZones.currentPrice, priceZones.avg200 || priceZones.currentPrice),
+          triggerText: `Once trading steadily above ${formatPricePlain(Math.max(priceZones.avg50 || priceZones.currentPrice, priceZones.avg200 || priceZones.currentPrice))}`,
+          amountMinInr: tranches[1].minInr,
+          amountMaxInr: tranches[1].maxInr,
+          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, currentPrice),
+          reason: 'Confirms buyers have returned before you commit the larger piece.',
+          cancelIf: 'Skip entirely if quarterly sales or profits weaken.',
+        },
+      ];
+    } else {
+      // Unowned & Good -> Buy in 3 steps (or wait for dip if overheated)
+      const desiredLow = roundRupees(targetValueMinInr * marketMood.buyMultiplier);
+      const desiredHigh = roundRupees(targetValueMaxInr * marketMood.buyMultiplier);
+      const buyLow = roundRupees(Math.min(effectiveCashInr, Math.max(5000, desiredLow)));
+      const buyHigh = roundRupees(Math.min(effectiveCashInr, Math.max(buyLow, desiredHigh)));
+      const sh = sharesRange(buyLow, buyHigh, currentPrice);
+      const tranches = splitIntoTranches(buyLow, buyHigh, isOverheated ? [0.25, 0.40, 0.35] : [0.40, 0.35, 0.25]);
+
+      action = isOverheated
+        ? {
+          code: 'buy_wait_dip',
+          badge: 'Good Stock · Buy on a Dip',
+          title: `Start small on ${symbol}, save most cash for a dip`,
+          subtitle: `Long-term numbers are strong, but recent buying is overheated (${formatHeatPlain(raw.rsi)}/100). Put only a small first piece in now and keep 75% for lower prices.`,
+          tone: 'good',
+        }
+        : {
+          code: 'buy',
+          badge: 'Buy in 3 Steps',
+          title: `Start building ${symbol} over 3 calm steps`,
+          subtitle: `Healthy growth, supportive upward trend, and balanced buying heat. Spread ${fmtPersonalInr(buyLow)}–${fmtPersonalInr(buyHigh)} across 3 prices instead of buying all in one day.`,
+          tone: 'good',
+        };
+      amountRange = {
+        kind: 'buy',
+        label: 'Suggested total amount to invest',
+        minInr: buyLow,
+        maxInr: buyHigh,
+        minShares: sh.minShares,
+        maxShares: sh.maxShares,
+        note: effectiveCashInr <= 0
+          ? `Safe full position size for this stock is ${fmtPersonalInr(targetValueMinInr)}–${fmtPersonalInr(targetValueMaxInr)}. Enter your available cash above to see step-by-step rupee amounts.`
+          : `Fits safely inside ${targetMinPct}%–${targetMaxPct}% of your ${fmtPersonalInr(portfolioBaseInr)} stock budget and within your ${fmtPersonalInr(effectiveCashInr)} available cash.`,
+      };
+      nextSteps = [
+        {
+          stepNumber: 1,
+          actionLabel: isOverheated ? 'Small starter buy (25%)' : 'First buy — start your position (40%)',
+          timing: 'Today or this week',
+          triggerPrice: priceZones.currentPrice,
+          triggerText: `Near ${formatPricePlain(priceZones.currentPrice)} (set a fixed max price)`,
+          amountMinInr: tranches[0].minInr,
+          amountMaxInr: tranches[0].maxInr,
+          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, priceZones.currentPrice),
+          reason: isOverheated
+            ? 'Gets you started with minimal risk if the rally keeps going, while holding back most cash.'
+            : 'Gets you invested at a reasonable price without risking your entire budget on one day.',
+          cancelIf: `Pause if the price jumps more than 5% in a single day — wait for it to cool.`,
+        },
+        {
+          stepNumber: 2,
+          actionLabel: 'Second buy — on a normal dip (35%–40%)',
+          timing: 'Next 2–4 weeks',
+          triggerPrice: priceZones.normalBuyLow,
+          triggerText: `At or below ${formatPricePlain(priceZones.normalBuyLow)}`,
+          amountMinInr: tranches[1].minInr,
+          amountMaxInr: tranches[1].maxInr,
+          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, priceZones.normalBuyLow),
+          reason: 'Uses normal weekly pullbacks to lower your average buying cost.',
+          cancelIf: `Hold off if the drop happens because of a sudden profit warning or regulatory shock.`,
+        },
+        {
+          stepNumber: 3,
+          actionLabel: 'Final buy — deeper value zone (25%–35%)',
+          timing: 'Over the next 1–2 months',
+          triggerPrice: priceZones.strongBuyHigh,
+          triggerText: `Between ${formatPricePlain(priceZones.strongBuyLow)} and ${formatPricePlain(priceZones.strongBuyHigh)}`,
+          amountMinInr: tranches[2].minInr,
+          amountMaxInr: tranches[2].maxInr,
+          ...sharesRange(tranches[2].minInr, tranches[2].maxInr, priceZones.strongBuyHigh),
+          reason: 'Gives you a better long-term entry price if the broader market goes through a rough patch.',
+          cancelIf: `Cancel if price stays below ${formatPricePlain(priceZones.safetyFloorPrice)} for more than a week.`,
+        },
+      ];
+    }
+  }
+
+  // 5. Before-you-act guardrails (Tax, Concentration, Market Mood, Change-my-mind triggers)
+  const concentrationNote = owned
+    ? (currentWeightPct > profile.maxSinglePct
+      ? `Warning: ${symbol} is already ${currentWeightPct.toFixed(1)}% of your stock portfolio (above your ${profile.maxSinglePct}% comfort limit). Avoid adding more.`
+      : `Healthy size check: ${symbol} is ${currentWeightPct.toFixed(1)}% of your stock portfolio today (safe limit: ${profile.maxSinglePct}%).`)
+    : `Safe cap rule: Never put more than ${profile.maxSinglePct}% (${fmtPersonalInr(hardCapInr)}) of your stock portfolio into any single company.`;
+
+  const taxNote = taxInfo
+    ? taxInfo.sentence
+    : 'Indian stock tax rule: Selling profitable shares within 12 months is taxed at 20%. Holding longer than 12 months drops the tax to 12.5%, with ₹1.25 lakh of yearly long-term gains tax-free.';
+
+  const vix = num(dailyBreadth?.vix);
+  const marketMoodNote = vix != null
+    ? `Overall market mood is ${marketMood.label} (fear index at ${vix.toFixed(1)} — ${vix < 15 ? 'calm' : (vix < 22 ? 'watchful' : 'nervous')}). ${marketMood.shortNote}`
+    : `Overall market mood is ${marketMood.label}. ${marketMood.shortNote}`;
+
+  const liquidityNote = raw.adv20Cr >= 10
+    ? `Easy to trade: Roughly ₹${Math.round(raw.adv20Cr).toLocaleString('en-IN')} crore trades daily, so your orders fill smoothly.`
+    : (raw.adv20Cr > 0
+      ? `Smaller daily volume (~₹${raw.adv20Cr.toFixed(1)} crore/day): Always set a fixed maximum price (limit order) instead of a blind market order so you never overpay.`
+      : 'Always set a fixed maximum price (limit order) instead of a blind market order so you control your exact fill price.');
+
+  const upgradeTriggers = [];
+  if (raw.above200 && priceZones.avg200 > 0) {
+    upgradeTriggers.push(
+      `Price is above its 1-year average (${formatPricePlain(priceZones.avg200)}).`,
+    );
+  }
+  if (raw.rsi >= 40 && raw.rsi <= 65) {
+    upgradeTriggers.push(
+      `Buying heat is in the healthy 40–65 zone (currently ${formatHeatPlain(raw.rsi)}/100).`,
+    );
+  }
+  const revYoY = num(stock?.fundamentals?.revenue_yoy_pct);
+  const debtToEq = num(stock?.fundamentals?.debt_to_equity);
+  if (revYoY != null && revYoY >= 0 && (debtToEq == null || debtToEq <= 1.2)) {
+    upgradeTriggers.push(
+      `Latest yearly sales are up ${revYoY.toFixed(1)}%${debtToEq != null ? `, with debt at ${debtToEq.toFixed(2)}x owners' money` : ''}.`,
+    );
+  }
+  if (!upgradeTriggers.length) {
+    upgradeTriggers.push(
+      `This plan gets stronger if price climbs back above its 1-year average (${formatPricePlain(priceZones.avg200)}) and buying heat returns to the 40–65 zone.`,
+    );
+  }
+
+  const downgradeTriggers = [
+    `Price drops below the safety alert line (${formatPricePlain(priceZones.safetyFloorPrice)}) and fails to recover within a week.`,
+    `Single-stock share grows above ${profile.maxSinglePct}% of your portfolio — time to trim some profit.`,
+    'Major negative company news (founders pledging their shares as loan collateral, sharp profit drop, or heavy new debt).',
+  ];
+
+  return {
+    symbol,
+    sector: stock.sector && stock.sector !== 'NSE/BSE' ? stock.sector : 'Indian Stocks',
+    yearsRequested: history.years,
+    historyLabel: history.label,
+    dataSourceLabel: translateDataSource(stock.source),
+    isSampleData: String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE',
+    asOfDate: stock.end_date ? String(stock.end_date).slice(0, 10) : '',
+    verdict: {
+      code: verdictCode,
+      label: verdictMeta.label,
+      score: overallScore,
+      headline: verdictMeta.headline,
+      summary: verdictMeta.summary,
+    },
+    overallRating,
+    action,
+    position: {
+      owned,
+      shares: ownedShares,
+      avgBuyPrice,
+      currentPrice,
+      currentValue: Math.round(ownedValue),
+      investedValue: investedValue != null ? Math.round(investedValue) : null,
+      profitLossInr,
+      profitLossPct,
+      currentWeightPct,
+      targetWeightMinPct: targetMinPct,
+      targetWeightMaxPct: targetMaxPct,
+      targetValueMinInr,
+      targetValueMaxInr,
+      hardCapInr,
+      portfolioBaseInr,
+      cashAvailableInr: effectiveCashInr,
+      riskLabel: profile.label,
+      maxSinglePct: profile.maxSinglePct,
+    },
+    amountRange,
+    priceZones,
+    nextSteps,
+    healthChecks: checks,
+    guardrails: {
+      taxNote,
+      taxBadge: taxInfo?.badge || '12.5% after 1 yr · 20% under 1 yr',
+      concentrationNote,
+      marketMoodLabel: marketMood.label,
+      marketMoodTone: marketMood.tone,
+      marketMoodNote,
+      liquidityNote,
+      upgradeTriggers,
+      downgradeTriggers,
+    },
+  };
+}

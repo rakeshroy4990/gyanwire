@@ -17,12 +17,18 @@ export function useTickertapeBook() {
     if (book.value === bookName) return;
     const profile = marketProfile(route.name);
     const leavingAnalyst = route.name === profile.routes.analyst && bookName === 'funds';
+    const leavingHistoryShare = route.name === profile.routes.historyShare && bookName === 'funds';
     const query = { ...route.query };
     if (bookName === 'funds') query.book = 'funds';
     else delete query.book;
+    const name = leavingAnalyst
+      ? profile.routes.holdings
+      : leavingHistoryShare
+        ? profile.routes.history
+        : route.name;
     return router.push({
-      name: leavingAnalyst ? profile.routes.holdings : route.name,
-      params: leavingAnalyst ? {} : route.params,
+      name,
+      params: leavingAnalyst || leavingHistoryShare ? {} : route.params,
       query,
     });
   }

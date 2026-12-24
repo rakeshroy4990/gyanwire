@@ -1,108 +1,359 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { useHoldingBrief } from '../../composables/useHoldingBrief.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
-import { formatAmount, formatChange, holdingAmount, readAnalyst } from '../../utils/mcpView.js';
+import { analystHouses, analystNotes, currentBrief, ratingMix, recentStories } from '../../utils/holdingStep.js';
+import { formatAmount, formatChange, holdingAmount } from '../../utils/mcpView.js';
+import { safeHttpUrl } from '../../utils/safeUrl.js';
 
 const route = useRoute();
-const { profile, connected, model, results } = useShareMarket();
+const { profile, connected, model } = useShareMarket();
 const { money } = useRupeePrivacy();
-const MONEY = new Set(['Price', 'Amount']);
 const { location } = useTickertapeBook();
+const { brief, loading, error, load } = useHoldingBrief();
 const symbol = computed(() => String(route.params.symbol || '').toUpperCase());
 const holding = computed(() => model.value.holdings.find((row) => row.symbol === symbol.value) || null);
-const brief = computed(() => readAnalyst(results.value, symbol.value));
-
 const amount = computed(() => (holding.value ? holdingAmount(holding.value) : null));
-const analystRows = computed(() => {
-  const source = brief.value;
-  if (!source) return [];
-  const rows = [];
-  if (present(source.target)) rows.push({ label: 'Target', value: figure('Target', source.target) });
-  if (present(source.high)) rows.push({ label: 'High target', value: figure('High target', source.high) });
-  if (present(source.low)) rows.push({ label: 'Low target', value: figure('Low target', source.low) });
-  if (present(source.recommendation)) rows.push({ label: 'Recommendation', value: String(source.recommendation) });
-  if (present(source.analysts)) rows.push({ label: 'Analysts', value: shown(source.analysts) });
-  if (present(source.upside)) rows.push({ label: 'Upside', value: upside(source.upside) });
-  if (present(source.buy)) rows.push({ label: 'Buy', value: shown(source.buy) });
-  if (present(source.hold)) rows.push({ label: 'Hold', value: shown(source.hold) });
-  if (present(source.sell)) rows.push({ label: 'Sell', value: shown(source.sell) });
-  return rows;
+const holdingsTo = computed(() => location({ name: profile.value.routes.holdings }));
+
+const visibleBrief = computed(() => currentBrief(brief.value));
+const notes = computed(() => analystNotes(visibleBrief.value));
+const houses = computed(() => analystHouses(notes.value));
+const stories = computed(() => recentStories(visibleBrief.value?.stories));
+const ratings = computed(() => (visibleBrief.value?.ratings || []).filter((row) => row?.name));
+const mix = computed(() => ratingMix(ratings.value));
+
+const figures = computed(() => {
+  const row = visibleBrief.value || {};
+  return [
+    { label: 'Consensus', value: row.consensus },
+    { label: 'Target', value: row.target ? formatAmount(row.target) : '' },
+    { label: 'High', value: row.high ? formatAmount(row.high) : '' },
+    { label: 'Low', value: row.low ? formatAmount(row.low) : '' },
+    { label: 'Median', value: row.median ? formatAmount(row.median) : '' },
+    { label: 'Analysts', value: row.analysts },
+  ].filter((item) => item.value);
 });
-const infoRows = computed(() => {
-  const rows = [];
-  if (holding.value) {
-    if (present(holding.value.quantity)) rows.push({ label: 'Quantity', value: formatAmount(holding.value.quantity) });
-    if (present(holding.value.price)) rows.push({ label: 'Price', value: money(holding.value.price) });
-    if (amount.value != null) rows.push({ label: 'Amount', value: money(amount.value) });
-    if (present(holding.value.change)) rows.push({ label: 'Change', value: formatChange(holding.value.change) });
-  }
-  for (const fact of brief.value?.facts || []) {
-    rows.push({ label: fact.label, value: figure(fact.label, fact.value) });
-  }
-  return rows;
-});
+
+watch(symbol, (next) => {
+  if (next) load(next);
+}, { immediate: true });
 
 function present(value) {
   return value != null && value !== '';
 }
 
-function figure(label, value) {
-  if (MONEY.has(label)) return money(value);
-  return shown(value);
+function stanceClass(stance) {
+  const key = String(stance || '').toLowerCase();
+  if (key === 'buy') return 'is-buy';
+  if (key === 'sell') return 'is-sell';
+  if (key === 'hold') return 'is-hold';
+  return '';
 }
 
-function shown(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return formatAmount(value);
-  const text = String(value ?? '').trim();
-  if (/^-?\d[\d,]*(\.\d+)?$/.test(text)) return formatAmount(text);
-  return text;
+function noteHref(row) {
+  return safeHttpUrl(row?.url);
 }
 
-function upside(value) {
-  const text = String(value);
-  if (text.includes('%')) return text;
-  return formatChange(value);
+function storyDay(value) {
+  const text = String(value || '').trim();
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : '';
 }
 </script>
 
 <template>
   <section v-if="!connected" class="account-card">
-    <h2>Analyst target</h2>
-    <p>Connect {{ profile.title }} to see a target for this share.</p>
+    <RouterLink class="page-back" :to="holdingsTo">← Holdings</RouterLink>
+    <h2>What analysts has to say?</h2>
+    <p>Connect {{ profile.title }} to see this share in the book.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <section v-else class="mcp-holdings" aria-label="Analyst target">
-    <header class="mcp-page-head">
-      <p class="account-page__kicker">{{ symbol }}</p>
-      <h2>{{ holding?.name || symbol }}</h2>
-      <p v-if="amount != null">Amount {{ money(amount) }}</p>
+  <section v-else class="analyst-page" aria-label="What analysts has to say?">
+    <RouterLink class="page-back" :to="holdingsTo">← Holdings</RouterLink>
+
+    <header class="analyst-page__head">
+      <p class="account-page__kicker">{{ visibleBrief?.sector ? `${symbol} · ${visibleBrief.sector}` : symbol }}</p>
+      <h2>{{ visibleBrief?.name || holding?.name || symbol }}</h2>
+      <p v-if="holding" class="analyst-page__book">
+        <span v-if="present(holding.quantity)">{{ formatAmount(holding.quantity) }} shares</span>
+        <span v-if="present(holding.price)"> · {{ money(holding.price) }}</span>
+        <span v-if="amount != null"> · {{ money(amount) }}</span>
+        <span v-if="present(holding.change)"> · {{ formatChange(holding.change) }}</span>
+      </p>
     </header>
 
-    <section class="account-card" aria-label="Analyst target">
-      <h3>Analyst target</h3>
-      <dl v-if="analystRows.length" class="mcp-lines">
-        <div v-for="row in analystRows" :key="row.label">
+    <p v-if="loading" class="mcp-note">Looking up analyst notes…</p>
+    <p v-else-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
+
+    <template v-else>
+      <dl v-if="figures.length" class="mcp-summary analyst-page__figures">
+        <div v-for="row in figures" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd>{{ row.value }}</dd>
         </div>
       </dl>
-      <p v-else>{{ profile.title }} did not send an analyst target for {{ symbol }}.</p>
-    </section>
 
-    <section v-if="infoRows.length" class="account-card" aria-label="Information">
-      <h3>Information</h3>
-      <dl class="mcp-lines">
-        <div v-for="row in infoRows" :key="row.label">
-          <dt>{{ row.label }}</dt>
-          <dd>{{ row.value }}</dd>
+      <section v-if="mix.total" class="analyst-page__mix" aria-label="Rating mix">
+        <div class="analyst-page__bar" aria-hidden="true">
+          <span class="is-buy" :style="{ flex: mix.buy || 0.0001 }" />
+          <span class="is-hold" :style="{ flex: mix.hold || 0.0001 }" />
+          <span class="is-sell" :style="{ flex: mix.sell || 0.0001 }" />
         </div>
-      </dl>
-    </section>
+        <p>
+          <span class="is-buy">{{ mix.buy }} buy</span>
+          <span class="is-hold">{{ mix.hold }} hold</span>
+          <span class="is-sell">{{ mix.sell }} sell</span>
+        </p>
+      </section>
 
-    <RouterLink class="btn btn--ghost" :to="location({ name: profile.routes.holdings })">Back to holdings</RouterLink>
+      <section v-if="houses.length" class="analyst-page__houses" aria-label="House calls">
+        <div class="analyst-page__houses-head">
+          <h3>Houses</h3>
+          <p>{{ houses.length }} {{ houses.length === 1 ? 'house' : 'houses' }} · {{ notes.length }} {{ notes.length === 1 ? 'note' : 'notes' }}</p>
+        </div>
+        <ul>
+          <li v-for="house in houses" :key="house.name">
+            <div class="analyst-page__call">
+              <div>
+                <strong>{{ house.name }}</strong>
+                <small v-if="house.latest.date">{{ house.latest.date }}</small>
+              </div>
+              <span class="analyst-page__stance" :class="stanceClass(house.latest.stance)">{{ house.latest.stance || '—' }}</span>
+              <span class="analyst-page__target">{{ house.latest.target ? formatAmount(house.latest.target) : '—' }}</span>
+              <a
+                v-if="noteHref(house.latest)"
+                class="analyst-page__pdf"
+                :href="noteHref(house.latest)"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Note</a>
+              <span v-else class="analyst-page__pdf is-empty">—</span>
+            </div>
+            <p v-if="house.latest.heading" class="analyst-page__heading">{{ house.latest.heading }}</p>
+            <details v-if="house.earlier.length">
+              <summary>{{ house.earlier.length }} earlier {{ house.earlier.length === 1 ? 'note' : 'notes' }}</summary>
+              <div
+                v-for="(row, index) in house.earlier"
+                :key="`${row.date || ''}|${row.target || ''}|${row.url || ''}|${index}`"
+                class="analyst-page__call is-earlier"
+              >
+                <div>
+                  <small>{{ row.date || 'Undated' }}</small>
+                </div>
+                <span class="analyst-page__stance" :class="stanceClass(row.stance)">{{ row.stance || '—' }}</span>
+                <span class="analyst-page__target">{{ row.target ? formatAmount(row.target) : '—' }}</span>
+                <a
+                  v-if="noteHref(row)"
+                  class="analyst-page__pdf"
+                  :href="noteHref(row)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Note</a>
+                <span v-else class="analyst-page__pdf is-empty">—</span>
+              </div>
+            </details>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="stories.length" class="analyst-page__news" aria-label="Headlines">
+        <h3>Headlines</h3>
+        <ul>
+          <li v-for="row in stories" :key="`${row.url || ''}|${row.title}`">
+            <a v-if="safeHttpUrl(row.url)" :href="safeHttpUrl(row.url)" target="_blank" rel="noopener noreferrer">{{ row.title }}</a>
+            <span v-else>{{ row.title }}</span>
+            <small>{{ [row.source || 'News', storyDay(row.publishedAt)].filter(Boolean).join(' · ') }}</small>
+          </li>
+        </ul>
+      </section>
+
+      <p v-if="!figures.length && !mix.total && !houses.length && !stories.length" class="mcp-note">
+        No published analyst view is on file for {{ symbol }} yet.
+      </p>
+    </template>
   </section>
 </template>
+
+<style scoped>
+.analyst-page {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+}
+
+.analyst-page__head h2 {
+  margin: 0.15rem 0 0;
+}
+
+.analyst-page__book {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+}
+
+.analyst-page__figures {
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  margin: 0;
+}
+
+.analyst-page__mix {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.analyst-page__bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+}
+
+.analyst-page__bar .is-buy { background: #2f8f5b; }
+.analyst-page__bar .is-hold { background: #c4922a; }
+.analyst-page__bar .is-sell { background: #b55248; }
+
+.analyst-page__mix p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.25rem;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.analyst-page__mix .is-buy { color: #2f8f5b; }
+.analyst-page__mix .is-hold { color: #8a6a1a; }
+.analyst-page__mix .is-sell { color: #8c3a32; }
+
+.analyst-page__houses,
+.analyst-page__news {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.analyst-page__houses-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+}
+
+.analyst-page__houses-head h3,
+.analyst-page__news h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.analyst-page__houses-head p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.analyst-page__houses ul,
+.analyst-page__news ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.analyst-page__houses li {
+  border-top: 1px solid var(--line);
+  padding: 0.7rem 0;
+}
+
+.analyst-page__call {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 4.5rem 5.5rem 3.2rem;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.analyst-page__call strong {
+  display: block;
+}
+
+.analyst-page__call small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.analyst-page__stance {
+  font-weight: 650;
+}
+
+.analyst-page__stance.is-buy { color: #2f8f5b; }
+.analyst-page__stance.is-hold { color: #8a6a1a; }
+.analyst-page__stance.is-sell { color: #8c3a32; }
+
+.analyst-page__target {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.analyst-page__pdf {
+  justify-self: end;
+  color: var(--accent-text);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.analyst-page__pdf.is-empty {
+  color: var(--ink-soft);
+}
+
+.analyst-page details {
+  margin-top: 0.45rem;
+}
+
+.analyst-page summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
+.analyst-page__heading {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.analyst-page__call.is-earlier {
+  margin-top: 0.45rem;
+  padding-left: 0.15rem;
+}
+
+.analyst-page__news li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.analyst-page__news a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.analyst-page__news small {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 640px) {
+  .analyst-page__call {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .analyst-page__pdf {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+</style>

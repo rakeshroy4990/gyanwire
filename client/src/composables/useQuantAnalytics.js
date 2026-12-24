@@ -40,7 +40,7 @@ export function useQuantAnalytics() {
     try {
       return await fn();
     } catch (err) {
-      error.value = err?.message || 'Unable to load quant analytics.';
+      error.value = err?.message || 'Unable to load Deep Analysis right now. Please try again.';
       return null;
     } finally {
       loading.value = false;
@@ -72,6 +72,21 @@ export function useQuantAnalytics() {
       }
       return s;
     });
+  }
+
+  async function loadStrategyContext() {
+    const needsDaily = !dailyReport.value;
+    const needsScoreboard = !scoreboard.value;
+    const needsTaxes = !taxLots.value;
+    if (!needsDaily && !needsScoreboard && !needsTaxes) return;
+    const [rep, sb, tx] = await Promise.all([
+      needsDaily ? fetchDailyQuantReport('').catch(() => null) : Promise.resolve(dailyReport.value),
+      needsScoreboard ? fetchMultiFactorScoreboard('').catch(() => null) : Promise.resolve(scoreboard.value),
+      needsTaxes ? fetchTaxLotDiagnostics().catch(() => null) : Promise.resolve(taxLots.value),
+    ]);
+    if (needsDaily && rep) dailyReport.value = rep;
+    if (needsScoreboard && sb) scoreboard.value = sb;
+    if (needsTaxes && tx) taxLots.value = tx;
   }
 
   async function loadScreener(criteria) {
@@ -175,6 +190,7 @@ export function useQuantAnalytics() {
     error,
     loadBootstrap,
     loadStock10Y,
+    loadStrategyContext,
     loadScreener,
     loadDailyAndScoreboard,
     executeBacktest,

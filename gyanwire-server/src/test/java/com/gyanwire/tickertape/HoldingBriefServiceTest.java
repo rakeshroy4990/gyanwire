@@ -2,6 +2,7 @@ package com.gyanwire.tickertape;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gyanwire.cache.MemoryWebResponseStore;
+import com.gyanwire.cache.WebResponseStore;
 import com.gyanwire.news.FeedFetcher;
 import com.gyanwire.news.FeedParser;
 import com.gyanwire.research.ResearchException;
@@ -37,6 +38,9 @@ class HoldingBriefServiceTest {
     @BeforeEach
     void setUp() {
         briefs = new HoldingBriefService(pages, feeds, new ObjectMapper(), responses);
+        when(pages.get(contains("/stocks/search?text=INFY"))).thenReturn("""
+                {"success":true,"data":{"searchResults":[{"sid":"INFY","stock":{"info":{"ticker":"INFY"}}}]}}
+                """);
         when(pages.get(contains("/stocks/info/INFY"))).thenReturn("""
                 {"success":true,"data":{"info":{"sector":"IT Services & Consulting","name":"Infosys Limited","ticker":"INFY"}}}
                 """);
@@ -57,9 +61,9 @@ class HoldingBriefServiceTest {
                 """);
         when(pages.get(contains("stock-ideas"))).thenReturn("""
                 {"success":1,"data":[
-                  {"organization":"ICICI Securities","recommend_flag":"SELL","target_price":"940","target_price_date":"2026-07-24"},
-                  {"organization":"ICICI Securities","recommend_flag":"BUY","target_price":"1200","target_price_date":"2026-01-01"},
-                  {"organization":"Motilal Oswal","recommend_flag":"BUY","target_price":"1300","target_price_date":"2026-10-24"}
+                  {"organization":"ICICI Securities","recommend_flag":"SELL","target_price":"940","target_price_date":"2026-07-24","heading":"Sell Infosys; target of Rs 940: ICICI Securities","attachment":"https://images.moneycontrol.com/static-mcnews/2026/07/infy-icici.pdf"},
+                  {"organization":"ICICI Securities","recommend_flag":"BUY","target_price":"1200","target_price_date":"2026-01-01","heading":"Buy Infosys; target of Rs 1200: ICICI Securities","attachment":"https://images.moneycontrol.com/static-mcnews/2026/01/infy-icici.pdf"},
+                  {"organization":"Motilal Oswal","recommend_flag":"BUY","target_price":"1300","target_price_date":"2026-10-24","heading":"Buy Infosys; target of Rs 1300: Motilal Oswal","attachment":"https://images.moneycontrol.com/static-mcnews/2026/10/infy-motilal.pdf"}
                 ]}
                 """);
         when(feeds.fetch(contains("news.google.com"), isNull(), isNull())).thenReturn(new FeedFetcher.Fetch(
@@ -68,7 +72,7 @@ class HoldingBriefServiceTest {
                 null,
                 List.of(
                         new FeedParser.Item("Infosys Limited stock price, news, quote and history - Yahoo", "https://news.example/quote", "", ""),
-                        new FeedParser.Item("Promoter cuts stake in Infosys - Mint", "https://www.livemint.com/infy", "Tue, 02 Dec 2025 10:00:00 GMT", "")
+                        new FeedParser.Item("Promoter cuts stake in Infosys - Mint", "https://www.livemint.com/infy", "Tue, 15 Dec 2026 10:00:00 GMT", "")
                 ),
                 null
         ));
@@ -92,11 +96,19 @@ class HoldingBriefServiceTest {
         assertThat(calls).extracting(call -> call.get("name") + " " + call.get("stance") + " " + call.get("target"))
                 .containsExactly("Motilal Oswal Buy 1300", "ICICI Securities Sell 940");
         @SuppressWarnings("unchecked")
+        List<Map<String, String>> notes = (List<Map<String, String>>) row.get("notes");
+        assertThat(notes).extracting(note -> note.get("name") + " " + note.get("target") + " " + note.get("heading"))
+                .containsExactly(
+                        "Motilal Oswal 1300 Buy Infosys; target of Rs 1300: Motilal Oswal",
+                        "ICICI Securities 940 Sell Infosys; target of Rs 940: ICICI Securities",
+                        "ICICI Securities 1200 Buy Infosys; target of Rs 1200: ICICI Securities");
+        assertThat(notes.get(0).get("url")).isEqualTo("https://images.moneycontrol.com/static-mcnews/2026/10/infy-motilal.pdf");
+        @SuppressWarnings("unchecked")
         List<Map<String, String>> stories = (List<Map<String, String>>) row.get("stories");
         assertThat(stories).hasSize(1);
         assertThat(stories.get(0).get("kind")).isEqualTo("investor");
         assertThat(stories.get(0).get("source")).isEqualTo("Mint");
-        assertThat(stories.get(0).get("publishedAt")).isEqualTo("2025-12-02T10:00:00Z");
+        assertThat(stories.get(0).get("publishedAt")).isEqualTo("2026-12-15T10:00:00Z");
 
         briefs.lookup(UUID.randomUUID(), List.of("INFY"));
         verify(pages, times(1)).get(contains("/stock/search?query=INFY"));
@@ -113,17 +125,17 @@ class HoldingBriefServiceTest {
                         new FeedParser.Item(
                                 "Motilal Oswal MF buys over Rs 30 crore shares in Spectrum Electrical; Fidelity sells 2.69% stake in Infosys - Moneycontrol.com",
                                 "https://news.example/cams-a",
-                                "Thu, 10 Sep 2026 10:00:00 GMT",
+                                "Thu, 10 Dec 2026 10:00:00 GMT",
                                 ""),
                         new FeedParser.Item(
                                 "Motilal Oswal MF buys stake in Spectrum Electrical; Fidelity offloads 2.69% stake in Infosys - Business Today",
                                 "https://news.example/cams-b",
-                                "Mon, 14 Sep 2026 10:00:00 GMT",
+                                "Mon, 14 Dec 2026 10:00:00 GMT",
                                 ""),
                         new FeedParser.Item(
                                 "Promoter cuts stake in Infosys - Mint",
                                 "https://www.livemint.com/infy",
-                                "Tue, 02 Dec 2025 10:00:00 GMT",
+                                "Tue, 15 Dec 2026 10:00:00 GMT",
                                 "")
                 ),
                 null
@@ -140,7 +152,7 @@ class HoldingBriefServiceTest {
                 "Motilal Oswal MF buys stake in Spectrum Electrical; Fidelity offloads 2.69% stake in Infosys",
                 "Promoter cuts stake in Infosys");
         assertThat(stories.get(0).get("source")).isEqualTo("Business Today");
-        assertThat(stories.get(0).get("publishedAt")).isEqualTo("2026-09-14T10:00:00Z");
+        assertThat(stories.get(0).get("publishedAt")).isEqualTo("2026-12-14T10:00:00Z");
     }
 
     @Test
@@ -149,9 +161,14 @@ class HoldingBriefServiceTest {
         CountDownLatch release = new CountDownLatch(1);
         when(pages.get(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0, String.class);
-            if (url.contains("/stocks/info/") || url.contains("/stock/search")) {
+            if (url.contains("/stocks/search?text=") || url.contains("/stock/search")) {
                 started.countDown();
                 release.await(3, TimeUnit.SECONDS);
+            }
+            if (url.contains("/stocks/search?text=TCS")) {
+                return """
+                        {"success":true,"data":{"searchResults":[{"sid":"TCS","stock":{"info":{"ticker":"TCS"}}}]}}
+                        """;
             }
             if (url.contains("/stocks/info/TCS")) {
                 return """
@@ -233,6 +250,11 @@ class HoldingBriefServiceTest {
         briefs.clearMemoryForTest();
         when(pages.get(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
+            if (url.contains("/stocks/search?text=INFY")) {
+                return """
+                        {"success":true,"data":{"searchResults":[{"sid":"INFY","stock":{"info":{"ticker":"INFY"}}}]}}
+                        """;
+            }
             if (url.contains("/stocks/info/INFY")) {
                 return """
                         {"success":true,"data":{"info":{"sector":"IT Services & Consulting","name":"Infosys Limited","ticker":"INFY"}}}
@@ -247,5 +269,249 @@ class HoldingBriefServiceTest {
         assertThat(row.get("fromCache")).isEqualTo(true);
         assertThat(row.get("target")).isEqualTo("1193");
         assertThat(row.get("consensus")).isEqualTo("Outperform");
+    }
+
+    @Test
+    void readsTheCompanyNameFromTheTickertapeSid() {
+        when(pages.get(contains("/stocks/search?text=HDFCBANK"))).thenReturn("""
+                {"success":true,"data":{"searchResults":[{"sid":"HDBK","stock":{"info":{"ticker":"HDFCBANK"}}}]}}
+                """);
+        when(pages.get(contains("/stocks/info/HDBK"))).thenReturn("""
+                {"success":true,"data":{"info":{"sector":"Private Banks","name":"HDFC Bank Limited","ticker":"HDFCBANK"}}}
+                """);
+        when(pages.get(contains("/stock/search?query=HDFCBANK"))).thenReturn("""
+                {"success":1,"data":[{"id":"HDFBAN","shortName":"HDFC Bank"}]}
+                """);
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("HDFCBANK"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        assertThat(row.get("name")).isEqualTo("HDFC Bank Limited");
+        assertThat(row.get("sector")).isEqualTo("Private Banks");
+        verify(pages).get(contains("/stocks/info/HDBK"));
+    }
+
+    @Test
+    void dropsHouseNotesAndCallsOlderThanTwelveMonths() {
+        when(pages.get(contains("stock-ideas"))).thenReturn("""
+                {"success":1,"data":[
+                  {"organization":"ICICI Securities","recommend_flag":"BUY","target_price":"920","target_price_date":"2026-10-18","heading":"Buy Infosys; target of Rs 920: ICICI Securities","attachment":"https://images.moneycontrol.com/static-mcnews/2026/10/infy-icici.pdf"},
+                  {"organization":"Geojit Financial Services","recommend_flag":"BUY","target_price":"2192","target_price_date":"2025-05-06","heading":"Buy Infosys; target of Rs 2192: Geojit","attachment":"https://images.moneycontrol.com/static-mcnews/2025/05/infy-geojit.pdf"}
+                ]}
+                """);
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> notes = (List<Map<String, String>>) row.get("notes");
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> calls = (List<Map<String, String>>) row.get("calls");
+        assertThat(notes).extracting(note -> note.get("name") + " " + note.get("target"))
+                .containsExactly("ICICI Securities 920");
+        assertThat(calls).extracting(call -> call.get("name") + " " + call.get("target"))
+                .containsExactly("ICICI Securities 920");
+    }
+
+    @Test
+    void dropsHeadlinesOlderThanThirtyDays() {
+        when(feeds.fetch(contains("news.google.com"), isNull(), isNull())).thenReturn(new FeedFetcher.Fetch(
+                200,
+                null,
+                null,
+                List.of(
+                        new FeedParser.Item("Promoter cuts stake in Infosys - Mint", "https://www.livemint.com/infy-new", "Tue, 15 Dec 2026 10:00:00 GMT", ""),
+                        new FeedParser.Item("Infosys announces a merger with a European IT firm - Mint", "https://www.livemint.com/infy-old", "Tue, 02 Dec 2025 10:00:00 GMT", "")
+                ),
+                null
+        ));
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> stories = (List<Map<String, String>>) row.get("stories");
+        assertThat(stories).extracting(story -> story.get("title"))
+                .containsExactly("Promoter cuts stake in Infosys");
+    }
+
+    @Test
+    void keepsRecentHeadlinesWhenOlderOnesFillTheFeedFirst() {
+        when(feeds.fetch(contains("news.google.com"), isNull(), isNull())).thenReturn(new FeedFetcher.Fetch(
+                200,
+                null,
+                null,
+                List.of(
+                        new FeedParser.Item("Infosys announces a merger with a European IT firm - Mint", "https://www.livemint.com/infy-old-1", "Tue, 02 Dec 2025 10:00:00 GMT", ""),
+                        new FeedParser.Item("Promoter cuts stake in Infosys after a block deal - Mint", "https://www.livemint.com/infy-old-2", "Sun, 04 Oct 2026 07:00:00 GMT", ""),
+                        new FeedParser.Item("Infosys profit rises on higher guidance - BS", "https://www.business-standard.com/infy-old-3", "Sat, 17 Oct 2026 07:00:00 GMT", ""),
+                        new FeedParser.Item("Promoter cuts stake in Infosys - Mint", "https://www.livemint.com/infy-new", "Tue, 15 Dec 2026 10:00:00 GMT", ""),
+                        new FeedParser.Item("Infosys wins a campus plant order - ET", "https://economictimes.indiatimes.com/infy-new", "Tue, 22 Dec 2026 10:00:00 GMT", "")
+                ),
+                null
+        ));
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> stories = (List<Map<String, String>>) row.get("stories");
+        assertThat(stories).extracting(story -> story.get("title"))
+                .containsExactly("Promoter cuts stake in Infosys", "Infosys wins a campus plant order");
+    }
+
+    @Test
+    void dropsStaleNotesAndHeadlinesWhenASavedBriefIsReturned() {
+        briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        responses.remember(WebResponseStore.brief("INFY"), Map.ofEntries(
+                Map.entry("symbol", "INFY"),
+                Map.entry("name", "Infosys Limited"),
+                Map.entry("sector", "IT Services & Consulting"),
+                Map.entry("target", "1193"),
+                Map.entry("high", "1627"),
+                Map.entry("low", "950"),
+                Map.entry("median", "1100"),
+                Map.entry("consensus", "Outperform"),
+                Map.entry("analysts", "41"),
+                Map.entry("ratings", List.of()),
+                Map.entry("calls", List.of(
+                        Map.of("name", "ICICI Securities", "stance", "Buy", "target", "920", "date", "2026-10-18"),
+                        Map.of("name", "Geojit Financial Services", "stance", "Buy", "target", "2192", "date", "2025-05-06")
+                )),
+                Map.entry("notes", List.of(
+                        Map.of("name", "ICICI Securities", "stance", "Buy", "target", "920", "date", "2026-10-18"),
+                        Map.of("name", "Geojit Financial Services", "stance", "Buy", "target", "2192", "date", "2025-05-06"),
+                        Map.of("name", "Sharekhan", "stance", "Buy", "target", "2100")
+                )),
+                Map.entry("stories", List.of(
+                        Map.of("title", "Promoter cuts stake in Infosys", "url", "https://www.livemint.com/infy", "source", "Mint", "kind", "investor", "publishedAt", "2026-12-15T10:00:00Z"),
+                        Map.of("title", "Infosys announces a merger with a European IT firm", "url", "https://www.livemint.com/infy-old", "source", "Mint", "kind", "major", "publishedAt", "2025-12-02T10:00:00Z"),
+                        Map.of("title", "Infosys undated headline", "url", "https://www.livemint.com/infy-undated", "source", "Mint", "kind", "major")
+                ))
+        ));
+        briefs.clearMemoryForTest();
+        when(pages.get(anyString())).thenThrow(new RuntimeException("tickertape down"));
+        when(feeds.fetch(anyString(), isNull(), isNull())).thenThrow(new RuntimeException("news down"));
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        assertThat(row.get("fromCache")).isEqualTo(true);
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> notes = (List<Map<String, String>>) row.get("notes");
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> calls = (List<Map<String, String>>) row.get("calls");
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> stories = (List<Map<String, String>>) row.get("stories");
+        assertThat(notes).extracting(note -> note.get("name") + " " + note.get("target"))
+                .containsExactly("ICICI Securities 920");
+        assertThat(calls).extracting(call -> call.get("name") + " " + call.get("target"))
+                .containsExactly("ICICI Securities 920");
+        assertThat(stories).extracting(story -> story.get("title"))
+                .containsExactly("Promoter cuts stake in Infosys");
+    }
+
+    @Test
+    void dropsASavedConsensusTargetWhenEveryHouseNoteIsPreSplit() {
+        briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        responses.remember(WebResponseStore.brief("INFY"), Map.ofEntries(
+                Map.entry("symbol", "INFY"),
+                Map.entry("name", "Infosys Limited"),
+                Map.entry("sector", "IT Services & Consulting"),
+                Map.entry("target", "2192"),
+                Map.entry("high", "2350"),
+                Map.entry("low", "1934"),
+                Map.entry("median", "2200"),
+                Map.entry("consensus", "Buy"),
+                Map.entry("analysts", "41"),
+                Map.entry("ratings", List.of()),
+                Map.entry("calls", List.of(
+                        Map.of("name", "Geojit Financial Services", "stance", "Buy", "target", "2192", "date", "2025-05-06")
+                )),
+                Map.entry("notes", List.of(
+                        Map.of("name", "Geojit Financial Services", "stance", "Buy", "target", "2192", "date", "2025-05-06")
+                )),
+                Map.entry("stories", List.of())
+        ));
+        briefs.clearMemoryForTest();
+        when(pages.get(anyString())).thenThrow(new RuntimeException("tickertape down"));
+        when(feeds.fetch(anyString(), isNull(), isNull())).thenThrow(new RuntimeException("news down"));
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        assertThat(row.get("fromCache")).isEqualTo(true);
+        assertThat(row.get("target")).isEqualTo("2192");
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> notes = (List<Map<String, String>>) row.get("notes");
+        assertThat(notes).isEmpty();
+    }
+
+    @Test
+    void dropsASavedConsensusTargetWhenAnyHouseNoteIsPreSplit() {
+        briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        responses.remember(WebResponseStore.brief("INFY"), Map.ofEntries(
+                Map.entry("symbol", "INFY"),
+                Map.entry("name", "Infosys Limited"),
+                Map.entry("sector", "IT Services & Consulting"),
+                Map.entry("target", "2192"),
+                Map.entry("high", "2350"),
+                Map.entry("low", "1934"),
+                Map.entry("median", "2200"),
+                Map.entry("consensus", "Buy"),
+                Map.entry("analysts", "41"),
+                Map.entry("ratings", List.of()),
+                Map.entry("calls", List.of(
+                        Map.of("name", "ICICI Securities", "stance", "Buy", "target", "920", "date", "2026-10-18"),
+                        Map.of("name", "Geojit Financial Services", "stance", "Buy", "target", "2192", "date", "2025-05-06")
+                )),
+                Map.entry("notes", List.of(
+                        Map.of("name", "ICICI Securities", "stance", "Buy", "target", "920", "date", "2026-10-18"),
+                        Map.of("name", "Geojit Financial Services", "stance", "Buy", "target", "2192", "date", "2025-05-06")
+                )),
+                Map.entry("stories", List.of())
+        ));
+        briefs.clearMemoryForTest();
+        when(pages.get(anyString())).thenThrow(new RuntimeException("tickertape down"));
+        when(feeds.fetch(anyString(), isNull(), isNull())).thenThrow(new RuntimeException("news down"));
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        assertThat(row.get("fromCache")).isEqualTo(true);
+        assertThat(row.get("target")).isEqualTo("2192");
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> notes = (List<Map<String, String>>) row.get("notes");
+        assertThat(notes).extracting(note -> note.get("name") + " " + note.get("target"))
+                .containsExactly("ICICI Securities 920");
+    }
+
+    @Test
+    void dropsUndatedHeadlinesAndOldItemsWhenGoogleIgnoresTheDateWindow() {
+        when(feeds.fetch(contains("news.google.com"), isNull(), isNull())).thenReturn(new FeedFetcher.Fetch(
+                200,
+                null,
+                null,
+                List.of(
+                        new FeedParser.Item("Promoter cuts stake in Infosys - Mint", "https://www.livemint.com/infy-new", "Tue, 15 Dec 2026 10:00:00 GMT", ""),
+                        new FeedParser.Item("Infosys announces a merger with a European IT firm - Mint", "https://www.livemint.com/infy-old", "Tue, 02 Dec 2025 10:00:00 GMT", ""),
+                        new FeedParser.Item("Infosys wins a campus plant order - ET", "https://economictimes.indiatimes.com/infy-undated", "", "")
+                ),
+                null
+        ));
+
+        Map<String, Object> body = briefs.lookup(UUID.randomUUID(), List.of("INFY"));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((List<Map<String, Object>>) body.get("holdings")).get(0);
+        @SuppressWarnings("unchecked")
+        List<Map<String, String>> stories = (List<Map<String, String>>) row.get("stories");
+        assertThat(stories).extracting(story -> story.get("title"))
+                .containsExactly("Promoter cuts stake in Infosys");
+        verify(feeds, times(2)).fetch(contains("when%3A30d"), isNull(), isNull());
     }
 }

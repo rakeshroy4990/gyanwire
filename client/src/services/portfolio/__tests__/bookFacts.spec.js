@@ -147,4 +147,22 @@ describe('buildBookFacts', () => {
     expect(facts.rows.find((row) => row.id === 'M_BIG').verb).toBe('large');
     expect(facts.rows.find((row) => row.id === 'M_SMALL').verb).toBe('breakeven');
   });
+
+  it('exposes quantity and bought price (averagePrice) on share rows', () => {
+    const facts = buildBookFacts({
+      book: 'shares',
+      rows: [
+        { symbol: 'INFY', quantity: 5, average: 1400, price: 1500, pnl: 500 },
+        { symbol: 'TCS', quantity: 2, price: 3500, pnl: 200 },
+      ],
+    });
+    expect(facts.rows.find((row) => row.symbol === 'INFY')).toMatchObject({
+      quantity: 5,
+      averagePrice: 1400,
+    });
+    expect(facts.rows.find((row) => row.symbol === 'TCS')).toMatchObject({
+      quantity: 2,
+      averagePrice: 3400,
+    });
+  });
 });

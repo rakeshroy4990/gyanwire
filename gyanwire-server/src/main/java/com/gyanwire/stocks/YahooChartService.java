@@ -25,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
- * Server-side Yahoo fetch (avoids browser CORS). Prices, trailing dividend yield, and the next ex-date. No scoring.
+ * Server-side Yahoo fetch (avoids browser CORS). Prices, trailing dividend yield, the next ex-date,
+ * and live company fundamentals (sales, profit return, margins, debt). No scoring.
  */
 @Service
 public class YahooChartService {
@@ -33,16 +34,29 @@ public class YahooChartService {
     private static final Pattern SYMBOL = Pattern.compile("^[A-Za-z0-9^.=&-]{1,32}$");
     private static final Duration CACHE_TTL = Duration.ofHours(1);
     private static final Duration SAVED_TTL = Duration.ofMinutes(1);
+    private static final Duration FUNDAMENTALS_TTL = Duration.ofDays(1);
     private static final int MAX_CHARS = 2_000_000;
     private static final TypeReference<List<Map<String, Object>>> BARS = new TypeReference<>() {};
     private static final TypeReference<Map<String, Object>> QUOTE = new TypeReference<>() {};
+    private static final TypeReference<Map<String, Object>> FUNDAMENTALS_MAP = new TypeReference<>() {};
 
     private final ObjectMapper mapper;
     private final WebResponseStore responses;
     private final HttpClient http;
-    private RemoteGet remote = this::httpBody;
+    private RemoteGet remote = new RemoteGet() {
+        @Override
+        public String body(URI uri) {
+            return httpBody(uri, null).body();
+        }
+
+        @Override
+        public Fetched fetch(URI uri, String cookie) {
+            return httpBody(uri, cookie);
+        }
+    };
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, CachedQuote> quotes = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CachedFundamentals> fundamentalsCache = new ConcurrentHashMap<>();
 
     public YahooChartService(ObjectMapper mapper, WebResponseStore responses) {
         this.mapper = mapper;
@@ -83,6 +97,7 @@ public class YahooChartService {
     void clearMemoryForTest() {
         cache.clear();
         quotes.clear();
+        fundamentalsCache.clear();
     }
 
     /** Trailing yield as a ratio (0.02 = 2%) and the next ex-dividend date, when Yahoo has one. */
@@ -101,6 +116,178 @@ public class YahooChartService {
             if (saved != null) return saved;
             throw ex;
         }
+    }
+
+    /**
+     * Live company fundamentals from Yahoo quoteSummary (sales, profit return, margins, debt),
+     * mapped to the same snake_case keys as the local fundamentals table.
+     * Lookup order: in-memory cache -> fresh Postgres DB copy (<= 24h, 0 Yahoo calls) ->
+     * live Yahoo (.NS then .BO, persisted to Postgres) -> stale Postgres DB backup.
+     */
+    public Map<String, Object> fundamentals(String rawSymbol) {
+        String symbol = normalizeSymbol(rawSymbol);
+        String bare = symbol.replaceFirst("\\.(NS|BO)$", "");
+        CachedFundamentals hit = fundamentalsCache.get(symbol);
+        if (hit != null && hit.until().isAfter(Instant.now())) return hit.body();
+
+        Map<String, Object> saved = recallSavedFundamentals(bare);
+        if (saved != null && isFreshFundamentals(saved)) {
+            fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(FUNDAMENTALS_TTL), saved));
+            return saved;
+        }
+
+        try {
+            Map<String, Object> body = fetchFundamentals(symbol, bare);
+            body.put("fetchedAt", Instant.now().toString());
+            fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(FUNDAMENTALS_TTL), body));
+            responses.remember(fundamentalsKey(bare), body);
+            return body;
+        } catch (RuntimeException ex) {
+            String other = alternateListing(symbol);
+            if (other != null) {
+                try {
+                    Map<String, Object> alt = fetchFundamentals(other, bare);
+                    alt.put("fetchedAt", Instant.now().toString());
+                    fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(FUNDAMENTALS_TTL), alt));
+                    responses.remember(fundamentalsKey(bare), alt);
+                    return alt;
+                } catch (RuntimeException ignored) {
+                    // fall through to stale DB backup
+                }
+            }
+            if (saved != null) {
+                Map<String, Object> copy = new LinkedHashMap<>(saved);
+                copy.put("fromCache", true);
+                fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(SAVED_TTL), copy));
+                return copy;
+            }
+            throw ex;
+        }
+    }
+
+    private static String fundamentalsKey(String bare) {
+        return "/api/analytics/fundamentals?symbol=" + bare;
+    }
+
+    private Map<String, Object> recallSavedFundamentals(String bare) {
+        Optional<Map<String, Object>> row = responses.recall(fundamentalsKey(bare), FUNDAMENTALS_MAP);
+        if (row.isEmpty() || row.get().isEmpty()) return null;
+        if (row.get().get("ttm_revenue_cr") == null && row.get().get("revenue_yoy_pct") == null) return null;
+        return new LinkedHashMap<>(row.get());
+    }
+
+    private static boolean isFreshFundamentals(Map<String, Object> row) {
+        Object raw = row.get("fetchedAt");
+        if (raw == null) return false;
+        try {
+            Instant fetched = Instant.parse(String.valueOf(raw));
+            return fetched.plus(FUNDAMENTALS_TTL).isAfter(Instant.now());
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
+    private Map<String, Object> fetchFundamentals(String symbol, String bare) {
+        String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
+        CrumbSession session = fetchCrumbSession();
+        URI uri = URI.create("https://query2.finance.yahoo.com/v10/finance/quoteSummary/"
+                + encoded
+                + "?modules=financialData,defaultKeyStatistics,summaryDetail,assetProfile,quoteType"
+                + "&crumb=" + URLEncoder.encode(session.crumb(), StandardCharsets.UTF_8));
+        Fetched response = remote.fetch(uri, session.cookie());
+        String body = response == null ? null : response.body();
+        if (body == null || body.isBlank() || body.length() > MAX_CHARS) {
+            throw new IllegalStateException("Yahoo fundamentals empty");
+        }
+        try {
+            return mapFundamentals(mapper.readTree(body), bare);
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Yahoo fundamentals failed: " + ex.getMessage(), ex);
+        }
+    }
+
+    private CrumbSession fetchCrumbSession() {
+        Fetched seed = remote.fetch(URI.create("https://fc.yahoo.com"), null);
+        String cookie = seed == null ? null : seed.setCookie();
+        Fetched crumbResponse = remote.fetch(
+                URI.create("https://query2.finance.yahoo.com/v1/test/getcrumb"), cookie);
+        String crumb = crumbResponse == null || crumbResponse.body() == null ? "" : crumbResponse.body().trim();
+        if (crumb.isBlank() || crumb.length() > 100 || crumb.contains("{")
+                || crumb.toLowerCase(Locale.ROOT).contains("invalid")) {
+            throw new IllegalStateException("Yahoo crumb unavailable");
+        }
+        return new CrumbSession(cookie, crumb);
+    }
+
+    Map<String, Object> mapFundamentals(JsonNode root, String bareSymbol) {
+        JsonNode result = root.path("quoteSummary").path("result");
+        if (!result.isArray() || result.isEmpty()) {
+            throw new IllegalStateException("Yahoo fundamentals empty");
+        }
+        JsonNode first = result.get(0);
+        JsonNode financials = first.path("financialData");
+        JsonNode stats = first.path("defaultKeyStatistics");
+        JsonNode summary = first.path("summaryDetail");
+        Double totalRevenue = number(financials.path("totalRevenue"));
+        Double revenueGrowth = ratioPct(financials.path("revenueGrowth"));
+        Double roe = ratioPct(financials.path("returnOnEquity"));
+        Double opm = ratioPct(financials.path("operatingMargins"));
+        if (totalRevenue == null && roe == null && opm == null) {
+            throw new IllegalStateException("Yahoo fundamentals empty");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("symbol", bareSymbol);
+        String name = text(first.path("quoteType").path("longName"));
+        if (name == null) name = text(first.path("quoteType").path("shortName"));
+        out.put("company_name", name);
+        String sector = text(first.path("assetProfile").path("sectorDisp"));
+        if (sector == null) sector = text(first.path("assetProfile").path("sector"));
+        out.put("sector", sector);
+        out.put("cap_tier", null);
+        String asOf = epochDate(stats.path("mostRecentQuarter"));
+        out.put("as_of_date", asOf != null ? asOf : java.time.LocalDate.now(ZoneOffset.UTC).toString());
+        out.put("ttm_revenue_cr", totalRevenue == null ? null : r2(totalRevenue / 1e7));
+        out.put("revenue_yoy_pct", revenueGrowth);
+        out.put("roe_pct", roe);
+        out.put("opm_pct", opm);
+        out.put("debt_to_equity", debtToEquity(financials, stats));
+        out.put("promoter_holding_pct", pctInRange(number(stats.path("heldPercentInsiders")), 0, 1));
+        out.put("inorganic_ma_flag", false);
+        Double dividend = pctInRange(number(summary.path("dividendYield")), 0, 0.25);
+        if (dividend == null) dividend = pctInRange(number(summary.path("trailingAnnualDividendYield")), 0, 0.25);
+        out.put("dividend_yield_pct", dividend);
+        out.put("source", "YAHOO_LIVE_FUNDAMENTALS");
+        return out;
+    }
+
+    private static Double debtToEquity(JsonNode financials, JsonNode stats) {
+        Double totalDebt = number(financials.path("totalDebt"));
+        Double bookValue = number(stats.path("bookValue"));
+        Double shares = number(stats.path("sharesOutstanding"));
+        if (totalDebt != null && totalDebt > 0 && bookValue != null && bookValue > 0
+                && shares != null && shares > 0) {
+            double ratioValue = totalDebt / (bookValue * shares);
+            return ratioValue >= 0 && ratioValue <= 25 ? r2(ratioValue) : null;
+        }
+        Double raw = number(financials.path("debtToEquity"));
+        if (raw == null || raw < 0) return null;
+        double ratioValue = raw > 5 ? raw / 100.0 : raw;
+        return ratioValue <= 25 ? r2(ratioValue) : null;
+    }
+
+    private static Double ratioPct(JsonNode node) {
+        return pctInRange(number(node), -2, 6);
+    }
+
+    private static Double pctInRange(Double ratioValue, double min, double max) {
+        if (ratioValue == null || ratioValue < min || ratioValue > max) return null;
+        return r2(ratioValue * 100.0);
+    }
+
+    private static Double r2(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 
     private Map<String, Object> savedQuote(String symbol, String bare) {
@@ -365,21 +552,40 @@ public class YahooChartService {
     @FunctionalInterface
     interface RemoteGet {
         String body(URI uri);
+
+        default Fetched fetch(URI uri, String cookie) {
+            return new Fetched(body(uri), null);
+        }
     }
 
-    private String httpBody(URI uri) {
+    record Fetched(String body, String setCookie) {}
+
+    private record CrumbSession(String cookie, String crumb) {}
+
+    private Fetched httpBody(URI uri, String cookie) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(uri)
+            // The crumb endpoint answers text/plain and rejects "Accept: application/json" with 406.
+            boolean plainText = "fc.yahoo.com".equals(uri.getHost()) || uri.getPath().contains("getcrumb");
+            HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                     .timeout(Duration.ofSeconds(10))
-                    .header("Accept", "application/json")
+                    .header("Accept", plainText ? "*/*" : "application/json")
                     .header("User-Agent", "Mozilla/5.0 (compatible; GyanwireAssess/1.0)")
-                    .GET()
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                    .GET();
+            if (cookie != null && !cookie.isBlank()) {
+                builder.header("Cookie", cookie);
+            }
+            HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            // fc.yahoo.com answers 404 but still sets the cookie the crumb flow needs.
+            boolean seedHost = "fc.yahoo.com".equals(uri.getHost());
+            if (!seedHost && (response.statusCode() < 200 || response.statusCode() >= 300)) {
                 throw new IllegalStateException("Yahoo chart HTTP " + response.statusCode());
             }
-            return response.body();
+            String setCookie = response.headers().firstValue("Set-Cookie").orElse(null);
+            if (setCookie != null) {
+                int cut = setCookie.indexOf(';');
+                if (cut > 0) setCookie = setCookie.substring(0, cut);
+            }
+            return new Fetched(response.body(), setCookie);
         } catch (IllegalStateException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -433,14 +639,16 @@ public class YahooChartService {
             if (closeNode.isMissingNode() || closeNode.isNull()) continue;
             double close = closeNode.asDouble();
             if (!Double.isFinite(close)) continue;
+            double rawClose = numberOr(q0.path("close").path(i), close);
             long epoch = timestamps.get(i).asLong();
             String date = Instant.ofEpochSecond(epoch).atZone(ZoneOffset.UTC).toLocalDate().toString();
             Map<String, Object> bar = new LinkedHashMap<>();
             bar.put("date", date);
-            bar.put("open", numberOr(q0.path("open").path(i), close));
-            bar.put("high", numberOr(q0.path("high").path(i), close));
-            bar.put("low", numberOr(q0.path("low").path(i), close));
+            bar.put("open", numberOr(q0.path("open").path(i), rawClose));
+            bar.put("high", numberOr(q0.path("high").path(i), rawClose));
+            bar.put("low", numberOr(q0.path("low").path(i), rawClose));
             bar.put("close", close);
+            bar.put("rawClose", rawClose);
             bar.put("volume", numberOr(q0.path("volume").path(i), 0));
             bars.add(bar);
         }
@@ -456,4 +664,6 @@ public class YahooChartService {
     private record Cached(Instant until, List<Map<String, Object>> bars, boolean fromCache) {}
 
     private record CachedQuote(Instant until, Map<String, Object> body) {}
+
+    private record CachedFundamentals(Instant until, Map<String, Object> body) {}
 }

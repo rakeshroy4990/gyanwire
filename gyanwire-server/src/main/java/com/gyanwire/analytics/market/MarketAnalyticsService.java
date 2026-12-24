@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * UC1 (10-Year Stock Price Analytics via DuckDB window functions on dual-adjusted Parquet,
@@ -41,6 +42,7 @@ public class MarketAnalyticsService {
     private static final Logger log = LoggerFactory.getLogger(MarketAnalyticsService.class);
     public static final String DATASET_YAHOO_PRICES_CACHE = "silver_prices_yahoo_cache";
     private static final int YAHOO_PARQUET_FRESH_DAYS = 3;
+    private final Set<String> flatRangeRefreshAttempted = ConcurrentHashMap.newKeySet();
 
     private final DuckDbEngine duckDb;
     private final LakeStorage storage;
@@ -69,44 +71,50 @@ public class MarketAnalyticsService {
      * UC1: Computes 10Y CAGR (`tr_adj_close`), annualized volatility, max drawdown,
      * SMA-50 / SMA-200, RSI-14, period high/low, and recent price series for any Indian equity symbol.
      *
-     * Lookup order (minimizing external web calls while maximizing offline resilience):
-     * 1. Primary DuckDB Parquet (`silver/prices_daily.parquet`) -> 0 web calls.
-     * 2. DuckDB Yahoo write-through cache (`silver/prices_yahoo_cache.parquet`) if fresh (<= 3 days) -> 0 web calls.
-     * 3. Live `YahooChartService` fetch (always 10Y window once so 1Y/3Y/5Y/10Y toggles never re-fetch),
+     * Lookup order (prioritizing real NSE/BSE prices while minimizing external web calls):
+     * 1. DuckDB Yahoo write-through cache (`silver/prices_yahoo_cache.parquet`) if fresh (<= 3 days) -> 0 web calls.
+     * 2. Live `YahooChartService` fetch (always 10Y window once so 1Y/3Y/5Y/10Y toggles never re-fetch),
      *    backed by Postgres `web_response_cache`, then persisted into `silver/prices_yahoo_cache.parquet`.
-     * 4. If Yahoo is unreachable and an older Parquet copy exists in `silver/prices_yahoo_cache.parquet`,
+     * 3. If Yahoo is unreachable and an older Parquet copy exists in `silver/prices_yahoo_cache.parquet`,
      *    serve the stale DuckDB Parquet copy cleanly.
+     * 4. Offline/seeded fallback: primary DuckDB Parquet (`silver/prices_daily.parquet`).
      */
     public Map<String, Object> analyze10YStock(String rawSymbol, int years) {
         String symbol = DuckDbQueryGuard.requireSymbol(rawSymbol);
         int lookbackYears = Math.max(1, Math.min(years, 15));
-        Path pricesPath = resolvePricesParquet();
 
-        // 1. Primary DuckDB Parquet lake
-        Map<String, Object> primary = queryParquetAnalytics(pricesPath, symbol, lookbackYears, "DUCKDB_LAKE");
-        if (primary != null) {
-            return primary;
-        }
-
-        // 2. Write-through DuckDB Yahoo cache Parquet (0 external web calls if fresh)
+        // 1. Write-through DuckDB Yahoo cache Parquet (real NSE/BSE data, 0 external web calls if fresh)
         Path yahooCachePath = resolveYahooCacheParquet();
         Map<String, Object> cached = yahooCachePath == null
                 ? null
                 : queryParquetAnalytics(yahooCachePath, symbol, lookbackYears, "DUCKDB_YAHOO_CACHE");
         if (cached != null && isFreshEndDate(cached.get("end_date"))) {
-            return cached;
+            if (!lacksDistinctDailyRange(cached) || flatRangeRefreshAttempted.contains(symbol)) {
+                return cached;
+            }
+            flatRangeRefreshAttempted.add(symbol);
         }
 
-        // 3. Fetch full 10Y window once from Yahoo (with Postgres web_response_cache backup) & persist into DuckDB Parquet
+        // 2. Fetch full 10Y real NSE/BSE window once from Yahoo & persist into DuckDB Parquet
         Map<String, Object> live = fetchAndPersistYahoo(symbol, lookbackYears);
         if (live != null) {
             return live;
         }
 
-        // 4. Offline resilience: if Yahoo failed, serve stale DuckDB Parquet copy if available
+        // 3. Offline resilience: if Yahoo failed, serve stale DuckDB Yahoo Parquet copy if available
         if (cached != null) {
             cached.put("source", "DUCKDB_YAHOO_CACHE_STALE");
             return cached;
+        }
+
+        // 4. Seeded lake is unadjusted sample history. Use it only when Yahoo is not configured.
+        YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
+        if (yahoo == null) {
+            Path pricesPath = resolvePricesParquet();
+            Map<String, Object> primary = queryParquetAnalytics(pricesPath, symbol, lookbackYears, "DUCKDB_LAKE");
+            if (primary != null) {
+                return primary;
+            }
         }
 
         return Map.of(
@@ -120,9 +128,10 @@ public class MarketAnalyticsService {
                 WITH base AS (
                     SELECT symbol, sector, cap_tier, trade_date,
                            raw_close, split_adj_close, tr_adj_close, volume, adv20_inr,
+                           LAG(raw_close) OVER (ORDER BY trade_date) AS prev_raw,
                            LAG(tr_adj_close) OVER (ORDER BY trade_date) AS prev_tr,
-                           AVG(split_adj_close) OVER (ORDER BY trade_date ROWS BETWEEN 49 PRECEDING AND CURRENT ROW) AS sma50,
-                           AVG(split_adj_close) OVER (ORDER BY trade_date ROWS BETWEEN 199 PRECEDING AND CURRENT ROW) AS sma200,
+                           AVG(raw_close) OVER (ORDER BY trade_date ROWS BETWEEN 49 PRECEDING AND CURRENT ROW) AS sma50,
+                           AVG(raw_close) OVER (ORDER BY trade_date ROWS BETWEEN 199 PRECEDING AND CURRENT ROW) AS sma200,
                            MAX(tr_adj_close) OVER (ORDER BY trade_date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_peak
                     FROM read_parquet(?)
                     WHERE symbol = ?
@@ -131,8 +140,8 @@ public class MarketAnalyticsService {
                 filtered AS (
                     SELECT *,
                            CASE WHEN prev_tr > 0 THEN LN(tr_adj_close / prev_tr) ELSE NULL END AS log_ret,
-                           CASE WHEN prev_tr > 0 THEN GREATEST(tr_adj_close - prev_tr, 0) ELSE 0 END AS gain,
-                           CASE WHEN prev_tr > 0 THEN GREATEST(prev_tr - tr_adj_close, 0) ELSE 0 END AS loss,
+                           CASE WHEN prev_raw > 0 THEN GREATEST(raw_close - prev_raw, 0) ELSE 0 END AS gain,
+                           CASE WHEN prev_raw > 0 THEN GREATEST(prev_raw - raw_close, 0) ELSE 0 END AS loss,
                            (tr_adj_close / NULLIF(running_peak, 0) - 1.0) AS drawdown
                     FROM base
                     WHERE trade_date >= (SELECT MAX(trade_date) FROM base) - CAST(? AS INTEGER) * INTERVAL '365' DAY
@@ -153,13 +162,14 @@ public class MarketAnalyticsService {
                     FIRST(tr_adj_close ORDER BY trade_date) AS first_tr_close,
                     LAST(tr_adj_close ORDER BY trade_date) AS last_tr_close,
                     LAST(raw_close ORDER BY trade_date) AS last_raw_close,
-                    LAST(sma50 ORDER BY trade_date) AS sma50,
-                    LAST(sma200 ORDER BY trade_date) AS sma200,
+                    CASE WHEN COUNT(*) >= 50 THEN LAST(sma50 ORDER BY trade_date) END AS sma50,
+                    CASE WHEN COUNT(*) >= 200 THEN LAST(sma200 ORDER BY trade_date) END AS sma200,
+                    CAST(NULL AS DOUBLE) AS sma252,
                     MAX(split_adj_close) AS period_high,
                     MIN(split_adj_close) AS period_low,
                     MIN(drawdown) AS max_drawdown,
                     STDDEV_SAMP(log_ret) * SQRT(252.0) AS annualized_vol,
-                    LAST(CASE WHEN avg_loss14 = 0 THEN 100.0 ELSE 100.0 - (100.0 / (1.0 + avg_gain14 / avg_loss14)) END ORDER BY trade_date) AS rsi14,
+                    CASE WHEN COUNT(*) >= 15 THEN LAST(CASE WHEN avg_loss14 = 0 THEN 100.0 ELSE 100.0 - (100.0 / (1.0 + avg_gain14 / avg_loss14)) END ORDER BY trade_date) END AS rsi14,
                     LAST(adv20_inr ORDER BY trade_date) AS adv20_inr
                 FROM rsi_calc
                 """, List.of(parquetPath.toAbsolutePath().toString(), symbol, lookbackYears), 1);
@@ -183,15 +193,21 @@ public class MarketAnalyticsService {
         row.put("annualizedVolPct", r2(vol * 100.0));
         row.put("maxDrawdownPct", r2(num(row.get("max_drawdown")) * 100.0));
         row.put("sharpeVsRf65", r2(sharpeApprox));
+        row.put("drawdownRecovered", drawdownRecovered(parquetPath, symbol, lookbackYears));
+        applyFullHistoryAveragesAndRsi(row, parquetPath, symbol);
 
         List<Map<String, Object>> series = duckDb.queryRows("""
-                SELECT trade_date, raw_close, split_adj_close, tr_adj_close, volume
+                SELECT trade_date, raw_close, raw_high, raw_low, split_adj_close, tr_adj_close, volume
                 FROM read_parquet(?)
                 WHERE symbol = ?
                 ORDER BY trade_date DESC
                 LIMIT 260
                 """, List.of(parquetPath.toAbsolutePath().toString(), symbol), 260);
         row.put("recentSeries", series);
+        Map<String, Object> fundamentals = findFundamentals(symbol);
+        if (fundamentals != null) {
+            row.put("fundamentals", fundamentals);
+        }
         return row;
     }
 
@@ -206,12 +222,30 @@ public class MarketAnalyticsService {
             return null;
         }
         int fetchDays = 3650; // Fetch 10Y once so 1Y/3Y/5Y/10Y toggles hit DuckDB with 0 extra web calls
-        List<Map<String, Object>> bars = fetchYahooBars(yahoo, symbol + ".NS", fetchDays);
+        YahooChartService.ChartRead ns = readYahooBars(yahoo, symbol + ".NS", fetchDays);
+        List<Map<String, Object>> bars = ns.bars();
+        boolean savedCopy = ns.fromCache();
         if (bars.isEmpty()) {
-            bars = fetchYahooBars(yahoo, symbol + ".BO", fetchDays);
+            YahooChartService.ChartRead bo = readYahooBars(yahoo, symbol + ".BO", fetchDays);
+            bars = bo.bars();
+            savedCopy = bo.fromCache();
         }
         if (bars.size() < 20) {
             return null;
+        }
+        if (!barsHaveDistinctRange(bars)) {
+            flatRangeRefreshAttempted.add(symbol);
+        }
+
+        // A saved Yahoo copy is not a live refresh. Do not write it back over a newer cache,
+        // and do not treat a stale saved copy as today's price.
+        if (savedCopy) {
+            Map<String, Object> saved = computeFromRawBars(symbol, bars, lookbackYears);
+            if (saved == null || !isFreshEndDate(saved.get("end_date"))) {
+                return null;
+            }
+            saved.put("source", "DUCKDB_YAHOO_CACHE_STALE");
+            return saved;
         }
 
         if (!props.isApiOnly()) {
@@ -288,18 +322,27 @@ public class MarketAnalyticsService {
 
     private static long writeYahooBarsCsv(Path out, String symbol, List<Map<String, Object>> bars) throws IOException {
         int n = bars.size();
-        double[] closes = new double[n];
+        double[] opens = new double[n];
+        double[] highs = new double[n];
+        double[] lows = new double[n];
+        double[] rawCloses = new double[n];
+        double[] adjCloses = new double[n];
         double[] volumes = new double[n];
         String[] dates = new String[n];
         int valid = 0;
 
         for (Map<String, Object> b : bars) {
             String d = b.get("date") == null ? "" : String.valueOf(b.get("date")).trim();
-            double c = num(b.get("close"));
+            double adj = num(b.get("close"));
+            double rawClose = positiveOr(b.get("rawClose"), adj);
             double v = Math.max(0.0, num(b.get("volume")));
-            if (d.length() < 10 || c <= 0) continue;
+            if (d.length() < 10 || adj <= 0 || rawClose <= 0) continue;
             dates[valid] = d.substring(0, 10);
-            closes[valid] = c;
+            adjCloses[valid] = adj;
+            rawCloses[valid] = rawClose;
+            opens[valid] = positiveOr(b.get("open"), rawClose);
+            highs[valid] = positiveOr(b.get("high"), rawClose);
+            lows[valid] = positiveOr(b.get("low"), rawClose);
             volumes[valid] = v;
             valid++;
         }
@@ -308,17 +351,18 @@ public class MarketAnalyticsService {
         try (BufferedWriter w = Files.newBufferedWriter(out, StandardCharsets.UTF_8)) {
             w.write("symbol,isin,sector,cap_tier,trade_date,raw_open,raw_high,raw_low,raw_close,split_adj_close,tr_adj_close,volume,adv20_inr,delivery_pct,hit_circuit\n");
             for (int i = 0; i < valid; i++) {
-                double c = closes[i];
+                double rawClose = rawCloses[i];
+                double adj = adjCloses[i];
                 double v = volumes[i];
                 int advStart = Math.max(0, i - 19);
                 double advSum = 0.0;
                 for (int j = advStart; j <= i; j++) {
-                    advSum += closes[j] * volumes[j];
+                    advSum += rawCloses[j] * volumes[j];
                 }
                 double adv20 = advSum / (i - advStart + 1);
                 w.write(String.format(Locale.US,
                         "%s,,NSE/BSE,EQUITY,%s,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.0f,%.2f,0.0,false%n",
-                        symbol, dates[i], c, c, c, c, c, c, v, adv20));
+                        symbol, dates[i], opens[i], highs[i], lows[i], rawClose, adj, adj, v, adv20));
             }
         }
         return valid;
@@ -343,31 +387,57 @@ public class MarketAnalyticsService {
 
         int n = window.size();
         double[] closes = new double[n];
+        double[] rawCloses = new double[n];
         double[] vols = new double[n];
         for (int i = 0; i < n; i++) {
             closes[i] = num(window.get(i).get("close"));
+            rawCloses[i] = positiveOr(window.get(i).get("rawClose"), closes[i]);
             vols[i] = num(window.get(i).get("volume"));
         }
 
         double first = closes[0];
         double last = closes[n - 1];
+        double lastRaw = rawCloses[n - 1];
         double peak = first;
+        int peakIdx = 0;
+        int troughPeakIdx = 0;
+        int troughIdx = 0;
         double maxDd = 0.0;
-        double periodHigh = first;
-        double periodLow = first;
+        double periodHigh = rawCloses[0];
+        double periodLow = rawCloses[0];
         List<Double> logRets = new ArrayList<>(n);
 
         for (int i = 0; i < n; i++) {
             double c = closes[i];
-            if (c > peak) peak = c;
+            double high = positiveOr(window.get(i).get("high"), rawCloses[i]);
+            double low = positiveOr(window.get(i).get("low"), rawCloses[i]);
+            if (c > peak) {
+                peak = c;
+                peakIdx = i;
+            }
             if (peak > 0) {
                 double dd = c / peak - 1.0;
-                if (dd < maxDd) maxDd = dd;
+                if (dd < maxDd) {
+                    maxDd = dd;
+                    troughIdx = i;
+                    troughPeakIdx = peakIdx;
+                }
             }
-            if (c > periodHigh) periodHigh = c;
-            if (c < periodLow) periodLow = c;
+            if (high > periodHigh) periodHigh = high;
+            if (low > 0 && low < periodLow) periodLow = low;
             if (i > 0 && closes[i - 1] > 0 && c > 0) {
                 logRets.add(Math.log(c / closes[i - 1]));
+            }
+        }
+        boolean recovered = true;
+        if (maxDd < -1e-9) {
+            double peakPrice = closes[troughPeakIdx];
+            recovered = false;
+            for (int i = troughIdx + 1; i < n; i++) {
+                if (closes[i] >= peakPrice * 0.999) {
+                    recovered = true;
+                    break;
+                }
             }
         }
 
@@ -375,14 +445,27 @@ public class MarketAnalyticsService {
         double cagr = (first > 0 && last > 0) ? Math.pow(last / first, 1.0 / yrsActual) - 1.0 : 0.0;
         double annVol = sampleStdDev(logRets) * Math.sqrt(252.0);
         double sharpe = annVol > 1e-6 ? (cagr - 0.065) / annVol : 0.0;
-        double sma50 = trailingMean(closes, 50);
-        double sma200 = trailingMean(closes, 200);
-        double rsi14 = computeRsi14(closes);
+        double[] fullRawCloses = new double[bars.size()];
+        int fullN = 0;
+        for (Map<String, Object> b : bars) {
+            double adj = num(b.get("close"));
+            double rawClose = positiveOr(b.get("rawClose"), adj);
+            if (rawClose > 0) {
+                fullRawCloses[fullN++] = rawClose;
+            }
+        }
+        if (fullN != fullRawCloses.length) {
+            fullRawCloses = java.util.Arrays.copyOf(fullRawCloses, fullN);
+        }
+        Double sma50 = fullN >= 50 ? trailingMean(fullRawCloses, 50) : null;
+        Double sma200 = fullN >= 200 ? trailingMean(fullRawCloses, 200) : null;
+        Double sma252 = fullN >= 252 ? trailingMean(fullRawCloses, 252) : null;
+        Double rsi14 = fullN >= 15 ? computeRsi14(fullRawCloses) : null;
 
         double adv20 = 0.0;
         int advCount = Math.min(20, n);
         for (int i = n - advCount; i < n; i++) {
-            adv20 += closes[i] * vols[i];
+            adv20 += rawCloses[i] * vols[i];
         }
         adv20 = advCount > 0 ? adv20 / advCount : 0.0;
 
@@ -390,11 +473,15 @@ public class MarketAnalyticsService {
         int startIdx = Math.max(0, n - 260);
         for (int i = n - 1; i >= startIdx; i--) {
             Map<String, Object> b = window.get(i);
+            double adj = num(b.get("close"));
+            double rawClose = positiveOr(b.get("rawClose"), adj);
             recent.add(Map.of(
                     "trade_date", String.valueOf(b.get("date")),
-                    "raw_close", num(b.get("close")),
-                    "split_adj_close", num(b.get("close")),
-                    "tr_adj_close", num(b.get("close")),
+                    "raw_close", rawClose,
+                    "raw_high", positiveOr(b.get("high"), rawClose),
+                    "raw_low", positiveOr(b.get("low"), rawClose),
+                    "split_adj_close", adj,
+                    "tr_adj_close", adj,
                     "volume", num(b.get("volume"))));
         }
 
@@ -405,12 +492,14 @@ public class MarketAnalyticsService {
         out.put("trading_days", n);
         out.put("start_date", String.valueOf(window.get(0).get("date")));
         out.put("end_date", String.valueOf(window.get(n - 1).get("date")));
-        out.put("last_raw_close", r2(last));
-        out.put("sma50", r2(sma50));
-        out.put("sma200", r2(sma200));
+        out.put("last_raw_close", r2(lastRaw));
+        out.put("drawdownRecovered", recovered);
+        out.put("sma50", sma50 == null ? null : r2(sma50));
+        out.put("sma200", sma200 == null ? null : r2(sma200));
+        out.put("sma252", sma252 == null ? null : r2(sma252));
         out.put("period_high", r2(periodHigh));
         out.put("period_low", r2(periodLow));
-        out.put("rsi14", r2(rsi14));
+        out.put("rsi14", rsi14 == null ? null : r2(rsi14));
         out.put("adv20_inr", r2(adv20));
         out.put("yearsRequested", lookbackYears);
         out.put("cagrPct", r2(cagr * 100.0));
@@ -418,7 +507,43 @@ public class MarketAnalyticsService {
         out.put("maxDrawdownPct", r2(maxDd * 100.0));
         out.put("sharpeVsRf65", r2(sharpe));
         out.put("recentSeries", recent);
+        Map<String, Object> fundamentals = findFundamentals(symbol);
+        if (fundamentals != null) {
+            out.put("fundamentals", fundamentals);
+        }
         return out;
+    }
+
+    private Map<String, Object> findFundamentals(String symbol) {
+        Map<String, Object> local = findLocalFundamentals(symbol);
+        if (local != null) return local;
+        YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
+        if (yahoo == null) return null;
+        try {
+            return yahoo.fundamentals(symbol);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private Map<String, Object> findLocalFundamentals(String symbol) {
+        try {
+            var active = catalog.findActiveDataset(HistoricalPriceBackfillService.DATASET_FUNDAMENTALS_CURRENT);
+            if (active.isEmpty()) return null;
+            Path fPath = storage.resolveReadablePath(active.get().activeUri());
+            if (fPath == null || !Files.exists(fPath)) return null;
+            List<Map<String, Object>> rows = duckDb.queryRows("""
+                    SELECT symbol, company_name, sector, cap_tier, as_of_date,
+                           ttm_revenue_cr, revenue_yoy_pct, roe_pct, debt_to_equity,
+                           opm_pct, promoter_holding_pct, inorganic_ma_flag, dividend_yield_pct
+                    FROM read_parquet(?)
+                    WHERE UPPER(symbol) = UPPER(?)
+                    LIMIT 1
+                    """, List.of(fPath.toAbsolutePath().toString(), symbol), 1);
+            return rows.isEmpty() ? null : rows.get(0);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private static boolean isFreshEndDate(Object endDateObj) {
@@ -433,12 +558,15 @@ public class MarketAnalyticsService {
         }
     }
 
-    private static List<Map<String, Object>> fetchYahooBars(YahooChartService yahoo, String sym, int days) {
+    private static YahooChartService.ChartRead readYahooBars(YahooChartService yahoo, String sym, int days) {
         try {
             YahooChartService.ChartRead read = yahoo.bars(sym, days);
-            return read == null || read.bars() == null ? Collections.emptyList() : read.bars();
+            if (read == null || read.bars() == null) {
+                return new YahooChartService.ChartRead(Collections.emptyList(), false);
+            }
+            return read;
         } catch (RuntimeException ex) {
-            return Collections.emptyList();
+            return new YahooChartService.ChartRead(Collections.emptyList(), false);
         }
     }
 
@@ -461,17 +589,48 @@ public class MarketAnalyticsService {
         return Math.sqrt(s / (n - 1));
     }
 
+    private void applyFullHistoryAveragesAndRsi(Map<String, Object> row, Path parquetPath, String symbol) {
+        List<Map<String, Object>> closeRows = duckDb.queryRows("""
+                SELECT raw_close
+                FROM read_parquet(?)
+                WHERE symbol = ?
+                  AND trade_date >= CURRENT_DATE - INTERVAL '15' YEAR
+                ORDER BY trade_date
+                """, List.of(parquetPath.toAbsolutePath().toString(), symbol), 5000);
+        double[] rawCloses = new double[closeRows.size()];
+        int n = 0;
+        for (Map<String, Object> closeRow : closeRows) {
+            double close = num(closeRow.get("raw_close"));
+            if (close > 0) rawCloses[n++] = close;
+        }
+        if (n != rawCloses.length) {
+            rawCloses = java.util.Arrays.copyOf(rawCloses, n);
+        }
+        row.put("sma50", n >= 50 ? r2(trailingMean(rawCloses, 50)) : null);
+        row.put("sma200", n >= 200 ? r2(trailingMean(rawCloses, 200)) : null);
+        row.put("sma252", n >= 252 ? r2(trailingMean(rawCloses, 252)) : null);
+        row.put("rsi14", n >= 15 ? r2(computeRsi14(rawCloses)) : null);
+    }
+
     private static double computeRsi14(double[] closes) {
         if (closes.length < 15) return 50.0;
+        int period = 14;
         double gain = 0.0;
         double loss = 0.0;
-        for (int i = closes.length - 14; i < closes.length; i++) {
+        for (int i = 1; i <= period; i++) {
             double diff = closes[i] - closes[i - 1];
             if (diff > 0) gain += diff;
             else loss -= diff;
         }
-        if (loss <= 1e-12) return 100.0;
-        double rs = (gain / 14.0) / (loss / 14.0);
+        double avgGain = gain / period;
+        double avgLoss = loss / period;
+        for (int i = period + 1; i < closes.length; i++) {
+            double diff = closes[i] - closes[i - 1];
+            avgGain = (avgGain * (period - 1) + Math.max(diff, 0.0)) / period;
+            avgLoss = (avgLoss * (period - 1) + Math.max(-diff, 0.0)) / period;
+        }
+        if (avgLoss <= 1e-12) return 100.0;
+        double rs = avgGain / avgLoss;
         return 100.0 - (100.0 / (1.0 + rs));
     }
 
@@ -509,12 +668,51 @@ public class MarketAnalyticsService {
                 ORDER BY avg_total_return_pct DESC
                 """, List.of(pricesPath.toAbsolutePath().toString()), 200);
 
+        List<Map<String, Object>> stockRows = duckDb.queryRows("""
+                WITH rets AS (
+                    SELECT symbol, sector, cap_tier, trade_date, tr_adj_close, adv20_inr,
+                           LAG(tr_adj_close) OVER (PARTITION BY symbol ORDER BY trade_date) AS prev_tr
+                    FROM read_parquet(?)
+                )
+                SELECT symbol,
+                       ANY_VALUE(sector) AS sector,
+                       ANY_VALUE(cap_tier) AS cap_tier,
+                       ROUND(((LAST(tr_adj_close ORDER BY trade_date) / NULLIF(FIRST(tr_adj_close ORDER BY trade_date), 0)) - 1.0) * 100.0, 2) AS total_return_pct,
+                       ROUND(STDDEV_SAMP(CASE WHEN prev_tr > 0 THEN LN(tr_adj_close / prev_tr) ELSE NULL END) * SQRT(252.0) * 100.0, 2) AS ann_vol_pct,
+                       ROUND(AVG(adv20_inr) / 1e7, 2) AS adv20_cr
+                FROM rets
+                GROUP BY symbol
+                ORDER BY total_return_pct DESC
+                """, List.of(pricesPath.toAbsolutePath().toString()), 500);
+
+        Map<String, List<Map<String, Object>>> stocksByBucket = new LinkedHashMap<>();
+        for (Map<String, Object> row : stockRows) {
+            String key = String.valueOf(row.get("sector")) + "|" + String.valueOf(row.get("cap_tier"));
+            List<Map<String, Object>> list = stocksByBucket.computeIfAbsent(key, k -> new ArrayList<>());
+            if (list.size() < 10) {
+                Map<String, Object> stock = new LinkedHashMap<>();
+                stock.put("symbol", row.get("symbol"));
+                stock.put("total_return_pct", row.get("total_return_pct"));
+                stock.put("ann_vol_pct", row.get("ann_vol_pct"));
+                stock.put("adv20_cr", row.get("adv20_cr"));
+                list.add(stock);
+            }
+        }
+
+        List<Map<String, Object>> enrichedBuckets = new ArrayList<>(sectors.size());
+        for (Map<String, Object> bucket : sectors) {
+            Map<String, Object> copy = new LinkedHashMap<>(bucket);
+            String key = String.valueOf(bucket.get("sector")) + "|" + String.valueOf(bucket.get("cap_tier"));
+            copy.put("top_stocks", stocksByBucket.getOrDefault(key, List.of()));
+            enrichedBuckets.add(copy);
+        }
+
         long totalRows = sectors.stream()
                 .mapToLong(r -> r.get("rows_scanned") instanceof Number n ? n.longValue() : 0L)
                 .sum();
         return Map.of(
                 "totalRowsScanned", totalRows,
-                "buckets", sectors);
+                "buckets", enrichedBuckets);
     }
 
     public List<String> listAvailableSymbols() {
@@ -560,6 +758,91 @@ public class MarketAnalyticsService {
             }
         }
         throw new IllegalStateException("Prices Parquet dataset not initialized yet. Run backfill job first.");
+    }
+
+    private Boolean drawdownRecovered(Path parquetPath, String symbol, int lookbackYears) {
+        List<Map<String, Object>> rows = duckDb.queryRows("""
+                WITH base AS (
+                    SELECT trade_date, tr_adj_close,
+                           MAX(tr_adj_close) OVER (ORDER BY trade_date
+                               ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_peak
+                    FROM read_parquet(?)
+                    WHERE symbol = ?
+                      AND trade_date >= (SELECT MAX(trade_date) FROM read_parquet(?) WHERE symbol = ?)
+                          - CAST(? AS INTEGER) * INTERVAL '365' DAY
+                ),
+                dd AS (
+                    SELECT trade_date, tr_adj_close, running_peak,
+                           (tr_adj_close / NULLIF(running_peak, 0) - 1.0) AS drawdown
+                    FROM base
+                ),
+                trough AS (
+                    SELECT trade_date AS trough_date, running_peak AS peak_at_trough, drawdown
+                    FROM dd
+                    ORDER BY drawdown ASC, trade_date ASC
+                    LIMIT 1
+                )
+                SELECT CASE
+                    WHEN (SELECT MIN(drawdown) FROM dd) >= -0.000000001 THEN TRUE
+                    WHEN EXISTS (
+                        SELECT 1
+                        FROM base b, trough t
+                        WHERE b.trade_date > t.trough_date
+                          AND b.tr_adj_close >= t.peak_at_trough * 0.999
+                    ) THEN TRUE
+                    ELSE FALSE
+                END AS recovered
+                """, List.of(
+                parquetPath.toAbsolutePath().toString(),
+                symbol,
+                parquetPath.toAbsolutePath().toString(),
+                symbol,
+                lookbackYears), 1);
+        if (rows.isEmpty() || rows.get(0).get("recovered") == null) return null;
+        Object recovered = rows.get(0).get("recovered");
+        if (recovered instanceof Boolean b) return b;
+        return Boolean.parseBoolean(String.valueOf(recovered));
+    }
+
+    private static boolean lacksDistinctDailyRange(Map<String, Object> cached) {
+        Object seriesObj = cached.get("recentSeries");
+        if (!(seriesObj instanceof List<?> rows) || rows.isEmpty()) return true;
+        int checked = 0;
+        int flat = 0;
+        for (Object rowObj : rows) {
+            if (!(rowObj instanceof Map<?, ?> row)) continue;
+            double close = num(row.get("raw_close") != null ? row.get("raw_close") : row.get("split_adj_close"));
+            double high = num(row.get("raw_high"));
+            double low = num(row.get("raw_low"));
+            if (!(close > 0)) continue;
+            checked++;
+            if (!(high > 0) || !(low > 0) || (Math.abs(high - close) < 0.011 && Math.abs(low - close) < 0.011)) {
+                flat++;
+            }
+            if (checked >= 20) break;
+        }
+        return checked > 0 && flat == checked;
+    }
+
+    private static boolean barsHaveDistinctRange(List<Map<String, Object>> bars) {
+        int checked = 0;
+        for (Map<String, Object> bar : bars) {
+            double close = num(bar.get("close"));
+            double high = num(bar.get("high"));
+            double low = num(bar.get("low"));
+            if (!(close > 0)) continue;
+            checked++;
+            if (high > 0 && low > 0 && (Math.abs(high - close) >= 0.011 || Math.abs(low - close) >= 0.011)) {
+                return true;
+            }
+            if (checked >= 20) break;
+        }
+        return false;
+    }
+
+    private static double positiveOr(Object value, double fallback) {
+        double n = num(value);
+        return n > 0 ? n : fallback;
     }
 
     private static double num(Object o) {
