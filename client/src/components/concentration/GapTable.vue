@@ -24,11 +24,11 @@ defineProps({
         </thead>
         <tbody>
           <tr v-for="gap in gaps" :key="gap.sector" :class="`conc-gap--${gap.status}`">
-            <td>{{ gap.sector }}</td>
-            <td>{{ percent(gap.bench, 1) }}</td>
-            <td>{{ percent(gap.yours, 1) }}</td>
-            <td class="conc-gapnum">{{ points(gap.gap) }}</td>
-            <td><span class="conc-status" :class="`conc-status--${gap.status}`">{{ gap.status }}</span></td>
+            <td data-label="Sector">{{ gap.sector }}</td>
+            <td data-label="Benchmark">{{ percent(gap.bench, 1) }}</td>
+            <td data-label="You">{{ percent(gap.yours, 1) }}</td>
+            <td class="conc-gapnum" data-label="Gap">{{ points(gap.gap) }}</td>
+            <td data-label="Status"><span class="conc-status" :class="`conc-status--${gap.status}`">{{ gap.status }}</span></td>
           </tr>
         </tbody>
       </table>

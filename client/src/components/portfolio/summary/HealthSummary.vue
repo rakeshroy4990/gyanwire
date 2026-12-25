@@ -58,7 +58,9 @@ async function closeCalc() {
 
 <style scoped>
 .health-summary {
-  max-width: 1200px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin: 0 auto;
   padding: 40px 32px;
   background: var(--hs-bg);

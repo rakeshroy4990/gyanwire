@@ -27,6 +27,7 @@ const route = useRoute();
 const {
   profile,
   connected,
+  ready,
   busy,
   model,
   notice,
@@ -74,7 +75,7 @@ const expired = computed(() => Boolean(needsReconnect.value)
 </script>
 
 <template>
-  <section v-if="!connected" class="account-card">
+  <section v-if="ready && !connected" class="account-card">
     <h2>Connect</h2>
     <p class="mcp-url">{{ profile.server }}</p>
     <ol class="mcp-steps">
@@ -89,7 +90,7 @@ const expired = computed(() => Boolean(needsReconnect.value)
     </div>
   </section>
 
-  <section v-else-if="book === 'funds'" :class="panel === 'summary' ? 'account-card account-card--health' : 'account-card'">
+  <section v-else-if="ready && book === 'funds'" :class="panel === 'summary' ? 'account-card account-card--health' : 'account-card'">
     <header v-if="panel !== 'summary'" class="mcp-focus__head">
       <h2>{{ panelLabel }}</h2>
       <RouterLink v-if="panel === 'holdings' && topFunds.length" :to="location({ name: profile.routes.holdings })">All funds</RouterLink>
@@ -141,7 +142,7 @@ const expired = computed(() => Boolean(needsReconnect.value)
 
   </section>
 
-  <section v-else :class="panel === 'summary' ? 'account-card account-card--health' : 'account-card'">
+  <section v-else-if="ready" :class="panel === 'summary' ? 'account-card account-card--health' : 'account-card'">
     <header v-if="panel !== 'summary'" class="mcp-focus__head">
       <h2>{{ panelLabel }}</h2>
       <RouterLink v-if="panel === 'holdings' && top.length" :to="location({ name: profile.routes.holdings })">All holdings</RouterLink>

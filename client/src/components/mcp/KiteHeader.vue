@@ -94,5 +94,17 @@ defineEmits(['toggle-values', 'refresh', 'disconnect']);
 .kh__btn:focus-visible { outline: 2px solid var(--accent, #e0a526); outline-offset: 2px; }
 .kh__btn--ghost { border-color: transparent; opacity: .8; }
 @keyframes kh-shimmer { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
+@media (max-width: 767px) {
+  .kh__back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .kh__btn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    height: auto;
+  }
+}
 @media (max-width: 640px) { .kh__btn-text { display: none; } .kh__btn { padding: 0 12px; } }
 </style>

@@ -8,7 +8,7 @@ import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import { formatAmount } from '../../utils/mcpView.js';
 
 const router = useRouter();
-const { profile, connected, savedAt } = useShareMarket();
+const { profile, connected, ready, savedAt } = useShareMarket();
 const { book, location } = useTickertapeBook();
 const { money, hidden } = useRupeePrivacy();
 const { events, loading, error, load } = useShareHistory();
@@ -54,19 +54,19 @@ function signed(value) {
 </script>
 
 <template>
-  <section v-if="!connected" class="account-card">
+  <section v-if="ready && !connected" class="account-card">
     <h2>History</h2>
     <p v-if="book === 'funds'">Connect {{ profile.title }} so this page can check this book.</p>
     <p v-else>Connect {{ profile.title }} so this page can keep a record of shares bought and sold.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <section v-else-if="book === 'funds'" class="account-card">
+  <section v-else-if="ready && book === 'funds'" class="account-card">
     <h2>History</h2>
     <p>This book has no share history. Switch to Shares to see buys and sells.</p>
   </section>
 
-  <template v-else>
+  <template v-else-if="ready">
     <header class="mcp-page-head">
       <h2>History</h2>
       <p v-if="profile.id === 'kite'">Buys and sells from Kite. A fill uses the trade price. A buy with no fill is estimated from average cost. A sell with no fill leaves price and profit blank.</p>
@@ -103,14 +103,14 @@ function signed(value) {
               class="is-openable"
               @click="openShare(row.symbol, $event)"
             >
-              <th scope="row">
+              <th scope="row" data-label="Share">
                 <RouterLink :to="shareTo(row.symbol)">{{ row.symbol }}</RouterLink>
               </th>
-              <td>{{ row.sideLabel }}</td>
-              <td class="num">{{ formatAmount(row.quantity) }}</td>
-              <td>{{ when(row.recordedAt) }}</td>
-              <td class="num">{{ rupee(row.price) }}</td>
-              <td class="num">{{ signed(row.pnl) }}</td>
+              <td data-label="Bought/Sold">{{ row.sideLabel }}</td>
+              <td class="num" data-label="Quantity">{{ formatAmount(row.quantity) }}</td>
+              <td data-label="Date">{{ when(row.recordedAt) }}</td>
+              <td class="num" data-label="Price">{{ rupee(row.price) }}</td>
+              <td class="num" data-label="Profit/loss">{{ signed(row.pnl) }}</td>
             </tr>
           </tbody>
         </table>

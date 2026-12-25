@@ -8,7 +8,7 @@ import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import { formatAmount } from '../../utils/mcpView.js';
 
 const route = useRoute();
-const { profile, connected, savedAt, model } = useShareMarket();
+const { profile, connected, ready, savedAt, model } = useShareMarket();
 const { location } = useTickertapeBook();
 const { money, hidden } = useRupeePrivacy();
 const { events, loading, error, load } = useShareHistory();
@@ -46,14 +46,14 @@ function signed(value) {
 </script>
 
 <template>
-  <section v-if="!connected" class="account-card">
+  <section v-if="ready && !connected" class="account-card">
     <RouterLink class="page-back" :to="historyTo">← Back to History</RouterLink>
     <h2>History</h2>
     <p>Connect {{ profile.title }} so this page can show what was bought and sold in {{ symbol }}.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <template v-else>
+  <template v-else-if="ready">
     <RouterLink class="page-back" :to="historyTo">← Back to History</RouterLink>
 
     <header class="mcp-page-head">
@@ -91,11 +91,11 @@ function signed(value) {
           </thead>
           <tbody>
             <tr v-for="(row, index) in events" :key="`${row.recordedAt}|${row.side}|${index}`">
-              <th scope="row">{{ row.sideLabel }}</th>
-              <td class="num">{{ formatAmount(row.quantity) }}</td>
-              <td>{{ when(row.recordedAt) }}</td>
-              <td class="num">{{ rupee(row.price) }}</td>
-              <td class="num">{{ signed(row.pnl) }}</td>
+              <th scope="row" data-label="Bought/Sold">{{ row.sideLabel }}</th>
+              <td class="num" data-label="Quantity">{{ formatAmount(row.quantity) }}</td>
+              <td data-label="Date">{{ when(row.recordedAt) }}</td>
+              <td class="num" data-label="Price">{{ rupee(row.price) }}</td>
+              <td class="num" data-label="Profit/loss">{{ signed(row.pnl) }}</td>
             </tr>
           </tbody>
         </table>

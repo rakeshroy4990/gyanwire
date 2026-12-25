@@ -32,7 +32,7 @@ defineEmits(['open']);
 <style scoped>
 .hs-step {
   flex: 1;
-  min-width: 260px;
+  min-width: min(260px, 100%);
   min-height: 44px;
   background: var(--hs-card);
   border: 1px solid var(--hs-border);
@@ -84,5 +84,13 @@ defineEmits(['open']);
   font-size: 14px;
   font-weight: 700;
   color: var(--hs-green);
+}
+
+@media (max-width: 640px) {
+  .hs-step {
+    min-width: 0;
+    width: 100%;
+    padding: 18px 16px;
+  }
 }
 </style>

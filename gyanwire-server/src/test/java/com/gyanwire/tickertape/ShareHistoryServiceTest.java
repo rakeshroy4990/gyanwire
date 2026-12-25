@@ -178,6 +178,85 @@ class ShareHistoryServiceTest {
     }
 
     @Test
+    void kiteT1RowAfterTheTradeDayDoesNotWriteASecondBuy() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        String book = kiteHoldings("INFY", 10, 100, 110);
+        String tradeDay = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":271,"average_price":969.7,
+                     "order_id":"buy-271","fill_timestamp":"2026-12-24T13:09:02+05:30"}
+                  ]}
+                ]}
+                """;
+        String t1Day = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110},
+                    {"tradingsymbol":"OLECTRA","quantity":0,"t1_quantity":271,"average_price":969.7,"last_price":969.35}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[]}
+                ]}
+                """;
+        String settled = t1Day.replace("\"quantity\":0,\"t1_quantity\":271", "\"quantity\":271,\"t1_quantity\":0");
+
+        history.recordRefresh(USER, "kite", book, tradeDay, FIRST);
+        history.recordRefresh(USER, "kite", tradeDay, t1Day, SECOND);
+        history.recordRefresh(USER, "kite", t1Day, settled, SECOND.plusSeconds(86_400));
+
+        List<Map<String, Object>> rows = history.list(USER, "kite", "OLECTRA");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("side", "buy");
+        assertThat(rows.get(0)).containsEntry("quantity", 271.0);
+        assertThat(rows.get(0)).containsEntry("price", 969.7);
+    }
+
+    @Test
+    void kiteT1RowWithARoundedAverageDoesNotWriteASecondBuy() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        String book = kiteHoldings("INFY", 10, 100, 110);
+        String tradeDay = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":100,"average_price":969.5,
+                     "order_id":"buy-a","trade_id":"t-a","fill_timestamp":"2026-12-24T13:09:02+05:30"},
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":171,"average_price":969.85,
+                     "order_id":"buy-a","trade_id":"t-b","fill_timestamp":"2026-12-24T13:09:03+05:30"}
+                  ]}
+                ]}
+                """;
+        String t1Day = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110},
+                    {"tradingsymbol":"OLECTRA","quantity":0,"t1_quantity":271,"average_price":969.72,"last_price":969.35}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[]}
+                ]}
+                """;
+
+        history.recordRefresh(USER, "kite", book, tradeDay, FIRST);
+        history.recordRefresh(USER, "kite", tradeDay, t1Day, SECOND);
+
+        List<Map<String, Object>> rows = history.list(USER, "kite", "OLECTRA");
+        assertThat(rows).hasSize(1);
+        assertThat((Double) rows.get(0).get("price")).isCloseTo(969.7208, org.assertj.core.data.Offset.offset(1e-3));
+
+        String laterBuy = t1Day.replace("\"quantity\":0,\"t1_quantity\":271", "\"quantity\":542,\"t1_quantity\":0");
+        history.recordRefresh(USER, "kite", t1Day, laterBuy, SECOND.plus(java.time.Duration.ofDays(2)));
+
+        assertThat(history.list(USER, "kite", "OLECTRA")).hasSize(2);
+    }
+
+    @Test
     void repeatRefreshDoesNotDuplicateTheSameFill() {
         MemoryHistory store = new MemoryHistory();
         ShareHistoryService history = service(store);

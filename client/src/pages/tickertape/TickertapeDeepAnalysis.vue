@@ -482,23 +482,28 @@ watch(
           </div>
 
           <div v-if="topHoldings.length" class="top-holdings" role="list" aria-label="Top 5 portfolio holdings">
-            <button
+            <div
               v-for="holding in topHoldings"
               :key="holding.symbol"
-              type="button"
-              class="holding-pill"
-              :class="{ 'holding-pill--active': selectedSymbol === holding.symbol }"
-              @click="selectStock(holding.symbol, { switchToPlan: true })"
+              role="listitem"
             >
-              <span class="holding-pill__rank">#{{ holding.rank }}</span>
-              <strong class="holding-pill__sym">{{ holding.symbol }}</strong>
-              <span v-if="holding.weightPct != null" class="holding-pill__weight">
-                {{ holding.weightPct.toFixed(1) }}%
-              </span>
-              <span v-if="holding.value > 0" class="holding-pill__val">
-                {{ fmtMaskInr(holding.value) }}
-              </span>
-            </button>
+              <button
+                type="button"
+                class="holding-pill"
+                :class="{ 'holding-pill--active': selectedSymbol === holding.symbol }"
+                :aria-current="selectedSymbol === holding.symbol ? 'true' : undefined"
+                @click="selectStock(holding.symbol, { switchToPlan: true })"
+              >
+                <span class="holding-pill__rank">#{{ holding.rank }}</span>
+                <strong class="holding-pill__sym">{{ holding.symbol }}</strong>
+                <span v-if="holding.weightPct != null" class="holding-pill__weight">
+                  {{ holding.weightPct.toFixed(1) }}%
+                </span>
+                <span v-if="holding.value > 0" class="holding-pill__val">
+                  {{ fmtMaskInr(holding.value) }}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -715,10 +720,10 @@ watch(
                 </thead>
                 <tbody>
                   <tr v-for="row in recommendationRows" :key="row.symbol">
-                    <td><strong>{{ row.symbol }}</strong></td>
-                    <td>{{ row.sector || '—' }}</td>
-                    <td>{{ row.overallRating }} / 100</td>
-                    <td>
+                    <td data-label="Company"><strong>{{ row.symbol }}</strong></td>
+                    <td data-label="Sector">{{ row.sector || '—' }}</td>
+                    <td data-label="Overall rating">{{ row.overallRating }} / 100</td>
+                    <td data-label="Next Step">
                       <button
                         type="button"
                         class="btn btn--ghost table-action-btn"
@@ -762,17 +767,17 @@ watch(
               </thead>
               <tbody>
                 <tr v-for="row in screenerResult.results" :key="row.symbol">
-                  <td><strong>{{ row.symbol }}</strong></td>
-                  <td>{{ row.sector }}</td>
-                  <td>₹{{ fmtNum(row.ttm_revenue_cr, 0) }} Cr</td>
-                  <td :class="Number(row.revenue_yoy_pct) >= 15 ? 'txt-good' : ''">
+                  <td data-label="Company"><strong>{{ row.symbol }}</strong></td>
+                  <td data-label="Sector">{{ row.sector }}</td>
+                  <td data-label="Yearly Sales (₹ Cr)">₹{{ fmtNum(row.ttm_revenue_cr, 0) }} Cr</td>
+                  <td data-label="Sales Growth / Yr" :class="Number(row.revenue_yoy_pct) >= 15 ? 'txt-good' : ''">
                     {{ fmtPct(row.revenue_yoy_pct) }}
                   </td>
-                  <td>{{ fmtNum(row.roe_pct, 1) }}%</td>
-                  <td>{{ fmtNum(row.opm_pct, 1) }}%</td>
-                  <td>{{ describeDebt(row.debt_to_equity) }}</td>
-                  <td>{{ fmtNum(row.promoter_holding_pct, 1) }}%</td>
-                  <td>
+                  <td data-label="Profit Strength">{{ fmtNum(row.roe_pct, 1) }}%</td>
+                  <td data-label="Core Profit Margin">{{ fmtNum(row.opm_pct, 1) }}%</td>
+                  <td data-label="Debt Level">{{ describeDebt(row.debt_to_equity) }}</td>
+                  <td data-label="Founders’ Stake">{{ fmtNum(row.promoter_holding_pct, 1) }}%</td>
+                  <td data-label="Next Step">
                     <button
                       type="button"
                       class="btn btn--ghost table-action-btn"
@@ -930,17 +935,17 @@ watch(
               </thead>
               <tbody>
                 <tr v-for="s in (scoreboard.scores || []).slice(0, 12)" :key="s.symbol">
-                  <td><strong>{{ s.symbol }}</strong></td>
-                  <td>{{ fmtNum(s.compositeScore, 0) }} / 100</td>
-                  <td>
+                  <td data-label="Company"><strong>{{ s.symbol }}</strong></td>
+                  <td data-label="Overall Strength">{{ fmtNum(s.compositeScore, 0) }} / 100</td>
+                  <td data-label="Suggested Stance">
                     <span class="pill-tag" :class="`pill-tag--${translateScoreStance(s.hysteresisState).tone}`">
                       {{ translateScoreStance(s.hysteresisState).label }}
                     </span>
                   </td>
-                  <td>{{ fmtNum((s.targetWeight || 0) * 100, 1) }}%</td>
-                  <td>{{ translateFactorStrength(s.momentumZ).label }}</td>
-                  <td>{{ translateFactorStrength(s.qualityZ).label }}</td>
-                  <td>
+                  <td data-label="Suggested Portfolio Share">{{ fmtNum((s.targetWeight || 0) * 100, 1) }}%</td>
+                  <td data-label="Price Trend">{{ translateFactorStrength(s.momentumZ).label }}</td>
+                  <td data-label="Business Quality">{{ translateFactorStrength(s.qualityZ).label }}</td>
+                  <td data-label="Next Step">
                     <button
                       type="button"
                       class="btn btn--ghost table-action-btn"
@@ -1053,15 +1058,15 @@ watch(
               </thead>
               <tbody>
                 <tr v-for="(lot, i) in taxLots.lots" :key="i">
-                  <td><strong>{{ lot.symbol }}</strong></td>
-                  <td>{{ fmtNum(lot.quantity, 2) }}</td>
-                  <td>{{ lot.holdingDays }} days</td>
-                  <td>
+                  <td data-label="Company"><strong>{{ lot.symbol }}</strong></td>
+                  <td data-label="Shares">{{ fmtNum(lot.quantity, 2) }}</td>
+                  <td data-label="Days Held">{{ lot.holdingDays }} days</td>
+                  <td data-label="Tax Rate Today">
                     <span class="pill-tag" :class="`pill-tag--${translateTaxBucket(lot).tone}`">
                       {{ translateTaxBucket(lot).isLongTerm ? 'Long-term (12.5%)' : 'Short-term (20%)' }}
                     </span>
                   </td>
-                  <td>
+                  <td data-label="Days Left for Lower Tax">
                     {{ translateTaxBucket(lot).isLongTerm ? 'Already eligible' : `${lot.daysToLtcg} days left` }}
                   </td>
                 </tr>
@@ -1118,10 +1123,10 @@ watch(
               </thead>
               <tbody>
                 <tr v-for="entry in ledger" :key="entry.id || entry.row_hash">
-                  <td>{{ entry.signal_date }}</td>
-                  <td><strong>{{ entry.symbol }}</strong></td>
-                  <td>{{ fmtNum(entry.composite_score, 0) }} / 100</td>
-                  <td><code>{{ String(entry.row_hash || '').slice(0, 12) }}…</code></td>
+                  <td data-label="Date">{{ entry.signal_date }}</td>
+                  <td data-label="Stock"><strong>{{ entry.symbol }}</strong></td>
+                  <td data-label="Strength Score">{{ fmtNum(entry.composite_score, 0) }} / 100</td>
+                  <td data-label="Record Proof"><code>{{ String(entry.row_hash || '').slice(0, 12) }}…</code></td>
                 </tr>
               </tbody>
             </table>
@@ -1264,7 +1269,8 @@ watch(
 }
 
 .deep-search__input {
-  flex: 1 1 280px;
+  flex: 1 1 min(280px, 100%);
+  min-width: 0;
 }
 
 .deep-pick-list {
@@ -1378,7 +1384,7 @@ watch(
 
 .deep-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
   gap: 0.75rem;
 }
 
@@ -1448,7 +1454,7 @@ watch(
 
 .deep-split {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
   gap: 1rem;
 }
 
@@ -1548,6 +1554,73 @@ watch(
   color: var(--ink-soft);
 }
 
+@media (max-width: 1023px), (max-height: 500px) and (orientation: landscape) {
+  .deep-table-wrap:has([data-label]) {
+    overflow: visible;
+  }
+
+  .deep-table:has([data-label]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .deep-table:has([data-label]) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .deep-table:has([data-label]) tbody,
+  .deep-table:has([data-label]) tr,
+  .deep-table:has([data-label]) td {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .deep-table:has([data-label]) tbody tr {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius, 12px);
+    background: var(--canvas-lift);
+  }
+
+  .deep-table:has([data-label]) td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.28rem 0;
+    border: 0;
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .deep-table:has([data-label]) [data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 46%;
+    color: var(--ink-soft);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .deep-tab,
+  .holding-pill,
+  .table-action-btn {
+    min-height: 2.75rem;
+  }
+}
+
 .table-action-btn {
   padding: 0.3rem 0.65rem;
   font-size: 0.81rem;
@@ -1556,6 +1629,10 @@ watch(
 .txt-good {
   color: var(--good);
   font-weight: 600;
+}
+
+:root[data-theme="light"] .txt-good {
+  color: #2f6b16;
 }
 
 .txt-caution {

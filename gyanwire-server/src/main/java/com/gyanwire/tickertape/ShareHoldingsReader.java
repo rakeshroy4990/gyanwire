@@ -134,10 +134,10 @@ public class ShareHoldingsReader {
     private void collectShareRows(JsonNode data, Map<String, ShareHoldingsDiff.Holding> holdings, Scan scan) {
         if (data == null || data.isMissingNode() || data.isNull()) return;
         if (data.isArray()) {
-            for (JsonNode item : data) addShare(item, holdings, scan);
+            for (JsonNode item : data) addShare(item, holdings, scan, true);
             return;
         }
-        if (data.isObject()) addShare(data, holdings, scan);
+        if (data.isObject()) addShare(data, holdings, scan, true);
     }
 
     private void walk(JsonNode node, Map<String, ShareHoldingsDiff.Holding> holdings, Scan scan) {
@@ -152,7 +152,7 @@ public class ShareHoldingsReader {
             node.fields().forEachRemaining(entry -> walk(entry.getValue(), holdings, scan));
             return;
         }
-        addShare(node, holdings, scan);
+        addShare(node, holdings, scan, false);
         node.fields().forEachRemaining(entry -> walk(entry.getValue(), holdings, scan));
     }
 
@@ -166,10 +166,10 @@ public class ShareHoldingsReader {
         return data.isObject() && (data.has("holdings") || data.has("securities") || data.has("stocks") || data.has("data"));
     }
 
-    private void addShare(JsonNode node, Map<String, ShareHoldingsDiff.Holding> holdings, Scan scan) {
+    private void addShare(JsonNode node, Map<String, ShareHoldingsDiff.Holding> holdings, Scan scan, boolean kite) {
         if (node == null || !node.isObject() || isFund(node)) return;
         String symbol = symbolOf(node);
-        Double quantity = numAny(node, QTY_KEYS);
+        Double quantity = kite ? kiteQuantity(node) : numAny(node, QTY_KEYS);
         if (symbol.isBlank()) {
             if (quantity != null && quantity > 0) scan.missedShare = true;
             return;
@@ -250,6 +250,20 @@ public class ShareHoldingsReader {
             if (!value.isBlank()) return value;
         }
         return "";
+    }
+
+    /** Kite web quantity: settled + T+1 + pledged + MTF. */
+    private static Double kiteQuantity(JsonNode node) {
+        Double settled = numAny(node, QTY_KEYS);
+        Double t1 = numAny(node, "t1_quantity");
+        Double pledged = numAny(node, "collateral_quantity");
+        Double mtf = node.path("mtf").isObject() ? numAny(node.path("mtf"), "quantity") : null;
+        if (settled == null && t1 == null && pledged == null && mtf == null) return null;
+        return zero(settled) + zero(t1) + zero(pledged) + zero(mtf);
+    }
+
+    private static double zero(Double value) {
+        return value == null ? 0 : value;
     }
 
     private static Double numAny(JsonNode node, String... keys) {

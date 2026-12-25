@@ -49,6 +49,12 @@ function savedYearly(raw, dividends) {
   const symbol = bareSymbol(raw.symbol);
   const row = dividends[symbol] ?? dividends[raw.symbol];
   if (!row || typeof row !== 'object') return null;
+  const quantity = num(raw.quantity);
+  const savedQty = num(row.quantity);
+  const perShare = num(row.perShare);
+  if (quantity != null && savedQty != null && quantity !== savedQty && perShare != null) {
+    return quantity * perShare;
+  }
   return num(row.yearly);
 }
 

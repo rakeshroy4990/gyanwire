@@ -100,6 +100,119 @@ describe('readKite', () => {
   });
 });
 
+describe('Kite web holding math', () => {
+  it('counts T+1 shares in quantity, value, invested, P&L, and day P&L', () => {
+    const account = kiteAccount([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        tradingsymbol: 'OLECTRA',
+        exchange: 'NSE',
+        quantity: 0,
+        t1_quantity: 271,
+        average_price: 969.7,
+        last_price: 969.35,
+        close_price: 1029.4,
+        pnl: -94.85,
+        day_change: -60.05,
+        day_change_percentage: -5.8335,
+      }],
+    }]);
+
+    expect(account.holdings).toHaveLength(1);
+    expect(account.holdings[0]).toMatchObject({
+      symbol: 'OLECTRA',
+      quantity: 271,
+      price: 969.35,
+      average: 969.7,
+      value: 271 * 969.35,
+      pnl: (969.35 - 969.7) * 271,
+      dayChange: (969.35 - 1029.4) * 271,
+    });
+    expect(account.holdings[0].pnl).toBeCloseTo(-94.85, 2);
+    expect(account.holdings[0].dayChange).toBeCloseTo(-60.05 * 271, 2);
+    expect(account.holdings[0].change).toBeCloseTo(-5.8335, 4);
+  });
+
+  it('adds MTF and pledged shares the way Kite web shows quantity', () => {
+    const view = readKite([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        tradingsymbol: 'AARON',
+        exchange: 'NSE',
+        quantity: 1,
+        t1_quantity: 2,
+        collateral_quantity: 3,
+        average_price: 161,
+        last_price: 352.95,
+        close_price: 352.35,
+        pnl: 191.95,
+        mtf: { quantity: 1000, average_price: 100 },
+      }],
+    }]);
+
+    expect(view.holdings.rows[0].quantity).toBe(1006);
+    expect(view.holdings.rows[0].pnl).toBeCloseTo((352.95 - 161) * 1006, 6);
+    expect(view.holdings.rows[0].dayChange).toBeCloseTo((352.95 - 352.35) * 1006, 6);
+  });
+
+  it('falls back to per-share day change times quantity when close is missing', () => {
+    const view = readKite([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        tradingsymbol: 'INFY',
+        quantity: 2,
+        average_price: 1500,
+        last_price: 1600,
+        day_change: 10,
+      }],
+    }]);
+
+    expect(view.holdings.rows[0].dayChange).toBe(20);
+    expect(view.holdings.rows[0].change).toBeNull();
+    expect(kiteAccount([{ name: 'get_holdings', ok: true, data: [{
+      tradingsymbol: 'INFY', quantity: 2, last_price: 1600, day_change: 10,
+    }] }]).holdings[0].change).toBe('');
+  });
+
+  it('ignores a zero close price and uses day change instead', () => {
+    const view = readKite([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        tradingsymbol: 'NEWIPO',
+        quantity: 5,
+        average_price: 100,
+        last_price: 120,
+        close_price: 0,
+        day_change: 4,
+      }],
+    }]);
+
+    expect(view.holdings.rows[0].dayChange).toBe(20);
+  });
+
+  it('counts a fully pledged holding at its collateral quantity', () => {
+    const view = readKite([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        tradingsymbol: 'PLEDGED',
+        quantity: 0,
+        t1_quantity: 0,
+        collateral_quantity: 50,
+        average_price: 80,
+        last_price: 100,
+      }],
+    }]);
+
+    expect(view.holdings.rows[0].quantity).toBe(50);
+    expect(view.holdings.rows[0].pnl).toBe(1000);
+  });
+});
+
 describe('kiteAccount', () => {
   it('maps saved rows into the shared holdings and fund pages', () => {
     const account = kiteAccount(saved);

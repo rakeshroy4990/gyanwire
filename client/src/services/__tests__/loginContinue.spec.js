@@ -69,6 +69,20 @@ describe('reloadMcpPageAfterLogin', () => {
     expect(location.reload).toHaveBeenCalledOnce();
   });
 
+  it('reloads the Kite page when sign-in happens there', () => {
+    const location = { pathname: '/share-market/kite', reload: vi.fn() };
+
+    expect(reloadMcpPageAfterLogin(true, false, location)).toBe(true);
+    expect(location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('reloads a Kite holdings page under the same section', () => {
+    const location = { pathname: '/share-market/kite/holdings', reload: vi.fn() };
+
+    expect(reloadMcpPageAfterLogin(true, false, location)).toBe(true);
+    expect(location.reload).toHaveBeenCalledOnce();
+  });
+
   it('leaves other pages alone', () => {
     const location = { pathname: '/news', reload: vi.fn() };
 

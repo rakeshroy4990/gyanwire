@@ -129,17 +129,47 @@ function asList(data) {
 }
 
 function holdingRows(items) {
-  return items.filter(isRow).map((item) => ({
-    symbol: text(item.tradingsymbol),
-    exchange: text(item.exchange),
-    quantity: numberOf(item.quantity),
-    average: numberOf(item.average_price),
-    last: numberOf(item.last_price),
-    pnl: numberOf(item.pnl),
-    change: numberOf(item.day_change_percentage ?? item.day_change),
-    dayChange: numberOf(item.day_change),
-    dayChangePct: numberOf(item.day_change_percentage),
-  })).filter((row) => row.symbol || row.quantity != null);
+  return items.filter(isRow).map((item) => {
+    const quantity = kiteQuantity(item);
+    const average = numberOf(item.average_price);
+    const last = numberOf(item.last_price);
+    return {
+      symbol: text(item.tradingsymbol),
+      exchange: text(item.exchange),
+      quantity,
+      average,
+      last,
+      pnl: kitePnl(item, quantity, last, average),
+      change: numberOf(item.day_change_percentage),
+      dayChange: kiteDayPnl(item, quantity, last),
+      dayChangePct: numberOf(item.day_change_percentage),
+    };
+  }).filter((row) => row.symbol || row.quantity != null);
+}
+
+/** Kite web quantity: settled + T+1 + pledged + MTF. */
+function kiteQuantity(item) {
+  const settled = numberOf(item.quantity) ?? 0;
+  const t1 = numberOf(item.t1_quantity) ?? 0;
+  const pledged = numberOf(item.collateral_quantity) ?? 0;
+  const mtf = item.mtf && typeof item.mtf === 'object' ? (numberOf(item.mtf.quantity) ?? 0) : 0;
+  if (item.quantity == null && item.t1_quantity == null && item.collateral_quantity == null && mtf === 0) {
+    return null;
+  }
+  return settled + t1 + pledged + mtf;
+}
+
+function kitePnl(item, quantity, last, average) {
+  if (quantity != null && last != null && average != null) return (last - average) * quantity;
+  return numberOf(item.pnl);
+}
+
+function kiteDayPnl(item, quantity, last) {
+  if (quantity == null) return null;
+  const close = numberOf(item.close_price);
+  if (last != null && last !== 0 && close != null && close > 0) return (last - close) * quantity;
+  const day = numberOf(item.day_change);
+  return day == null ? null : day * quantity;
 }
 
 function positionRows(data) {

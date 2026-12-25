@@ -7,6 +7,7 @@ import KiteHeader from '../../components/mcp/KiteHeader.vue';
 import KiteStatStrip from '../../components/mcp/KiteStatStrip.vue';
 import KiteNav from '../../components/mcp/KiteNav.vue';
 import KiteSubNav from '../../components/mcp/KiteSubNav.vue';
+import { useAuth } from '../../composables/useAuth.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { usePortfolioReference } from '../../composables/usePortfolioReference.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
@@ -29,12 +30,14 @@ const {
   dismissConnectError,
   notice,
   loading,
+  ready,
   busy,
   model,
   load,
   refresh,
   disconnect,
 } = useShareMarket();
+const { isAuthenticated } = useAuth();
 const connectOpen = computed({
   get: () => Boolean(connectError.value),
   set: (open) => {
@@ -128,6 +131,9 @@ onMounted(() => {
   load();
 });
 watch(() => profile.value.id, () => load());
+watch(isAuthenticated, (signedIn, wasSignedIn) => {
+  if (signedIn !== wasSignedIn) load();
+});
 watch(
   () => [
     connected.value,
@@ -212,7 +218,7 @@ watch(
 
     <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
     <p v-else-if="notice" class="account-notice" role="status">{{ notice }}</p>
-    <PageSkeleton v-if="loading" variant="facts" :label="`Loading ${profile.title}`" />
+    <PageSkeleton v-if="loading || !ready" variant="facts" :label="`Loading ${profile.title}`" />
     <RouterView v-else />
 
     <p class="disclaimer">Informational only. Not investment advice. {{ profile.title }} is the source of the holdings.</p>
@@ -245,5 +251,12 @@ watch(
   min-width: 0;
   /* Keep chrome height stable when Shares/Mutual funds swap sub-nav items. */
   min-height: 5.5rem;
+}
+@media (max-width: 1023px), (max-height: 500px) and (orientation: landscape) {
+  .kite-sticky {
+    min-height: 0;
+    /* A tall wrapping menu would cover the facts underneath while the page scrolls. */
+    position: static;
+  }
 }
 </style>

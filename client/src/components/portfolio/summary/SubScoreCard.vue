@@ -51,7 +51,7 @@ const caption = computed(() => {
 <style scoped>
 .hs-sub {
   flex: 1;
-  min-width: 300px;
+  min-width: min(300px, 100%);
   background: var(--hs-card);
   border: 1px solid var(--hs-border);
   border-radius: var(--hs-radius-card);
@@ -127,6 +127,14 @@ const caption = computed(() => {
 @media (prefers-reduced-motion: no-preference) {
   .hs-sub__fill {
     transition: width 600ms ease;
+  }
+}
+
+@media (max-width: 640px) {
+  .hs-sub {
+    min-width: 0;
+    width: 100%;
+    padding: 20px 16px;
   }
 }
 </style>

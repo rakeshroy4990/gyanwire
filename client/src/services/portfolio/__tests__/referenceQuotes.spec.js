@@ -23,7 +23,7 @@ describe('quotesToFetch', () => {
     }, [{ symbol: 'INFY', quantity: 10 }], 1000 + week)).toEqual([]);
   });
 
-  it('sends only the holding whose quantity or dividend per share no longer matches', () => {
+  it('does not quote a holding whose quantity changed when dividend per share is already saved', () => {
     const reference = {
       savedAt: 5000,
       quoted: { INFY: true, TCS: true, HDFC: true },
@@ -39,7 +39,7 @@ describe('quotesToFetch', () => {
       { symbol: 'TCS', quantity: 8 },
       { symbol: 'HDFC', quantity: 2 },
       { symbol: 'TCS', quantity: 8 },
-    ], 5000 + 1000)).toEqual(['TCS', 'HDFC']);
+    ], 5000 + 1000)).toEqual([]);
   });
 
   it('fetches a holding that has never had a dividend saved', () => {
@@ -97,6 +97,37 @@ describe('rememberDividends', () => {
       dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
     };
     expect(rememberDividends(reference, [{ symbol: 'INFY', quantity: 12 }], [])).toBe(reference);
+  });
+
+  it('rescales a changed quantity with the same dividend per share', () => {
+    const next = rememberDividends({
+      quoted: { INFY: true, TCS: true },
+      dividendPerShare: { INFY: 18, TCS: 20 },
+      dividends: {
+        INFY: { quantity: 10, perShare: 18, yearly: 180 },
+        TCS: { quantity: 5, perShare: 20, yearly: 100 },
+      },
+    }, [
+      { symbol: 'INFY', quantity: 4 },
+      { symbol: 'TCS', quantity: 5 },
+    ]);
+    expect(next.dividends.INFY).toEqual({ quantity: 4, perShare: 18, yearly: 72 });
+    expect(next.dividends.TCS).toEqual({ quantity: 5, perShare: 20, yearly: 100 });
+  });
+
+  it('drops a sold holding from the saved dividend book', () => {
+    const next = rememberDividends({
+      quoted: { INFY: true, TCS: true },
+      dividendPerShare: { INFY: 18, TCS: 20 },
+      dividends: {
+        INFY: { quantity: 10, perShare: 18, yearly: 180 },
+        TCS: { quantity: 5, perShare: 20, yearly: 100 },
+      },
+    }, [{ symbol: 'INFY', quantity: 10 }]);
+    expect(next.dividends).toEqual({
+      INFY: { quantity: 10, perShare: 18, yearly: 180 },
+    });
+    expect(next.totalYearly).toBe(180);
   });
 
   it('replaces a saved dividend with zero when the quote says zero', () => {
@@ -228,6 +259,12 @@ describe('bookDividendTotal', () => {
       dividendPerShare: { INFY: 99 },
       dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
     }, [{ symbol: 'INFY', quantity: 10 }])).toBe(180);
+  });
+
+  it('uses current quantity times saved per-share when the saved quantity is stale', () => {
+    expect(bookDividendTotal({
+      dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+    }, [{ symbol: 'INFY', quantity: 4 }])).toBe(72);
   });
 
   it('falls back to quantity times dividend per share when yearly rows are not saved yet', () => {

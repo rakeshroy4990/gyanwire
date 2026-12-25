@@ -723,17 +723,17 @@ function onCashInput(event) {
                 @keydown.enter.prevent="toggleSector(b)"
                 @keydown.space.prevent="toggleSector(b)"
               >
-                <td>
+                <td data-label="Sector">
                   <span class="sector-row__chevron" aria-hidden="true">{{ selectedSectorKey === bucketKey(b) ? '▾' : '▸' }}</span>
                   <strong>{{ b.sector }}</strong>
                 </td>
-                <td>{{ formatCapTier(b.cap_tier) }}</td>
-                <td>{{ b.stock_count }}</td>
-                <td :class="Number(b.avg_total_return_pct) >= 0 ? 'txt-good' : 'txt-caution'">
+                <td data-label="Company Size">{{ formatCapTier(b.cap_tier) }}</td>
+                <td data-label="Stocks Checked">{{ b.stock_count }}</td>
+                <td data-label="Average Total Return" :class="Number(b.avg_total_return_pct) >= 0 ? 'txt-good' : 'txt-caution'">
                   {{ Number(b.avg_total_return_pct) >= 0 ? '+' : '' }}{{ Number(b.avg_total_return_pct || 0).toFixed(1) }}%
                 </td>
-                <td>±{{ Number(b.avg_ann_vol_pct || 0).toFixed(1) }}%</td>
-                <td>₹{{ Number(b.total_adv20_cr || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 }) }} Cr</td>
+                <td data-label="Typical Yearly Swing">±{{ Number(b.avg_ann_vol_pct || 0).toFixed(1) }}%</td>
+                <td data-label="Daily Trading Volume (₹ Cr)">₹{{ Number(b.total_adv20_cr || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 }) }} Cr</td>
               </tr>
               <tr v-if="selectedSectorKey === bucketKey(b)" class="sector-detail-row">
                 <td colspan="6">
@@ -1626,6 +1626,7 @@ function onCashInput(event) {
 }
 
 .txt-good { color: var(--good); font-weight: 600; }
+:root[data-theme="light"] .txt-good { color: #2f6b16; }
 .txt-caution { color: var(--danger); font-weight: 600; }
 
 .sector-row {
@@ -1738,5 +1739,77 @@ function onCashInput(event) {
   margin: 0;
   font-size: 0.84rem;
   color: var(--ink-soft);
+}
+
+@media (max-width: 1023px), (max-height: 500px) and (orientation: landscape) {
+  .table-wrap:has([data-label]) {
+    overflow: visible;
+  }
+
+  .plain-table:has([data-label]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .plain-table:has([data-label]) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .plain-table:has([data-label]) tbody,
+  .plain-table:has([data-label]) tr,
+  .plain-table:has([data-label]) td {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .plain-table:has([data-label]) tbody tr.sector-row {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius, 12px);
+    background: var(--canvas-lift);
+  }
+
+  .plain-table:has([data-label]) td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.28rem 0;
+    border: 0;
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .plain-table:has([data-label]) [data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 46%;
+    color: var(--ink-soft);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .plain-table:has([data-label]) button,
+  .plain-table:has([data-label]) a {
+    min-height: 2.75rem;
+  }
+
+  .plain-table:has([data-label]) tr.sector-detail-row td {
+    display: block;
+    text-align: left;
+    padding: 0.35rem 0 0;
+  }
 }
 </style>

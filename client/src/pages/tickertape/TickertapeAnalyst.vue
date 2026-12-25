@@ -10,7 +10,7 @@ import { formatAmount, formatChange, holdingAmount } from '../../utils/mcpView.j
 import { safeHttpUrl } from '../../utils/safeUrl.js';
 
 const route = useRoute();
-const { profile, connected, model } = useShareMarket();
+const { profile, connected, ready, model } = useShareMarket();
 const { money } = useRupeePrivacy();
 const { location } = useTickertapeBook();
 const { brief, loading, error, load } = useHoldingBrief();
@@ -65,14 +65,14 @@ function storyDay(value) {
 </script>
 
 <template>
-  <section v-if="!connected" class="account-card">
+  <section v-if="ready && !connected" class="account-card">
     <RouterLink class="page-back" :to="holdingsTo">← Holdings</RouterLink>
     <h2>What analysts has to say?</h2>
     <p>Connect {{ profile.title }} to see this share in the book.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <section v-else class="analyst-page" aria-label="What analysts has to say?">
+  <section v-else-if="ready" class="analyst-page" aria-label="What analysts has to say?">
     <RouterLink class="page-back" :to="holdingsTo">← Holdings</RouterLink>
 
     <header class="analyst-page__head">

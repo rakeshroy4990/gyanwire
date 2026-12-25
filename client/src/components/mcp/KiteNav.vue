@@ -19,9 +19,7 @@ defineEmits(['update:asset', 'update:section']);
         role="tab"
         type="button"
         :aria-selected="a.key === asset"
-        :aria-pressed="a.key === asset"
         :class="{ 'is-active': a.key === asset }"
-        :style="{ width: '8.75rem', minWidth: '8.75rem', maxWidth: '8.75rem' }"
         @click="$emit('update:asset', a.key)"
       >{{ a.label }}</button>
     </div>
@@ -119,5 +117,39 @@ defineEmits(['update:asset', 'update:section']);
 .kn button:focus-visible {
   outline: 2px solid var(--accent, #e0a526);
   outline-offset: 2px;
+}
+
+@media (max-width: 1023px) {
+  .kn {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    overflow: visible;
+  }
+  .kn__seg {
+    width: 100%;
+    margin-bottom: 0;
+  }
+  .kn__seg :deep(.category) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: 2.75rem;
+  }
+  .kn__divider {
+    display: none;
+  }
+  .kn__tabs {
+    flex-wrap: wrap;
+    gap: 0.15rem 1rem;
+    width: 100%;
+  }
+  .kn__tabs button {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    height: auto;
+    padding: 0.35rem 0.2rem;
+  }
 }
 </style>

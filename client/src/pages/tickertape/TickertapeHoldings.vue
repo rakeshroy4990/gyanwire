@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { useMediaQuery } from '@vueuse/core';
 import { ArrowUpDown, ChevronDown, ChevronUp } from '@lucide/vue';
 import { usePortfolioReference } from '../../composables/usePortfolioReference.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
@@ -27,7 +28,8 @@ const FUND_COLUMNS = [
   { key: 'pnl', label: 'Versus cost', numeric: true },
 ];
 
-const { profile, connected, model } = useShareMarket();
+const compact = useMediaQuery('(max-width: 1023px), (max-height: 500px) and (orientation: landscape)');
+const { profile, connected, ready, model } = useShareMarket();
 const { money, hidden } = useRupeePrivacy();
 const { book, location } = useTickertapeBook();
 const { reference } = usePortfolioReference();
@@ -50,6 +52,12 @@ const columns = computed(() => (book.value === 'funds' ? FUND_COLUMNS : SHARE_CO
 
 const ordered = computed(() => sortFacts(facts.value.rows, sortKey.value, sortDir.value));
 const view = computed(() => holdingsPage(ordered.value, page.value));
+
+const compactSortWay = computed(() => {
+  const column = columns.value.find((item) => item.key === sortKey.value) || columns.value[1];
+  if (!column.numeric) return sortDir.value === 'asc' ? 'A to Z' : 'Z to A';
+  return sortDir.value === 'asc' ? 'Smallest first' : 'Largest first';
+});
 
 const sortCaption = computed(() => {
   const column = columns.value.find((item) => item.key === sortKey.value) || columns.value[1];
@@ -144,32 +152,76 @@ function stepTo(row) {
 function rowLabel(row) {
   return book.value === 'funds' ? (row.name || row.id) : row.symbol;
 }
+
+function onCompactSort(event) {
+  const key = event.target.value;
+  if (sortKey.value === key) return;
+  toggleSort(columns.value.find((column) => column.key === key) || columns.value[0]);
+}
 </script>
 
 <template>
-  <section v-if="!connected" class="account-card">
+  <section v-if="ready && !connected" class="account-card">
     <h2>Holdings</h2>
     <p v-if="book === 'funds'">Connect {{ profile.title }} to see the mutual funds on the account.</p>
     <p v-else>Connect {{ profile.title }} to see the shares on the account.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <section v-else-if="book === 'funds' && !facts.rows.length" class="account-card">
+  <section v-else-if="ready && book === 'funds' && !facts.rows.length" class="account-card">
     <h2>Holdings</h2>
     <p>{{ profile.title }} did not send a mutual fund.</p>
   </section>
 
-  <section v-else-if="book === 'shares' && !facts.rows.length && !positions.length" class="account-card">
+  <section v-else-if="ready && book === 'shares' && !facts.rows.length && !positions.length" class="account-card">
     <h2>Holdings</h2>
     <p>{{ profile.title }} did not send a share.</p>
   </section>
 
-  <div v-else class="mcp-books">
+  <div v-else-if="ready" class="mcp-books">
     <section v-if="facts.rows.length" class="mcp-holdings" :aria-label="book === 'funds' ? 'Mutual funds' : 'Shares'">
       <p v-if="book === 'shares' && facts.dividendSkipped" class="mcp-note">
         We could not find a dividend for {{ facts.dividendSkipped }} {{ facts.dividendSkipped === 1 ? 'holding' : 'holdings' }}.
       </p>
-      <div class="mcp-holdings__scroll">
+      <div v-if="compact" class="mcp-holding-sort">
+        <label>
+          Sort
+          <select :value="sortKey" @change="onCompactSort">
+            <option v-for="column in columns" :key="column.key" :value="column.key">{{ column.label }}</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          class="btn btn--ghost"
+          :aria-label="`Sort direction: ${compactSortWay}`"
+          @click="sortDir = sortDir === 'asc' ? 'desc' : 'asc'"
+        >
+          {{ compactSortWay }}
+        </button>
+      </div>
+      <ul v-if="compact" class="mcp-holding-cards">
+        <li v-for="row in view.rows" :key="row.id" class="mcp-holding-card">
+          <div class="mcp-holding-card__top">
+            <strong>{{ rowLabel(row) }}</strong>
+            <RouterLink :to="stepTo(row)">{{ book === 'funds' ? row.verbLabel : shareStepLabel() }}</RouterLink>
+          </div>
+          <dl>
+            <template v-if="book === 'funds'">
+              <div><dt>Share</dt><dd>{{ share(row) }}</dd></div>
+              <div><dt>Category</dt><dd>{{ row.category || '—' }}</dd></div>
+              <div><dt>XIRR</dt><dd>{{ xirr(row) }}</dd></div>
+              <div><dt>Versus cost</dt><dd>{{ signed(row.pnl) }}</dd></div>
+            </template>
+            <template v-else>
+              <div><dt>Quantity</dt><dd>{{ plain(row.quantity) }}</dd></div>
+              <div><dt>Avg. buy price</dt><dd>{{ rupee(row.averagePrice) }}</dd></div>
+              <div><dt>Total invested</dt><dd>{{ rupee(row.invested) }}</dd></div>
+              <div><dt>Dividends / year</dt><dd>{{ dividend(row) }}</dd></div>
+            </template>
+          </dl>
+        </li>
+      </ul>
+      <div v-else class="mcp-holdings__scroll">
         <table class="mcp-table mcp-table--sortable">
           <caption class="sr-only">{{ sortCaption }}</caption>
           <thead>
@@ -227,7 +279,20 @@ function rowLabel(row) {
 
     <section v-if="book === 'shares' && positions.length" class="mcp-holdings" aria-label="Positions">
       <h3>Positions</h3>
-      <div class="mcp-holdings__scroll">
+      <ul v-if="compact" class="mcp-holding-cards">
+        <li v-for="(row, index) in positions" :key="row.book + row.symbol + index" class="mcp-holding-card">
+          <div class="mcp-holding-card__top">
+            <strong>{{ row.symbol || '—' }}</strong>
+            <span>{{ books[row.book] || row.book || '—' }}</span>
+          </div>
+          <dl>
+            <div><dt>Quantity</dt><dd>{{ plain(row.quantity) }}</dd></div>
+            <div><dt>Product</dt><dd>{{ row.product || '—' }}</dd></div>
+            <div><dt>P&amp;L</dt><dd>{{ money(row.pnl) }}</dd></div>
+          </dl>
+        </li>
+      </ul>
+      <div v-else class="mcp-holdings__scroll">
         <table class="mcp-table">
           <caption class="sr-only">Positions saved from {{ profile.title }}</caption>
           <thead>

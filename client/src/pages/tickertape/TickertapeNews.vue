@@ -20,7 +20,7 @@ const KINDS = {
 };
 
 const route = useRoute();
-const { profile, connected, model } = useShareMarket();
+const { profile, connected, ready, model } = useShareMarket();
 const { book, location } = useTickertapeBook();
 const { reference } = usePortfolioReference();
 const feed = ref([]);
@@ -113,14 +113,14 @@ watch(
 </script>
 
 <template>
-  <section v-if="!connected" class="account-card">
+  <section v-if="ready && !connected" class="account-card">
     <h2>News</h2>
     <p v-if="book === 'funds'">Connect {{ profile.title }} so this page can look for stories about your mutual funds.</p>
     <p v-else>Connect {{ profile.title }} so this page can look for stories about your shares.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <template v-else>
+  <template v-else-if="ready">
     <header class="mcp-page-head">
       <h2>News</h2>
       <p v-if="book === 'funds' && fundName">Stories that mention {{ fundName }}.</p>

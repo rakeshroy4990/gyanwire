@@ -67,11 +67,11 @@ function onTarget(sector, event) {
         </thead>
         <tbody>
           <tr v-for="(trade, index) in plan.trades" :key="`${trade.side}-${trade.sector}-${trade.lotId || index}`" :class="trade.side === 'sell' ? 'conc-trade--sell' : 'conc-trade--buy'">
-            <td>{{ trade.side === 'sell' ? 'Review selling' : 'Review adding' }}</td>
-            <td>{{ trade.sector }}</td>
-            <td>{{ trade.symbol || 'Sector index fund' }}</td>
-            <td>{{ money(trade.value) }}<template v-if="trade.shares"> · {{ Math.round(trade.shares) }} shares</template></td>
-            <td>{{ trade.reason }}</td>
+            <td data-label="Side">{{ trade.side === 'sell' ? 'Review selling' : 'Review adding' }}</td>
+            <td data-label="Sector">{{ trade.sector }}</td>
+            <td data-label="Name">{{ trade.symbol || 'Sector index fund' }}</td>
+            <td data-label="Amount">{{ money(trade.value) }}<template v-if="trade.shares"> · {{ Math.round(trade.shares) }} shares</template></td>
+            <td data-label="Why this lot">{{ trade.reason }}</td>
           </tr>
         </tbody>
       </table>

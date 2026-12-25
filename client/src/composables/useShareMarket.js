@@ -32,6 +32,7 @@ export function useShareMarket() {
     notice: read('notice'),
     needsReconnect: read('needsReconnect'),
     loading: read('loading'),
+    ready: read('ready'),
     busy: read('busy'),
     model: read('model'),
     results: read('results'),

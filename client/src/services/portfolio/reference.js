@@ -12,7 +12,7 @@ export function referenceIsStale(savedAt, now = Date.now()) {
 /**
  * IndexedDB-first reference cache. Sector names still come from the bundled NSE map.
  * Beta, dividend yield, and events are used only when a cached row has them — never invented.
- * A week-old cache is still marked stale, but quotes are fetched only when a saved dividend's quantity or per-share rate no longer matches.
+ * A week-old cache is still marked stale, but quotes are fetched only for a holding that has no saved dividend row.
  */
 export async function loadPortfolioReference({
   now = Date.now(),
@@ -37,6 +37,7 @@ export async function loadPortfolioReference({
     lastDividends: cached?.lastDividends && typeof cached.lastDividends === 'object' ? cached.lastDividends : {},
     events: Array.isArray(cached?.events) ? cached.events : [],
     quoted: cached?.quoted && typeof cached.quoted === 'object' ? cached.quoted : {},
+    owedQuotes: cached?.owedQuotes && typeof cached.owedQuotes === 'object' ? cached.owedQuotes : {},
     totalYearly: Number.isFinite(Number(cached?.totalYearly)) ? Number(cached.totalYearly) : null,
   };
   if (!cached) {
@@ -103,16 +104,41 @@ export function savedDividendTotal(reference, symbols) {
   return found ? total : null;
 }
 
+function yearlyForHolding(reference, holding) {
+  const row = reference?.dividends?.[holding.symbol];
+  if (!row || typeof row !== 'object') return null;
+  const savedQty = Number(row.quantity);
+  const perShare = Number(row.perShare);
+  if (
+    holding.quantity != null
+    && Number.isFinite(savedQty)
+    && savedQty !== holding.quantity
+    && Number.isFinite(perShare)
+  ) {
+    return holding.quantity * perShare;
+  }
+  const yearly = Number(row.yearly);
+  return Number.isFinite(yearly) ? yearly : null;
+}
+
 /**
  * Dividends / year for the open book.
- * Prefer saved yearly rows. If those are missing after a refresh, fall back to
- * quantity × dividend per share, then to value × yield, so the strip is not blank
- * while quote batches are still catching up.
+ * Prefer saved yearly rows. If a saved quantity is stale, use the current
+ * quantity times the saved per-share. If those are missing after a refresh,
+ * fall back to quantity × dividend per share, then to value × yield, so the
+ * strip is not blank while quote batches are still catching up.
  */
 export function bookDividendTotal(reference, holdings = []) {
   const list = holdingsFrom(holdings);
-  const fromSaved = savedDividendTotal(reference, list.map((row) => row.symbol));
-  if (fromSaved != null) return fromSaved;
+  let fromSaved = 0;
+  let savedFound = false;
+  for (const holding of list) {
+    const yearly = yearlyForHolding(reference, holding);
+    if (yearly == null) continue;
+    fromSaved += yearly;
+    savedFound = true;
+  }
+  if (savedFound) return fromSaved;
   const yields = reference?.dividendYields || {};
   let total = 0;
   let found = false;
@@ -226,19 +252,27 @@ export function quotesReturnedFor(todo, quotes) {
  */
 export function savedDividendEstimate(reference, holdings = []) {
   // Same book as the strip: never fall back to every cached symbol.
-  const symbols = holdingsFrom(holdings).map((row) => row.symbol);
-  const yearly = savedDividendTotal(reference, symbols);
-  if (yearly == null || !(yearly > 0)) return null;
+  const list = holdingsFrom(holdings);
+  let yearly = 0;
+  let foundYearly = false;
+  for (const holding of list) {
+    const amount = yearlyForHolding(reference, holding);
+    if (amount == null) continue;
+    yearly += amount;
+    foundYearly = true;
+  }
+  if (!foundYearly || !(yearly > 0)) return null;
   const names = reference?.names || {};
   const saved = reference?.dividends || {};
   const payers = [];
   const seen = new Set();
-  for (const key of symbols.map(bareSymbol).filter(Boolean)) {
+  for (const holding of list) {
+    const key = holding.symbol;
     if (seen.has(key)) continue;
     seen.add(key);
     const row = saved[key];
-    const amount = Number(row?.yearly);
-    if (!row || !Number.isFinite(amount) || !(amount > 0)) continue;
+    const amount = yearlyForHolding(reference, holding);
+    if (!row || amount == null || !(amount > 0)) continue;
     const perShare = Number(row.perShare);
     payers.push({
       symbol: key,
@@ -266,8 +300,8 @@ export function savedDividendEstimate(reference, holdings = []) {
 
 /**
  * Symbols that still need a quote.
- * A saved dividend is reused while the holding's quantity and dividend per share match.
- * Only a mismatch is sent, and a week-old cache does not by itself quote the book again.
+ * A saved dividend is reused for an unchanged or quantity-changed holding.
+ * Only a stock with no saved dividend row is sent, and a week-old cache does not by itself quote the book again.
  */
 export function quotesToFetch(reference, holdings) {
   const saved = reference?.dividends || {};
@@ -279,11 +313,7 @@ export function quotesToFetch(reference, holdings) {
     if (!prev || prev.perShare == null || prev.quantity == null) {
       const canSaveLocally = holding.quantity != null && (rate != null || quoted[holding.symbol]);
       if (!canSaveLocally) todo.push(holding.symbol);
-      continue;
     }
-    const qtyMismatch = holding.quantity != null && Number(prev.quantity) !== holding.quantity;
-    const shareMismatch = rate != null && Number(prev.perShare) !== rate;
-    if (qtyMismatch || shareMismatch) todo.push(holding.symbol);
   }
   return todo;
 }
@@ -292,20 +322,45 @@ export function quotesToFetch(reference, holdings) {
  * Persist quantity × dividend per share for the stocks currently invested.
  * A quoted stock with no dividend on file is saved as zero so the next visit does not ask again.
  * A later empty quote leaves a saved yearly amount in place.
+ * A quantity change keeps the saved per-share and rewrites yearly as the new quantity times that rate.
  * `refreshSymbols` limits the write to quotes that returned a dividend per share, including zero.
+ * A full-book write also drops holdings that are no longer invested.
  */
 export function rememberDividends(reference, holdings, refreshSymbols = null) {
   const refresh = refreshSymbols == null
     ? null
     : new Set((refreshSymbols || []).map(bareSymbol).filter(Boolean));
+  const book = holdingsFrom(holdings);
   const dividends = { ...(reference?.dividends || {}) };
   const quoted = reference?.quoted || {};
   let changed = false;
-  for (const holding of holdingsFrom(holdings)) {
+  for (const holding of book) {
     if (holding.quantity == null) continue;
     if (refresh && !refresh.has(holding.symbol)) continue;
-    const rate = knownPerShare(reference, holding.symbol);
     const prev = dividends[holding.symbol];
+    const savedRate = prev && prev.perShare != null && Number.isFinite(Number(prev.perShare))
+      ? Number(prev.perShare)
+      : null;
+    const qtyChanged = prev && holding.quantity != null && Number(prev.quantity) !== holding.quantity;
+    // Quantity-only change: keep the same dividend per share and rescale yearly.
+    if (!refresh && qtyChanged && savedRate != null) {
+      const row = {
+        quantity: holding.quantity,
+        perShare: savedRate,
+        yearly: holding.quantity * savedRate,
+      };
+      if (
+        Number(prev.quantity) === row.quantity
+        && Number(prev.perShare) === row.perShare
+        && Number(prev.yearly) === row.yearly
+      ) continue;
+      dividends[holding.symbol] = row;
+      changed = true;
+      continue;
+    }
+    // Unchanged saved rows stay as they are, even if the rate map drifted.
+    if (!refresh && prev && Number(prev.quantity) === holding.quantity && savedRate != null) continue;
+    const rate = knownPerShare(reference, holding.symbol);
     if (rate == null && prev && Number.isFinite(Number(prev.yearly)) && Number(prev.yearly) > 0) continue;
     if (rate == null && !quoted[holding.symbol]) continue;
     // A quoted stock with a yield but no per-share rate still contributes via yield × value.
@@ -325,6 +380,14 @@ export function rememberDividends(reference, holdings, refreshSymbols = null) {
     ) continue;
     dividends[holding.symbol] = row;
     changed = true;
+  }
+  if (!refresh) {
+    const keep = new Set(book.map((holding) => holding.symbol));
+    for (const symbol of Object.keys(dividends)) {
+      if (keep.has(bareSymbol(symbol))) continue;
+      delete dividends[symbol];
+      changed = true;
+    }
   }
   if (!changed) return reference;
   let totalYearly = 0;

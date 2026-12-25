@@ -21,9 +21,11 @@ const error = ref('');
 const connectError = ref('');
 const notice = ref('');
 const needsReconnect = ref(false);
-const loading = ref(false);
+const loading = ref(true);
 const busy = ref(false);
 const ready = ref(false);
+/** Only the newest load may write state, so an older reply cannot undo a newer one. */
+let loadSeq = 0;
 
 export function useTickertapeMcp() {
   const route = useRoute();
@@ -37,22 +39,28 @@ export function useTickertapeMcp() {
   }
 
   async function load() {
+    const seq = ++loadSeq;
     loading.value = true;
     error.value = queryError();
     try {
       const status = await fetchTickertapeStatus();
+      if (seq !== loadSeq) return;
       connected.value = Boolean(status?.connected);
       server.value = status?.server || server.value;
       scope.value = status?.scope || '';
       if (connected.value) {
-        applySaved(await fetchTickertapeSaved());
+        const data = await fetchTickertapeSaved();
+        if (seq !== loadSeq) return;
+        applySaved(data);
       } else {
         saved.value = false;
         savedAt.value = '';
+        results.value = [];
         notice.value = '';
         needsReconnect.value = false;
       }
     } catch (err) {
+      if (seq !== loadSeq) return;
       notice.value = '';
       needsReconnect.value = false;
       const message = tickertapeNotice(err.message);
@@ -60,8 +68,10 @@ export function useTickertapeMcp() {
         ? message
         : 'Could not check whether Tickertape is connected.';
     } finally {
-      loading.value = false;
-      ready.value = true;
+      if (seq === loadSeq) {
+        loading.value = false;
+        ready.value = true;
+      }
     }
   }
 
@@ -115,6 +125,9 @@ export function useTickertapeMcp() {
     error.value = '';
     try {
       await disconnectTickertape();
+      loadSeq += 1;
+      loading.value = false;
+      ready.value = true;
       connected.value = false;
       results.value = [];
       saved.value = false;

@@ -21,7 +21,7 @@ const props = defineProps({
 
 const { profile } = useShareMarket();
 const { reference } = usePortfolioReference();
-const { rupees } = useRupeePrivacy();
+const { hidden, rupees } = useRupeePrivacy();
 const { book } = useTickertapeBook();
 const spreadOpen = ref(false);
 const yieldOpen = ref(false);
@@ -125,6 +125,7 @@ function onStep() {
           v-if="fact.key === 'dividend'"
           type="button"
           class="today-strip__value"
+          :aria-label="hidden ? 'Dividends / year, values hidden' : `Dividends / year, ${fact.value}`"
           @click="openDividend"
         >
           {{ fact.value }}
@@ -189,6 +190,8 @@ function onStep() {
 .today-strip {
   display: grid;
   gap: 1rem;
+  min-width: 0;
+  width: 100%;
 }
 
 .today-strip__facts {
@@ -196,13 +199,14 @@ function onStep() {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: 0.75rem;
 }
 
 .today-strip__facts li {
   display: grid;
   gap: 0.2rem;
+  min-width: 0;
   padding: 0.85rem 1rem;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -227,6 +231,7 @@ function onStep() {
   text-align: left;
   text-decoration: underline;
   cursor: pointer;
+  min-height: 2.75rem;
 }
 
 .today-strip__value {
@@ -239,6 +244,7 @@ function onStep() {
   text-align: left;
   text-decoration: underline;
   cursor: pointer;
+  min-height: 2.75rem;
 }
 
 .today-strip__facts strong,

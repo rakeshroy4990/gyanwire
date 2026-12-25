@@ -10,7 +10,7 @@ import { downloadExDividendCalendar } from '../../services/portfolio/exDividendC
 import { lessonsFor } from '../../services/portfolio/lessons.js';
 
 const route = useRoute();
-const { profile, connected, model } = useShareMarket();
+const { profile, connected, ready, model } = useShareMarket();
 const { rupees } = useRupeePrivacy();
 const { book, location } = useTickertapeBook();
 const { reference } = usePortfolioReference();
@@ -48,20 +48,20 @@ function stepTo(lesson) {
 </script>
 
 <template>
-  <section v-if="!connected" class="account-card">
+  <section v-if="ready && !connected" class="account-card">
     <h2>Learn</h2>
     <p v-if="book === 'funds'">Connect {{ profile.title }}. The next steps are based on the mutual funds that come back.</p>
     <p v-else>Connect {{ profile.title }}. The next steps are based on the shares that come back.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.overview })">Go to connect</RouterLink>
   </section>
 
-  <section v-else-if="!lessons.length" class="account-card">
+  <section v-else-if="ready && !lessons.length" class="account-card">
     <h2>Learn</h2>
     <p>{{ profile.title }} has not sent a {{ book === 'funds' ? 'mutual fund' : 'share' }} we can explain yet.</p>
     <RouterLink class="btn btn--primary" :to="location({ name: profile.routes.holdings })">Open holdings</RouterLink>
   </section>
 
-  <section v-else class="mcp-stack" aria-label="Lessons from your book">
+  <section v-else-if="ready" class="mcp-stack" aria-label="Lessons from your book">
     <article v-for="lesson in lessons" :key="lesson.id" class="account-card">
       <p class="account-page__kicker">{{ book === 'funds' ? 'Fund' : lesson.symbol }}</p>
       <h2>{{ lesson.title }}</h2>

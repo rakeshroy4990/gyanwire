@@ -21,13 +21,17 @@ export function clearLoginContinue() {
   pausingFeed = false;
 }
 
-const MCP_PAGE = '/share-market/mcp';
+const MCP_PAGES = ['/share-market/mcp', '/share-market/kite'];
 
-/** A sign-in on the Tickertape pages reloads that page so holdings load for this session. */
+function isShareMarketPage(path) {
+  return MCP_PAGES.some((page) => path === page || path.startsWith(`${page}/`));
+}
+
+/** A sign-in on the broker pages reloads that page so holdings load for this session. */
 export function reloadMcpPageAfterLogin(signedIn, wasSignedIn, location = globalThis.location) {
   if (!signedIn || wasSignedIn || !location) return false;
   const path = String(location.pathname || '');
-  if (path !== MCP_PAGE && !path.startsWith(`${MCP_PAGE}/`)) return false;
+  if (!isShareMarketPage(path)) return false;
   location.reload();
   return true;
 }

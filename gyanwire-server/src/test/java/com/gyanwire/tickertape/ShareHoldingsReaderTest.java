@@ -34,6 +34,64 @@ class ShareHoldingsReaderTest {
     }
 
     @Test
+    void kiteT1OnlyHoldingUsesTheKiteWebQuantity() {
+        String payload = """
+                {"results":[{"name":"get_holdings","ok":true,"data":[
+                  {"tradingsymbol":"OLECTRA","quantity":0,"t1_quantity":271,"average_price":969.7,"last_price":969.35}
+                ]}]}
+                """;
+
+        ShareHoldingsReader.Book book = reader.read("kite", payload);
+
+        assertThat(book.readable()).isTrue();
+        assertThat(book.holdings()).containsOnlyKeys("OLECTRA");
+        assertThat(book.holdings().get("OLECTRA").quantity()).isEqualTo(271);
+    }
+
+    @Test
+    void kiteSettlementKeepsTheSameWebQuantity() {
+        String t1 = """
+                {"results":[{"name":"get_holdings","ok":true,"data":[
+                  {"tradingsymbol":"OLECTRA","quantity":0,"t1_quantity":271,"average_price":969.7,"last_price":969.35}
+                ]}]}
+                """;
+        String settled = """
+                {"results":[{"name":"get_holdings","ok":true,"data":[
+                  {"tradingsymbol":"OLECTRA","quantity":271,"t1_quantity":0,"average_price":969.7,"last_price":969.35}
+                ]}]}
+                """;
+
+        assertThat(reader.read("kite", t1).holdings().get("OLECTRA").quantity()).isEqualTo(271);
+        assertThat(reader.read("kite", settled).holdings().get("OLECTRA").quantity()).isEqualTo(271);
+    }
+
+    @Test
+    void kiteQuantityAddsT1CollateralAndMtf() {
+        String payload = """
+                {"results":[{"name":"get_holdings","ok":true,"data":[
+                  {"tradingsymbol":"AARON","quantity":1,"t1_quantity":2,"collateral_quantity":3,
+                   "average_price":161,"last_price":352.95,"mtf":{"quantity":1000}}
+                ]}]}
+                """;
+
+        ShareHoldingsDiff.Holding aaron = reader.read("kite", payload).holdings().get("AARON");
+
+        assertThat(aaron.quantity()).isEqualTo(1006);
+    }
+
+    @Test
+    void tickertapeQuantityIgnoresKiteOnlyQuantityKeys() {
+        String payload = """
+                {"results":[{"name":"get_portfolio","ok":true,"data":{"holdings":[
+                  {"symbol":"INFY","quantity":10,"t1_quantity":5,"collateral_quantity":3,
+                   "averagePrice":100,"lastPrice":110}
+                ]}}]}
+                """;
+
+        assertThat(reader.read("tickertape", payload).holdings().get("INFY").quantity()).isEqualTo(10);
+    }
+
+    @Test
     void failedKiteHoldingsAreUnreadable() {
         String payload = """
                 {"results":[{"name":"get_holdings","ok":false,"text":"blocked","data":[]}]}

@@ -3593,12 +3593,17 @@ a.btn {
     display: none;
   }
 
+  .brand {
+    min-height: 2.75rem;
+  }
+
   .brand__name {
     font-size: 1.05rem;
   }
 
   .site-header__nav-link {
     min-height: 2.75rem;
+    min-width: 2.75rem;
     padding: 0.45rem 0.7rem;
     font-size: 0.9375rem;
   }
@@ -3626,6 +3631,11 @@ a.btn {
   .account-menu__panel {
     width: min(18rem, calc(100vw - 1rem - var(--safe-left) - var(--safe-right)));
     right: 0;
+  }
+
+  .account-menu__link {
+    min-height: 2.75rem;
+    justify-content: center;
   }
 
   .account-facts {
@@ -3726,6 +3736,13 @@ a.btn {
   .site-footer {
     gap: var(--space-3);
     padding-inline: var(--space-3);
+  }
+
+  .site-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
   }
 
   textarea {
@@ -4645,14 +4662,19 @@ a.btn {
 
 .mcp-books {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   width: 100%;
+  min-width: 0;
 }
 
 .mcp-holdings {
   width: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mcp-total {
@@ -4674,6 +4696,8 @@ a.btn {
 
 .mcp-holdings__scroll {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
@@ -4839,9 +4863,168 @@ a.btn {
   }
 }
 
+.mcp-holding-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.mcp-holding-sort label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.mcp-holding-sort select {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.mcp-holding-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.mcp-holding-card {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.mcp-holding-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.mcp-holding-card__top strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mcp-holding-card__top a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.35rem 0;
+  color: var(--accent-text);
+  text-decoration: none;
+  font-size: 0.88rem;
+}
+
+.mcp-holding-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.85rem;
+  margin: 0;
+}
+
+.mcp-holding-card dt {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mcp-holding-card dd {
+  margin: 0.1rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
 .mcp-table a {
   color: var(--accent-text);
   text-decoration: none;
+}
+
+@media (max-width: 1023px), (max-height: 500px) and (orientation: landscape) {
+  .mcp-holdings__scroll:has(.mcp-table [data-label]) {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
+
+  .mcp-table:has([data-label]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .mcp-table:has([data-label]) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .mcp-table:has([data-label]) tbody,
+  .mcp-table:has([data-label]) tr,
+  .mcp-table:has([data-label]) th,
+  .mcp-table:has([data-label]) td {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .mcp-table:has([data-label]) tbody tr {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .mcp-table:has([data-label]) th,
+  .mcp-table:has([data-label]) td {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.28rem 0;
+    border: 0;
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .mcp-table:has([data-label]) [data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 46%;
+    color: var(--ink-soft);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .mcp-table:has([data-label]) a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 .mcp-table tbody tr.is-openable {

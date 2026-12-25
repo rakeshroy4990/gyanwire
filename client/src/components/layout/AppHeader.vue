@@ -121,6 +121,7 @@ async function onCancel() {
         <RouterLink
           class="site-header__nav-link"
           :class="{ 'is-active': mcpActive }"
+          :aria-current="mcpActive ? 'page' : undefined"
           :to="{ name: 'mcp-servers' }"
         >
           MCP Server

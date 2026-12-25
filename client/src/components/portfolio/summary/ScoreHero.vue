@@ -79,7 +79,7 @@ defineExpose({ focusCalcButton });
 
 .hs-hero__body {
   flex: 1;
-  min-width: 300px;
+  min-width: min(300px, 100%);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -155,10 +155,27 @@ defineExpose({ focusCalcButton });
 @media (max-width: 640px) {
   .hs-hero {
     padding: 20px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .hs-hero__body {
+    min-width: 0;
+    width: 100%;
+    flex: none;
   }
 
   .hs-hero h2 {
     font-size: 24px;
+  }
+
+  .hs-hero__actions {
+    width: 100%;
+  }
+
+  .hs-btn {
+    width: 100%;
   }
 }
 </style>

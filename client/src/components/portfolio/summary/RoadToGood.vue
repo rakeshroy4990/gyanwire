@@ -78,6 +78,7 @@ const deepLosersCount = computed(() => Number(props.model.deepLosersCount) || 0)
   margin: 0;
   font-size: 18px;
   font-weight: 700;
+  color: var(--hs-ink);
 }
 
 .hs-road__points {

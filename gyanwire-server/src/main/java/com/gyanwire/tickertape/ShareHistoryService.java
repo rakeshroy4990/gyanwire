@@ -4,6 +4,7 @@ import com.gyanwire.research.ResearchException;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class ShareHistoryService {
 
     private static final double QTY_EPS = 1e-9;
+    private static final Duration SETTLEMENT_WINDOW = Duration.ofDays(10);
 
     private final ShareHistoryStore store;
     private final ShareHoldingsReader reader;
@@ -64,7 +66,7 @@ public class ShareHistoryService {
                         usedFills
                 );
                 if (priced.price() != null && store.fillBlank(userId, broker, priced)) continue;
-                if (alreadyRecorded(userId, broker, priced)) continue;
+                if (alreadyRecorded(userId, broker, priced, at, previous.holdings().get(trade.symbol()))) continue;
                 store.save(userId, broker, priced, at);
             }
         }
@@ -77,7 +79,10 @@ public class ShareHistoryService {
             ShareHoldingsDiff.Trade trade = group.asTrade(averages.get(group.symbol));
             if (trade.price() != null && store.fillBlank(userId, broker, trade)) continue;
             if (trade.price() != null && store.fillInferred(userId, broker, trade)) continue;
-            if (alreadyRecorded(userId, broker, trade)) continue;
+            ShareHoldingsDiff.Holding held = previous != null && previous.readable()
+                    ? previous.holdings().get(group.symbol)
+                    : null;
+            if (alreadyRecorded(userId, broker, trade, at, held)) continue;
             store.save(userId, broker, trade, at);
         }
     }
@@ -191,8 +196,16 @@ public class ShareHistoryService {
         return kept;
     }
 
-    private boolean alreadyRecorded(UUID userId, String broker, ShareHoldingsDiff.Trade trade) {
+    private boolean alreadyRecorded(
+            UUID userId,
+            String broker,
+            ShareHoldingsDiff.Trade trade,
+            Instant at,
+            ShareHoldingsDiff.Holding previous
+    ) {
         String incomingId = trade.sourceId() == null ? "" : trade.sourceId();
+        double heldBefore = previous == null ? 0 : previous.quantity();
+        double recorded = netRecorded(userId, broker, trade.symbol());
         for (ShareHistoryStore.Event event : store.list(userId, broker, trade.symbol())) {
             if (!trade.side().equals(event.side())) continue;
             if (Math.abs(trade.quantity() - event.quantity()) > QTY_EPS) continue;
@@ -205,8 +218,29 @@ public class ShareHistoryService {
                     return true;
                 }
             }
+            // A fill can settle once: only while recorded shares are still ahead of the previous book.
+            if (incomingId.isBlank() && !existingId.isBlank() && recorded > heldBefore + QTY_EPS
+                    && settlesRecentFill(trade, event, at)) {
+                return true;
+            }
         }
         return false;
+    }
+
+    /** Kite rounds average_price, so a T+1 row can miss its trade-day fill price by a few paise. */
+    private static boolean settlesRecentFill(ShareHoldingsDiff.Trade trade, ShareHistoryStore.Event event, Instant at) {
+        if (trade.price() == null || event.price() == null || event.recordedAt() == null || at == null) return false;
+        if (event.recordedAt().isAfter(at) || event.recordedAt().isBefore(at.minus(SETTLEMENT_WINDOW))) return false;
+        return Math.abs(trade.price() - event.price()) <= 0.01;
+    }
+
+    private double netRecorded(UUID userId, String broker, String symbol) {
+        double net = 0;
+        for (ShareHistoryStore.Event event : store.list(userId, broker, symbol)) {
+            if ("buy".equals(event.side())) net += event.quantity();
+            else if ("sell".equals(event.side())) net -= event.quantity();
+        }
+        return net;
     }
 
     private boolean fillAlreadyRecorded(UUID userId, String broker, ShareFillsReader.Fill fill) {

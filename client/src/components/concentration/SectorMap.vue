@@ -52,8 +52,8 @@ function tone(sector) {
         :class="[`conc-row--${tone(sector)}`, { 'is-intent': intent[sector.id] }]"
         @click="$emit('select', sector.id)"
       >
-        <span>{{ sector.name }}</span>
-        <b>{{ percent(sector.weight) }}</b>
+        <span class="conc-name">{{ sector.name }}</span>
+        <b class="conc-weight">{{ percent(sector.weight) }}</b>
         <span class="conc-bench conc-num">{{ percent(sector.bench) }}</span>
         <span class="conc-div" aria-hidden="true">
           <i />

@@ -74,6 +74,15 @@ describe('buildBookFacts', () => {
     expect(fromRate.rows[0].dividendRupees).toBe(180);
   });
 
+  it('uses the current quantity and saved per-share when the saved quantity is stale', () => {
+    const facts = buildBookFacts({
+      book: 'shares',
+      dividends: { INFY: { quantity: 10, perShare: 18, yearly: 180 } },
+      rows: [{ symbol: 'INFY', quantity: 4, price: 500, pnl: 0 }],
+    });
+    expect(facts.rows[0].dividendRupees).toBe(72);
+  });
+
   it('keeps the saved dividend when a yield is also on file', () => {
     const facts = buildBookFacts({
       book: 'shares',

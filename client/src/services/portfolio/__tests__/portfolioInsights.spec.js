@@ -6,6 +6,8 @@ import {
   shareInsightRows,
   shouldReconnectAfterRefresh,
 } from '../../../composables/usePortfolioInsights.js';
+import { kiteAccount } from '../../../utils/kiteView.js';
+import { buildBookFacts } from '../bookFacts.js';
 import { portfolioInsights } from '../insights.js';
 import { measurePortfolio, rupeeWhole, xirr } from '../metrics.js';
 import { pickPersonality } from '../personality.js';
@@ -439,6 +441,35 @@ describe('extras', () => {
     ]);
     expect(lines).toEqual([{ book: 'equity', label: 'Equity', used: 200, net: 1000 }]);
     expect(JSON.stringify(lines)).not.toContain('800');
+  });
+
+  it('keeps a T+1-only Kite row and sums rupee day P&L the way Kite web does', () => {
+    const account = kiteAccount([{
+      name: 'get_holdings',
+      ok: true,
+      data: [
+        {
+          tradingsymbol: 'OLECTRA', quantity: 0, t1_quantity: 271, average_price: 969.7,
+          last_price: 969.35, close_price: 1029.4, day_change: -60.05, day_change_percentage: -5.8335,
+        },
+        {
+          tradingsymbol: 'INFY', quantity: 2, average_price: 1500, last_price: 1600, close_price: 1590,
+        },
+      ],
+    }]);
+    const day = (969.35 - 1029.4) * 271 + (1600 - 1590) * 2;
+
+    const view = run({ holdings: shareInsightRows(account.holdings) });
+    expect(view.rows.map((row) => row.symbol)).toEqual(['OLECTRA', 'INFY']);
+    expect(view.stats.totalValue).toBeCloseTo(271 * 969.35 + 3200, 6);
+    expect(view.stats.invested).toBeCloseTo(271 * 969.7 + 3000, 6);
+    expect(view.stats.dayChange).toBeCloseTo(day, 6);
+
+    const facts = buildBookFacts({ rows: account.holdings });
+    const olectra = facts.rows.find((row) => row.symbol === 'OLECTRA');
+    expect(olectra).toMatchObject({ quantity: 271, averagePrice: 969.7 });
+    expect(olectra.invested).toBeCloseTo(271 * 969.7, 6);
+    expect(facts.dayRupees).toBeCloseTo(day, 6);
   });
 });
 

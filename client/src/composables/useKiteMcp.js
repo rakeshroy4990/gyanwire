@@ -21,10 +21,12 @@ const error = ref('');
 const connectError = ref('');
 const notice = ref('');
 const needsReconnect = ref(false);
-const loading = ref(false);
+const loading = ref(true);
 const busy = ref(false);
 const ready = ref(false);
 let cancelSignIn = null;
+/** Only the newest load may write state, so an older reply cannot undo a newer one. */
+let loadSeq = 0;
 
 export function useKiteMcp() {
   const route = useRoute();
@@ -38,15 +40,19 @@ export function useKiteMcp() {
   }
 
   async function load({ quiet = false } = {}) {
+    const seq = ++loadSeq;
     if (!quiet) loading.value = true;
     error.value = queryError();
     try {
       const status = await fetchKiteStatus();
+      if (seq !== loadSeq) return;
       connected.value = Boolean(status?.connected);
       server.value = status?.server || server.value;
       scope.value = status?.scope || '';
       if (connected.value) {
-        applySaved(await fetchKiteSaved());
+        const data = await fetchKiteSaved();
+        if (seq !== loadSeq) return;
+        applySaved(data);
       } else {
         saved.value = false;
         savedAt.value = '';
@@ -55,6 +61,7 @@ export function useKiteMcp() {
         needsReconnect.value = false;
       }
     } catch (err) {
+      if (seq !== loadSeq) return;
       notice.value = '';
       needsReconnect.value = false;
       const message = kiteNotice(err.message);
@@ -62,8 +69,10 @@ export function useKiteMcp() {
         ? message
         : 'Could not check whether Kite is connected.';
     } finally {
-      loading.value = false;
-      ready.value = true;
+      if (seq === loadSeq) {
+        loading.value = false;
+        ready.value = true;
+      }
     }
   }
 
@@ -169,6 +178,9 @@ export function useKiteMcp() {
     error.value = '';
     try {
       await disconnectKite();
+      loadSeq += 1;
+      loading.value = false;
+      ready.value = true;
       connected.value = false;
       results.value = [];
       saved.value = false;

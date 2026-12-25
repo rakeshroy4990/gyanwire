@@ -26,13 +26,13 @@ const { money } = useRupeePrivacy();
         </thead>
         <tbody>
           <tr v-for="row in stress" :key="row.id">
-            <td>
+            <td data-label="Scenario">
               {{ row.scenario }}
               <div class="conc-meta">{{ row.method }}</div>
             </td>
-            <td :class="{ 'conc-loss': row.assessed && row.impactPct < 0 }">{{ row.assessed ? percent(row.impactPct, 1) : 'Unavailable' }}</td>
-            <td :class="{ 'conc-loss': row.assessed && row.impactPct < 0 }">{{ row.assessed ? money(row.impactRs) : '—' }}</td>
-            <td>{{ row.topContributors.map((item) => item.symbol).filter(Boolean).join(', ') || '—' }}</td>
+            <td data-label="Impact" :class="{ 'conc-loss': row.assessed && row.impactPct < 0 }">{{ row.assessed ? percent(row.impactPct, 1) : 'Unavailable' }}</td>
+            <td data-label="Rupees" :class="{ 'conc-loss': row.assessed && row.impactPct < 0 }">{{ row.assessed ? money(row.impactRs) : '—' }}</td>
+            <td data-label="Largest names">{{ row.topContributors.map((item) => item.symbol).filter(Boolean).join(', ') || '—' }}</td>
           </tr>
         </tbody>
       </table>
