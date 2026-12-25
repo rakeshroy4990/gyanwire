@@ -39,6 +39,8 @@ const QTY_KEYS = ['quantity', 'qty', 'shares', 'units', 'quantityHeld', 'netQty'
 const POSITION_VALUE_KEYS = ['currentValue', 'investedValue', 'mktValue'];
 const GENERIC_VALUE_KEYS = ['value', 'marketValue', 'amount'];
 const PRICE_KEYS = ['price', 'ltp', 'lastPrice', 'avgPrice', 'averagePrice', 'close'];
+const AVERAGE_KEYS = ['averagePrice', 'average_price', 'avgPrice', 'average', 'buyPrice', 'buy_price'];
+const PNL_KEYS = ['pnl', 'profit', 'profitAndLoss', 'unrealised', 'unrealized'];
 const CHANGE_KEYS = ['changePercent', 'change_percent', 'dayChangePercent', 'pnlPercent', 'pChange', 'change'];
 
 /** Holdings, mutual funds, and stories found inside Tickertape tool payloads. Raw JSON is not returned. */
@@ -382,216 +384,301 @@ function countAnalysts(count) {
   return n === 1 ? '1 analyst' : `${n} analysts`;
 }
 
-/** Large, liquid NSE names for sectors a book can add. Order is match order. */
+/** Liquid NSE names with a growth case. Multi-year laggards stay off this add list. */
 const SECTOR_OPTIONS = [
   {
     name: 'Information technology',
-    why: 'Largest IT services companies.',
+    why: 'New IT spend is landing in product engineering, BFSI platforms, and AI delivery.',
     test: /it service|software|information technology|\btechnology\b/i,
     adds: [
-      ['TCS', 'Tata Consultancy Services'],
-      ['INFY', 'Infosys'],
-      ['HCLTECH', 'HCL Technologies'],
+      ['OFSS', 'Oracle Financial Services'],
+      ['PERSISTENT', 'Persistent Systems'],
+      ['COFORGE', 'Coforge'],
     ],
   },
   {
     name: 'Insurance',
-    why: 'Largest listed insurers.',
+    why: 'Health and catastrophe cover keep expanding. GIC Re sits on that risk pool.',
     test: /insurance/i,
     adds: [
-      ['HDFCLIFE', 'HDFC Life'],
-      ['SBILIFE', 'SBI Life'],
-      ['ICICIGI', 'ICICI Lombard'],
+      ['GICRE', 'GIC Re'],
     ],
   },
   {
     name: 'NBFCs',
-    why: 'Largest non-bank lenders.',
+    why: 'Vehicle loans, gold loans, and power finance are where non-bank credit is still compounding.',
     test: /nbfc|non-banking|housing finance|consumer finance|financial service/i,
     adds: [
-      ['BAJFINANCE', 'Bajaj Finance'],
-      ['BAJAJFINSV', 'Bajaj Finserv'],
+      ['SHRIRAMFIN', 'Shriram Finance'],
       ['CHOLAFIN', 'Cholamandalam Investment'],
+      ['PFC', 'Power Finance Corporation'],
     ],
   },
   {
     name: 'PSU banks',
-    why: 'Largest government-owned banks.',
+    why: 'Cleaner books and credit growth have put public-sector banks back in the compounding set.',
     test: /public bank|psu bank|public sector bank/i,
     adds: [
-      ['SBIN', 'State Bank of India'],
+      ['INDIANB', 'Indian Bank'],
+      ['UNIONBANK', 'Union Bank of India'],
       ['BANKBARODA', 'Bank of Baroda'],
-      ['PNB', 'Punjab National Bank'],
     ],
   },
   {
     name: 'Private banks',
-    why: 'Largest private-sector banks.',
+    why: 'The private banks still taking share are the ones growing retail, SME, and fee income together.',
     test: /private bank|\bbanks?\b|\bbanking\b/i,
     adds: [
-      ['HDFCBANK', 'HDFC Bank'],
+      ['FEDERALBNK', 'Federal Bank'],
       ['ICICIBANK', 'ICICI Bank'],
-      ['KOTAKBANK', 'Kotak Mahindra Bank'],
+      ['AXISBANK', 'Axis Bank'],
     ],
   },
   {
     name: 'Power',
-    why: 'Largest power utilities.',
+    why: 'India still needs firm power while the grid adds renewables. Generation and hydro sit on that gap.',
     test: /power|utilit|electricity/i,
     adds: [
+      ['ADANIPOWER', 'Adani Power'],
       ['NTPC', 'NTPC'],
-      ['POWERGRID', 'Power Grid'],
-      ['TATAPOWER', 'Tata Power'],
+      ['NHPC', 'NHPC'],
     ],
   },
   {
     name: 'Oil and gas',
-    why: 'Largest oil and gas companies.',
+    why: 'Domestic crude, gas transmission, and upstream barrels still fund the energy system.',
     test: /oil|gas|refin|petroleum/i,
     adds: [
-      ['RELIANCE', 'Reliance Industries'],
+      ['OIL', 'Oil India'],
+      ['GAIL', 'GAIL'],
       ['ONGC', 'ONGC'],
-      ['BPCL', 'Bharat Petroleum'],
     ],
   },
   {
     name: 'Pharmaceuticals',
-    why: 'Largest drug makers.',
+    why: 'Specialty, India-branded, and complex generic books are where drug makers are still growing.',
     test: /pharma/i,
     adds: [
+      ['GLENMARK', 'Glenmark Pharmaceuticals'],
+      ['TORNTPHARM', 'Torrent Pharmaceuticals'],
       ['SUNPHARMA', 'Sun Pharmaceutical'],
-      ['DRREDDY', "Dr. Reddy's Laboratories"],
-      ['CIPLA', 'Cipla'],
     ],
   },
   {
     name: 'Hospitals',
-    why: 'Largest hospital chains.',
+    why: 'Bed additions, specialty care, and Budget 2026-27 medical-value hubs keep hospital chains filling.',
     test: /hospital|diagnostic|health/i,
     adds: [
-      ['APOLLOHOSP', 'Apollo Hospitals'],
+      ['NH', 'Narayana Hrudayalaya'],
       ['MAXHEALTH', 'Max Healthcare'],
       ['FORTIS', 'Fortis Healthcare'],
     ],
   },
   {
     name: 'Paints',
-    why: 'Largest paint companies.',
+    why: 'Paint volumes still track housing, and the listed paint names have not compounded for years.',
     test: /paint/i,
-    adds: [
-      ['ASIANPAINT', 'Asian Paints'],
-      ['BERGERPAINT', 'Berger Paints'],
-      ['KANSAINER', 'Kansai Nerolac'],
-    ],
+    adds: [],
   },
   {
     name: 'Automobiles',
-    why: 'Largest vehicle makers.',
+    why: 'Premium motorcycles, scooters, and export two-wheelers are the vehicle books still compounding.',
     test: /automobile|auto component|\bauto\b/i,
     adds: [
-      ['MARUTI', 'Maruti Suzuki'],
-      ['M&M', 'Mahindra & Mahindra'],
-      ['TATAMOTORS', 'Tata Motors'],
+      ['TVSMOTOR', 'TVS Motor'],
+      ['BAJAJ-AUTO', 'Bajaj Auto'],
+      ['EICHERMOT', 'Eicher Motors'],
     ],
   },
   {
     name: 'Retail',
-    why: 'Largest listed retailers.',
+    why: 'Fashion, jewellery, and organised discretionary spend are taking share from unorganised trade.',
     test: /retail|discretionary|jewell|durable/i,
     adds: [
-      ['DMART', 'Avenue Supermarts'],
+      ['KALYANKJIL', 'Kalyan Jewellers'],
       ['TRENT', 'Trent'],
       ['TITAN', 'Titan'],
     ],
   },
   {
     name: 'Consumer staples',
-    why: 'Largest household-goods companies.',
+    why: 'The growth in staples is premium food, beverages, and premium spirits, sold through a wider India.',
     test: /fmcg|staple|packaged food|personal care|consumer/i,
     adds: [
-      ['HINDUNILVR', 'Hindustan Unilever'],
-      ['ITC', 'ITC'],
-      ['NESTLEIND', 'Nestlé India'],
+      ['LTFOODS', 'LT Foods'],
+      ['VBL', 'Varun Beverages'],
+      ['RADICO', 'Radico Khaitan'],
     ],
   },
   {
     name: 'Metals',
-    why: 'Largest steel and aluminium makers.',
+    why: 'Aluminium, zinc, and iron ore feed the grid, autos, and construction build-out.',
     test: /metal|steel|mining|aluminium|aluminum/i,
     adds: [
-      ['TATASTEEL', 'Tata Steel'],
-      ['HINDALCO', 'Hindalco'],
-      ['JSWSTEEL', 'JSW Steel'],
+      ['NATIONALUM', 'National Aluminium'],
+      ['HINDZINC', 'Hindustan Zinc'],
+      ['NMDC', 'NMDC'],
     ],
   },
   {
     name: 'Cement',
-    why: 'Largest cement makers.',
+    why: 'Cement volumes still track housing and roads, and the listed cement names have not compounded for years.',
     test: /cement/i,
-    adds: [
-      ['ULTRACEMCO', 'UltraTech Cement'],
-      ['SHREECEM', 'Shree Cement'],
-      ['AMBUJACEM', 'Ambuja Cements'],
-    ],
+    adds: [],
   },
   {
     name: 'Chemicals',
-    why: 'Largest specialty-chemical companies.',
+    why: 'Budget 2026-27 proposed three chemical parks. Specialty carbon, fluorine, and explosives are the books still growing.',
     test: /chemical|fertili[sz]er/i,
     adds: [
-      ['PIDILITIND', 'Pidilite Industries'],
-      ['SRF', 'SRF'],
-      ['DEEPAKNTR', 'Deepak Nitrite'],
+      ['HSCL', 'Himadri Speciality Chemical'],
+      ['NAVINFLUOR', 'Navin Fluorine'],
+      ['SOLARINDS', 'Solar Industries'],
     ],
   },
   {
     name: 'Telecom',
-    why: 'Largest telecom operator, the tower company, and enterprise connectivity.',
+    why: '5G data, fibre, and optical gear are the telecom books with a growth runway.',
     test: /telecom/i,
     adds: [
       ['BHARTIARTL', 'Bharti Airtel'],
-      ['INDUSTOWER', 'Indus Towers'],
-      ['TATACOMM', 'Tata Communications'],
+      ['HFCL', 'HFCL'],
     ],
   },
   {
     name: 'Defence',
-    why: 'Largest listed defence companies.',
+    why: 'Indigenous aircraft, shipyards, and defence electronics have multi-year order books, including exports.',
     test: /defence|defense|aerospace|shipyard/i,
     adds: [
       ['HAL', 'Hindustan Aeronautics'],
-      ['BEL', 'Bharat Electronics'],
       ['MAZDOCK', 'Mazagon Dock'],
+      ['GRSE', 'Garden Reach Shipbuilders'],
     ],
   },
   {
     name: 'Real estate',
-    why: 'Largest listed developers.',
+    why: 'Premium housing, malls, and city mixed-use are where listed developers are still compounding.',
     test: /realty|real estate|real-estate/i,
     adds: [
+      ['PHOENIXLTD', 'Phoenix Mills'],
+      ['PRESTIGE', 'Prestige Estates'],
       ['DLF', 'DLF'],
-      ['GODREJPROP', 'Godrej Properties'],
-      ['OBEROIRLTY', 'Oberoi Realty'],
     ],
   },
   {
     name: 'Capital goods',
-    why: 'Largest engineering and capital-goods companies.',
+    why: 'Grid equipment, transformers, and conductors are the capital-goods books riding electrification.',
     test: /capital good|engineering|industrial equipment|electrical equipment/i,
     adds: [
-      ['LT', 'Larsen & Toubro'],
-      ['SIEMENS', 'Siemens'],
-      ['ABB', 'ABB India'],
+      ['GVT&D', 'GE Vernova T&D India'],
+      ['POWERINDIA', 'Hitachi Energy India'],
+      ['APARINDS', 'Apar Industries'],
     ],
   },
   {
     name: 'Infrastructure',
-    why: 'Largest listed port, logistics, and airport companies.',
+    why: 'Ports and airports still carry the trade and travel build-out.',
     test: /infrastructure|\bport\b|construction/i,
     adds: [
       ['ADANIPORTS', 'Adani Ports'],
-      ['CONCOR', 'Container Corporation'],
       ['GMRAIRPORT', 'GMR Airports'],
+    ],
+  },
+  {
+    name: 'Electronics and chips',
+    why: 'Budget 2026-27 launched Semiconductor Mission 2.0 and raised the electronics-components scheme to ₹40,000 crore. EMS and electronics manufacturing are moving onshore.',
+    test: /semiconductor|electronic manufactur|\bems\b|electronics manufacturing/i,
+    adds: [
+      ['PGEL', 'PG Electroplast'],
+      ['DIXON', 'Dixon Technologies'],
+      ['SYRMA', 'Syrma SGS Technology'],
+    ],
+  },
+  {
+    name: 'Data centres and AI compute',
+    why: 'Budget 2026-27 gave foreign cloud firms a tax holiday till 2047 when they serve global customers from Indian data centres. AI compute is the load behind that build-out.',
+    test: /data.?cent(?:re|er)|ai compute|high.?performance comput|gpu cloud/i,
+    adds: [
+      ['E2E', 'E2E Networks'],
+      ['NETWEB', 'Netweb Technologies'],
+      ['ANANTRAJ', 'Anant Raj'],
+    ],
+  },
+  {
+    name: 'Renewables and storage',
+    why: 'The renewable-energy ministry outlay rose 30% in 2026-27. Wind equipment makers sit on that capacity push.',
+    test: /renewable|solar|wind|energy storage|battery storage/i,
+    adds: [
+      ['SUZLON', 'Suzlon Energy'],
+    ],
+  },
+  {
+    name: 'Critical minerals',
+    why: 'Budget 2026-27 backed Rare Earth Corridors and duty relief for critical-mineral processing. Copper, rare earths, and aluminium sit on that supply chain.',
+    test: /critical mineral|rare earth/i,
+    adds: [
+      ['GMDCLTD', 'Gujarat Mineral Development'],
+      ['HINDCOPPER', 'Hindustan Copper'],
+    ],
+  },
+  {
+    name: 'Biopharma',
+    why: 'Biopharma SHAKTI puts ₹10,000 crore over five years into biologics, biosimilars, and clinical-trial sites. CDMO and complex APIs are the listed growth books.',
+    test: /biopharma|biosimilar|\bcdmo\b|biologic/i,
+    adds: [
+      ['NEULANDLAB', 'Neuland Laboratories'],
+      ['LAURUSLABS', 'Laurus Labs'],
+      ['DIVISLAB', "Divi's Laboratories"],
+    ],
+  },
+  {
+    name: 'Grid and cables',
+    why: 'A larger renewable fleet needs cables, switchgear, and transformers. Grid equipment is the link between new generation and the city.',
+    test: /\bcables?\b|power cable|switchgear|transformer/i,
+    adds: [
+      ['CGPOWER', 'CG Power'],
+      ['POLYCAB', 'Polycab India'],
+      ['KEI', 'KEI Industries'],
+    ],
+  },
+  {
+    name: 'Railways',
+    why: 'Rail, metro, and wagon orders keep a multi-year public capex book. Tracks, coaches, and rail finance sit on that spend.',
+    test: /railway|\brail\b|wagon/i,
+    adds: [
+      ['TITAGARH', 'Titagarh Rail Systems'],
+      ['RVNL', 'Rail Vikas Nigam'],
+      ['IRFC', 'Indian Railway Finance'],
+    ],
+  },
+  {
+    name: 'Capital markets',
+    why: 'Household savings keep moving into SIPs, commodities, and listed platforms. Exchanges and fund houses sit on that flow.',
+    test: /capital market|stock exchange|depositor|asset management|\bamc\b|broking/i,
+    adds: [
+      ['BSE', 'BSE'],
+      ['MCX', 'Multi Commodity Exchange'],
+      ['HDFCAMC', 'HDFC Asset Management'],
+    ],
+  },
+  {
+    name: 'Hotels and aviation',
+    why: 'Budget 2026-27 backed tourism, hospitality training, medical-value travel, and new air links. Hotels and airlines carry that traffic.',
+    test: /hotel|aviation|airline|tourism/i,
+    adds: [
+      ['INDHOTEL', 'Indian Hotels'],
+      ['INDIGO', 'InterGlobe Aviation'],
+      ['LEMONTREE', 'Lemon Tree Hotels'],
+    ],
+  },
+  {
+    name: 'Auto components',
+    why: 'Vehicle electronics, wiring, and export components keep gaining local content as the vehicle parc grows.',
+    test: /auto component|auto ancillary/i,
+    adds: [
+      ['BOSCHLTD', 'Bosch'],
+      ['MOTHERSON', 'Samvardhana Motherson'],
+      ['UNOMINDA', 'UNO Minda'],
     ],
   },
 ].map((sector) => ({
@@ -600,30 +687,54 @@ const SECTOR_OPTIONS = [
 }));
 
 const SYMBOL_SECTOR = {
+  TCS: 'Information technology',
+  INFY: 'Information technology',
+  HCLTECH: 'Information technology',
   WIPRO: 'Information technology',
   TECHM: 'Information technology',
   LTIM: 'Information technology',
   PERSISTENT: 'Information technology',
+  HDFCBANK: 'Private banks',
+  ICICIBANK: 'Private banks',
+  KOTAKBANK: 'Private banks',
   AXISBANK: 'Private banks',
   INDUSINDBK: 'Private banks',
   FEDERALBNK: 'Private banks',
   IDFCFIRSTB: 'Private banks',
   BANDHANBNK: 'Private banks',
+  SBIN: 'PSU banks',
+  BANKBARODA: 'PSU banks',
+  PNB: 'PSU banks',
   UNIONBANK: 'PSU banks',
   CANBK: 'PSU banks',
   INDIANB: 'PSU banks',
+  BAJFINANCE: 'NBFCs',
+  BAJAJFINSV: 'NBFCs',
+  CHOLAFIN: 'NBFCs',
   SHRIRAMFIN: 'NBFCs',
   MUTHOOTFIN: 'NBFCs',
   PFC: 'NBFCs',
   RECLTD: 'NBFCs',
+  HDFCLIFE: 'Insurance',
+  SBILIFE: 'Insurance',
+  ICICIGI: 'Insurance',
   LICI: 'Insurance',
+  RELIANCE: 'Oil and gas',
+  ONGC: 'Oil and gas',
+  BPCL: 'Oil and gas',
   IOC: 'Oil and gas',
   HINDPETRO: 'Oil and gas',
   GAIL: 'Oil and gas',
   OIL: 'Oil and gas',
+  NTPC: 'Power',
+  POWERGRID: 'Power',
+  TATAPOWER: 'Power',
   NHPC: 'Power',
   SJVN: 'Power',
   TORNTPOWER: 'Power',
+  HINDUNILVR: 'Consumer staples',
+  ITC: 'Consumer staples',
+  NESTLEIND: 'Consumer staples',
   BRITANNIA: 'Consumer staples',
   DABUR: 'Consumer staples',
   MARICO: 'Consumer staples',
@@ -631,38 +742,112 @@ const SYMBOL_SECTOR = {
   TATACONSUM: 'Consumer staples',
   GODREJCP: 'Consumer staples',
   VBL: 'Consumer staples',
+  MARUTI: 'Automobiles',
+  'M&M': 'Automobiles',
+  TATAMOTORS: 'Automobiles',
+  TMPV: 'Automobiles',
+  TMCV: 'Automobiles',
   EICHERMOT: 'Automobiles',
   'BAJAJ-AUTO': 'Automobiles',
   HEROMOTOCO: 'Automobiles',
   TVSMOTOR: 'Automobiles',
-  DIVISLAB: 'Pharmaceuticals',
+  SUNPHARMA: 'Pharmaceuticals',
+  DRREDDY: 'Pharmaceuticals',
+  CIPLA: 'Pharmaceuticals',
+  DIVISLAB: 'Biopharma',
   LUPIN: 'Pharmaceuticals',
   AUROPHARMA: 'Pharmaceuticals',
   TORNTPHARM: 'Pharmaceuticals',
+  APOLLOHOSP: 'Hospitals',
+  MAXHEALTH: 'Hospitals',
+  FORTIS: 'Hospitals',
   LALPATHLAB: 'Hospitals',
+  TATASTEEL: 'Metals',
+  HINDALCO: 'Metals',
+  JSWSTEEL: 'Metals',
   COALINDIA: 'Metals',
   VEDL: 'Metals',
   NATIONALUM: 'Metals',
   SAIL: 'Metals',
   NMDC: 'Metals',
+  ULTRACEMCO: 'Cement',
+  SHREECEM: 'Cement',
+  AMBUJACEM: 'Cement',
   ACC: 'Cement',
   RAMCOCEM: 'Cement',
   DALBHARAT: 'Cement',
+  BHARTIARTL: 'Telecom',
+  INDUSTOWER: 'Telecom',
+  TATACOMM: 'Telecom',
   IDEA: 'Telecom',
+  LT: 'Capital goods',
+  SIEMENS: 'Capital goods',
+  ABB: 'Capital goods',
   HAVELLS: 'Capital goods',
   BHEL: 'Capital goods',
   CUMMINSIND: 'Capital goods',
-  POLYCAB: 'Capital goods',
+  POLYCAB: 'Grid and cables',
+  KEI: 'Grid and cables',
+  CGPOWER: 'Grid and cables',
+  DIXON: 'Electronics and chips',
+  KAYNES: 'Electronics and chips',
+  SYRMA: 'Electronics and chips',
+  AMBER: 'Electronics and chips',
+  CYIENTDLM: 'Electronics and chips',
+  NETWEB: 'Data centres and AI compute',
+  E2E: 'Data centres and AI compute',
+  ANANTRAJ: 'Data centres and AI compute',
+  ADANIGREEN: 'Renewables and storage',
+  SUZLON: 'Renewables and storage',
+  WAAREEENER: 'Renewables and storage',
+  PREMIERENE: 'Renewables and storage',
+  HINDCOPPER: 'Critical minerals',
+  GMDCLTD: 'Critical minerals',
+  MOIL: 'Critical minerals',
+  BIOCON: 'Biopharma',
+  SYNGENE: 'Biopharma',
+  LAURUSLABS: 'Biopharma',
+  RVNL: 'Railways',
+  TITAGARH: 'Railways',
+  IRFC: 'Railways',
+  BSE: 'Capital markets',
+  CDSL: 'Capital markets',
+  HDFCAMC: 'Capital markets',
+  CAMS: 'Capital markets',
+  INDHOTEL: 'Hotels and aviation',
+  INDIGO: 'Hotels and aviation',
+  LEMONTREE: 'Hotels and aviation',
+  MOTHERSON: 'Auto components',
+  SONACOMS: 'Auto components',
+  UNOMINDA: 'Auto components',
+  DLF: 'Real estate',
+  GODREJPROP: 'Real estate',
+  OBEROIRLTY: 'Real estate',
   PRESTIGE: 'Real estate',
   PHOENIXLTD: 'Real estate',
   BRIGADE: 'Real estate',
+  PIDILITIND: 'Chemicals',
+  SRF: 'Chemicals',
+  DEEPAKNTR: 'Chemicals',
   PIIND: 'Chemicals',
   UPL: 'Chemicals',
   AARTIIND: 'Chemicals',
+  HAL: 'Defence',
+  BEL: 'Defence',
+  MAZDOCK: 'Defence',
   BDL: 'Defence',
   COCHINSHIP: 'Defence',
+  DMART: 'Retail',
+  TRENT: 'Retail',
+  TITAN: 'Retail',
   NYKAA: 'Retail',
+  ASIANPAINT: 'Paints',
+  BERGERPAINT: 'Paints',
+  KANSAINER: 'Paints',
   AKZOINDIA: 'Paints',
+  ADANIPORTS: 'Infrastructure',
+  CONCOR: 'Infrastructure',
+  GMRAIRPORT: 'Infrastructure',
 };
 
 for (const sector of SECTOR_OPTIONS) {
@@ -691,11 +876,31 @@ const SECTOR_GROUPS = {
   Chemicals: 'Resources',
   'Information technology': 'Technology',
   Telecom: 'Technology',
+  'Electronics and chips': 'Where India is building',
+  'Data centres and AI compute': 'Where India is building',
+  'Renewables and storage': 'Where India is building',
+  'Critical minerals': 'Where India is building',
+  Biopharma: 'Where India is building',
+  'Grid and cables': 'Where India is building',
+  Railways: 'Where India is building',
+  'Capital markets': 'Where India is building',
+  'Hotels and aviation': 'Where India is building',
+  'Auto components': 'Where India is building',
 };
 
-const GROUP_ORDER = ['Financials', 'Consumption', 'Healthcare', 'Industrials', 'Resources', 'Technology'];
+const GROUP_ORDER = ['Where India is building', 'Financials', 'Consumption', 'Healthcare', 'Industrials', 'Resources', 'Technology'];
 
 const DISPLAY_ORDER = [
+  'Electronics and chips',
+  'Data centres and AI compute',
+  'Renewables and storage',
+  'Critical minerals',
+  'Biopharma',
+  'Grid and cables',
+  'Railways',
+  'Capital markets',
+  'Hotels and aviation',
+  'Auto components',
   'Private banks',
   'PSU banks',
   'NBFCs',
@@ -724,9 +929,18 @@ const displayRank = new Map(DISPLAY_ORDER.map((name, index) => [name, index]));
 function matchSectorName(text) {
   const value = String(text || '');
   if (!value) return '';
+  if (/semiconductor|electronic manufactur|\bems\b|electronics manufacturing/i.test(value)) return 'Electronics and chips';
+  if (/data.?cent(?:re|er)|ai compute|high.?performance comput|gpu cloud/i.test(value)) return 'Data centres and AI compute';
+  if (/renewable|solar|wind|energy storage|battery storage/i.test(value)) return 'Renewables and storage';
+  if (/critical mineral|rare earth/i.test(value)) return 'Critical minerals';
+  if (/biopharma|biosimilar|\bcdmo\b|biologic/i.test(value)) return 'Biopharma';
+  if (/\bcables?\b|power cable|switchgear|transformer/i.test(value)) return 'Grid and cables';
+  if (/railway|\brail\b|wagon/i.test(value)) return 'Railways';
+  if (/capital market|stock exchange|depositor|asset management|\bamc\b|broking/i.test(value)) return 'Capital markets';
+  if (/hotel|aviation|airline|tourism/i.test(value)) return 'Hotels and aviation';
+  if (/auto component|auto ancillary/i.test(value)) return 'Auto components';
   if (/non[-\s]?banking|\bnbfc\b|housing finance|consumer finance/i.test(value)) return 'NBFCs';
   if (/public sector bank|public bank|psu bank/i.test(value)) return 'PSU banks';
-  if (/renewable|solar|wind/i.test(value)) return 'Power';
   if (/private bank|\bbanks?\b|\bbanking\b/i.test(value)) return 'Private banks';
   for (const sector of SECTOR_OPTIONS) {
     if (sector.name === 'NBFCs' || sector.name === 'PSU banks' || sector.name === 'Private banks') continue;
@@ -747,20 +961,21 @@ export function listedSectorNames() {
 
 function sectorForHolding(row, sectorsBySymbol) {
   const symbol = String(row?.symbol || '').toUpperCase();
+  const known = SYMBOL_SECTOR[symbol];
+  if (known) return { name: known, listed: true };
   const published = sectorsBySymbol?.[row?.symbol] || sectorsBySymbol?.[symbol] || '';
   if (published) {
     const matched = matchSectorName(published);
     if (matched) return { name: matched, listed: true };
     return { name: String(published), listed: false };
   }
-  const known = SYMBOL_SECTOR[symbol];
-  if (known) return { name: known, listed: true };
   return null;
 }
 
 /**
  * Weights for the largest names, then every sector on the menu.
- * A published sector wins. A known symbol fills in when the page has no sector yet.
+ * A known symbol wins, so a broad published label cannot hide a growth sector.
+ * A published sector fills in when the symbol is not on file.
  * Open sectors name large liquid shares that are not already in the book.
  */
 export function concentrationNotes(holdings, sectorsBySymbol = {}, source = 'Tickertape') {
@@ -1367,6 +1582,8 @@ function asHolding(node) {
     quantity,
     value,
     price,
+    averagePrice: scalar(first(node, AVERAGE_KEYS)),
+    pnl: scalar(first(node, PNL_KEYS)),
     change: scalar(first(node, CHANGE_KEYS)),
   };
 }
@@ -1446,7 +1663,7 @@ export function formatChange(value) {
 function dedupeHoldings(rows) {
   const map = new Map();
   for (const row of rows) {
-    const prev = map.get(row.symbol) || { symbol: row.symbol, name: '', quantity: '', value: '', price: '', change: '' };
+    const prev = map.get(row.symbol) || { symbol: row.symbol, name: '', quantity: '', value: '', price: '', averagePrice: '', pnl: '', change: '' };
     const rowIsPosition = present(row.quantity);
     map.set(row.symbol, {
       symbol: row.symbol,
@@ -1454,6 +1671,8 @@ function dedupeHoldings(rows) {
       quantity: rowIsPosition ? row.quantity : prev.quantity,
       value: rowIsPosition && present(row.value) ? row.value : prev.value,
       price: present(row.price) ? row.price : prev.price,
+      averagePrice: present(row.averagePrice) ? row.averagePrice : prev.averagePrice,
+      pnl: present(row.pnl) ? row.pnl : prev.pnl,
       change: present(row.change) ? row.change : prev.change,
     });
   }

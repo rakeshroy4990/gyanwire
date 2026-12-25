@@ -20,7 +20,8 @@ class ShareHistoryWiringSpringContextTest {
             ShareHistoryService.class,
             ShareHistoryController.class,
             JdbcShareHistoryStore.class,
-            ShareHoldingsReader.class
+            ShareHoldingsReader.class,
+            ShareFillsReader.class
     })
     static class Config {
         @Bean

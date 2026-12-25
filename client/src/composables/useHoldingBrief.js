@@ -19,7 +19,9 @@ export function useHoldingBrief() {
       const data = await fetchHoldingBrief([ticker]);
       if (id !== requestId) return;
       const rows = data?.holdings || [];
-      brief.value = rows.find((row) => String(row?.symbol || '').toUpperCase() === ticker) || rows[0] || null;
+      const match = rows.find((row) => String(row?.symbol || '').toUpperCase() === ticker);
+      const unlabeled = rows.length === 1 && !String(rows[0]?.symbol || '').trim() ? rows[0] : null;
+      brief.value = match || unlabeled || null;
     } catch (err) {
       if (id !== requestId) return;
       error.value = err.message || 'Could not load published detail.';

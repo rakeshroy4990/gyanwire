@@ -216,7 +216,7 @@ const expired = computed(() => Boolean(needsReconnect.value)
 
     <template v-else>
       <template v-if="notes.open.length">
-        <p class="mcp-note">Each sector here is missing from this book. The shares are the largest liquid names in that sector, and none of them are already held. They show what could be added. They are not a rating and not advice.</p>
+        <p class="mcp-note">Each sector here is missing from this book. The first group is where Budget 2026-27, manufacturing schemes, and demand are adding capacity. Later groups are the rest of the listed menu. The shares are liquid names with a growth case. Names that have gone nowhere for years are left off. None of them are already held. They show what could be added. They are not a rating and not advice.</p>
         <div v-for="group in notes.openGroups" :key="group.name" class="mcp-sector-group">
           <p class="mcp-book__kicker">{{ group.name }}</p>
           <ul class="mcp-sectors">

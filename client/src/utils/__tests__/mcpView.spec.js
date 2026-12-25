@@ -90,6 +90,28 @@ describe('readTickertape', () => {
     expect(shaped.funds).toEqual([]);
   });
 
+  it('keeps average buy price and pnl on Tickertape holdings for Deep Analysis', () => {
+    const shaped = readTickertape([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        symbol: 'LICI',
+        quantity: 760,
+        averagePrice: 402,
+        lastPrice: 401.5,
+        value: 305140,
+        pnl: -380,
+      }],
+    }]);
+    expect(shaped.holdings[0]).toMatchObject({
+      symbol: 'LICI',
+      quantity: 760,
+      price: 401.5,
+      averagePrice: 402,
+      pnl: -380,
+    });
+  });
+
   it('reads imported mutual funds and leaves sector peers out', () => {
     const performance = {
       funds: [
@@ -384,7 +406,7 @@ describe('concentration notes', () => {
     expect(notes.weights).toMatchObject({ largest: 'INFY 33%', topShare: '100%', half: '2 names', outside: '' });
     expect(notes.held[0]).toMatchObject({ name: 'Information technology', share: '100%', peers: [] });
     const banks = notes.open.find((sector) => sector.name === 'Private banks');
-    expect(banks.suggestions.map((share) => share.symbol)).toEqual(['HDFCBANK', 'ICICIBANK', 'KOTAKBANK']);
+    expect(banks.suggestions.map((share) => share.symbol)).toEqual(['FEDERALBNK', 'ICICIBANK', 'AXISBANK']);
     expect(notes.openGroups.find((group) => group.name === 'Financials').sectors.map((sector) => sector.name))
       .toEqual(['Private banks', 'PSU banks', 'NBFCs', 'Insurance']);
     expect(notes.open.map((sector) => sector.name)).toEqual(expect.arrayContaining([
@@ -398,18 +420,53 @@ describe('concentration notes', () => {
       'Pharmaceuticals',
       'Hospitals',
       'Metals',
-      'Cement',
       'Telecom',
       'Capital goods',
       'Real estate',
       'Chemicals',
       'Defence',
       'Retail',
-      'Paints',
       'Infrastructure',
+      'Electronics and chips',
+      'Data centres and AI compute',
+      'Renewables and storage',
+      'Critical minerals',
+      'Biopharma',
+      'Grid and cables',
+      'Railways',
+      'Capital markets',
+      'Hotels and aviation',
+      'Auto components',
     ]));
+    expect(notes.openGroups[0].name).toBe('Where India is building');
+    expect(notes.openGroups[0].sectors.map((sector) => sector.name)).toEqual([
+      'Electronics and chips',
+      'Data centres and AI compute',
+      'Renewables and storage',
+      'Critical minerals',
+      'Biopharma',
+      'Grid and cables',
+      'Railways',
+      'Capital markets',
+      'Hotels and aviation',
+      'Auto components',
+    ]);
+    expect(notes.open.find((sector) => sector.name === 'Electronics and chips').why)
+      .toMatch(/Semiconductor Mission 2\.0|₹40,000 crore/);
+    expect(notes.open.find((sector) => sector.name === 'Data centres and AI compute').why)
+      .toMatch(/2047/);
+    expect(notes.open.find((sector) => sector.name === 'Electronics and chips').suggestions.map((share) => share.symbol))
+      .toEqual(['PGEL', 'DIXON', 'SYRMA']);
+    expect(notes.open.find((sector) => sector.name === 'Biopharma').suggestions.map((share) => share.symbol))
+      .toEqual(['NEULANDLAB', 'LAURUSLABS', 'DIVISLAB']);
+    expect(notes.open.find((sector) => sector.name === 'Consumer staples').suggestions.map((share) => share.symbol))
+      .toEqual(['LTFOODS', 'VBL', 'RADICO']);
+    expect(notes.open.find((sector) => sector.name === 'Consumer staples').why)
+      .toMatch(/premium food|beverages|premium spirits/i);
+    expect(notes.open.map((sector) => sector.name)).not.toContain('Paints');
+    expect(notes.open.map((sector) => sector.name)).not.toContain('Cement');
     const suggested = notes.open.flatMap((sector) => sector.suggestions).map((share) => share.symbol);
-    expect(suggested.some((symbol) => ['INFY', 'TCS', 'HCLTECH', 'WIPRO', 'TECHM'].includes(symbol))).toBe(false);
+    expect(suggested.some((symbol) => ['INFY', 'TCS', 'HCLTECH', 'WIPRO', 'TECHM', 'HINDUNILVR', 'ITC', 'NESTLEIND', 'ASIANPAINT', 'DMART'].includes(symbol))).toBe(false);
     expect(JSON.stringify(notes)).not.toMatch(/you should buy|recommend buying|consider buying/i);
   });
 
@@ -440,7 +497,7 @@ describe('concentration notes', () => {
     ]);
     expect(notes.open.map((sector) => sector.name)).not.toContain('Consumer staples');
     expect(notes.open.find((sector) => sector.name === 'Pharmaceuticals').suggestions.map((share) => share.symbol))
-      .toEqual(['SUNPHARMA', 'DRREDDY', 'CIPLA']);
+      .toEqual(['GLENMARK', 'TORNTPHARM', 'SUNPHARMA']);
   });
 
   it('classifies known symbols before a published sector arrives', () => {
@@ -471,7 +528,7 @@ describe('concentration notes', () => {
 
   it('names other large shares when one name is the sector', () => {
     const notes = concentrationNotes([{ symbol: 'INFY', name: 'Infosys', value: 1000 }], {});
-    expect(notes.held[0].peers.map((share) => share.symbol)).toEqual(['TCS', 'HCLTECH']);
+    expect(notes.held[0].peers.map((share) => share.symbol)).toEqual(['OFSS', 'PERSISTENT', 'COFORGE']);
     expect(notes.open.find((sector) => sector.name === 'Information technology')).toBeUndefined();
   });
 
@@ -488,10 +545,36 @@ describe('concentration notes', () => {
         TITAN: 'Consumer Discretionary',
       },
     );
-    expect(notes.held.map((sector) => sector.name)).toEqual(['NBFCs', 'Power', 'Retail']);
+    expect(notes.held.map((sector) => sector.name)).toEqual(['NBFCs', 'Renewables and storage', 'Retail']);
     expect(notes.open.find((sector) => sector.name === 'Private banks')).toBeTruthy();
     expect(notes.open.find((sector) => sector.name === 'Oil and gas')).toBeTruthy();
     expect(notes.open.find((sector) => sector.name === 'Consumer staples')).toBeTruthy();
+    expect(notes.open.find((sector) => sector.name === 'Power')).toBeTruthy();
+    expect(notes.open.find((sector) => sector.name === 'Renewables and storage')).toBeUndefined();
+  });
+
+  it('keeps a known growth name in its own sector when the published label is broad', () => {
+    const notes = concentrationNotes(
+      [
+        { symbol: 'DIXON', name: 'Dixon Technologies', value: 400 },
+        { symbol: 'NETWEB', name: 'Netweb Technologies', value: 300 },
+        { symbol: 'BSE', name: 'BSE', value: 200 },
+      ],
+      {
+        DIXON: 'Consumer Durables',
+        NETWEB: 'Information Technology',
+        BSE: 'Financial Services',
+      },
+    );
+    expect(notes.held.map((sector) => sector.name)).toEqual([
+      'Electronics and chips',
+      'Data centres and AI compute',
+      'Capital markets',
+    ]);
+    expect(notes.open.find((sector) => sector.name === 'Electronics and chips')).toBeUndefined();
+    expect(notes.open.find((sector) => sector.name === 'Retail')).toBeTruthy();
+    expect(notes.open.find((sector) => sector.name === 'Information technology')).toBeTruthy();
+    expect(notes.open.find((sector) => sector.name === 'NBFCs')).toBeTruthy();
   });
 
   it('sends a public-sector bank to PSU banks', () => {
@@ -501,7 +584,7 @@ describe('concentration notes', () => {
     );
     expect(notes.held.map((sector) => sector.name)).toEqual(['PSU banks']);
     expect(notes.open.find((sector) => sector.name === 'Private banks').suggestions.map((share) => share.symbol))
-      .toEqual(['HDFCBANK', 'ICICIBANK', 'KOTAKBANK']);
+      .toEqual(['FEDERALBNK', 'ICICIBANK', 'AXISBANK']);
   });
 
   it('does not invent a ranking when amounts are missing', () => {

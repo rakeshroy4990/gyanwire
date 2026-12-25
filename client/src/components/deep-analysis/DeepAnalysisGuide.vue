@@ -1,6 +1,6 @@
 <script setup>
 defineProps({
-  open: { type: Boolean, default: true },
+  open: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['toggle']);
@@ -9,12 +9,17 @@ const emit = defineEmits(['toggle']);
 <template>
   <section class="guide-box" aria-label="How to use Deep Analysis">
     <div class="guide-box__bar">
-      <div>
+      <button
+        type="button"
+        class="guide-box__trigger"
+        :aria-expanded="open"
+        @click="emit('toggle')"
+      >
         <h3 class="guide-box__title">How to use Deep Analysis in 3 simple steps</h3>
         <p v-if="!open" class="guide-box__teaser">
           Pick a stock, check the Good/Caution verdict &amp; rupee range, then act in calm steps.
         </p>
-      </div>
+      </button>
       <button type="button" class="btn btn--ghost guide-box__btn" @click="emit('toggle')">
         {{ open ? 'Hide guide' : 'Show guide' }}
       </button>
@@ -73,10 +78,24 @@ const emit = defineEmits(['toggle']);
   gap: 0.75rem;
 }
 
+.guide-box__trigger {
+  flex: 1 1 240px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .guide-box__title {
   margin: 0;
   font-size: 0.98rem;
   font-weight: 600;
+}
+
+.guide-box__trigger:hover .guide-box__title {
+  color: var(--accent-text);
 }
 
 .guide-box__teaser {

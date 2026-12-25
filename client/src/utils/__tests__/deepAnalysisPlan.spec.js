@@ -3,6 +3,7 @@ import {
   buildDeepAnalysisPlan,
   computeGrowthProjection,
   formatPricePlain,
+  overallRatingFromStock,
   translateMarketRegime,
   translateScoreStance,
   translateTaxBucket,
@@ -199,16 +200,98 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(unowned.amountRange.minInr).toBe(0);
     expect(unowned.amountRange.maxInr).toBe(0);
 
-    const owned = buildDeepAnalysisPlan({
+    const ownedWait = buildDeepAnalysisPlan({
       stock: weakStock(),
       holding: { symbol: 'WEAKCO', quantity: 200, price: 220, averagePrice: 300, value: 44000 },
       totalPortfolioInr: 500000,
       taxLot: { symbol: 'WEAKCO', holdingDays: 330, taxBucket: 'STCG (<=365d)', daysToLtcg: 36 },
     });
+    expect(ownedWait.action.code).toBe('sell');
+    expect(ownedWait.nextSteps[0].triggerText).toBe('At or above ₹300');
+
+    const owned = buildDeepAnalysisPlan({
+      stock: weakStock(),
+      holding: { symbol: 'WEAKCO', quantity: 200, price: 220, averagePrice: 300, value: 44000 },
+      totalPortfolioInr: 500000,
+      taxLot: { symbol: 'WEAKCO', holdingDays: 330, taxBucket: 'STCG (<=365d)', daysToLtcg: 36 },
+      allowSellBelowAverage: true,
+    });
     expect(owned.action.code).toBe('sell');
     expect(owned.amountRange.kind).toBe('sell');
     expect(owned.amountRange.minInr).toBeGreaterThan(0);
     expect(owned.amountRange.note).toMatch(/36 days left/i);
+  });
+
+  it('waits for the average buy price before selling an owned weak stock that is below cost', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: weakStock({
+        symbol: 'LICI',
+        last_raw_close: 401.5,
+        sma50: 401.75,
+        sma200: 410.11,
+        sma252: 410.11,
+        cagrPct: -0.74,
+      }),
+      holding: { symbol: 'LICI', quantity: 760, price: 401.5, averagePrice: 402, value: 305140 },
+      totalPortfolioInr: 2000000,
+      cashAvailableInr: 100000,
+    });
+
+    expect(plan.verdict.code).toBe('caution');
+    expect(plan.waitForAverageAvailable).toBe(true);
+    expect(plan.action.code).toBe('sell');
+    expect(plan.action.badge).toBe('Wait for your average');
+    expect(plan.action.title).toMatch(/Wait to sell LICI until the price is back at your average/);
+    expect(plan.action.subtitle).toMatch(/₹402/);
+    expect(plan.nextSteps[0].actionLabel).toBe('Wait, then sell first slice');
+    expect(plan.nextSteps[0].triggerPrice).toBe(402);
+    expect(plan.nextSteps[0].triggerText).toBe('At or above ₹402');
+    expect(plan.nextSteps[0].triggerText).not.toMatch(/401\.50/);
+    expect(plan.nextSteps[1].triggerPrice).toBeGreaterThanOrEqual(402);
+  });
+
+  it('restores sell-now triggers when the person allows selling below average', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: weakStock({
+        symbol: 'LICI',
+        last_raw_close: 401.5,
+        sma50: 401.75,
+        sma200: 410.11,
+        sma252: 410.11,
+        cagrPct: -0.74,
+      }),
+      holding: { symbol: 'LICI', quantity: 760, price: 401.5, averagePrice: 402, value: 305140 },
+      totalPortfolioInr: 2000000,
+      cashAvailableInr: 100000,
+      allowSellBelowAverage: true,
+    });
+
+    expect(plan.waitForAverageAvailable).toBe(true);
+    expect(plan.nextSteps[0].actionLabel).toBe('Sell first slice');
+    expect(plan.nextSteps[0].triggerText).toMatch(/Near ₹401\.50 or higher/);
+  });
+
+  it('keeps sell-now steps when the owned weak stock is already at or above average', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: weakStock(),
+      holding: { symbol: 'WEAKCO', quantity: 200, price: 220, averagePrice: 200, value: 44000 },
+      totalPortfolioInr: 500000,
+    });
+
+    expect(plan.waitForAverageAvailable).toBe(false);
+    expect(plan.nextSteps[0].actionLabel).toBe('Sell first slice');
+    expect(plan.nextSteps[0].triggerText).toMatch(/Near ₹220 or higher/);
+  });
+
+  it('keeps sell-now steps when average buy price is missing', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: weakStock(),
+      holding: { symbol: 'WEAKCO', quantity: 200, price: 220, value: 44000 },
+      totalPortfolioInr: 500000,
+    });
+
+    expect(plan.waitForAverageAvailable).toBe(false);
+    expect(plan.nextSteps[0].triggerText).toMatch(/Near ₹220 or higher/);
   });
 
   it('reduces immediate buy size during a market crisis', () => {
@@ -367,6 +450,90 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(plan).toBeNull();
   });
 
+  it('overallRatingFromStock matches the Stock Plan overall rating', () => {
+    const stock = healthyStock({
+      fundamentals: {
+        ttm_revenue_cr: 18500,
+        revenue_yoy_pct: 24.5,
+        roe_pct: 24.0,
+        opm_pct: 22.0,
+        debt_to_equity: 0.12,
+        promoter_holding_pct: 58.0,
+        dividend_yield_pct: 1.4,
+        inorganic_ma_flag: false,
+      },
+    });
+    const plan = buildDeepAnalysisPlan({
+      stock,
+      holding: null,
+      totalPortfolioInr: 1000000,
+      cashAvailableInr: 100000,
+    });
+    expect(overallRatingFromStock(stock).eligible).toBe(true);
+    expect(overallRatingFromStock(stock).score).toBe(plan.overallRating.score);
+  });
+
+  it('overallRatingFromStock includes peer rank when a scoreboard row is present', () => {
+    const stock = healthyStock({
+      fundamentals: {
+        sector: 'IT',
+        pe: 22,
+        pb: 4.1,
+        ttm_revenue_cr: 18500,
+        revenue_yoy_pct: 24.5,
+        roe_pct: 24.0,
+        opm_pct: 22.0,
+        debt_to_equity: 0.12,
+        promoter_holding_pct: 58.0,
+      },
+    });
+    const scoreRow = { compositeScore: 20, qualityZ: 0.9, growthZ: 0.4 };
+    const plan = buildDeepAnalysisPlan({
+      stock,
+      holding: null,
+      totalPortfolioInr: 1000000,
+      cashAvailableInr: 100000,
+      scoreRow,
+    });
+    expect(overallRatingFromStock(stock, scoreRow).score).toBe(plan.overallRating.score);
+    expect(overallRatingFromStock(stock, scoreRow).score).not.toBe(overallRatingFromStock(stock).score);
+  });
+
+  it('keeps the Stock Plan rating equal to recommendations when a holding price is close to the history close', () => {
+    const stock = healthyStock({
+      last_raw_close: 1600,
+      sma50: 1540,
+      sma200: 1460,
+      sma252: 1460,
+      fundamentals: {
+        sector: 'IT',
+        pe: 22,
+        pb: 4.1,
+        ttm_revenue_cr: 18500,
+        revenue_yoy_pct: 24.5,
+        roe_pct: 24.0,
+        opm_pct: 22.0,
+        debt_to_equity: 0.12,
+        promoter_holding_pct: 58.0,
+      },
+    });
+    const scoreRow = { compositeScore: 72, qualityZ: 0.4, growthZ: 0.2 };
+    const plan = buildDeepAnalysisPlan({
+      stock,
+      holding: { symbol: 'INFY', quantity: 10, price: 1500, averagePrice: 1400, value: 15000 },
+      totalPortfolioInr: 1000000,
+      cashAvailableInr: 100000,
+      scoreRow,
+    });
+    expect(plan.priceZones.currentPrice).toBe(1500);
+    expect(plan.overallRating.score).toBe(overallRatingFromStock(stock, scoreRow).score);
+    expect(plan.verdict.score).toBe(plan.overallRating.score);
+  });
+
+  it('overallRatingFromStock skips unadjusted lake history without a broker price', () => {
+    expect(overallRatingFromStock(healthyStock({ source: 'DUCKDB_LAKE' }))).toEqual({ eligible: false, score: null });
+  });
+
   it('includes an overall rating matching the verdict score and tone', () => {
     const healthy = buildDeepAnalysisPlan({
       stock: healthyStock(),
@@ -478,6 +645,30 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(plan.overallRating.scoredChecksCount).toBe(plan.healthChecks.length - unsynced.length);
     expect(plan.overallRating.totalChecksCount).toBe(plan.healthChecks.length);
     expect(plan.overallRating.basisNote).toContain('excluded');
+    expect(plan.overallRating.basisNote).toMatch(/price history only/i);
+  });
+
+  it('does not claim price-history-only when company filings exist', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: healthyStock({
+        fundamentals: {
+          sector: 'Information Technology',
+          pe: 22,
+          pb: 4.1,
+          revenue_yoy_pct: 12,
+          roe_pct: 20,
+          opm_pct: 18,
+          debt_to_equity: 0.2,
+          promoter_holding_pct: 50,
+        },
+      }),
+      holding: null,
+      totalPortfolioInr: 1000000,
+      cashAvailableInr: 100000,
+    });
+
+    expect(plan.overallRating.basisNote).not.toMatch(/price history only/i);
+    expect(plan.overallRating.basisNote).toMatch(/checks/);
   });
 
   it('does not claim price is above the 1-year average when the close is below it', () => {
@@ -653,6 +844,29 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(orders.plainMeaning).not.toMatch(/14\.0% operating margin/);
     expect(debt.headlineValue).not.toMatch(/0\.50x debt/);
     expect(debt.headlineValue).toMatch(/41%/);
+    expect(debt.plainMeaning).toMatch(/founders' stake only/i);
+    expect(debt.statusLabel).not.toMatch(/yet/i);
+  });
+
+  it('treats reported zero debt as a strong no-debt balance sheet', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: healthyStock({
+        fundamentals: {
+          debt_to_equity: 0,
+          promoter_holding_pct: 90,
+          dividend_yield_pct: 2.5,
+        },
+      }),
+      holding: null,
+      totalPortfolioInr: 1000000,
+      cashAvailableInr: 100000,
+    });
+    const debt = plan.healthChecks.find((c) => c.id === 'financialHealth');
+    expect(debt.hasData).toBe(true);
+    expect(debt.headlineValue).toMatch(/0\.00x debt/);
+    expect(debt.statusLabel).toMatch(/no reported debt|very strong balance sheet/i);
+    expect(debt.plainMeaning).toMatch(/no debt/i);
+    expect(debt.score).toBeGreaterThanOrEqual(90);
   });
 
   it('uses daily highs and lows for the 1-year range instead of closing prices', () => {

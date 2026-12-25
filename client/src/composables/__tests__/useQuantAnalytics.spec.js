@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../services/analytics.service.js', () => ({
   fetchAnalyticsConfig: vi.fn(),
   fetchAvailableSymbols: vi.fn(),
+  resolveAnalyticsSymbol: vi.fn(),
   fetchStock10YAnalytics: vi.fn(),
   fetchSectorAggregation: vi.fn(),
   runStockScreener: vi.fn(),
+  fetchGyanwireRecommendations: vi.fn(),
   fetchDailyQuantReport: vi.fn(),
   fetchMultiFactorScoreboard: vi.fn(),
   runQuantBacktest: vi.fn(),
@@ -18,7 +20,7 @@ vi.mock('../../services/analytics.service.js', () => ({
   requestDpdpErasure: vi.fn(),
 }));
 
-import { fetchSectorAggregation, fetchStock10YAnalytics } from '../../services/analytics.service.js';
+import { fetchGyanwireRecommendations, fetchMultiFactorScoreboard, fetchSectorAggregation, fetchStock10YAnalytics } from '../../services/analytics.service.js';
 import { useQuantAnalytics } from '../useQuantAnalytics.js';
 
 describe('useQuantAnalytics sector aggregation deduplication', () => {
@@ -42,5 +44,64 @@ describe('useQuantAnalytics sector aggregation deduplication', () => {
     expect(qa.sectorAgg.value).toBeNull();
     await qa.loadStock10Y('ZOMATO', 10);
     expect(fetchSectorAggregation).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads Gyanwire recommendations through the analytics service and clears them on reset', async () => {
+    fetchGyanwireRecommendations.mockResolvedValue({
+      minRatingExclusive: 70,
+      limit: 10,
+      years: 10,
+      count: 1,
+      results: [{ symbol: 'INFY', sector: 'IT', overallRating: 86 }],
+    });
+    fetchMultiFactorScoreboard.mockResolvedValue({ scores: [] });
+
+    const qa = useQuantAnalytics();
+    await qa.loadGyanwireRecommendations();
+
+    expect(fetchGyanwireRecommendations).toHaveBeenCalledTimes(1);
+    expect(qa.recommendationsResult.value.results[0].symbol).toBe('INFY');
+
+    qa.reset();
+    expect(qa.recommendationsResult.value).toBeNull();
+  });
+
+  it('refreshes the scoreboard with recommendations so Open Plan can use the same peer-rank check', async () => {
+    fetchGyanwireRecommendations.mockResolvedValue({
+      minRatingExclusive: 70,
+      limit: 10,
+      years: 10,
+      count: 1,
+      results: [{ symbol: 'INFY', sector: 'IT', overallRating: 86 }],
+    });
+    fetchMultiFactorScoreboard.mockResolvedValue({
+      scores: [{ symbol: 'INFY', compositeScore: 88 }],
+    });
+
+    const qa = useQuantAnalytics();
+    await qa.loadGyanwireRecommendations();
+
+    expect(fetchMultiFactorScoreboard).toHaveBeenCalled();
+    expect(qa.scoreboard.value.scores[0].compositeScore).toBe(88);
+  });
+
+  it('clears a previous recommendations list when a later load fails', async () => {
+    fetchGyanwireRecommendations
+      .mockResolvedValueOnce({
+        minRatingExclusive: 70,
+        limit: 10,
+        years: 10,
+        count: 1,
+        results: [{ symbol: 'INFY', sector: 'IT', overallRating: 86 }],
+      })
+      .mockRejectedValueOnce(new Error('Unable to score recommendations right now.'));
+
+    const qa = useQuantAnalytics();
+    await qa.loadGyanwireRecommendations();
+    expect(qa.recommendationsResult.value.results[0].symbol).toBe('INFY');
+
+    await qa.loadGyanwireRecommendations();
+    expect(qa.recommendationsResult.value).toBeNull();
+    expect(qa.error.value).toContain('Unable to score recommendations right now.');
   });
 });

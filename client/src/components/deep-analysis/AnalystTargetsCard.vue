@@ -1,0 +1,270 @@
+<script setup>
+import { computed, ref } from 'vue';
+
+const props = defineProps({
+  view: { type: Object, default: null },
+});
+
+const open = ref(true);
+
+const heading = computed(() => {
+  const symbol = props.view?.symbol || '';
+  return symbol ? `Analyst targets for ${symbol}` : 'Analyst targets';
+});
+
+const rankClass = computed(() => {
+  const rank = String(props.view?.rank || '').toLowerCase();
+  if (rank === 'buying') return 'rank-pill--buying';
+  if (rank === 'hold') return 'rank-pill--hold';
+  if (rank === 'selling') return 'rank-pill--selling';
+  return '';
+});
+
+const analystsLabel = computed(() => {
+  const raw = String(props.view?.analysts || '').trim();
+  if (!raw) return '';
+  if (/analyst/i.test(raw)) return raw;
+  return raw === '1' ? '1 analyst' : `${raw} analysts`;
+});
+</script>
+
+<template>
+  <section v-if="view" class="card analyst-targets" :aria-label="heading">
+    <div class="section-head">
+      <button
+        type="button"
+        class="section-head__trigger"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        <h4>{{ heading }}</h4>
+        <p>Published analyst targets, with buying, hold, and selling ranges from those targets.</p>
+      </button>
+      <button
+        type="button"
+        class="btn btn--ghost section-toggle-btn"
+        :aria-expanded="open"
+        @click="open = !open"
+      >
+        <span>{{ open ? 'Hide' : 'Show' }}</span>
+        <span class="section-toggle-btn__chevron" aria-hidden="true">{{ open ? '▾' : '▸' }}</span>
+      </button>
+    </div>
+
+    <div v-if="open" class="analyst-targets__body">
+      <p v-if="view.status === 'loading'" class="analyst-targets__note" role="status">
+        {{ view.message }}
+      </p>
+      <p v-else-if="view.status === 'error'" class="account-notice form-error" role="alert">
+        {{ view.message }}
+      </p>
+      <p v-else-if="view.status === 'unavailable'" class="analyst-targets__note" role="status">
+        {{ view.message || `Analyst targets were not published for ${view.symbol}.` }}
+      </p>
+
+      <template v-else-if="view.status === 'ready'">
+        <div v-if="view.rank || view.priceLabel" class="analyst-targets__rank-row">
+          <span v-if="view.rank" class="rank-pill" :class="rankClass">{{ view.rank }}</span>
+          <span v-if="view.priceLabel" class="analyst-targets__price">
+            Today’s share price {{ view.priceLabel }}
+          </span>
+        </div>
+
+        <div v-if="view.buying || view.holding || view.selling" class="range-grid">
+          <article v-if="view.buying" class="range-tile range-tile--buying">
+            <span class="range-tile__tag">Buying range</span>
+            <strong>{{ view.buying }}</strong>
+          </article>
+          <article v-if="view.holding" class="range-tile range-tile--hold">
+            <span class="range-tile__tag">Hold range</span>
+            <strong>{{ view.holding }}</strong>
+          </article>
+          <article v-if="view.selling" class="range-tile range-tile--selling">
+            <span class="range-tile__tag">Selling range</span>
+            <strong>{{ view.selling }}</strong>
+          </article>
+        </div>
+
+        <dl v-if="view.figures?.length" class="analyst-figures">
+          <div v-for="row in view.figures" :key="row.label">
+            <dt>{{ row.label }}</dt>
+            <dd>{{ row.value }}</dd>
+          </div>
+        </dl>
+
+        <p v-if="view.consensus || analystsLabel" class="analyst-targets__meta">
+          <template v-if="view.consensus">Consensus {{ view.consensus }}</template>
+          <template v-if="view.consensus && analystsLabel"> · </template>
+          <template v-if="analystsLabel">{{ analystsLabel }}</template>
+        </p>
+
+        <p class="analyst-targets__note">
+          These ranges come from published analyst targets. Informational only. Not investment advice.
+        </p>
+      </template>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.card {
+  padding: 1.2rem 1.3rem;
+  border-radius: var(--radius, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.section-head h4 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.section-head__trigger {
+  flex: 1 1 240px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-head__trigger:hover h4 {
+  color: var(--accent-text);
+}
+
+.section-head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.87rem;
+  color: var(--ink-soft);
+  max-width: 72ch;
+}
+
+.section-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.analyst-targets__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.analyst-targets__rank-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rank-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.rank-pill--buying {
+  background: color-mix(in oklab, var(--good) 18%, var(--surface));
+  color: var(--good);
+}
+
+.rank-pill--hold {
+  background: color-mix(in oklab, var(--warn) 18%, var(--surface));
+  color: var(--warn);
+}
+
+.rank-pill--selling {
+  background: color-mix(in oklab, var(--danger) 18%, var(--surface));
+  color: var(--danger);
+}
+
+.analyst-targets__price {
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.range-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.75rem;
+}
+
+.range-tile {
+  padding: 0.85rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-top-width: 3px;
+  background: var(--canvas-lift);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.range-tile--buying { border-top-color: var(--good); }
+.range-tile--hold { border-top-color: var(--warn); }
+.range-tile--selling { border-top-color: var(--danger); }
+
+.range-tile__tag {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.range-tile strong {
+  font-size: 1.05rem;
+}
+
+.analyst-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.analyst-figures div {
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+.analyst-figures dt {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.analyst-figures dd {
+  margin: 0.15rem 0 0;
+  font-weight: 650;
+}
+
+.analyst-targets__meta,
+.analyst-targets__note {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+</style>

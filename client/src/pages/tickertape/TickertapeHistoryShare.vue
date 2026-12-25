@@ -59,7 +59,8 @@ function signed(value) {
     <header class="mcp-page-head">
       <p class="account-page__kicker">{{ symbol }}</p>
       <h2>{{ holding?.name || symbol }} history</h2>
-      <p>Buys and sells noticed on refresh for this share.</p>
+      <p v-if="profile.id === 'kite'">Buys and sells for this share. A fill uses the trade price. A buy with no fill is estimated from average cost. A sell with no fill leaves price and profit blank.</p>
+      <p v-else>Buys and sells noticed on refresh for this share.</p>
     </header>
 
     <p v-if="holding" class="mcp-note">
@@ -71,7 +72,8 @@ function signed(value) {
 
     <section v-else-if="!events.length" class="account-card">
       <h2>No buys or sells yet</h2>
-      <p>This share has no recorded quantity change after a refresh.</p>
+      <p v-if="profile.id === 'kite'">This share has no recorded buy or sell after a refresh.</p>
+      <p v-else>This share has no recorded quantity change after a refresh.</p>
     </section>
 
     <section v-else class="mcp-holdings" :aria-label="`${symbol} buys and sells`">

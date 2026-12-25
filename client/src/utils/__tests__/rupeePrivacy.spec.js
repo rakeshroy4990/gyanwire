@@ -4,6 +4,10 @@ import { displayRupee, maskRupeeText, preferHiddenRupees } from '../rupeePrivacy
 describe('displayRupee', () => {
   it('shows a formatted amount until values are hidden', () => {
     expect(displayRupee(1600, false)).toBe('1,600');
+    expect(displayRupee(1014, false)).toBe('1,014');
+    expect(displayRupee(969.7, false)).toBe('969.7');
+    expect(displayRupee(2511.8, false)).toBe('2,511.8');
+    expect(displayRupee(2511.79999999999, false)).toBe('2,511.8');
     expect(displayRupee(null, false)).toBe('—');
   });
 

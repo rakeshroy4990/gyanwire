@@ -23,7 +23,7 @@ class KiteMcpServiceTest {
     private static final UUID USER = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     @Test
-    void connectSavesKiteBesideTickertapeAndCallsOnlyTheFourReadTools() {
+    void connectSavesKiteBesideTickertapeAndCallsOnlyReadTools() {
         Script script = new Script();
         MemoryStore store = new MemoryStore();
         store.saveConnection(USER, "tickertape", "tt-token", "tt-refresh", null, "market_data portfolio");
@@ -63,9 +63,21 @@ class KiteMcpServiceTest {
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("\"name\":\"portfolio\"") && body.contains("\"mode\":\"positions\""));
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("\"name\":\"portfolio\"") && body.contains("\"mode\":\"margins\""));
         assertThat(script.mcpBodies).anyMatch(body -> body.contains("\"name\":\"mutual_funds\"") && body.contains("\"mode\":\"holdings\""));
-        assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"name\":\"orders\""));
+        assertThat(script.mcpBodies).anyMatch(body -> body.contains("\"name\":\"orders\"") && body.contains("\"mode\":\"all_trades\""));
+        assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"mode\":\"place\""));
+        assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"mode\":\"modify\""));
+        assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"mode\":\"cancel\""));
         assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"name\":\"gtt\""));
         assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"mode\":\"logout\""));
+        assertThat(script.mcpBodies).filteredOn(body -> body.contains("\"name\":\"orders\""))
+                .allMatch(body -> body.contains("\"mode\":\"all_trades\""));
+
+        service.data(USER);
+        assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"mode\":\"place\""));
+        assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"mode\":\"modify\""));
+        assertThat(script.mcpBodies).noneMatch(body -> body.contains("\"mode\":\"cancel\""));
+        assertThat(script.mcpBodies).filteredOn(body -> body.contains("\"name\":\"orders\""))
+                .allMatch(body -> body.contains("\"mode\":\"all_trades\""));
         assertThat(script.userAgent).contains("Mozilla");
         assertThat(script.userAgent).doesNotContain("Java");
 
@@ -284,6 +296,11 @@ class KiteMcpServiceTest {
                 if (body != null && body.contains("\"name\":\"mutual_funds\"")) {
                     return json(200, """
                             {"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"ok"}],"structuredContent":{"data":[]},"isError":false}}
+                            """);
+                }
+                if (body != null && body.contains("\"name\":\"orders\"") && body.contains("\"mode\":\"all_trades\"")) {
+                    return json(200, """
+                            {"jsonrpc":"2.0","id":8,"result":{"content":[{"type":"text","text":"ok"}],"structuredContent":{"data":[],"pagination":{"has_more":false,"total":0,"returned":0}},"isError":false}}
                             """);
                 }
                 return new TickertapeTransport.Exchange(200, Map.of("mcp-session-id", List.of("sess")), """

@@ -178,7 +178,7 @@ class ShareHistoryAttackTest {
     @Test
     void listDoesNotReturnAnotherUsersRows() {
         ShareHistoryServiceTest.MemoryHistory store = new ShareHistoryServiceTest.MemoryHistory();
-        ShareHistoryService history = new ShareHistoryService(store, reader);
+        ShareHistoryService history = new ShareHistoryService(store, reader, new ShareFillsReader(new ObjectMapper()));
         history.recordRefresh(USER, "kite", kite("INFY", 10, 100, 110), kite("INFY", 15, 110, 120), SECOND);
         history.recordRefresh(OTHER, "kite", kite("TCS", 4, 200, 210), kite("TCS", 1, 200, 210), SECOND);
 
@@ -259,6 +259,73 @@ class ShareHistoryAttackTest {
     }
 
     @Test
+    void sameIsinRenameWithCorporateActionFillsWritesNothing() {
+        ShareHistoryService history = history();
+        String previous = """
+                {"results":[{"name":"get_holdings","ok":true,"data":[
+                  {"tradingsymbol":"SGBDE31III","isin":"IN0020230168","quantity":4,"average_price":6149,"last_price":13267}
+                ]}]}
+                """;
+        String next = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"SGBDE31III-GB","isin":"IN0020230168","quantity":4,"average_price":6149,"last_price":12899}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"SGBDE31III","transaction_type":"SELL","quantity":4,"average_price":12899,"trade_id":"corp-sell"},
+                    {"tradingsymbol":"SGBDE31III-GB","transaction_type":"BUY","quantity":4,"average_price":12899,"trade_id":"corp-buy"}
+                  ]}
+                ]}
+                """;
+        history.recordRefresh(USER, "kite", previous, next, SECOND);
+        assertThat(history.list(USER, "kite", null)).isEmpty();
+    }
+
+    @Test
+    void tickertapeSellDoesNotNeedKiteTrades() {
+        ShareHistoryService history = history();
+        history.recordRefresh(USER, "tickertape", tape("TCS", 3, 200, 220), tape("TCS", 1, 200, 210), SECOND);
+        List<Map<String, Object>> rows = history.list(USER, "tickertape", null);
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("side", "sell");
+        assertThat(rows.get(0)).containsEntry("quantity", 2.0);
+        assertThat(rows.get(0).get("price")).isNull();
+    }
+
+    @Test
+    void tickertapeHistoryIgnoresAGetTradesBlock() {
+        ShareHistoryService history = history();
+        String next = """
+                {"results":[
+                  {"name":"get_portfolio","ok":true,"data":{
+                    "holdings":[{"symbol":"TCS","quantity":3,"averagePrice":200,"lastPrice":220}]
+                  }},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"TCS","transaction_type":"SELL","quantity":3,"average_price":999,"trade_id":"nope"}
+                  ]}
+                ]}
+                """;
+        history.recordRefresh(USER, "tickertape", tape("TCS", 3, 200, 220), next, SECOND);
+        assertThat(history.list(USER, "tickertape", null)).isEmpty();
+    }
+
+    @Test
+    void staleLastPriceIsNotUsedAsASellFill() {
+        ShareHistoryService history = history();
+        history.recordRefresh(
+                USER,
+                "kite",
+                kite("OLECTRA", 250, 1004, 987),
+                "{\"results\":[{\"name\":\"get_holdings\",\"ok\":true,\"data\":[]}]}",
+                SECOND
+        );
+        List<Map<String, Object>> rows = history.list(USER, "kite", "OLECTRA");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).get("price")).isNull();
+        assertThat(rows.get(0).get("pnl")).isNull();
+    }
+
+    @Test
     void badSymbolIsRejected() {
         ShareHistoryService history = history();
         assertThatThrownBy(() -> history.list(USER, "kite", "NOPE!!"))
@@ -268,7 +335,11 @@ class ShareHistoryAttackTest {
     }
 
     private ShareHistoryService history() {
-        return new ShareHistoryService(new ShareHistoryServiceTest.MemoryHistory(), reader);
+        return new ShareHistoryService(
+                new ShareHistoryServiceTest.MemoryHistory(),
+                reader,
+                new ShareFillsReader(new ObjectMapper())
+        );
     }
 
     private static String kite(String symbol, int quantity, int average, int last) {

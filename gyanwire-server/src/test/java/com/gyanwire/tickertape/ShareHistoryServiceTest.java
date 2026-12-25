@@ -92,8 +92,180 @@ class ShareHistoryServiceTest {
                 .isEqualTo(401);
     }
 
+    @Test
+    void fullSellUsesTheTradeFillInsteadOfTheStaleLastPrice() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        String previous = kiteHoldings("OLECTRA", 250, 1004, 987);
+        String next = kiteSoldWithFill("OLECTRA", 250, 1014, 987);
+
+        history.recordRefresh(USER, "kite", previous, next, SECOND);
+
+        List<Map<String, Object>> rows = history.list(USER, "kite", "OLECTRA");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("side", "sell");
+        assertThat(rows.get(0)).containsEntry("quantity", 250.0);
+        assertThat(rows.get(0)).containsEntry("price", 1014.0);
+        assertThat(rows.get(0)).containsEntry("pnl", 2500.0);
+    }
+
+    @Test
+    void fullSellWithoutAFillDoesNotUseTheLastPrice() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+
+        history.recordRefresh(
+                USER,
+                "kite",
+                kiteHoldings("OLECTRA", 250, 1004, 987),
+                "{\"results\":[{\"name\":\"get_holdings\",\"ok\":true,\"data\":[]}]}",
+                SECOND
+        );
+
+        List<Map<String, Object>> rows = history.list(USER, "kite", "OLECTRA");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("side", "sell");
+        assertThat(rows.get(0)).containsEntry("quantity", 250.0);
+        assertThat(rows.get(0).get("price")).isNull();
+        assertThat(rows.get(0).get("pnl")).isNull();
+    }
+
+    @Test
+    void sameIsinRenameWritesNothing() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        String previous = """
+                {"results":[{"name":"get_holdings","ok":true,"data":[
+                  {"tradingsymbol":"SGBDE31III","isin":"IN0020230168","quantity":4,"average_price":6149,"last_price":13267}
+                ]}]}
+                """;
+        String next = """
+                {"results":[{"name":"get_holdings","ok":true,"data":[
+                  {"tradingsymbol":"SGBDE31III-GB","isin":"IN0020230168","quantity":4,"average_price":6149,"last_price":12899}
+                ]}]}
+                """;
+
+        history.recordRefresh(USER, "kite", previous, next, SECOND);
+
+        assertThat(history.list(USER, "kite", null)).isEmpty();
+    }
+
+    @Test
+    void kiteTradeBuyIsRecordedEvenWhenHoldingsHaveNotSettled() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        String book = kiteHoldings("INFY", 10, 100, 110);
+        String next = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":271,"average_price":969.7,
+                     "order_id":"buy-271","fill_timestamp":"2026-12-24T13:09:02+05:30"}
+                  ]}
+                ]}
+                """;
+
+        history.recordRefresh(USER, "kite", book, next, SECOND);
+
+        List<Map<String, Object>> rows = history.list(USER, "kite", "OLECTRA");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("side", "buy");
+        assertThat(rows.get(0)).containsEntry("quantity", 271.0);
+        assertThat(rows.get(0)).containsEntry("price", 969.7);
+        assertThat(rows.get(0).get("pnl")).isNull();
+    }
+
+    @Test
+    void repeatRefreshDoesNotDuplicateTheSameFill() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        String book = kiteHoldings("INFY", 10, 100, 110);
+        String next = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":271,"average_price":969.7,
+                     "order_id":"buy-271","fill_timestamp":"2026-12-24T13:09:02+05:30"}
+                  ]}
+                ]}
+                """;
+
+        history.recordRefresh(USER, "kite", book, next, SECOND);
+        history.recordRefresh(USER, "kite", next, next, SECOND);
+
+        assertThat(history.list(USER, "kite", "OLECTRA")).hasSize(1);
+    }
+
+    @Test
+    void sourceIdChangingFromOrderIdToTradeIdDoesNotDuplicate() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        String book = kiteHoldings("INFY", 10, 100, 110);
+        String withOrder = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":271,"average_price":969.7,
+                     "order_id":"buy-271","fill_timestamp":"2026-12-24T13:09:02+05:30"}
+                  ]}
+                ]}
+                """;
+        String withTrade = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":271,"average_price":969.7,
+                     "trade_id":"trade-271","order_id":"buy-271","fill_timestamp":"2026-12-24T13:09:02+05:30"}
+                  ]}
+                ]}
+                """;
+
+        history.recordRefresh(USER, "kite", book, withOrder, SECOND);
+        history.recordRefresh(USER, "kite", withOrder, withTrade, SECOND);
+
+        assertThat(history.list(USER, "kite", "OLECTRA")).hasSize(1);
+    }
+
+    @Test
+    void aStoredBareOrderIdDoesNotDuplicateWhenTheFillReturnsWithATradeId() {
+        MemoryHistory store = new MemoryHistory();
+        ShareHistoryService history = service(store);
+        store.save(
+                USER,
+                "kite",
+                new ShareHoldingsDiff.Trade("OLECTRA", "buy", 271, 969.7, null, "2135951993112817664"),
+                SECOND
+        );
+        String book = kiteHoldings("INFY", 10, 100, 110);
+        String withTrade = """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[
+                    {"tradingsymbol":"INFY","quantity":10,"average_price":100,"last_price":110}
+                  ]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"OLECTRA","transaction_type":"BUY","quantity":271,"average_price":969.7,
+                     "trade_id":"404617965","order_id":"2135951993112817664",
+                     "fill_timestamp":"2026-12-24T13:09:02+05:30"}
+                  ]}
+                ]}
+                """;
+
+        history.recordRefresh(USER, "kite", book, withTrade, SECOND);
+
+        assertThat(history.list(USER, "kite", "OLECTRA")).hasSize(1);
+    }
+
     private static ShareHistoryService service(ShareHistoryStore store) {
-        return new ShareHistoryService(store, new ShareHoldingsReader(new ObjectMapper()));
+        ObjectMapper mapper = new ObjectMapper();
+        return new ShareHistoryService(store, new ShareHoldingsReader(mapper), new ShareFillsReader(mapper));
     }
 
     private static String kiteHoldings(String symbol, int quantity, int average, int last) {
@@ -102,6 +274,18 @@ class ShareHistoryServiceTest {
                   {"tradingsymbol":"%s","quantity":%d,"average_price":%d,"last_price":%d}
                 ]}]}
                 """.formatted(symbol, quantity, average, last);
+    }
+
+    private static String kiteSoldWithFill(String symbol, int quantity, int fill, int last) {
+        return """
+                {"results":[
+                  {"name":"get_holdings","ok":true,"data":[]},
+                  {"name":"get_trades","ok":true,"data":[
+                    {"tradingsymbol":"%s","transaction_type":"SELL","quantity":%d,"average_price":%d,
+                     "order_id":"sell-fill","fill_timestamp":"2026-12-02T10:00:00Z","last_price":%d}
+                  ]}
+                ]}
+                """.formatted(symbol, quantity, fill, last);
     }
 
     private static String kiteTwo(String first, int firstQty, String second, int secondQty) {
@@ -119,8 +303,56 @@ class ShareHistoryServiceTest {
         @Override
         public void save(UUID userId, String broker, ShareHoldingsDiff.Trade trade, Instant recordedAt) {
             rows.add(new ShareHistoryStore.Event(
-                    userId, broker, trade.symbol(), trade.side(), trade.quantity(), trade.price(), trade.pnl(), recordedAt
+                    userId, broker, trade.symbol(), trade.side(), trade.quantity(), trade.price(), trade.pnl(), recordedAt,
+                    trade.sourceId(), trade.averagePrice()
             ));
+        }
+
+        @Override
+        public boolean fillBlank(UUID userId, String broker, ShareHoldingsDiff.Trade trade) {
+            if (trade == null || trade.price() == null) return false;
+            for (int i = 0; i < rows.size(); i++) {
+                ShareHistoryStore.Event event = rows.get(i);
+                if (!event.userId().equals(userId) || !event.broker().equals(broker)) continue;
+                if (!event.symbol().equals(trade.symbol()) || !event.side().equals(trade.side())) continue;
+                if (Math.abs(event.quantity() - trade.quantity()) > 1e-9) continue;
+                if (event.price() != null) continue;
+                Double pnl = trade.pnl();
+                Double average = event.averagePrice() != null ? event.averagePrice() : trade.averagePrice();
+                if (pnl == null && "sell".equals(trade.side()) && average != null) {
+                    pnl = ShareHistoryService.roundPaise((trade.price() - average) * trade.quantity());
+                }
+                rows.set(i, new ShareHistoryStore.Event(
+                        event.userId(), event.broker(), event.symbol(), event.side(), event.quantity(),
+                        trade.price(), pnl, event.recordedAt(), trade.sourceId(), average
+                ));
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean fillInferred(UUID userId, String broker, ShareHoldingsDiff.Trade trade) {
+            if (trade == null || trade.price() == null) return false;
+            for (int i = 0; i < rows.size(); i++) {
+                ShareHistoryStore.Event event = rows.get(i);
+                if (!event.userId().equals(userId) || !event.broker().equals(broker)) continue;
+                if (!event.symbol().equals(trade.symbol()) || !event.side().equals(trade.side())) continue;
+                if (Math.abs(event.quantity() - trade.quantity()) > 1e-9) continue;
+                String existingId = event.sourceId() == null ? "" : event.sourceId();
+                if (!existingId.isBlank()) continue;
+                Double pnl = trade.pnl();
+                Double average = event.averagePrice() != null ? event.averagePrice() : trade.averagePrice();
+                if (pnl == null && "sell".equals(trade.side()) && average != null) {
+                    pnl = ShareHistoryService.roundPaise((trade.price() - average) * trade.quantity());
+                }
+                rows.set(i, new ShareHistoryStore.Event(
+                        event.userId(), event.broker(), event.symbol(), event.side(), event.quantity(),
+                        trade.price(), pnl, event.recordedAt(), trade.sourceId(), average
+                ));
+                return true;
+            }
+            return false;
         }
 
         @Override

@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from 'vitest';
+import { summarizePortfolioHoldings } from '../deepAnalysisHoldings.js';
+import { resolveDeepAnalysisSearch } from '../deepAnalysisSearch.js';
+
+describe('resolveDeepAnalysisSearch', () => {
+  it('opens the unique NSE match for CUMMINSINDIA', async () => {
+    const resolveSymbols = vi.fn().mockResolvedValue({
+      unique: true,
+      matches: [{ symbol: 'CUMMINSIND', companyName: 'Cummins India Limited' }],
+    });
+    const result = await resolveDeepAnalysisSearch({
+      query: 'CUMMINSINDIA',
+      portfolioSummary: summarizePortfolioHoldings([]),
+      resolveSymbols,
+    });
+    expect(resolveSymbols).toHaveBeenCalledWith('CUMMINSINDIA');
+    expect(result).toEqual({
+      kind: 'unique',
+      symbol: 'CUMMINSIND',
+      companyName: 'Cummins India Limited',
+      matches: [{ symbol: 'CUMMINSIND', companyName: 'Cummins India Limited' }],
+    });
+  });
+
+  it('returns a pick list when Tata Motors is not unique', async () => {
+    const matches = [
+      { symbol: 'TMCV', companyName: 'Tata Motors Limited' },
+      { symbol: 'TMPV', companyName: 'Tata Motors Passenger Vehicles Limited' },
+    ];
+    const result = await resolveDeepAnalysisSearch({
+      query: 'Tata Motors',
+      portfolioSummary: summarizePortfolioHoldings([]),
+      resolveSymbols: vi.fn().mockResolvedValue({ unique: false, matches }),
+    });
+    expect(result.kind).toBe('pick');
+    expect(result.symbol).toBe('');
+    expect(result.matches).toEqual(matches);
+  });
+
+  it('lets a portfolio holding win over resolve', async () => {
+    const resolveSymbols = vi.fn();
+    const result = await resolveDeepAnalysisSearch({
+      query: 'Cummins India',
+      portfolioSummary: summarizePortfolioHoldings([
+        { symbol: 'CUMMINSIND', name: 'Cummins India', quantity: 2, price: 4000 },
+      ]),
+      resolveSymbols,
+    });
+    expect(resolveSymbols).not.toHaveBeenCalled();
+    expect(result.kind).toBe('holding');
+    expect(result.symbol).toBe('CUMMINSIND');
+  });
+
+  it('asks the page to sign in when resolve returns 403', async () => {
+    const err = new Error('Access Denied');
+    err.status = 403;
+    await expect(resolveDeepAnalysisSearch({
+      query: 'CUMMINSINDIA',
+      portfolioSummary: summarizePortfolioHoldings([]),
+      resolveSymbols: vi.fn().mockRejectedValue(err),
+    })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('falls back to the typed ticker when resolve fails', async () => {
+    const result = await resolveDeepAnalysisSearch({
+      query: 'RELIANCE',
+      portfolioSummary: summarizePortfolioHoldings([]),
+      resolveSymbols: vi.fn().mockRejectedValue(new Error('network')),
+    });
+    expect(result).toEqual({
+      kind: 'ticker',
+      symbol: 'RELIANCE',
+      companyName: '',
+      matches: [],
+    });
+  });
+});

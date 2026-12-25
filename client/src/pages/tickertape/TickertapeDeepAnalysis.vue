@@ -4,15 +4,18 @@ import EmptyState from '../../components/ui/EmptyState.vue';
 import DeepAnalysisGuide from '../../components/deep-analysis/DeepAnalysisGuide.vue';
 import StockActionPlan from '../../components/deep-analysis/StockActionPlan.vue';
 import { useAuth } from '../../composables/useAuth.js';
+import { useHoldingBrief } from '../../composables/useHoldingBrief.js';
 import { useQuantAnalytics } from '../../composables/useQuantAnalytics.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
+import { analystTargetView, planSharePrice } from '../../utils/deepAnalysisAnalyst.js';
 import {
   matchPortfolioHolding,
   normalizeSearchSymbol,
   rankTopHoldings,
   summarizePortfolioHoldings,
 } from '../../utils/deepAnalysisHoldings.js';
+import { resolveDeepAnalysisSearch } from '../../utils/deepAnalysisSearch.js';
 import {
   buildDeepAnalysisPlan,
   computeGrowthProjection,
@@ -28,10 +31,17 @@ const { isAuthenticated, openLoginPopup } = useAuth();
 const { profile, model } = useShareMarket();
 const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
 const {
+  brief: analystBrief,
+  loading: analystBriefLoading,
+  error: analystBriefError,
+  load: loadAnalystBrief,
+} = useHoldingBrief();
+const {
   symbols,
   stock10Y,
   sectorAgg,
   screenerResult,
+  recommendationsResult,
   dailyReport,
   backtestResult,
   scoreboard,
@@ -43,9 +53,11 @@ const {
   loading,
   error,
   loadBootstrap,
+  resolveSymbol,
   loadStock10Y,
   loadStrategyContext,
   loadScreener,
+  loadGyanwireRecommendations,
   loadDailyAndScoreboard,
   executeBacktest,
   queryRag,
@@ -59,13 +71,17 @@ const {
 const activeTab = ref('plan');
 const selectedSymbol = ref('RELIANCE');
 const searchQuery = ref('');
+const resolvedCompanyName = ref('');
+const pickMatches = ref([]);
+const searchNotice = ref('');
 const userHasChosenSymbol = ref(false);
 const years = ref(10);
-const showGuide = ref(true);
+const showGuide = ref(false);
 
 const riskStyle = ref('balanced');
 const customBudgetInr = ref(null);
 const customCashInr = ref(50000);
+const allowSellBelowAverage = ref(false);
 
 const screenerForm = ref({
   minRevenueGrowthPct: 20,
@@ -76,6 +92,8 @@ const screenerForm = ref({
   sortBy: 'revenue_yoy_pct',
   sortDir: 'desc',
 });
+
+const showGyanwireRecommendations = ref(false);
 
 const screenerPresets = [
   {
@@ -120,6 +138,9 @@ const subTabs = [
 const topHoldings = computed(() => rankTopHoldings(model.value?.holdings || [], 5));
 const portfolioSummary = computed(() => summarizePortfolioHoldings(model.value?.holdings || []));
 const hasConnectedPortfolio = computed(() => portfolioSummary.value.totalValue > 0);
+const budgetFromAccount = computed(
+  () => hasConnectedPortfolio.value && !(customBudgetInr.value != null && customBudgetInr.value > 0),
+);
 
 const effectiveBudgetInr = computed(() => {
   if (customBudgetInr.value != null && customBudgetInr.value > 0) return customBudgetInr.value;
@@ -155,6 +176,20 @@ const stockPlan = computed(() => buildDeepAnalysisPlan({
   taxLot: matchedTaxLot.value,
   dailyBreadth: dailyReport.value?.macro ? { vix: dailyReport.value.macro.INDIA_VIX } : null,
   hidePersonalAmounts: valuesHidden.value,
+  allowSellBelowAverage: allowSellBelowAverage.value,
+}));
+
+const planMatchesSelection = computed(() => {
+  const planSymbol = String(stockPlan.value?.symbol || '').toUpperCase();
+  return Boolean(planSymbol) && planSymbol === selectedSymbol.value;
+});
+
+const analystTargets = computed(() => analystTargetView({
+  symbol: selectedSymbol.value,
+  brief: analystBrief.value,
+  price: planSharePrice(stockPlan.value, selectedSymbol.value),
+  loading: analystBriefLoading.value,
+  error: analystBriefError.value,
 }));
 
 const marketMoodInfo = computed(() => translateMarketRegime(scoreboard.value?.regime?.regime));
@@ -240,6 +275,7 @@ async function selectStock(rawSymbol, { markUserChoice = true, switchToPlan = fa
   if (markUserChoice) userHasChosenSymbol.value = true;
   selectedSymbol.value = sym;
   memoSymbol.value = sym;
+  pickMatches.value = [];
   if (switchToPlan) activeTab.value = 'plan';
   if (activeTab.value === 'plan') {
     await loadStock10Y(sym, years.value);
@@ -251,11 +287,39 @@ async function onSearchSubmit() {
     promptSignIn();
     return;
   }
-  const matched = matchPortfolioHolding(portfolioSummary.value, searchQuery.value);
-  const sym = matched?.symbol || normalizeSearchSymbol(searchQuery.value);
-  if (!sym) return;
-  searchQuery.value = sym;
-  await selectStock(sym, { markUserChoice: true, switchToPlan: true });
+  searchNotice.value = '';
+  pickMatches.value = [];
+  try {
+    const result = await resolveDeepAnalysisSearch({
+      query: searchQuery.value,
+      portfolioSummary: portfolioSummary.value,
+      resolveSymbols: resolveSymbol,
+    });
+    if (result.kind === 'pick') {
+      pickMatches.value = result.matches;
+      resolvedCompanyName.value = '';
+      return;
+    }
+    const sym = result.symbol;
+    if (!sym) return;
+    searchQuery.value = sym;
+    resolvedCompanyName.value = result.companyName && result.companyName !== sym ? result.companyName : '';
+    await selectStock(sym, { markUserChoice: true, switchToPlan: true });
+  } catch (err) {
+    if (err?.status === 401 || err?.status === 403) {
+      promptSignIn();
+      return;
+    }
+    searchNotice.value = err?.message || 'Search text must be 1 to 80 characters.';
+  }
+}
+
+async function chooseResolvedMatch(match) {
+  if (!match?.symbol) return;
+  searchQuery.value = match.symbol;
+  resolvedCompanyName.value = match.companyName && match.companyName !== match.symbol ? match.companyName : '';
+  pickMatches.value = [];
+  await selectStock(match.symbol, { markUserChoice: true, switchToPlan: true });
 }
 
 async function onYearsChange(nextYears) {
@@ -264,8 +328,31 @@ async function onYearsChange(nextYears) {
 }
 
 async function applyScreenerPreset(preset) {
+  showGyanwireRecommendations.value = false;
   screenerForm.value = { ...screenerForm.value, ...preset.criteria };
   await loadScreener(screenerForm.value);
+}
+
+async function onFindStocks() {
+  showGyanwireRecommendations.value = false;
+  await loadScreener(screenerForm.value);
+}
+
+const recommendationRows = computed(() => {
+  const rows = Array.isArray(recommendationsResult.value?.results) ? recommendationsResult.value.results : [];
+  return rows
+    .filter((row) => Number(row?.overallRating) > 70)
+    .slice(0, 10);
+});
+
+async function onGyanwireRecommendations() {
+  showGyanwireRecommendations.value = true;
+  await loadGyanwireRecommendations();
+}
+
+async function openRecommendedPlan(symbol) {
+  years.value = 10;
+  await selectStock(symbol, { switchToPlan: true });
 }
 
 async function onTabSelect(id) {
@@ -328,6 +415,18 @@ watch(isAuthenticated, (signedIn) => {
   } else {
     reset();
   }
+});
+
+watch(
+  [isAuthenticated, selectedSymbol],
+  ([signedIn, symbol]) => {
+    if (signedIn && symbol) loadAnalystBrief(symbol);
+  },
+  { immediate: true },
+);
+
+watch(selectedSymbol, () => {
+  allowSellBelowAverage.value = false;
 });
 
 watch(
@@ -427,6 +526,27 @@ watch(
           </button>
         </form>
 
+        <p v-if="searchNotice" class="account-notice form-error" role="alert">{{ searchNotice }}</p>
+
+        <div v-if="pickMatches.length" class="deep-pick-list" role="listbox" aria-label="Matching stocks">
+          <p class="deep-pick-list__hint">More than one stock matches. Pick the company you meant.</p>
+          <button
+            v-for="match in pickMatches"
+            :key="match.symbol"
+            type="button"
+            class="deep-pick-list__row"
+            role="option"
+            @click="chooseResolvedMatch(match)"
+          >
+            <strong>{{ match.symbol }}</strong>
+            <span v-if="match.companyName"> · {{ match.companyName }}</span>
+          </button>
+        </div>
+
+        <p v-else-if="resolvedCompanyName" class="deep-resolved-name" role="status">
+          {{ selectedSymbol }} · {{ resolvedCompanyName }}
+        </p>
+
         <div v-if="activeHolding" class="portfolio-match-bar" role="status">
           <div class="portfolio-match-bar__head">
             <span class="portfolio-match-bar__badge">In your portfolio</span>
@@ -490,12 +610,12 @@ watch(
           Live prices for {{ selectedSymbol }} could not be loaded, so no plan is shown. Try again in a few minutes.
         </p>
 
-        <div v-else-if="loading && !stockPlan" class="deep-card">
+        <div v-else-if="!planMatchesSelection && (loading || stockPlan)" class="deep-card">
           <p class="deep-disclosure">Reading price history and building your step-by-step plan for {{ selectedSymbol }}…</p>
         </div>
 
         <StockActionPlan
-          v-else-if="stockPlan"
+          v-else-if="planMatchesSelection"
           :plan="stockPlan"
           :sector-agg="sectorAgg"
           :loading="loading"
@@ -503,9 +623,12 @@ watch(
           :risk-style="riskStyle"
           :budget-inr="effectiveBudgetInr"
           :cash-inr="customCashInr"
-          :has-connected-portfolio="hasConnectedPortfolio"
+          :budget-from-account="budgetFromAccount"
           :values-hidden="valuesHidden"
+          :analyst-targets="analystTargets"
+          :allow-sell-below-average="allowSellBelowAverage"
           @update:years="onYearsChange"
+          @update:allow-sell-below-average="allowSellBelowAverage = $event"
           @update:risk-style="riskStyle = $event"
           @update:budget-inr="customBudgetInr = $event"
           @update:cash-inr="customCashInr = $event"
@@ -537,9 +660,17 @@ watch(
             >
               {{ preset.label }}
             </button>
+            <button
+              type="button"
+              class="btn btn--ghost preset-btn"
+              :disabled="loading"
+              @click="onGyanwireRecommendations"
+            >
+              Gyanwire Recommendations
+            </button>
           </div>
 
-          <form class="deep-controls" @submit.prevent="loadScreener(screenerForm)">
+          <form class="deep-controls" @submit.prevent="onFindStocks">
             <label class="deep-field">
               <span>Min yearly sales growth (%)</span>
               <input v-model.number="screenerForm.minRevenueGrowthPct" type="number" step="1" />
@@ -566,7 +697,50 @@ watch(
           </form>
         </section>
 
-        <section v-if="screenerResult" class="deep-card">
+        <section v-if="showGyanwireRecommendations && (recommendationsResult || loading)" class="deep-card">
+          <template v-if="recommendationsResult">
+            <p class="deep-disclosure">
+              These companies have a Gyanwire Overall rating above 70, highest first.
+              Always check the full Stock Plan before buying.
+            </p>
+            <div v-if="recommendationRows.length" class="deep-table-wrap">
+              <table class="deep-table">
+                <thead>
+                  <tr>
+                    <th>Company</th>
+                    <th>Sector</th>
+                    <th>Overall rating</th>
+                    <th>Next Step</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in recommendationRows" :key="row.symbol">
+                    <td><strong>{{ row.symbol }}</strong></td>
+                    <td>{{ row.sector || '—' }}</td>
+                    <td>{{ row.overallRating }} / 100</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn--ghost table-action-btn"
+                        @click="openRecommendedPlan(row.symbol)"
+                      >
+                        Open Plan
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-else class="deep-disclosure">
+              No company currently has a Gyanwire Overall rating above 70.
+            </p>
+          </template>
+          <p v-else class="deep-disclosure" role="status">
+            Scoring companies by Gyanwire Overall rating. This can take longer than a preset.
+          </p>
+        </section>
+
+        <section v-else-if="!showGyanwireRecommendations && screenerResult" class="deep-card">
           <p class="deep-disclosure">
             Found {{ screenerResult.results?.length || 0 }} matching companies based on reported business numbers.
             Always check the full Stock Plan before buying.
@@ -1091,6 +1265,32 @@ watch(
 
 .deep-search__input {
   flex: 1 1 280px;
+}
+
+.deep-pick-list {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.deep-pick-list__hint,
+.deep-resolved-name {
+  margin: 0.65rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.deep-pick-list__row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--surface, transparent);
+  color: inherit;
+  font: inherit;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
 }
 
 .deep-tabs {

@@ -10,6 +10,12 @@
  *  - Everyday-language explanations with zero finance jargon
  */
 
+import {
+  applyRatingCaps,
+  buildBuyStrategyChecks,
+  OVERALL_RATING_WEIGHTS,
+} from './deepAnalysisBuyChecks.js';
+
 const RISK_PROFILES = {
   careful: {
     id: 'careful',
@@ -735,21 +741,25 @@ function buildHealthChecks({
     const finScore = clamp(Math.round(debtScore + stakeBonus), 12, 96);
     const finTone = finScore >= 68 ? 'good' : (finScore >= 45 ? 'mixed' : 'caution');
     const finStatus = debtToEq == null
-      ? 'Debt figure unavailable'
-      : (debtToEq <= 0.3
-        ? 'Very strong balance sheet'
-        : (debtToEq <= 0.8 ? 'Comfortable debt level' : 'Heavy debt — watch interest costs'));
+      ? 'Debt figure not published'
+      : (debtToEq <= 0
+        ? 'No reported debt'
+        : (debtToEq <= 0.3
+          ? 'Very strong balance sheet'
+          : (debtToEq <= 0.8 ? 'Comfortable debt level' : 'Heavy debt — watch interest costs')));
     const debtHeadline = [
       debtToEq != null ? `${debtToEq.toFixed(2)}x debt vs own money` : null,
       founderStakePct != null ? `${Math.round(founderStakePct)}% founders' stake` : null,
     ].filter(Boolean).join(' · ');
     const debtMeaning = debtToEq == null
-      ? `Founders own about ${Math.round(founderStakePct)}% of the company. The debt-to-equity figure is not available yet.`
-      : (debtToEq <= 0.3
-        ? 'The company carries very little debt compared to its own money, making it resilient during market downturns or high interest rates.'
-        : (debtToEq <= 0.8
-          ? 'Debt is at a manageable level relative to the company’s own money.'
-          : 'Debt is on the higher side. If profits dip or interest rates stay high, debt repayments can pressure the stock.'));
+      ? `Founders own about ${Math.round(founderStakePct)}% of the company. Debt-to-equity was not published, so this score uses the founders' stake only.`
+      : (debtToEq <= 0
+        ? 'The company reports no debt compared with its own money, which keeps interest costs from squeezing profits.'
+        : (debtToEq <= 0.3
+          ? 'The company carries very little debt compared to its own money, making it resilient during market downturns or high interest rates.'
+          : (debtToEq <= 0.8
+            ? 'Debt is at a manageable level relative to the company’s own money.'
+            : 'Debt is on the higher side. If profits dip or interest rates stay high, debt repayments can pressure the stock.')));
     checks.push({
       id: 'financialHealth',
       title: 'Financial Health & Debt',
@@ -795,10 +805,72 @@ function buildHealthChecks({
     });
   }
 
+  checks.push(...buildBuyStrategyChecks({ stock, currentPrice, recent }));
+
   return {
     checks,
     raw: { cagr, vol, maxDd, absDd, rsi, sma50, sma200, sharpe, adv20Cr, above50, above200, shortAboveLong },
   };
+}
+
+function scoreHealthAndOverall({
+  stock,
+  currentPrice,
+  history,
+  recent,
+  scoreRow,
+}) {
+  const { checks, raw } = buildHealthChecks({
+    stock,
+    currentPrice,
+    history,
+    recent,
+    scoreRow,
+  });
+  let weightedSum = 0;
+  let weightTotal = 0;
+  let scoredChecksCount = 0;
+  for (const c of checks) {
+    if (c.hasData === false || c.score == null) continue;
+    const w = OVERALL_RATING_WEIGHTS[c.id] || 0.15;
+    weightedSum += c.score * w;
+    weightTotal += w;
+    scoredChecksCount += 1;
+  }
+  const uncapped = clamp(Math.round(weightedSum / (weightTotal || 1)), 1, 99);
+  const overallScore = applyRatingCaps(uncapped, checks);
+  return { checks, raw, overallScore, scoredChecksCount };
+}
+
+function historyClosePrice(stock) {
+  const fallbackSeriesPrice = Array.isArray(stock?.recentSeries) && stock.recentSeries.length
+    ? num(stock.recentSeries[0]?.raw_close ?? stock.recentSeries[0]?.split_adj_close ?? stock.recentSeries[0]?.close, 0)
+    : 0;
+  return num(stock?.last_raw_close) || fallbackSeriesPrice || 0;
+}
+
+/**
+ * Stock Plan Overall rating for a 10-year analytics payload.
+ * Uses the history close as today's price. Unadjusted lake history is ineligible
+ * unless a later caller supplies a broker price through buildDeepAnalysisPlan.
+ */
+export function overallRatingFromStock(stock, scoreRow = null) {
+  if (!stock || !stock.found) return { eligible: false, score: null };
+  if (String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE') {
+    return { eligible: false, score: null };
+  }
+  const yearsRequested = Math.max(1, Math.round(num(stock.yearsRequested, 10)));
+  const history = resolveHistoryWindow(stock, yearsRequested);
+  const currentPrice = historyClosePrice(stock);
+  const recent = deriveRecentStats(stock.recentSeries, currentPrice);
+  const { overallScore } = scoreHealthAndOverall({
+    stock,
+    currentPrice,
+    history,
+    recent,
+    scoreRow,
+  });
+  return { eligible: true, score: overallScore };
 }
 
 function buildPriceZones(currentPrice, sma50, sma200, recent) {
@@ -889,6 +961,7 @@ export function buildDeepAnalysisPlan({
   taxLot = null,
   dailyBreadth = null,
   hidePersonalAmounts = false,
+  allowSellBelowAverage = false,
 } = {}) {
   if (!stock || !stock.found) return null;
 
@@ -935,38 +1008,23 @@ export function buildDeepAnalysisPlan({
     };
   const marketMood = translateMarketRegime(regime?.regime);
 
+  // Overall rating uses the same history close as Recommendations, unless a split-scale
+  // broker price is required to read unadjusted lake history.
+  const ratingUsesHistoryClose = priceScale === 1 && stockHistoryPrice > 0;
+  const ratingPrice = ratingUsesHistoryClose ? stockHistoryPrice : currentPrice;
+  const ratingStock = ratingUsesHistoryClose ? stock : alignedStock;
+  const ratingRecent = ratingUsesHistoryClose
+    ? deriveRecentStats(stock.recentSeries, stockHistoryPrice)
+    : recent;
+
   // 1. Score the stock across 5–6 plain-English pillars
-  const { checks, raw } = buildHealthChecks({
-    stock: alignedStock,
-    currentPrice,
+  const { checks, raw, overallScore, scoredChecksCount } = scoreHealthAndOverall({
+    stock: ratingStock,
+    currentPrice: ratingPrice,
     history,
-    recent,
+    recent: ratingRecent,
     scoreRow,
   });
-
-  const weightMap = {
-    growth: 0.22,
-    trend: 0.22,
-    safety: 0.16,
-    reward: 0.12,
-    timing: 0.12,
-    recentGrowth: 0.14,
-    profitability: 0.14,
-    orderBook: 0.10,
-    financialHealth: 0.14,
-    peerRank: 0.12,
-  };
-  let weightedSum = 0;
-  let weightTotal = 0;
-  let scoredChecksCount = 0;
-  for (const c of checks) {
-    if (c.hasData === false || c.score == null) continue;
-    const w = weightMap[c.id] || 0.15;
-    weightedSum += c.score * w;
-    weightTotal += w;
-    scoredChecksCount += 1;
-  }
-  const overallScore = clamp(Math.round(weightedSum / (weightTotal || 1)), 1, 99);
 
   // Determine overall Good / Mixed / Be Careful verdict
   let verdictCode = 'mixed';
@@ -1003,8 +1061,14 @@ export function buildDeepAnalysisPlan({
   // One overall rating that sits beside the health-check heading, derived
   // from the same overall score and coloured with the same verdict tone.
   const totalChecksCount = checks.length;
+  const filingChecksMissing = checks.some((c) => (
+    ['recentGrowth', 'profitability', 'orderBook', 'financialHealth', 'valuation'].includes(c.id)
+    && (c.hasData === false || c.score == null)
+  ));
   const basisNote = scoredChecksCount < totalChecksCount
-    ? `Based on ${scoredChecksCount} of ${totalChecksCount} checks (price history only; unsynced filings excluded).`
+    ? (filingChecksMissing && !stock?.fundamentals
+      ? `Based on ${scoredChecksCount} of ${totalChecksCount} checks (price history only; unsynced filings excluded).`
+      : `Based on ${scoredChecksCount} of ${totalChecksCount} checks.`)
     : `Based on all ${totalChecksCount} checks (price history + company filings).`;
   const overallRating = (() => {
     if (verdictCode === 'good') {
@@ -1036,6 +1100,15 @@ export function buildDeepAnalysisPlan({
   const profitLossPct = owned && investedValue > 0 && profitLossInr != null
     ? Math.round((profitLossInr / investedValue) * 1000) / 10
     : null;
+  const waitForAverageAvailable = Boolean(
+    owned
+    && verdictCode === 'caution'
+    && avgBuyPrice != null
+    && avgBuyPrice > 0
+    && currentPrice > 0
+    && currentPrice < avgBuyPrice,
+  );
+  const waitingForAverage = waitForAverageAvailable && !allowSellBelowAverage;
 
   const portfolioBaseInr = Math.max(
     50000,
@@ -1089,13 +1162,21 @@ export function buildDeepAnalysisPlan({
       const sellHigh = Math.round(ownedValue);
       const sh = sharesRange(sellLow, sellHigh, currentPrice);
       const tranches = splitIntoTranches(sellLow, sellHigh, [0.4, 0.35, 0.25]);
-      action = {
-        code: 'sell',
-        badge: 'Trim or Exit',
-        title: 'Reduce your holding on strength',
-        subtitle: `This stock looks weak right now. Free up ${fmtPersonalInr(sellLow)} to ${fmtPersonalInr(sellHigh)} instead of holding a large risky position.`,
-        tone: 'caution',
-      };
+      action = waitingForAverage
+        ? {
+          code: 'sell',
+          badge: 'Wait for your average',
+          title: `Wait to sell ${symbol} until the price is back at your average`,
+          subtitle: `Today’s price (${formatPricePlain(currentPrice)}) is below your average buy price (${formatPricePlain(avgBuyPrice)}). Selling now would lock in a loss. Wait for a bounce to ${formatPricePlain(avgBuyPrice)} before selling the first slice.`,
+          tone: 'caution',
+        }
+        : {
+          code: 'sell',
+          badge: 'Trim or Exit',
+          title: 'Reduce your holding on strength',
+          subtitle: `This stock looks weak right now. Free up ${fmtPersonalInr(sellLow)} to ${fmtPersonalInr(sellHigh)} instead of holding a large risky position.`,
+          tone: 'caution',
+        };
       amountRange = {
         kind: 'sell',
         label: 'Suggested amount to sell',
@@ -1107,29 +1188,41 @@ export function buildDeepAnalysisPlan({
           ? `Only ${taxInfo.daysToLowerTax} days left for lower long-term tax — if you are in profit, consider waiting for the 1-year mark unless price breaks ${formatPricePlain(priceZones.safetyFloorPrice)}.`
           : 'Sell in 2–3 calm pieces on green days rather than dumping everything in panic.',
       };
+      const bounceTrigger = roundPrice(currentPrice * 1.05);
+      const firstTrigger = waitingForAverage ? avgBuyPrice : priceZones.currentPrice;
+      const secondTrigger = waitingForAverage
+        ? Math.max(bounceTrigger || 0, avgBuyPrice)
+        : bounceTrigger;
+      const bounceRaisedToAverage = waitingForAverage && secondTrigger > (bounceTrigger || 0);
       nextSteps = [
         {
           stepNumber: 1,
-          actionLabel: 'Sell first slice',
-          timing: 'This week, on a green day',
-          triggerPrice: priceZones.currentPrice,
-          triggerText: `Near ${formatPricePlain(priceZones.currentPrice)} or higher`,
+          actionLabel: waitingForAverage ? 'Wait, then sell first slice' : 'Sell first slice',
+          timing: waitingForAverage ? 'When price is back at your average' : 'This week, on a green day',
+          triggerPrice: firstTrigger,
+          triggerText: waitingForAverage
+            ? `At or above ${formatPricePlain(avgBuyPrice)}`
+            : `Near ${formatPricePlain(priceZones.currentPrice)} or higher`,
           amountMinInr: tranches[0].minInr,
           amountMaxInr: tranches[0].maxInr,
-          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, currentPrice),
-          reason: 'Immediately lowers your exposure so one bad earnings week cannot hurt your portfolio.',
+          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, firstTrigger),
+          reason: waitingForAverage
+            ? 'Selling below your average would lock in a loss. Wait until the price is back to what you paid.'
+            : 'Immediately lowers your exposure so one bad earnings week cannot hurt your portfolio.',
           cancelIf: `Pause selling only if the stock climbs back above its 1-year average (${formatPricePlain(priceZones.avg200)}) with strong business news.`,
         },
         {
           stepNumber: 2,
           actionLabel: 'Sell second slice on bounce',
           timing: 'Next 2–4 weeks',
-          triggerPrice: roundPrice(currentPrice * 1.05),
-          triggerText: `If price bounces toward ${formatPricePlain(roundPrice(currentPrice * 1.05))}`,
+          triggerPrice: secondTrigger,
+          triggerText: `If price bounces toward ${formatPricePlain(secondTrigger)}`,
           amountMinInr: tranches[1].minInr,
           amountMaxInr: tranches[1].maxInr,
-          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, currentPrice),
-          reason: 'Uses temporary rebounds to exit at a better price instead of selling at the bottom.',
+          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, secondTrigger),
+          reason: bounceRaisedToAverage
+            ? `Uses a rebound back to at least your average buy price (${formatPricePlain(avgBuyPrice)}) instead of selling at the bottom.`
+            : 'Uses temporary rebounds to exit at a better price instead of selling at the bottom.',
           cancelIf: `If price falls below ${formatPricePlain(priceZones.safetyFloorPrice)}, do not wait for a bounce — review exiting the rest.`,
         },
         {
@@ -1622,6 +1715,7 @@ export function buildDeepAnalysisPlan({
     amountRange,
     priceZones,
     nextSteps,
+    waitForAverageAvailable,
     healthChecks: checks,
     guardrails: {
       taxNote,

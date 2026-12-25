@@ -69,7 +69,8 @@ function signed(value) {
   <template v-else>
     <header class="mcp-page-head">
       <h2>History</h2>
-      <p>Buys and sells noticed when {{ profile.title }} was refreshed. Date is the refresh time. Price on a buy is estimated from average cost.</p>
+      <p v-if="profile.id === 'kite'">Buys and sells from Kite. A fill uses the trade price. A buy with no fill is estimated from average cost. A sell with no fill leaves price and profit blank.</p>
+      <p v-else>Buys and sells noticed when {{ profile.title }} was refreshed. Date is the refresh time. Price on a buy is estimated from average cost.</p>
     </header>
 
     <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
@@ -77,7 +78,8 @@ function signed(value) {
 
     <section v-else-if="!rows.length" class="account-card">
       <h2>No buys or sells yet</h2>
-      <p>History fills in after a later refresh shows that a share quantity changed.</p>
+      <p v-if="profile.id === 'kite'">History fills in after a later refresh records a buy or sell.</p>
+      <p v-else>History fills in after a later refresh shows that a share quantity changed.</p>
     </section>
 
     <section v-else class="mcp-holdings" aria-label="Share buys and sells">

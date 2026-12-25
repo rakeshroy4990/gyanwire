@@ -13,9 +13,29 @@ public final class ShareHoldingsDiff {
 
     private ShareHoldingsDiff() {}
 
-    public record Holding(String symbol, double quantity, Double averagePrice, Double lastPrice) {}
+    public record Holding(String symbol, double quantity, Double averagePrice, Double lastPrice, String isin) {
+        public Holding(String symbol, double quantity, Double averagePrice, Double lastPrice) {
+            this(symbol, quantity, averagePrice, lastPrice, "");
+        }
+    }
 
-    public record Trade(String symbol, String side, double quantity, Double price, Double pnl) {}
+    public record Trade(
+            String symbol,
+            String side,
+            double quantity,
+            Double price,
+            Double pnl,
+            String sourceId,
+            Double averagePrice
+    ) {
+        public Trade(String symbol, String side, double quantity, Double price, Double pnl) {
+            this(symbol, side, quantity, price, pnl, "", null);
+        }
+
+        public Trade(String symbol, String side, double quantity, Double price, Double pnl, String sourceId) {
+            this(symbol, side, quantity, price, pnl, sourceId, null);
+        }
+    }
 
     public static List<Trade> changes(Map<String, Holding> previous, Map<String, Holding> next) {
         if (previous == null) return List.of();
@@ -35,9 +55,7 @@ public final class ShareHoldingsDiff {
             if (delta > 0) {
                 trades.add(new Trade(symbol, "buy", delta, buyPrice(oldRow, newRow, delta), null));
             } else {
-                double sold = -delta;
-                Double price = sellPrice(oldRow, newRow);
-                trades.add(new Trade(symbol, "sell", sold, price, sellPnl(oldRow, price, sold)));
+                trades.add(new Trade(symbol, "sell", -delta, null, null));
             }
         }
         return trades;
@@ -53,21 +71,6 @@ public final class ShareHoldingsDiff {
             if (Double.isFinite(implied) && implied > 0) return implied;
         }
         return firstPrice(newRow.lastPrice(), newRow.averagePrice());
-    }
-
-    private static Double sellPrice(Holding oldRow, Holding newRow) {
-        if (newRow != null && finite(newRow.lastPrice())) return newRow.lastPrice();
-        if (oldRow != null && finite(oldRow.lastPrice())) return oldRow.lastPrice();
-        return null;
-    }
-
-    private static boolean finite(Double value) {
-        return value != null && Double.isFinite(value);
-    }
-
-    private static Double sellPnl(Holding oldRow, Double sellPrice, double sold) {
-        if (oldRow == null || oldRow.averagePrice() == null || sellPrice == null) return null;
-        return (sellPrice - oldRow.averagePrice()) * sold;
     }
 
     private static Double firstPrice(Double primary, Double fallback) {

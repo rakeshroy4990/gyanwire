@@ -309,6 +309,223 @@ class YahooChartServiceTest {
     }
 
     @Test
+    void mapsZeroTotalDebtToZeroDebtToEquity() throws Exception {
+        var node = new ObjectMapper().readTree("""
+                {"quoteSummary":{"result":[{
+                  "quoteType":{"longName":"Life Insurance Corporation of India"},
+                  "assetProfile":{"sectorDisp":"Financial Services","industry":"Insurance - Life"},
+                  "financialData":{
+                    "financialCurrency":"INR",
+                    "totalRevenue":{"raw":10202011140096},
+                    "returnOnEquity":{"raw":0.40567},
+                    "operatingMargins":{"raw":0.06723},
+                    "totalDebt":{"raw":0},
+                    "currentRatio":{"raw":6.601},
+                    "quickRatio":{"raw":1.853}
+                  },
+                  "defaultKeyStatistics":{
+                    "bookValue":{"raw":133.386},
+                    "sharesOutstanding":{"raw":6324997701},
+                    "heldPercentInsiders":{"raw":0.89999}
+                  },
+                  "summaryDetail":{"dividendYield":{"raw":0.0249}}
+                }]}}
+                """);
+        Map<String, Object> f = service.mapFundamentals(node, "LICI");
+        assertThat((Double) f.get("debt_to_equity")).isEqualTo(0.0);
+        assertThat(f.get("industry")).isEqualTo("Insurance - Life");
+        assertThat((Double) f.get("current_ratio")).isCloseTo(6.601, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(f.get("fundamentals_map_version")).isEqualTo(4);
+        assertThat(f.get("inorganic_ma_flag")).isNull();
+    }
+
+    @Test
+    void mapsValuationAndStatementDerivedBuyFields() throws Exception {
+        var node = new ObjectMapper().readTree("""
+                {"quoteSummary":{"result":[{
+                  "quoteType":{"longName":"Infosys"},
+                  "assetProfile":{"sectorDisp":"Information Technology"},
+                  "financialData":{
+                    "totalRevenue":{"raw":1500000000000},
+                    "revenueGrowth":{"raw":0.12},
+                    "returnOnEquity":{"raw":0.24},
+                    "operatingMargins":{"raw":0.22},
+                    "currentRatio":{"raw":2.1},
+                    "quickRatio":{"raw":1.6},
+                    "operatingCashflow":{"raw":220000000000},
+                    "freeCashflow":{"raw":180000000000},
+                    "earningsGrowth":{"raw":0.08},
+                    "profitMargins":{"raw":0.18},
+                    "returnOnAssets":{"raw":0.11}
+                  },
+                  "defaultKeyStatistics":{
+                    "bookValue":{"raw":250},
+                    "sharesOutstanding":{"raw":4000000000},
+                    "priceToBook":{"raw":6.2},
+                    "trailingEps":{"raw":62.5},
+                    "pegRatio":{"raw":1.2},
+                    "enterpriseToEbitda":{"raw":16.4}
+                  },
+                  "summaryDetail":{
+                    "dividendYield":{"raw":0.014},
+                    "trailingPE":{"raw":22.4}
+                  },
+                  "incomeStatementHistory":{"incomeStatementHistory":[
+                    {"totalRevenue":{"raw":1500000000000},"ebit":{"raw":330000000000},"interestExpense":{"raw":15000000000},"netIncome":{"raw":210000000000},"incomeBeforeTax":{"raw":280000000000},"totalOtherIncomeExpenseNet":{"raw":20000000000}},
+                    {"totalRevenue":{"raw":1300000000000},"netIncome":{"raw":190000000000}}
+                  ]},
+                  "balanceSheetHistory":{"balanceSheetStatements":[
+                    {"netReceivables":{"raw":200000000000},"inventory":{"raw":10000000000},"accountsPayable":{"raw":80000000000},"totalStockholderEquity":{"raw":900000000000}},
+                    {"netReceivables":{"raw":150000000000},"inventory":{"raw":8000000000},"accountsPayable":{"raw":70000000000},"totalStockholderEquity":{"raw":820000000000}}
+                  ]},
+                  "cashflowStatementHistory":{"cashflowStatements":[
+                    {"totalCashFromOperatingActivities":{"raw":220000000000}}
+                  ]}
+                }]}}
+                """);
+        Map<String, Object> f = service.mapFundamentals(node, "INFY");
+        assertThat((Double) f.get("pe")).isCloseTo(22.4, org.assertj.core.data.Offset.offset(0.01));
+        assertThat((Double) f.get("pb")).isCloseTo(6.2, org.assertj.core.data.Offset.offset(0.01));
+        assertThat((Double) f.get("interest_coverage")).isCloseTo(22.0, org.assertj.core.data.Offset.offset(0.05));
+        assertThat((Double) f.get("working_capital_days")).isNotNull();
+        assertThat((Double) f.get("working_capital_days_prior")).isNotNull();
+        assertThat((Double) f.get("cfo_to_pat")).isCloseTo(220.0 / 210.0, org.assertj.core.data.Offset.offset(0.02));
+        assertThat((Double) f.get("net_income")).isCloseTo(21000.0, org.assertj.core.data.Offset.offset(0.01));
+        assertThat((Double) f.get("profit_before_tax")).isCloseTo(28000.0, org.assertj.core.data.Offset.offset(0.01));
+        assertThat((Double) f.get("other_income")).isCloseTo(2000.0, org.assertj.core.data.Offset.offset(0.01));
+        assertThat((Double) f.get("net_worth")).isCloseTo(90000.0, org.assertj.core.data.Offset.offset(0.01));
+        assertThat(f.get("isFinancial")).isEqualTo(false);
+        assertThat(f.get("financial_currency")).isEqualTo("INR");
+        assertThat(f.get("fundamentals_map_version")).isEqualTo(4);
+        assertThat(f.containsKey("inorganic_ma_flag")).isFalse();
+    }
+
+    @Test
+    void ignoresUsdFinancialDataAmountsWhenMappingIndianStatements() throws Exception {
+        var node = new ObjectMapper().readTree("""
+                {"quoteSummary":{"result":[{
+                  "quoteType":{"longName":"Infosys"},
+                  "assetProfile":{"sectorDisp":"Technology"},
+                  "financialData":{
+                    "financialCurrency":"USD",
+                    "totalRevenue":{"raw":20366999552},
+                    "revenueGrowth":{"raw":0.014},
+                    "returnOnEquity":{"raw":0.2995},
+                    "operatingMargins":{"raw":0.2228},
+                    "operatingCashflow":{"raw":3948999936},
+                    "freeCashflow":{"raw":3300624896},
+                    "currentRatio":{"raw":1.974},
+                    "quickRatio":{"raw":1.724},
+                    "totalDebt":{"raw":890000000},
+                    "debtToEquity":{"raw":8.567}
+                  },
+                  "defaultKeyStatistics":{
+                    "priceToBook":{"raw":4.5},
+                    "enterpriseToEbitda":{"raw":895.37},
+                    "trailingEps":{"raw":75.1},
+                    "bookValue":{"raw":240.59},
+                    "sharesOutstanding":{"raw":4050660035},
+                    "debtToEquity":{"raw":8.567}
+                  },
+                  "summaryDetail":{"trailingPE":{"raw":14.43}},
+                  "incomeStatementHistory":{"incomeStatementHistory":[
+                    {"totalRevenue":{"raw":1786500000000},"netIncome":{"raw":294400000000},"ebit":{"raw":0}}
+                  ]},
+                  "balanceSheetHistory":{"balanceSheetStatements":[{"endDate":{"raw":1774915200}}]},
+                  "cashflowStatementHistory":{"cashflowStatements":[{"netIncome":{"raw":294400000000}}]}
+                }]}}
+                """);
+        Map<String, Object> f = service.mapFundamentals(node, "INFY");
+        assertThat(f.get("financial_currency")).isEqualTo("USD");
+        assertThat((Double) f.get("ttm_revenue_cr")).isCloseTo(178650.0, org.assertj.core.data.Offset.offset(0.1));
+        assertThat(f.get("operating_cashflow")).isNull();
+        assertThat(f.get("cfo_to_pat")).isNull();
+        assertThat(f.get("ev_ebitda")).isNull();
+        assertThat((Double) f.get("pe")).isCloseTo(14.43, org.assertj.core.data.Offset.offset(0.01));
+        assertThat((Double) f.get("current_ratio")).isCloseTo(1.974, org.assertj.core.data.Offset.offset(0.001));
+        assertThat((Double) f.get("debt_to_equity")).isCloseTo(0.09, org.assertj.core.data.Offset.offset(0.01));
+        assertThat((Double) f.get("net_income")).isCloseTo(29440.0, org.assertj.core.data.Offset.offset(0.01));
+    }
+
+    @Test
+    void skipsTtmCashConversionWhenAnnualCashflowStatementHasNoOperatingCash() throws Exception {
+        var node = new ObjectMapper().readTree("""
+                {"quoteSummary":{"result":[{
+                  "quoteType":{"longName":"ICICI Bank"},
+                  "assetProfile":{"sectorDisp":"Financial Services"},
+                  "financialData":{
+                    "financialCurrency":"INR",
+                    "totalRevenue":{"raw":2121214853120},
+                    "revenueGrowth":{"raw":0.158},
+                    "returnOnEquity":{"raw":0.1649},
+                    "operatingMargins":{"raw":0.2995},
+                    "operatingCashflow":{"raw":-3655060160512}
+                  },
+                  "defaultKeyStatistics":{"priceToBook":{"raw":3.0}},
+                  "summaryDetail":{"trailingPE":{"raw":20.0}},
+                  "incomeStatementHistory":{"incomeStatementHistory":[
+                    {"totalRevenue":{"raw":1188328200000},"netIncome":{"raw":501466400000},"ebit":{"raw":0}}
+                  ]},
+                  "balanceSheetHistory":{"balanceSheetStatements":[{"endDate":{"raw":1774915200}}]},
+                  "cashflowStatementHistory":{"cashflowStatements":[{"netIncome":{"raw":501466400000}}]}
+                }]}}
+                """);
+        Map<String, Object> f = service.mapFundamentals(node, "ICICIBANK");
+        assertThat((Double) f.get("net_income")).isCloseTo(50146.64, org.assertj.core.data.Offset.offset(0.01));
+        assertThat(f.get("cfo_to_pat")).isNull();
+        assertThat(f.get("other_income")).isNull();
+        assertThat(f.get("profit_before_tax")).isNull();
+        assertThat(f.get("net_worth")).isNull();
+    }
+
+    @Test
+    void treatsFreshCachedFundamentalsWithoutCurrentMappingAsIncomplete() {
+        responses.remember("/api/analytics/fundamentals?symbol=INFY", Map.of(
+                "symbol", "INFY",
+                "ttm_revenue_cr", 2036.7,
+                "revenue_yoy_pct", 1.4,
+                "pe", 14.4,
+                "pb", 4.5,
+                "cfo_to_pat", 0.01,
+                "financial_currency", "USD",
+                "fetchedAt", java.time.Instant.now().toString()));
+        String summary = """
+                {"quoteSummary":{"result":[{
+                  "quoteType":{"longName":"Infosys"},
+                  "financialData":{
+                    "financialCurrency":"USD",
+                    "totalRevenue":{"raw":20366999552},
+                    "revenueGrowth":{"raw":0.014},
+                    "returnOnEquity":{"raw":0.30}
+                  },
+                  "defaultKeyStatistics":{"priceToBook":{"raw":4.5}},
+                  "summaryDetail":{"trailingPE":{"raw":14.4}},
+                  "incomeStatementHistory":{"incomeStatementHistory":[
+                    {"totalRevenue":{"raw":1786500000000},"netIncome":{"raw":294400000000}}
+                  ]}
+                }]}}
+                """;
+        service.useFetcherForTest(new YahooChartService.RemoteGet() {
+            @Override
+            public String body(java.net.URI uri) {
+                return fetch(uri, null).body();
+            }
+
+            @Override
+            public YahooChartService.Fetched fetch(java.net.URI uri, String cookie) {
+                String url = uri.toString();
+                if (url.contains("fc.yahoo.com")) return new YahooChartService.Fetched("", "A3=testcookie");
+                if (url.contains("getcrumb")) return new YahooChartService.Fetched("crumb123", null);
+                if (url.contains("quoteSummary")) return new YahooChartService.Fetched(summary, null);
+                throw new IllegalStateException("unexpected url " + url);
+            }
+        });
+        Map<String, Object> live = service.fundamentals("INFY");
+        assertThat((Double) live.get("ttm_revenue_cr")).isCloseTo(178650.0, org.assertj.core.data.Offset.offset(0.1));
+        assertThat(live.get("cfo_to_pat")).isNull();
+    }
+
+    @Test
     void fetchesFundamentalsWithCookieCrumbAndCachesForADay() {
         String summary = """
                 {"quoteSummary":{"result":[{
@@ -365,8 +582,8 @@ class YahooChartServiceTest {
                 {"quoteSummary":{"result":[{
                   "quoteType":{"longName":"State Bank of India"},
                   "financialData":{"totalRevenue":{"raw":3924424130560},"revenueGrowth":{"raw":0.078}},
-                  "defaultKeyStatistics":{},
-                  "summaryDetail":{}
+                  "defaultKeyStatistics":{"priceToBook":{"raw":1.8}},
+                  "summaryDetail":{"trailingPE":{"raw":12.4}}
                 }]}}
                 """;
         service.useFetcherForTest(new YahooChartService.RemoteGet() {
@@ -404,6 +621,10 @@ class YahooChartServiceTest {
                 "symbol", "SBIN",
                 "ttm_revenue_cr", 392442.41,
                 "revenue_yoy_pct", 7.8,
+                "pe", 12.4,
+                "pb", 1.8,
+                "financial_currency", "INR",
+                "fundamentals_map_version", 4,
                 "fetchedAt", java.time.Instant.now().minus(java.time.Duration.ofDays(3)).toString()));
 
         service.clearMemoryForTest();
@@ -414,5 +635,63 @@ class YahooChartServiceTest {
         Map<String, Object> saved = service.fundamentals("SBIN");
         assertThat(saved.get("fromCache")).isEqualTo(true);
         assertThat((Double) saved.get("revenue_yoy_pct")).isCloseTo(7.8, org.assertj.core.data.Offset.offset(0.01));
+    }
+
+    @Test
+    void doesNotKeepServingAnOldFundamentalsMappingFromMemoryAfterYahooRecovers() {
+        responses.remember("/api/analytics/fundamentals?symbol=HDFCBANK", Map.of(
+                "symbol", "HDFCBANK",
+                "ttm_revenue_cr", 295000.0,
+                "revenue_yoy_pct", 22.8,
+                "pe", 18.8,
+                "pb", 2.18,
+                "financial_currency", "INR",
+                "fundamentals_map_version", 3,
+                "inorganic_ma_flag", false,
+                "fetchedAt", java.time.Instant.now().minus(java.time.Duration.ofDays(3)).toString()));
+        service.clearMemoryForTest();
+        service.useFetcherForTest(uri -> {
+            throw new IllegalStateException("Yahoo HTTP 429");
+        });
+        try {
+            service.fundamentals("HDFCBANK");
+        } catch (RuntimeException ignored) {
+            // Old mapping must not be treated as a usable Yahoo overlay.
+        }
+
+        String summary = """
+                {"quoteSummary":{"result":[{
+                  "quoteType":{"longName":"HDFC Bank"},
+                  "assetProfile":{"sectorDisp":"Financial Services"},
+                  "financialData":{
+                    "financialCurrency":"INR",
+                    "totalRevenue":{"raw":3019087300000},
+                    "revenueGrowth":{"raw":0.808},
+                    "returnOnEquity":{"raw":0.1101}
+                  },
+                  "defaultKeyStatistics":{"priceToBook":{"raw":2.18}},
+                  "summaryDetail":{"trailingPE":{"raw":18.8}}
+                }]}}
+                """;
+        service.useFetcherForTest(new YahooChartService.RemoteGet() {
+            @Override
+            public String body(java.net.URI uri) {
+                return fetch(uri, null).body();
+            }
+
+            @Override
+            public YahooChartService.Fetched fetch(java.net.URI uri, String cookie) {
+                String url = uri.toString();
+                if (url.contains("fc.yahoo.com")) return new YahooChartService.Fetched("", "A3=testcookie");
+                if (url.contains("getcrumb")) return new YahooChartService.Fetched("crumb123", null);
+                if (url.contains("quoteSummary")) return new YahooChartService.Fetched(summary, null);
+                throw new IllegalStateException("unexpected url " + url);
+            }
+        });
+        Map<String, Object> live = service.fundamentals("HDFCBANK");
+        assertThat(live.get("fromCache")).isNull();
+        assertThat(live.get("fundamentals_map_version")).isEqualTo(4);
+        assertThat(live.get("inorganic_ma_flag")).isNull();
+        assertThat((Double) live.get("revenue_yoy_pct")).isCloseTo(80.8, org.assertj.core.data.Offset.offset(0.01));
     }
 }

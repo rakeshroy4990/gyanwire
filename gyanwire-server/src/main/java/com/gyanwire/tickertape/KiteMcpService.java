@@ -269,10 +269,12 @@ public class KiteMcpService {
 
         boolean portfolio = false;
         boolean funds = false;
+        boolean orders = false;
         for (JsonNode tool : tools) {
             String name = tool.path("name").asText("");
             if ("portfolio".equals(name)) portfolio = true;
             if ("mutual_funds".equals(name)) funds = true;
+            if ("orders".equals(name)) orders = true;
         }
         if (!portfolio) {
             throw new ResearchException("Kite did not offer portfolio data.", "KITE_TOOLS", 502);
@@ -284,6 +286,9 @@ public class KiteMcpService {
         results.add(named(callTool(connection.accessToken(), session, ids, "portfolio", Map.of("mode", "margins")), "get_margins"));
         if (funds) {
             results.add(named(callTool(connection.accessToken(), session, ids, "mutual_funds", Map.of("mode", "holdings")), "get_mf_holdings"));
+        }
+        if (orders) {
+            results.add(trades(connection.accessToken(), session, ids));
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -324,6 +329,44 @@ public class KiteMcpService {
         return done;
     }
 
+    private Map<String, Object> trades(String access, String session, int[] ids) {
+        List<Object> rows = new ArrayList<>();
+        int from = 0;
+        for (int page = 0; page < 10; page++) {
+            Map<String, Object> row = callTool(access, session, ids, "orders", Map.of(
+                    "mode", "all_trades",
+                    "from", from,
+                    "limit", HOLDINGS_PAGE
+            ));
+            row.put("name", "get_trades");
+            if (!Boolean.TRUE.equals(row.get("ok"))) {
+                row.put("data", rows);
+                return row;
+            }
+            Object data = row.get("data");
+            List<?> batch = batchOf(data);
+            if (batch.isEmpty()) {
+                Object parsed = parseTradeText(row.get("text"));
+                List<?> fromText = batchOf(parsed);
+                if (!fromText.isEmpty()) {
+                    data = parsed;
+                    batch = fromText;
+                }
+            }
+            rows.addAll(batch);
+            int total = totalOf(data);
+            boolean more = hasMore(data);
+            from += Math.max(batch.size(), 1);
+            if (!more || batch.isEmpty() || (total > 0 && rows.size() >= total)) break;
+        }
+        Map<String, Object> done = new LinkedHashMap<>();
+        done.put("name", "get_trades");
+        done.put("ok", true);
+        done.put("text", "");
+        done.put("data", rows);
+        return done;
+    }
+
     private static Map<String, Object> named(Map<String, Object> row, String name) {
         row.put("name", name);
         return row;
@@ -334,6 +377,17 @@ public class KiteMcpService {
         if (data instanceof List<?> list) return list;
         if (data instanceof Map<?, ?> map && map.get("data") instanceof List<?> list) return list;
         return List.of();
+    }
+
+    private Object parseTradeText(Object text) {
+        if (text == null) return null;
+        String raw = String.valueOf(text).trim();
+        if (!(raw.startsWith("{") || raw.startsWith("["))) return null;
+        try {
+            return mapper.readValue(raw, Object.class);
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     private static boolean hasMore(Object data) {
@@ -354,6 +408,11 @@ public class KiteMcpService {
     private Map<String, Object> callTool(String access, String session, int[] ids, String name, Map<String, Object> arguments) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("name", name);
+        if (!readOnlyCall(name, arguments)) {
+            row.put("ok", false);
+            row.put("text", "Kite refresh only reads the book.");
+            return row;
+        }
         try {
             JsonNode rpc = rpcNode(mcp(access, session, rpc(ids, "tools/call", Map.of(
                     "name", name,
@@ -379,6 +438,16 @@ public class KiteMcpService {
             row.put("text", ex.getMessage());
         }
         return row;
+    }
+
+    private static boolean readOnlyCall(String name, Map<String, Object> arguments) {
+        String mode = arguments == null ? "" : String.valueOf(arguments.getOrDefault("mode", ""));
+        if ("portfolio".equals(name)) {
+            return "holdings".equals(mode) || "positions".equals(mode) || "margins".equals(mode);
+        }
+        if ("mutual_funds".equals(name)) return "holdings".equals(mode);
+        if ("orders".equals(name)) return "all_trades".equals(mode);
+        return false;
     }
 
     private TickertapeTransport.Exchange mcp(String access, String session, String body) {

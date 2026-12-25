@@ -7,8 +7,10 @@ import com.gyanwire.analytics.jobs.QuantJobDispatcher;
 import com.gyanwire.analytics.jobs.ReadinessPollerService;
 import com.gyanwire.analytics.ledger.SignalLedgerService;
 import com.gyanwire.analytics.market.DailyQuantReportService;
+import com.gyanwire.analytics.market.GyanwireRecommendationsService;
 import com.gyanwire.analytics.market.MarketAnalyticsService;
 import com.gyanwire.analytics.market.StockScreenerService;
+import com.gyanwire.analytics.market.SymbolResolveService;
 import com.gyanwire.analytics.mcp.McpLakeIngestionService;
 import com.gyanwire.analytics.mcp.TaxLotDiagnosticService;
 import com.gyanwire.analytics.quant.MultiFactorScoringService;
@@ -69,6 +71,8 @@ public class QuantAnalyticsController {
     private final QuantJobDispatcher jobDispatcher;
     private final MetricCatalog metricCatalog;
     private final ObjectProvider<UsageService> usageProvider;
+    private final SymbolResolveService symbolResolve;
+    private final GyanwireRecommendationsService recommendations;
 
     public QuantAnalyticsController(
             AnalyticsProperties props,
@@ -87,7 +91,9 @@ public class QuantAnalyticsController {
             ReadinessPollerService readinessPoller,
             QuantJobDispatcher jobDispatcher,
             MetricCatalog metricCatalog,
-            ObjectProvider<UsageService> usageProvider) {
+            ObjectProvider<UsageService> usageProvider,
+            SymbolResolveService symbolResolve,
+            GyanwireRecommendationsService recommendations) {
         this.props = props;
         this.llmProps = llmProps;
         this.catalog = catalog;
@@ -105,6 +111,8 @@ public class QuantAnalyticsController {
         this.jobDispatcher = jobDispatcher;
         this.metricCatalog = metricCatalog;
         this.usageProvider = usageProvider;
+        this.symbolResolve = symbolResolve;
+        this.recommendations = recommendations;
     }
 
     @GetMapping("/config")
@@ -131,6 +139,18 @@ public class QuantAnalyticsController {
         return ResponseEntity.ok(StandardApiResponse.success("OK", marketAnalytics.listAvailableSymbols()));
     }
 
+    @GetMapping("/symbols/resolve")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> resolveSymbol(
+            @RequestParam(required = false) String q) {
+        requireAuthenticatedUser();
+        String query = q == null ? "" : q.trim();
+        if (query.isBlank() || query.length() > 80) {
+            return ResponseEntity.badRequest().body(
+                    StandardApiResponse.error("Search text must be 1 to 80 characters.", "VALIDATION_ERROR"));
+        }
+        return ResponseEntity.ok(StandardApiResponse.success("OK", symbolResolve.resolve(query)));
+    }
+
     @GetMapping("/stocks/{symbol}/10y")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> stock10Y(
             @PathVariable String symbol,
@@ -153,6 +173,12 @@ public class QuantAnalyticsController {
                 ? new StockScreenerService.ScreenerCriteria(20.0, 100.0, null, null, null, null, true, null, null, "revenue_yoy_pct", "desc", 100)
                 : criteria;
         return ResponseEntity.ok(StandardApiResponse.success("OK", screener.screen(effective)));
+    }
+
+    @GetMapping("/recommendations")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> recommendations() {
+        requireAuthenticatedUser();
+        return ResponseEntity.ok(StandardApiResponse.success("OK", recommendations.recommend()));
     }
 
     @GetMapping("/reports/daily")

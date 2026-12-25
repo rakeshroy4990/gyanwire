@@ -71,7 +71,7 @@ class ShareHoldingsDiffTest {
     }
 
     @Test
-    void reducedSharesAreASellAtLastPriceWithProfitVersusAverageCost() {
+    void reducedSharesAreASellWithoutGuessingTheFillFromLastPrice() {
         Map<String, ShareHoldingsDiff.Holding> previous = Map.of(
                 "INFY", holding("INFY", 10, 100.0, 110.0)
         );
@@ -85,12 +85,12 @@ class ShareHoldingsDiffTest {
         ShareHoldingsDiff.Trade sell = trades.get(0);
         assertThat(sell.side()).isEqualTo("sell");
         assertThat(sell.quantity()).isEqualTo(4);
-        assertThat(sell.price()).isEqualTo(125.0);
-        assertThat(sell.pnl()).isEqualTo(100.0);
+        assertThat(sell.price()).isNull();
+        assertThat(sell.pnl()).isNull();
     }
 
     @Test
-    void missingSymbolIsAFullSellAtThePreviousLastPrice() {
+    void missingSymbolIsAFullSellWithoutAGuessedFill() {
         Map<String, ShareHoldingsDiff.Holding> previous = Map.of(
                 "INFY", holding("INFY", 10, 100.0, 110.0)
         );
@@ -102,8 +102,8 @@ class ShareHoldingsDiffTest {
         assertThat(sell.symbol()).isEqualTo("INFY");
         assertThat(sell.side()).isEqualTo("sell");
         assertThat(sell.quantity()).isEqualTo(10);
-        assertThat(sell.price()).isEqualTo(110.0);
-        assertThat(sell.pnl()).isEqualTo(100.0);
+        assertThat(sell.price()).isNull();
+        assertThat(sell.pnl()).isNull();
     }
 
     @Test
@@ -119,8 +119,8 @@ class ShareHoldingsDiffTest {
 
         assertThat(trades).hasSize(1);
         ShareHoldingsDiff.Trade sell = trades.get(0);
-        assertThat(sell.price()).isEqualTo(110.0);
-        assertThat(sell.pnl()).isEqualTo(40.0);
+        assertThat(sell.price()).isNull();
+        assertThat(sell.pnl()).isNull();
     }
 
     @Test

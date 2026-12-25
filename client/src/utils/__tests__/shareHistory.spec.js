@@ -19,6 +19,18 @@ describe('share history rows', () => {
   it('drops rows without a symbol or a buy/sell side', () => {
     expect(historyRows([{ side: 'buy' }, { symbol: 'INFY', side: 'hold' }])).toEqual([]);
   });
+
+  it('keeps fill prices and leaves a sell with no fill blank', () => {
+    const rows = historyRows([
+      { symbol: 'OLECTRA', side: 'buy', quantity: 271, price: 969.7, pnl: 12, recordedAt: '2026-12-24T13:09:02+05:30' },
+      { symbol: 'OLECTRA', side: 'sell', quantity: 250, price: 1014, pnl: 2511.8, recordedAt: '2026-12-24T10:00:00Z' },
+      { symbol: 'INFY', side: 'sell', quantity: 10, price: null, pnl: null, recordedAt: '2026-12-23T10:00:00Z' },
+    ]);
+
+    expect(rows[0]).toMatchObject({ symbol: 'OLECTRA', sideLabel: 'Bought', quantity: 271, price: 969.7, pnl: null });
+    expect(rows[1]).toMatchObject({ symbol: 'OLECTRA', sideLabel: 'Sold', quantity: 250, price: 1014, pnl: 2511.8 });
+    expect(rows[2]).toMatchObject({ symbol: 'INFY', sideLabel: 'Sold', price: null, pnl: null });
+  });
 });
 
 describe('History tab routes', () => {

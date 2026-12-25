@@ -24,6 +24,11 @@ export function fetchAvailableSymbols() {
   return send('/api/analytics/symbols');
 }
 
+export function resolveAnalyticsSymbol(query) {
+  const q = new URLSearchParams({ q: String(query || '') });
+  return send(`/api/analytics/symbols/resolve?${q.toString()}`);
+}
+
 export function fetchStock10YAnalytics(symbol, years = 10) {
   const q = new URLSearchParams({ years: String(years) });
   return send(`/api/analytics/stocks/${encodeURIComponent(symbol)}/10y?${q.toString()}`);
@@ -38,6 +43,10 @@ export function runStockScreener(criteria = {}) {
     method: 'POST',
     body: JSON.stringify(criteria),
   });
+}
+
+export function fetchGyanwireRecommendations() {
+  return send('/api/analytics/recommendations');
 }
 
 export function fetchDailyQuantReport(date = '') {

@@ -180,7 +180,8 @@ public class ShareHoldingsReader {
                 key,
                 quantity,
                 numAny(node, AVG_KEYS),
-                numAny(node, LAST_KEYS)
+                numAny(node, LAST_KEYS),
+                textAny(node, "isin", "ISIN")
         );
         holdings.merge(key, incoming, ShareHoldingsReader::combine);
     }
@@ -190,11 +191,13 @@ public class ShareHoldingsReader {
             ShareHoldingsDiff.Holding right
     ) {
         double quantity = left.quantity() + right.quantity();
+        String isin = left.isin() != null && !left.isin().isBlank() ? left.isin() : right.isin();
         return new ShareHoldingsDiff.Holding(
                 left.symbol(),
                 quantity,
                 weightedAverage(left, right, quantity),
-                right.lastPrice() != null ? right.lastPrice() : left.lastPrice()
+                right.lastPrice() != null ? right.lastPrice() : left.lastPrice(),
+                isin
         );
     }
 

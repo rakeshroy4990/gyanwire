@@ -3,7 +3,9 @@ import {
   askQuantRag,
   fetchAnalyticsConfig,
   fetchAvailableSymbols,
+  resolveAnalyticsSymbol,
   fetchDailyQuantReport,
+  fetchGyanwireRecommendations,
   fetchMultiFactorScoreboard,
   fetchPrivacyConsent,
   fetchSectorAggregation,
@@ -23,6 +25,7 @@ export function useQuantAnalytics() {
   const stock10Y = ref(null);
   const sectorAgg = ref(null);
   const screenerResult = ref(null);
+  const recommendationsResult = ref(null);
   const dailyReport = ref(null);
   const backtestResult = ref(null);
   const scoreboard = ref(null);
@@ -59,6 +62,10 @@ export function useQuantAnalytics() {
     });
   }
 
+  async function resolveSymbol(query) {
+    return resolveAnalyticsSymbol(query);
+  }
+
   async function loadStock10Y(symbol, years = 10) {
     return runGuarded(async () => {
       const needsSectorAgg = !sectorAgg.value;
@@ -93,6 +100,21 @@ export function useQuantAnalytics() {
     return runGuarded(async () => {
       screenerResult.value = await runStockScreener(criteria);
       return screenerResult.value;
+    });
+  }
+
+  async function loadGyanwireRecommendations() {
+    return runGuarded(async () => {
+      recommendationsResult.value = null;
+      const [payload, board] = await Promise.all([
+        fetchGyanwireRecommendations(),
+        Promise.resolve()
+          .then(() => fetchMultiFactorScoreboard(''))
+          .catch(() => null),
+      ]);
+      if (board) scoreboard.value = board;
+      recommendationsResult.value = payload;
+      return recommendationsResult.value;
     });
   }
 
@@ -160,6 +182,7 @@ export function useQuantAnalytics() {
     stock10Y.value = null;
     sectorAgg.value = null;
     screenerResult.value = null;
+    recommendationsResult.value = null;
     dailyReport.value = null;
     backtestResult.value = null;
     scoreboard.value = null;
@@ -178,6 +201,7 @@ export function useQuantAnalytics() {
     stock10Y,
     sectorAgg,
     screenerResult,
+    recommendationsResult,
     dailyReport,
     backtestResult,
     scoreboard,
@@ -189,9 +213,11 @@ export function useQuantAnalytics() {
     loading,
     error,
     loadBootstrap,
+    resolveSymbol,
     loadStock10Y,
     loadStrategyContext,
     loadScreener,
+    loadGyanwireRecommendations,
     loadDailyAndScoreboard,
     executeBacktest,
     queryRag,

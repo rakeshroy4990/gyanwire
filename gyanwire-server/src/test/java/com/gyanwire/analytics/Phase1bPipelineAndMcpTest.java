@@ -87,7 +87,7 @@ class Phase1bPipelineAndMcpTest {
             assertThat(summary.fundamentalRows()).isEqualTo(HistoricalPriceBackfillService.NIFTY_SAMPLE_UNIVERSE.size());
 
             // UC1: 10Y Analytics
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null, null);
             Map<String, Object> rel = market.analyze10YStock("RELIANCE.NS", 5);
             assertThat(rel.get("found")).isEqualTo(true);
             assertThat(rel.get("symbol")).isEqualTo("RELIANCE");
@@ -200,7 +200,7 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
 
             // First call fetches from Yahoo once and persists into DuckDB silver/prices_yahoo_cache.parquet
             Map<String, Object> first = market.analyze10YStock("ZOMATO", 10);
@@ -246,7 +246,7 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
 
             Map<String, Object> result = market.analyze10YStock("HDFCBANK", 10);
             assertThat(result.get("source")).isEqualTo("DUCKDB_YAHOO_CACHE");
@@ -274,8 +274,8 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
-            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null)
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
+            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null, null)
                     .analyze10YStock("HDFCBANK", 1);
             assertThat(lakeOnly.get("found")).isEqualTo(true);
             double lakeClose = ((Number) lakeOnly.get("last_raw_close")).doubleValue();
@@ -309,7 +309,7 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null)
+            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null, null)
                     .analyze10YStock("HDFCBANK", 1);
             double lakeClose = ((Number) lakeOnly.get("last_raw_close")).doubleValue();
             List<Map<String, Object>> unadjusted = new java.util.ArrayList<>();
@@ -318,7 +318,7 @@ class Phase1bPipelineAndMcpTest {
             }
             when(yahoo.bars(eq("HDFCBANK.NS"), anyInt())).thenReturn(new YahooChartService.ChartRead(unadjusted, false));
 
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
             Map<String, Object> seeded = market.analyze10YStock("HDFCBANK", 1);
             assertThat(seeded.get("found")).isEqualTo(true);
 
@@ -348,7 +348,7 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null)
+            Map<String, Object> lakeOnly = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, null, null)
                     .analyze10YStock("HDFCBANK", 1);
             double lakeClose = ((Number) lakeOnly.get("last_raw_close")).doubleValue();
             List<Map<String, Object>> saved = new java.util.ArrayList<>();
@@ -359,7 +359,7 @@ class Phase1bPipelineAndMcpTest {
             when(yahoo.bars(eq("HDFCBANK.NS"), anyInt())).thenReturn(new YahooChartService.ChartRead(saved, true));
             when(yahoo.bars(eq("HDFCBANK.BO"), anyInt())).thenReturn(new YahooChartService.ChartRead(List.of(), true));
 
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
             Map<String, Object> result = market.analyze10YStock("HDFCBANK", 1);
             assertThat(result.get("source")).isNotEqualTo("DUCKDB_LAKE");
         } finally {
@@ -399,7 +399,7 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
 
             Map<String, Object> result = market.analyze10YStock("SBIN", 10);
             verify(yahoo).fundamentals("SBIN");
@@ -448,7 +448,7 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
 
             Map<String, Object> result = market.analyze10YStock("NSDL", 10);
             assertThat(result.get("found")).isEqualTo(true);
@@ -507,7 +507,7 @@ class Phase1bPipelineAndMcpTest {
 
         try {
             backfill.ensureSampleLakeReady(1);
-            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider);
+            MarketAnalyticsService market = new MarketAnalyticsService(duckDb, storage, catalog, backfill, props, provider, null);
 
             Map<String, Object> result = market.analyze10YStock("TCS", 10);
             double[] closes = new double[bars.size()];

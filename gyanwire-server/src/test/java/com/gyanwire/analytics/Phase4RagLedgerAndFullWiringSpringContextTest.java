@@ -72,7 +72,8 @@ import static org.mockito.Mockito.mock;
         "app.analytics.ledger-signer-provider=local",
         "app.analytics.ledger-anchor-provider=local",
         "app.analytics.local-dir=./build/tmp/test-lake-full",
-        "app.analytics.spill-dir=./build/tmp/test-spill-full"
+        "app.analytics.spill-dir=./build/tmp/test-spill-full",
+        "app.analytics.nse-catalog-enabled=false"
 })
 class Phase4RagLedgerAndFullWiringSpringContextTest {
 
@@ -95,6 +96,7 @@ class Phase4RagLedgerAndFullWiringSpringContextTest {
             HistoricalPriceBackfillService.class,
             MarketAnalyticsService.class,
             StockScreenerService.class,
+            com.gyanwire.analytics.market.GyanwireRecommendationsService.class,
             DailyQuantReportService.class,
             McpLakeIngestionService.class,
             TaxLotDiagnosticService.class,
@@ -112,6 +114,11 @@ class Phase4RagLedgerAndFullWiringSpringContextTest {
             QuantRagService.class,
             DeepAnalysisMemoService.class,
             SignalLedgerService.class,
+            com.gyanwire.analytics.market.NseSymbolMatcher.class,
+            com.gyanwire.analytics.market.NseEquityCatalogStore.class,
+            com.gyanwire.analytics.market.NseEquityCatalogLoader.class,
+            com.gyanwire.analytics.market.TickertapeSymbolSearch.class,
+            com.gyanwire.analytics.market.SymbolResolveService.class,
             QuantAnalyticsController.class
     })
     static class Config {
@@ -128,6 +135,11 @@ class Phase4RagLedgerAndFullWiringSpringContextTest {
         @Bean
         LlmService llmService() {
             return mock(LlmService.class);
+        }
+
+        @Bean
+        com.gyanwire.tickertape.BriefJsonClient briefJsonClient() {
+            return mock(com.gyanwire.tickertape.BriefJsonClient.class);
         }
     }
 
@@ -150,6 +162,12 @@ class Phase4RagLedgerAndFullWiringSpringContextTest {
                     assertThat(re.getErrorCode()).isEqualTo("AUTH_UNAUTHORIZED");
                 });
         assertThatThrownBy(() -> controller.stock10Y("RELIANCE", 10))
+                .isInstanceOf(ResearchException.class)
+                .satisfies(ex -> assertThat(((ResearchException) ex).getStatus()).isEqualTo(401));
+        assertThatThrownBy(() -> controller.resolveSymbol("CUMMINSINDIA"))
+                .isInstanceOf(ResearchException.class)
+                .satisfies(ex -> assertThat(((ResearchException) ex).getStatus()).isEqualTo(401));
+        assertThatThrownBy(() -> controller.recommendations())
                 .isInstanceOf(ResearchException.class)
                 .satisfies(ex -> assertThat(((ResearchException) ex).getStatus()).isEqualTo(401));
         assertThatThrownBy(() -> controller.deepMemo(new QuantAnalyticsController.DeepMemoRequest("RELIANCE", "thesis")))

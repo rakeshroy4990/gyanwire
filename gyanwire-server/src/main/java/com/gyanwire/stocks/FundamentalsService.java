@@ -13,7 +13,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +37,7 @@ public class FundamentalsService {
     private final ObjectMapper mapper;
     private final WebResponseStore responses;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Cached> statementCache = new ConcurrentHashMap<>();
 
     public FundamentalsService(BriefJsonClient pages, ObjectMapper mapper, WebResponseStore responses) {
         this.pages = pages;
@@ -68,6 +71,162 @@ public class FundamentalsService {
 
     void clearMemoryForTest() {
         cache.clear();
+        statementCache.clear();
+    }
+
+    public Map<String, Object> statementFields(String rawSymbol) {
+        String symbol = rawSymbol == null ? "" : rawSymbol.trim().toUpperCase(Locale.ROOT);
+        if (symbol.endsWith(".NS") || symbol.endsWith(".BO")) {
+            symbol = symbol.substring(0, symbol.length() - 3);
+        }
+        if (!SYMBOL.matcher(symbol).matches()) {
+            throw new IllegalArgumentException("Enter a ticker such as INFY or HDFCBANK.");
+        }
+        Cached hit = statementCache.get(symbol);
+        if (hit != null && hit.until().isAfter(Instant.now())) {
+            return hit.row();
+        }
+        try {
+            Map<String, Object> row = fetchStatements(symbol);
+            statementCache.put(symbol, new Cached(Instant.now().plus(CACHE_TTL), row));
+            return row;
+        } catch (RuntimeException ex) {
+            return Map.of();
+        }
+    }
+
+    private Map<String, Object> fetchStatements(String symbol) {
+        String sid = resolveSid(symbol);
+        if (sid == null || sid.isBlank()) {
+            throw new IllegalStateException("No Tickertape sid for " + symbol);
+        }
+        List<JsonNode> incomes = annualRows(readJson(
+                "https://api.tickertape.in/stocks/financials/income/" + encode(sid) + "/annual/normal"));
+        List<JsonNode> balances = annualRows(readJson(
+                "https://api.tickertape.in/stocks/financials/balancesheet/" + encode(sid) + "/annual/normal"));
+        List<JsonNode> cashflows = annualRows(readJson(
+                "https://api.tickertape.in/stocks/financials/cashflow/" + encode(sid) + "/annual/normal"));
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (!incomes.isEmpty()) {
+            JsonNode latest = incomes.get(incomes.size() - 1);
+            putCrore(out, "other_income", number(latest.path("incToi")));
+            putCrore(out, "profit_before_tax", number(latest.path("incPbt")));
+            putCrore(out, "net_income", number(latest.path("incNinc")));
+            Double ebit = number(latest.path("incEbi"));
+            Double interest = number(latest.path("incPfc"));
+            if (ebit != null && interest != null && interest != 0) {
+                out.put("interest_coverage", Math.round((ebit / Math.abs(interest)) * 100.0) / 100.0);
+            }
+            int lossYears = 0;
+            int seen = 0;
+            for (int i = incomes.size() - 1; i >= 0 && seen < 5; i--) {
+                Double income = number(incomes.get(i).path("incNinc"));
+                if (income == null) continue;
+                seen += 1;
+                if (income < 0) lossYears += 1;
+            }
+            if (seen > 0) out.put("loss_years_5y", lossYears);
+            JsonNode prior = incomes.size() > 1 ? incomes.get(incomes.size() - 2) : null;
+            JsonNode latestBalance = balances.isEmpty() ? null : balances.get(balances.size() - 1);
+            JsonNode priorBalance = balances.size() > 1 ? balances.get(balances.size() - 2) : null;
+            Double days = workingCapitalDays(latestBalance, latest);
+            Double priorDays = workingCapitalDays(priorBalance, prior);
+            if (days != null) out.put("working_capital_days", days);
+            if (priorDays != null) out.put("working_capital_days_prior", priorDays);
+            if (latestBalance != null) putCrore(out, "net_worth", number(latestBalance.path("balTeq")));
+            if (!cashflows.isEmpty()) {
+                Double cfo = number(cashflows.get(cashflows.size() - 1).path("cafCfoa"));
+                Double pat = number(latest.path("incNinc"));
+                if (cfo != null && pat != null && pat != 0) {
+                    out.put("cfo_to_pat", Math.round((cfo / pat) * 100.0) / 100.0);
+                }
+                putCrore(out, "operating_cashflow", cfo);
+            }
+        } else if (!balances.isEmpty()) {
+            putCrore(out, "net_worth", number(balances.get(balances.size() - 1).path("balTeq")));
+        }
+        fillHoldings(out, sid);
+        return out;
+    }
+
+    private void fillHoldings(Map<String, Object> out, String sid) {
+        JsonNode root = readJson("https://api.tickertape.in/stocks/holdings/" + encode(sid));
+        if (root == null || !root.path("success").asBoolean(false) || !root.path("data").isArray()) {
+            return;
+        }
+        List<HoldingQuarter> quarters = new ArrayList<>();
+        for (JsonNode row : root.path("data")) {
+            LocalDate date = holdingDate(row.path("date"));
+            if (date == null) continue;
+            JsonNode data = row.path("data");
+            quarters.add(new HoldingQuarter(date, number(data.path("pmPctT")), number(data.path("pmPctP"))));
+        }
+        if (quarters.isEmpty()) return;
+        quarters.sort((a, b) -> a.date().compareTo(b.date()));
+        HoldingQuarter latest = quarters.get(quarters.size() - 1);
+        if (latest.pledgePct() != null) {
+            out.put("promoter_pledge_pct", latest.pledgePct());
+        }
+        if (latest.promoterPct() == null) return;
+        LocalDate target = latest.date().minusYears(1);
+        HoldingQuarter prior = null;
+        long bestGap = Long.MAX_VALUE;
+        for (HoldingQuarter quarter : quarters) {
+            long days = Math.abs(quarter.date().toEpochDay() - target.toEpochDay());
+            long age = latest.date().toEpochDay() - quarter.date().toEpochDay();
+            if (age < 270 || age > 450) continue;
+            if (days < bestGap && quarter.promoterPct() != null) {
+                bestGap = days;
+                prior = quarter;
+            }
+        }
+        if (prior != null) {
+            double change = latest.promoterPct() - prior.promoterPct();
+            out.put("promoter_holding_change_1y", Math.round(change * 100.0) / 100.0);
+        }
+    }
+
+    private static LocalDate holdingDate(JsonNode node) {
+        String raw = text(node);
+        if (raw == null || raw.length() < 10) return null;
+        try {
+            return LocalDate.parse(raw.substring(0, 10));
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private static List<JsonNode> annualRows(JsonNode root) {
+        List<JsonNode> rows = new ArrayList<>();
+        if (root == null || !root.path("success").asBoolean(false)) return rows;
+        JsonNode data = root.path("data");
+        if (!data.isArray()) return rows;
+        for (JsonNode row : data) {
+            String period = text(row.path("displayPeriod"));
+            if (period != null && period.toUpperCase(Locale.ROOT).startsWith("FY")) {
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+
+    private static Double workingCapitalDays(JsonNode balance, JsonNode income) {
+        if (balance == null || income == null) return null;
+        Double revenue = number(income.path("incTrev"));
+        if (revenue == null || revenue == 0) return null;
+        Double receivables = number(balance.path("balTrec"));
+        Double inventory = number(balance.path("balTinv"));
+        Double payables = number(balance.path("balAccp"));
+        if (receivables == null && inventory == null && payables == null) return null;
+        double days = 0;
+        if (receivables != null) days += receivables / revenue * 365.0;
+        if (inventory != null) days += inventory / revenue * 365.0;
+        if (payables != null) days -= payables / revenue * 365.0;
+        return Math.round(days * 100.0) / 100.0;
+    }
+
+    private static void putCrore(Map<String, Object> out, String key, Double crore) {
+        if (crore != null) out.put(key, crore);
     }
 
     private Map<String, Object> saved(String symbol) {
@@ -193,4 +352,6 @@ public class FundamentalsService {
     }
 
     private record Cached(Instant until, Map<String, Object> row) {}
+
+    private record HoldingQuarter(LocalDate date, Double promoterPct, Double pledgePct) {}
 }

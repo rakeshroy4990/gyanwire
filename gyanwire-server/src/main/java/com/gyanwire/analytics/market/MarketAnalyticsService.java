@@ -6,6 +6,7 @@ import com.gyanwire.analytics.duckdb.DuckDbQueryGuard;
 import com.gyanwire.analytics.duckdb.LakeCatalogRepository;
 import com.gyanwire.analytics.duckdb.LakeStorage;
 import com.gyanwire.analytics.pipeline.HistoricalPriceBackfillService;
+import com.gyanwire.stocks.FundamentalsService;
 import com.gyanwire.stocks.YahooChartService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,7 @@ public class MarketAnalyticsService {
     private final HistoricalPriceBackfillService backfill;
     private final AnalyticsProperties props;
     private final ObjectProvider<YahooChartService> yahooChartProvider;
+    private final ObjectProvider<FundamentalsService> tickertapeFundamentalsProvider;
     private final Object yahooCacheLock = new Object();
 
     public MarketAnalyticsService(
@@ -58,13 +60,15 @@ public class MarketAnalyticsService {
             LakeCatalogRepository catalog,
             HistoricalPriceBackfillService backfill,
             AnalyticsProperties props,
-            ObjectProvider<YahooChartService> yahooChartProvider) {
+            ObjectProvider<YahooChartService> yahooChartProvider,
+            ObjectProvider<FundamentalsService> tickertapeFundamentalsProvider) {
         this.duckDb = duckDb;
         this.storage = storage;
         this.catalog = catalog;
         this.backfill = backfill;
         this.props = props;
         this.yahooChartProvider = yahooChartProvider;
+        this.tickertapeFundamentalsProvider = tickertapeFundamentalsProvider;
     }
 
     /**
@@ -516,14 +520,48 @@ public class MarketAnalyticsService {
 
     private Map<String, Object> findFundamentals(String symbol) {
         Map<String, Object> local = findLocalFundamentals(symbol);
-        if (local != null) return local;
-        YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
-        if (yahoo == null) return null;
-        try {
-            return yahoo.fundamentals(symbol);
-        } catch (RuntimeException ignored) {
-            return null;
+        Map<String, Object> yahoo = null;
+        YahooChartService yahooChart = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
+        if (yahooChart != null) {
+            try {
+                yahoo = yahooChart.fundamentals(symbol);
+            } catch (RuntimeException ignored) {
+                yahoo = null;
+            }
         }
+        Map<String, Object> preview = FundamentalsMerge.merge(local, yahoo, null);
+        Map<String, Object> tickertape = null;
+        Map<String, Object> statements = null;
+        boolean missingMultiple = preview == null || preview.get("pe") == null || preview.get("pb") == null;
+        boolean skipLiquidity = preview != null && StockPlanBuyChecks.skipBalanceSheetLiquidity(
+                preview.get("sector"), preview.get("industry"));
+        boolean missingBuyFields = preview == null
+                || preview.get("other_income") == null
+                || preview.get("profit_before_tax") == null
+                || preview.get("cfo_to_pat") == null
+                || preview.get("net_worth") == null
+                || preview.get("promoter_pledge_pct") == null
+                || preview.get("promoter_holding_change_1y") == null
+                || (!skipLiquidity && preview.get("interest_coverage") == null)
+                || (!skipLiquidity && preview.get("working_capital_days") == null);
+        FundamentalsService tickertapeService = tickertapeFundamentalsProvider == null
+                ? null
+                : tickertapeFundamentalsProvider.getIfAvailable();
+        if (tickertapeService != null && missingMultiple) {
+            try {
+                tickertape = tickertapeService.fundamentals(symbol);
+            } catch (RuntimeException ignored) {
+                tickertape = null;
+            }
+        }
+        if (tickertapeService != null && missingBuyFields) {
+            try {
+                statements = tickertapeService.statementFields(symbol);
+            } catch (RuntimeException ignored) {
+                statements = null;
+            }
+        }
+        return FundamentalsMerge.merge(local, yahoo, tickertape, statements);
     }
 
     private Map<String, Object> findLocalFundamentals(String symbol) {
@@ -733,6 +771,47 @@ public class MarketAnalyticsService {
                     .forEach(r -> all.add(String.valueOf(r.get("symbol"))));
         }
         return List.copyOf(all);
+    }
+
+    /**
+     * Distinct symbols that already have local price history, bounded for a full-universe rating scan.
+     */
+    public List<String> listLocallyPricedSymbols() {
+        Set<String> all = new TreeSet<>();
+        addDistinctSymbols(resolvePricesParquet(), all);
+        addDistinctSymbols(resolveYahooCacheParquet(), all);
+        return List.copyOf(all);
+    }
+
+    /**
+     * Distinct symbols in the current fundamentals snapshot, with no sales or quality floor.
+     */
+    public List<String> listFundamentalSymbols() {
+        Set<String> all = new TreeSet<>();
+        try {
+            var active = catalog.findActiveDataset(HistoricalPriceBackfillService.DATASET_FUNDAMENTALS_CURRENT);
+            if (active.isPresent()) {
+                Path fPath = storage.resolveReadablePath(active.get().activeUri());
+                addDistinctSymbols(fPath, all);
+            }
+        } catch (RuntimeException ignored) {
+            return List.of();
+        }
+        return List.copyOf(all);
+    }
+
+    private void addDistinctSymbols(Path parquetPath, Set<String> into) {
+        if (parquetPath == null || !Files.exists(parquetPath)) return;
+        duckDb.queryRows(
+                        "SELECT DISTINCT symbol FROM read_parquet(?) ORDER BY symbol",
+                        List.of(parquetPath.toAbsolutePath().toString()),
+                        DuckDbQueryGuard.MAX_API_ROWS)
+                .forEach(r -> {
+                    Object raw = r.get("symbol");
+                    if (raw == null) return;
+                    String symbol = String.valueOf(raw).trim().toUpperCase(Locale.ROOT);
+                    if (!symbol.isBlank()) into.add(symbol);
+                });
     }
 
     Path resolveYahooCacheParquet() {

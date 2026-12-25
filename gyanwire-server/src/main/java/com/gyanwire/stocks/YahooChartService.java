@@ -35,6 +35,7 @@ public class YahooChartService {
     private static final Duration CACHE_TTL = Duration.ofHours(1);
     private static final Duration SAVED_TTL = Duration.ofMinutes(1);
     private static final Duration FUNDAMENTALS_TTL = Duration.ofDays(1);
+    static final int FUNDAMENTALS_MAP_VERSION = 4;
     private static final int MAX_CHARS = 2_000_000;
     private static final TypeReference<List<Map<String, Object>>> BARS = new TypeReference<>() {};
     private static final TypeReference<Map<String, Object>> QUOTE = new TypeReference<>() {};
@@ -128,10 +129,12 @@ public class YahooChartService {
         String symbol = normalizeSymbol(rawSymbol);
         String bare = symbol.replaceFirst("\\.(NS|BO)$", "");
         CachedFundamentals hit = fundamentalsCache.get(symbol);
-        if (hit != null && hit.until().isAfter(Instant.now())) return hit.body();
+        if (hit != null && hit.until().isAfter(Instant.now()) && isCurrentMapping(hit.body())) {
+            return hit.body();
+        }
 
         Map<String, Object> saved = recallSavedFundamentals(bare);
-        if (saved != null && isFreshFundamentals(saved)) {
+        if (saved != null && isFreshFundamentals(saved) && isCompleteFundamentals(saved)) {
             fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(FUNDAMENTALS_TTL), saved));
             return saved;
         }
@@ -155,7 +158,7 @@ public class YahooChartService {
                     // fall through to stale DB backup
                 }
             }
-            if (saved != null) {
+            if (saved != null && isCurrentMapping(saved)) {
                 Map<String, Object> copy = new LinkedHashMap<>(saved);
                 copy.put("fromCache", true);
                 fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(SAVED_TTL), copy));
@@ -173,7 +176,24 @@ public class YahooChartService {
         Optional<Map<String, Object>> row = responses.recall(fundamentalsKey(bare), FUNDAMENTALS_MAP);
         if (row.isEmpty() || row.get().isEmpty()) return null;
         if (row.get().get("ttm_revenue_cr") == null && row.get().get("revenue_yoy_pct") == null) return null;
+        if (row.get().get("pe") == null && row.get().get("pb") == null) return null;
         return new LinkedHashMap<>(row.get());
+    }
+
+    private static boolean isCurrentMapping(Map<String, Object> row) {
+        return row != null
+                && row.get("financial_currency") != null
+                && mapVersion(row) == FUNDAMENTALS_MAP_VERSION;
+    }
+
+    private static boolean isCompleteFundamentals(Map<String, Object> row) {
+        return isCurrentMapping(row)
+                && (row.get("pe") != null || row.get("pb") != null);
+    }
+
+    private static int mapVersion(Map<String, Object> row) {
+        Object raw = row.get("fundamentals_map_version");
+        return raw instanceof Number number ? number.intValue() : 0;
     }
 
     private static boolean isFreshFundamentals(Map<String, Object> row) {
@@ -192,7 +212,7 @@ public class YahooChartService {
         CrumbSession session = fetchCrumbSession();
         URI uri = URI.create("https://query2.finance.yahoo.com/v10/finance/quoteSummary/"
                 + encoded
-                + "?modules=financialData,defaultKeyStatistics,summaryDetail,assetProfile,quoteType"
+                + "?modules=financialData,defaultKeyStatistics,summaryDetail,assetProfile,quoteType,incomeStatementHistory,balanceSheetHistory,cashflowStatementHistory"
                 + "&crumb=" + URLEncoder.encode(session.crumb(), StandardCharsets.UTF_8));
         Fetched response = remote.fetch(uri, session.cookie());
         String body = response == null ? null : response.body();
@@ -230,7 +250,14 @@ public class YahooChartService {
         JsonNode financials = first.path("financialData");
         JsonNode stats = first.path("defaultKeyStatistics");
         JsonNode summary = first.path("summaryDetail");
-        Double totalRevenue = number(financials.path("totalRevenue"));
+        String financialCurrency = text(financials.path("financialCurrency"));
+        if (financialCurrency == null) financialCurrency = "INR";
+        boolean inrAmounts = "INR".equalsIgnoreCase(financialCurrency);
+        JsonNode latestIncome = statementAt(
+                first.path("incomeStatementHistory").path("incomeStatementHistory"), 0);
+        Double statementRevenue = number(latestIncome.path("totalRevenue"));
+        Double totalRevenue = inrAmounts ? number(financials.path("totalRevenue")) : statementRevenue;
+        if (totalRevenue == null && inrAmounts) totalRevenue = statementRevenue;
         Double revenueGrowth = ratioPct(financials.path("revenueGrowth"));
         Double roe = ratioPct(financials.path("returnOnEquity"));
         Double opm = ratioPct(financials.path("operatingMargins"));
@@ -245,36 +272,159 @@ public class YahooChartService {
         String sector = text(first.path("assetProfile").path("sectorDisp"));
         if (sector == null) sector = text(first.path("assetProfile").path("sector"));
         out.put("sector", sector);
+        String industry = text(first.path("assetProfile").path("industryDisp"));
+        if (industry == null) industry = text(first.path("assetProfile").path("industry"));
+        out.put("industry", industry);
         out.put("cap_tier", null);
         String asOf = epochDate(stats.path("mostRecentQuarter"));
         out.put("as_of_date", asOf != null ? asOf : java.time.LocalDate.now(ZoneOffset.UTC).toString());
+        out.put("financial_currency", financialCurrency.toUpperCase(Locale.ROOT));
         out.put("ttm_revenue_cr", totalRevenue == null ? null : r2(totalRevenue / 1e7));
         out.put("revenue_yoy_pct", revenueGrowth);
         out.put("roe_pct", roe);
         out.put("opm_pct", opm);
-        out.put("debt_to_equity", debtToEquity(financials, stats));
+        out.put("debt_to_equity", debtToEquity(financials, stats, inrAmounts));
         out.put("promoter_holding_pct", pctInRange(number(stats.path("heldPercentInsiders")), 0, 1));
-        out.put("inorganic_ma_flag", false);
         Double dividend = pctInRange(number(summary.path("dividendYield")), 0, 0.25);
         if (dividend == null) dividend = pctInRange(number(summary.path("trailingAnnualDividendYield")), 0, 0.25);
         out.put("dividend_yield_pct", dividend);
+        Double pe = firstNumber(summary.path("trailingPE"), stats.path("trailingPE"), financials.path("trailingPE"));
+        if (pe == null) pe = firstNumber(summary.path("forwardPE"), stats.path("forwardPE"), financials.path("forwardPE"));
+        out.put("pe", pe);
+        out.put("pb", firstNumber(stats.path("priceToBook"), summary.path("priceToBook")));
+        out.put("bookValue", number(stats.path("bookValue")));
+        out.put("peg", firstNumber(stats.path("pegRatio"), summary.path("pegRatio")));
+        out.put("ev_ebitda", inrAmounts
+                ? firstNumber(stats.path("enterpriseToEbitda"), financials.path("enterpriseToEbitda"))
+                : null);
+        out.put("eps_ttm", number(stats.path("trailingEps")));
+        out.put("roa_pct", ratioPct(financials.path("returnOnAssets")));
+        out.put("current_ratio", number(financials.path("currentRatio")));
+        out.put("quick_ratio", number(financials.path("quickRatio")));
+        out.put("operating_cashflow", inrAmounts ? crore(number(financials.path("operatingCashflow"))) : null);
+        out.put("free_cashflow", inrAmounts ? crore(number(financials.path("freeCashflow"))) : null);
+        out.put("earnings_yoy_pct", ratioPct(financials.path("earningsGrowth")));
+        out.put("profit_margin_pct", ratioPct(financials.path("profitMargins")));
+        String sectorName = sector == null ? "" : sector;
+        out.put("isFinancial", sectorName.toLowerCase(Locale.ROOT).matches(".*(bank|nbfc|insurance|finance|amc|financial).*"));
+        mapStatementFields(first, out);
+        out.put("fundamentals_map_version", FUNDAMENTALS_MAP_VERSION);
         out.put("source", "YAHOO_LIVE_FUNDAMENTALS");
         return out;
     }
 
-    private static Double debtToEquity(JsonNode financials, JsonNode stats) {
+    private static void mapStatementFields(JsonNode first, Map<String, Object> out) {
+        JsonNode incomes = first.path("incomeStatementHistory").path("incomeStatementHistory");
+        JsonNode balances = first.path("balanceSheetHistory").path("balanceSheetStatements");
+        JsonNode cashflows = first.path("cashflowStatementHistory").path("cashflowStatements");
+        JsonNode latestIncome = statementAt(incomes, 0);
+        JsonNode priorIncome = statementAt(incomes, 1);
+        JsonNode latestBalance = statementAt(balances, 0);
+        JsonNode priorBalance = statementAt(balances, 1);
+        JsonNode latestCash = statementAt(cashflows, 0);
+
+        Double ebit = firstNumber(latestIncome.path("ebit"), latestIncome.path("operatingIncome"));
+        if (ebit != null && ebit == 0) ebit = number(latestIncome.path("operatingIncome"));
+        if (ebit != null && ebit == 0) ebit = null;
+        Double interest = abs(number(latestIncome.path("interestExpense")));
+        if (ebit != null && interest != null && interest != 0) {
+            out.put("interest_coverage", r2(ebit / interest));
+        }
+        Double netIncome = number(latestIncome.path("netIncome"));
+        Double pbt = number(latestIncome.path("incomeBeforeTax"));
+        Double otherIncome = number(latestIncome.path("totalOtherIncomeExpenseNet"));
+        if (otherIncome == null) otherIncome = number(latestIncome.path("otherIncome"));
+        if (netIncome != null) out.put("net_income", crore(netIncome));
+        if (pbt != null && pbt != 0) out.put("profit_before_tax", crore(pbt));
+        if (otherIncome != null && otherIncome != 0) out.put("other_income", crore(otherIncome));
+
+        Double cfo = number(latestCash.path("totalCashFromOperatingActivities"));
+        if (cfo != null && netIncome != null && netIncome != 0) {
+            out.put("cfo_to_pat", r2(cfo / netIncome));
+        }
+        if (cfo != null) out.put("operating_cashflow", crore(cfo));
+
+        Double days = workingCapitalDays(latestBalance, latestIncome);
+        Double priorDays = workingCapitalDays(priorBalance, priorIncome);
+        if (days != null) out.put("working_capital_days", days);
+        if (priorDays != null) out.put("working_capital_days_prior", priorDays);
+
+        int lossYears = 0;
+        int seen = 0;
+        if (incomes.isArray()) {
+            for (JsonNode stmt : incomes) {
+                Double income = number(stmt.path("netIncome"));
+                if (income == null) continue;
+                seen += 1;
+                if (income < 0) lossYears += 1;
+                if (seen >= 5) break;
+            }
+        }
+        if (seen > 0) out.put("loss_years_5y", lossYears);
+
+        Double equity = firstNumber(latestBalance.path("totalStockholderEquity"), latestBalance.path("stockholdersEquity"));
+        if (equity != null) out.put("net_worth", crore(equity));
+        Double contingent = firstNumber(
+                latestBalance.path("contingentLiabilities"),
+                latestIncome.path("contingentLiabilities"));
+        if (contingent != null) out.put("contingent_liabilities", crore(contingent));
+    }
+
+    private static Double workingCapitalDays(JsonNode balance, JsonNode income) {
+        if (balance == null || income == null) return null;
+        Double revenue = number(income.path("totalRevenue"));
+        if (revenue == null || revenue == 0) return null;
+        Double receivables = firstNumber(balance.path("netReceivables"), balance.path("accountsReceivable"));
+        Double inventory = number(balance.path("inventory"));
+        Double payables = firstNumber(balance.path("accountsPayable"), balance.path("payables"));
+        if (receivables == null && inventory == null && payables == null) return null;
+        double days = 0;
+        if (receivables != null) days += receivables / revenue * 365.0;
+        if (inventory != null) days += inventory / revenue * 365.0;
+        if (payables != null) days -= payables / revenue * 365.0;
+        return r2(days);
+    }
+
+    private static JsonNode statementAt(JsonNode array, int index) {
+        if (array == null || !array.isArray() || array.size() <= index) {
+            return com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+        }
+        return array.get(index);
+    }
+
+    private static Double firstNumber(JsonNode... nodes) {
+        for (JsonNode node : nodes) {
+            Double value = number(node);
+            if (value != null) return value;
+        }
+        return null;
+    }
+
+    private static Double abs(Double value) {
+        return value == null ? null : Math.abs(value);
+    }
+
+    private static Double debtToEquity(JsonNode financials, JsonNode stats, boolean inrAmounts) {
         Double totalDebt = number(financials.path("totalDebt"));
         Double bookValue = number(stats.path("bookValue"));
         Double shares = number(stats.path("sharesOutstanding"));
-        if (totalDebt != null && totalDebt > 0 && bookValue != null && bookValue > 0
+        if (totalDebt != null && totalDebt == 0) {
+            return 0.0;
+        }
+        if (inrAmounts && totalDebt != null && totalDebt > 0 && bookValue != null && bookValue > 0
                 && shares != null && shares > 0) {
             double ratioValue = totalDebt / (bookValue * shares);
             return ratioValue >= 0 && ratioValue <= 25 ? r2(ratioValue) : null;
         }
         Double raw = number(financials.path("debtToEquity"));
+        if (raw == null) raw = number(stats.path("debtToEquity"));
         if (raw == null || raw < 0) return null;
         double ratioValue = raw > 5 ? raw / 100.0 : raw;
         return ratioValue <= 25 ? r2(ratioValue) : null;
+    }
+
+    private static Double crore(Double rupees) {
+        return rupees == null ? null : r2(rupees / 1e7);
     }
 
     private static Double ratioPct(JsonNode node) {

@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import AnalystTargetsCard from './AnalystTargetsCard.vue';
 import {
   RISK_STYLE_OPTIONS,
   formatInrPlain,
@@ -15,8 +16,10 @@ const props = defineProps({
   riskStyle: { type: String, default: 'balanced' },
   budgetInr: { type: Number, default: 500000 },
   cashInr: { type: Number, default: 50000 },
-  hasConnectedPortfolio: { type: Boolean, default: false },
+  budgetFromAccount: { type: Boolean, default: false },
   valuesHidden: { type: Boolean, default: false },
+  analystTargets: { type: Object, default: null },
+  allowSellBelowAverage: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -28,22 +31,52 @@ const emit = defineEmits([
   'toggle-values',
   'open-screener',
   'select-stock',
+  'update:allowSellBelowAverage',
 ]);
 
 const openSections = ref({
   hero: true,
   planner: false,
-  zones: false,
-  steps: false,
-  verdict: false,
-  guardrails: false,
-  sectors: false,
+  zones: true,
+  steps: true,
+  verdict: true,
+  guardrails: true,
+  sectors: true,
 });
 const selectedSectorKey = ref(null);
+const planUpdated = ref(false);
 
 function toggleSection(key) {
   openSections.value[key] = !openSections.value[key];
+  if (key === 'planner' && !openSections.value.planner) planUpdated.value = false;
 }
+
+const comfortProfile = computed(
+  () => RISK_STYLE_OPTIONS.find((opt) => opt.id === props.riskStyle) || RISK_STYLE_OPTIONS[1],
+);
+
+const comfortCapNote = computed(
+  () => `Keep any one company under ${comfortProfile.value.maxSinglePct}% of your stock budget.`,
+);
+
+const assumptionSummary = computed(() => {
+  const style = comfortProfile.value.label;
+  const budget = props.plan?.position?.portfolioBaseInr ?? props.budgetInr;
+  const cash = props.plan?.position?.cashAvailableInr ?? props.cashInr;
+  const sized = props.valuesHidden
+    ? `Sized to your hidden stock budget, hidden cash, ${style}. Change these if they are not your numbers.`
+    : `Sized to ${formatInrPlain(budget)} stock budget, ${formatInrPlain(cash)} cash, ${style}. Change these if they are not your numbers.`;
+  return props.budgetFromAccount ? `${sized} Budget is from your connected account.` : sized;
+});
+
+watch(
+  () => [props.budgetInr, props.cashInr, props.riskStyle],
+  (next, prev) => {
+    if (!prev) return;
+    if (next[0] === prev[0] && next[1] === prev[1] && next[2] === prev[2]) return;
+    if (openSections.value.planner) planUpdated.value = true;
+  },
+);
 
 function bucketKey(b) {
   return `${b?.sector || ''}|${b?.cap_tier || ''}`;
@@ -141,13 +174,18 @@ function onCashInput(event) {
           Live prices for {{ plan.symbol }} could not be loaded, so this plan uses practice sample prices.
           Do not trade on these numbers. Try again in a few minutes.
         </p>
+        <button
+          type="button"
+          class="section-head__trigger hero-card__headline"
+          :aria-expanded="openSections.hero"
+          @click="toggleSection('hero')"
+        >
+          <h3>{{ plan.action.title }}</h3>
+          <p>{{ plan.action.subtitle }}</p>
+        </button>
       </div>
 
       <div v-if="openSections.hero" class="section-body">
-        <div class="hero-card__headline">
-        <h3>{{ plan.action.title }}</h3>
-        <p>{{ plan.action.subtitle }}</p>
-      </div>
 
       <div v-if="valuesHidden" class="privacy-bar" role="status">
         <span>Your personal rupee amounts are hidden by the "Hide values" toggle in the header.</span>
@@ -235,7 +273,7 @@ function onCashInput(event) {
     </section>
 
     <!-- 2. Interactive Strategy Planner Settings -->
-    <section class="card planner-bar" aria-label="Customize your budget and comfort level">
+    <section class="card planner-bar" aria-label="These rupee amounts use your money">
       <div class="planner-bar__head">
         <button
           type="button"
@@ -243,8 +281,8 @@ function onCashInput(event) {
           :aria-expanded="openSections.planner"
           @click="toggleSection('planner')"
         >
-          <h4>Customize your rupee amounts</h4>
-          <p>Change your stock budget, available cash, or comfort style and every rupee range updates instantly.</p>
+          <h4>These rupee amounts use your money</h4>
+          <p>{{ assumptionSummary }}</p>
         </button>
         <div class="section-head__actions">
           <button v-if="openSections.planner" type="button" class="btn btn--ghost" :disabled="loading" @click="emit('refresh')">
@@ -256,65 +294,73 @@ function onCashInput(event) {
             :aria-expanded="openSections.planner"
             @click="toggleSection('planner')"
           >
-            <span>{{ openSections.planner ? 'Hide' : 'Show' }}</span>
+            <span>{{ openSections.planner ? 'Hide' : 'Change my amounts' }}</span>
             <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.planner ? '▾' : '▸' }}</span>
           </button>
         </div>
       </div>
 
-      <div v-if="openSections.planner" class="planner-controls">
-        <label class="ctrl-field">
-          <span>
-            Total stock portfolio budget (₹)
-            <em v-if="hasConnectedPortfolio" class="ctrl-hint">from connected account</em>
-          </span>
-          <input
-            type="number"
-            min="50000"
-            step="25000"
-            :value="budgetInr"
-            @input="onBudgetInput"
-          />
-        </label>
+      <div v-if="openSections.planner" class="planner-open">
+        <p class="planner-open__help">The buy, hold, and sell ranges above are shares of these numbers. Change a field and the plan updates immediately.</p>
+        <p v-if="planUpdated" class="planner-updated" role="status">Plan updated.</p>
+        <div class="planner-controls">
+          <label class="ctrl-field">
+            <span>
+              How much money is in your stock portfolio?
+              <em v-if="budgetFromAccount" class="ctrl-hint">from connected account</em>
+            </span>
+            <span class="ctrl-input">
+              <span class="ctrl-input__rupee" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                min="50000"
+                step="25000"
+                :value="budgetInr"
+                @input="onBudgetInput"
+              />
+            </span>
+            <small>Used to decide a safe rupee size for this one company.</small>
+          </label>
 
-        <label class="ctrl-field">
-          <span>Cash ready to invest now (₹)</span>
-          <input
-            type="number"
-            min="0"
-            step="5000"
-            :value="cashInr"
-            @input="onCashInput"
-          />
-        </label>
+          <label class="ctrl-field">
+            <span>How much cash can you invest right now?</span>
+            <span class="ctrl-input">
+              <span class="ctrl-input__rupee" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                min="0"
+                step="5000"
+                :value="cashInr"
+                @input="onCashInput"
+              />
+            </span>
+            <small>A buy plan will not suggest more than this.</small>
+          </label>
 
-        <div class="ctrl-field">
-          <span>Your comfort style</span>
-          <div class="seg-group" role="group" aria-label="Risk comfort style">
-            <button
-              v-for="opt in RISK_STYLE_OPTIONS"
-              :key="opt.id"
-              type="button"
-              class="seg-btn"
-              :class="{ 'seg-btn--active': riskStyle === opt.id }"
-              @click="emit('update:riskStyle', opt.id)"
-            >
-              {{ opt.label }}
-            </button>
+          <div class="ctrl-field">
+            <span>How much of one company feels safe?</span>
+            <div class="seg-group" role="group" aria-label="How much of one company feels safe?">
+              <button
+                v-for="opt in RISK_STYLE_OPTIONS"
+                :key="opt.id"
+                type="button"
+                class="seg-btn"
+                :class="{ 'seg-btn--active': riskStyle === opt.id }"
+                @click="emit('update:riskStyle', opt.id)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+            <small>{{ comfortCapNote }}</small>
           </div>
         </div>
-
-        <label class="ctrl-field ctrl-field--narrow">
-          <span>History checked</span>
-          <select :value="years" @change="emit('update:years', Number($event.target.value))">
-            <option :value="1">Last 1 year</option>
-            <option :value="3">Last 3 years</option>
-            <option :value="5">Last 5 years</option>
-            <option :value="10">Last 10 years</option>
-          </select>
-        </label>
       </div>
     </section>
+
+    <AnalystTargetsCard
+      v-if="analystTargets && analystTargets.symbol === plan.symbol"
+      :view="analystTargets"
+    />
 
     <!-- 3. Visual Price Zones Map -->
     <section class="card" aria-label="Price zones for buying, holding, and taking profit">
@@ -427,6 +473,18 @@ function onCashInput(event) {
         </div>
       </div>
 
+      <div v-if="openSections.steps && plan.waitForAverageAvailable" class="avg-sell-toggle">
+        <label>
+          <input
+            type="checkbox"
+            :checked="allowSellBelowAverage"
+            @change="emit('update:allowSellBelowAverage', $event.target.checked)"
+          >
+          <span>I am willing to sell below my average</span>
+        </label>
+        <p>Off means sell steps wait until the price is back at your average buy price.</p>
+      </div>
+
       <ol v-if="openSections.steps" class="step-list">
         <li v-for="step in plan.nextSteps" :key="step.stepNumber" class="step-card">
           <div class="step-card__head">
@@ -471,7 +529,7 @@ function onCashInput(event) {
           @click="toggleSection('verdict')"
         >
           <h4>Why We Gave This Verdict (Every Number Explained Simply)</h4>
-          <p>Each check scores 0 to 100 using {{ plan.historyLabel || `${plan.yearsRequested} years` }} of price history — translated into everyday English. The overall rating combines every check below into one simple score, so you can judge the stock at a glance.</p>
+          <p>Each check scores 0 to 100 from {{ plan.historyLabel || `${plan.yearsRequested} years` }} of price history, trading activity, and published company filings — translated into everyday English. The overall rating combines every scored check below into one simple score, so you can judge the stock at a glance.</p>
         </button>
         <div class="section-head__actions">
           <button
@@ -485,6 +543,17 @@ function onCashInput(event) {
           </button>
         </div>
       </div>
+
+      <label class="history-window">
+        <span>Judge this stock using</span>
+        <select :value="years" @change="emit('update:years', Number($event.target.value))">
+          <option :value="1">Last 1 year</option>
+          <option :value="3">Last 3 years</option>
+          <option :value="5">Last 5 years</option>
+          <option :value="10">Last 10 years</option>
+        </select>
+        <small>Longer history includes more crashes, so growth and worst-fall scores can change.</small>
+      </label>
 
       <div v-if="openSections.verdict" class="section-body">
         <aside
@@ -529,7 +598,7 @@ function onCashInput(event) {
             </div>
             <span class="score-num">{{ check.score }}/100</span>
           </div>
-          <p v-else class="score-unscored">Not scored yet — excluded from the overall rating</p>
+          <p v-else class="score-unscored">Not scored — excluded from the overall rating</p>
 
           <p class="check-card__headline">{{ check.headlineValue }}</p>
           <p class="check-card__meaning">{{ check.plainMeaning }}</p>
@@ -911,6 +980,10 @@ function onCashInput(event) {
   max-width: 72ch;
 }
 
+.planner-bar__head p {
+  max-width: none;
+}
+
 .section-head__trigger {
   flex: 1 1 240px;
   padding: 0;
@@ -921,7 +994,8 @@ function onCashInput(event) {
   cursor: pointer;
 }
 
-.section-head__trigger:hover h4 {
+.section-head__trigger:hover h4,
+.section-head__trigger:hover h3 {
   color: var(--accent-text);
 }
 
@@ -1037,11 +1111,30 @@ function onCashInput(event) {
   }
 }
 
+.planner-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.planner-open__help,
+.planner-updated {
+  margin: 0;
+  font-size: 0.87rem;
+  color: var(--ink-soft);
+  max-width: none;
+}
+
+.planner-updated {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
 .planner-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 0.85rem;
-  align-items: end;
+  align-items: start;
 }
 
 .ctrl-field {
@@ -1050,6 +1143,63 @@ function onCashInput(event) {
   gap: 0.3rem;
   font-size: 0.83rem;
   color: var(--ink-soft);
+}
+
+.ctrl-field small,
+.history-window small {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.history-window {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.83rem;
+  color: var(--ink-soft);
+}
+
+.history-window small {
+  flex: 1 0 100%;
+}
+
+.history-window select {
+  width: 14rem;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .history-window select {
+    width: 100%;
+  }
+}
+
+.ctrl-input {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
+
+.ctrl-input__rupee {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  font-weight: 600;
 }
 
 .ctrl-field input,
@@ -1061,6 +1211,16 @@ function onCashInput(event) {
   color: var(--ink);
   font: inherit;
   font-size: 0.92rem;
+}
+
+.ctrl-input input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding-left: 0;
+  padding-right: 0;
+  border: 0;
+  background: transparent;
 }
 
 .ctrl-hint {
@@ -1077,6 +1237,7 @@ function onCashInput(event) {
 }
 
 .seg-btn {
+  min-height: 44px;
   padding: 0.45rem 0.65rem;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -1135,6 +1296,29 @@ function onCashInput(event) {
 .zone-tile p {
   margin: 0.15rem 0 0;
   font-size: 0.82rem;
+  color: var(--ink-soft);
+  line-height: 1.42;
+}
+
+.avg-sell-toggle {
+  margin: 0 0 0.9rem;
+}
+
+.avg-sell-toggle label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.avg-sell-toggle input {
+  margin-top: 0.2rem;
+}
+
+.avg-sell-toggle p {
+  margin: 0.3rem 0 0 1.45rem;
+  font-size: 0.84rem;
   color: var(--ink-soft);
   line-height: 1.42;
 }
