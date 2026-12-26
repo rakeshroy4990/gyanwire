@@ -1,7 +1,9 @@
-import { analystTargetView, planSharePrice } from '../../client/src/utils/deepAnalysisAnalyst.js';
+import { analystTargetAsOf, analystTargetView, planSharePrice } from '../../client/src/utils/deepAnalysisAnalyst.js';
+import { getBusinessType } from '../../client/src/utils/deepAnalysisBusinessType.js';
 import { matchPortfolioHolding, summarizePortfolioHoldings } from '../../client/src/utils/deepAnalysisHoldings.js';
 import { buildDeepAnalysisPlan } from '../../client/src/utils/deepAnalysisPlan.js';
 import { stockForecastView } from '../../client/src/utils/deepAnalysisStockForecast.js';
+import { lotsForHolding } from '../../client/src/utils/deepAnalysisTax.js';
 
 const NEVER_SHOW = {
   bank: ['order book', 'operating margin', 'debt/equity'],
@@ -47,21 +49,8 @@ function nearlyEqual(a, b) {
   return Math.abs(a - b) < 0.02;
 }
 
-export function businessTypeFrom({ sector, industry, name } = {}) {
-  const blob = `${sector || ''} ${industry || ''} ${name || ''}`.toLowerCase();
-  if (!blob.trim() || blob.trim() === 'nse/bse') return 'unknown';
-  if (/\b(etf|reit|bees|gold bond|sovereign gold|silver|gold)\b/.test(blob)) return 'fund_or_trust';
-  if (/\bbank/.test(blob)) return 'bank';
-  if (/\b(nbfc|non[- ]banking|housing finance|microfinance)\b/.test(blob)) return 'nbfc';
-  if (/\binsurance\b/.test(blob)) return 'insurer';
-  if (/\b(exchange|depository|registrar|capital markets|market infrastructure|stock exchanges|computer age management)\b/.test(blob)) {
-    return 'market_services';
-  }
-  if (/\b(software|information technology|it services)\b/.test(blob)) return 'it_software';
-  if (/\b(hotel|lodging|co-?working|hospitality|rental & leasing)\b/.test(blob)) return 'asset_heavy_services';
-  if (/\b(defence|defense|aerospace|shipbuilding|capital goods)\b/.test(blob)) return 'order_driven';
-  if (text(sector) || text(industry)) return 'general';
-  return 'unknown';
+export function businessTypeFrom({ sector, industry, name, symbol } = {}) {
+  return getBusinessType({ sector, industry, name, symbol });
 }
 
 function sellShareCounts(plan) {
@@ -108,8 +97,12 @@ function buyTextPresent(plan, analystView) {
 }
 
 function overSizeCap(plan) {
+  if (plan?.decision?.state === 'OVER_CAP') return true;
+  if (plan?.decision?.state === 'AT_OR_BELOW_CAP' || plan?.decision?.state === 'BLOCKED') return false;
   const pos = plan?.position || {};
   const weight = num(pos.currentWeightPct);
+  const decisionCap = num(plan?.decision?.cap);
+  if (weight != null && decisionCap != null) return weight > decisionCap * 100;
   const maxSingle = num(pos.maxSinglePct);
   const value = num(pos.currentValue);
   const hardCap = num(pos.hardCapInr);
@@ -208,8 +201,10 @@ export function failedChecks({
     ['plan.position', num(plan?.position?.currentPrice)],
     ['plan.zones', num(plan?.priceZones?.currentPrice)],
     ['analyst', num(analystView?.priceLabel)],
-    ['history', num(stock?.last_raw_close)],
   ].filter(([, value]) => value != null && value > 0);
+  if (!hasPeriodOrDate(stock?.end_date) && num(stock?.last_raw_close) != null) {
+    prices.push(['history', num(stock.last_raw_close)]);
+  }
   const firstPrice = prices[0]?.[1];
   const mismatch = prices.filter(([, value]) => !nearlyEqual(value, firstPrice));
   if (mismatch.length) {
@@ -218,10 +213,10 @@ export function failedChecks({
 
   const low = num(plan?.priceZones?.buyRangeLow);
   const high = num(plan?.priceZones?.buyRangeHigh);
-  if (low == null || high == null) {
-    failures.push(fail(5, `buy range empty low=${low} high=${high}`));
-  } else if (low > high) {
+  if (low != null && high != null && low > high) {
     failures.push(fail(5, `buy range reversed ${low} > ${high}`));
+  } else if ((low == null) !== (high == null)) {
+    failures.push(fail(5, `buy range incomplete low=${low} high=${high}`));
   }
 
   const currentPrice = num(plan?.position?.currentPrice) ?? num(holding?.price);
@@ -257,6 +252,7 @@ export function failedChecks({
     sector: stock?.fundamentals?.sector || stock?.sector || brief?.sector,
     industry: stock?.fundamentals?.industry,
     name: stock?.fundamentals?.company_name || brief?.name,
+    symbol: stock?.symbol || holding?.symbol,
   });
   for (const check of plan?.healthChecks || []) {
     const hit = metricHitsNeverShow(type, check);
@@ -275,10 +271,11 @@ export function failedChecks({
       failures.push(fail(8, `${check.id} headline "${check.headlineValue}" has no period or date`));
     }
   }
-  if ((analystView?.figures || []).length && !hasPeriodOrDate(brief?.asOf) && !hasPeriodOrDate(brief?.as_of) && !hasPeriodOrDate(brief?.date)) {
+  const analystDate = analystView?.asOf || forecastView?.asOf || analystTargetAsOf(brief) || brief?.asOf || brief?.as_of || brief?.date;
+  if ((analystView?.figures || []).length && !hasPeriodOrDate(analystDate)) {
     failures.push(fail(8, 'analyst targets have no period or date'));
   }
-  if (forecastView?.status === 'ready' && !hasPeriodOrDate(brief?.asOf) && !hasPeriodOrDate(brief?.as_of)) {
+  if (forecastView?.status === 'ready' && !hasPeriodOrDate(analystDate)) {
     failures.push(fail(8, 'forecast uses analyst targets with no date'));
   }
 
@@ -312,6 +309,11 @@ export function failedChecks({
     failures.push(fail(10, `CAGR window ${historyYears.toFixed(1)}y longer than requested ${yearsRequested}y`));
   }
   const listedYears = calendarYears(stock?.start_date, stock?.end_date);
+  const growthCheck = (plan.healthChecks || []).find((check) => check.id === 'growth');
+  if (yearsRequested != null && listedYears != null && listedYears * 365.25 < yearsRequested * 365
+      && growthCheck && /\d/.test(String(growthCheck.headlineValue || '')) && !/not available/i.test(String(growthCheck.headlineValue || ''))) {
+    failures.push(fail(10, `${yearsRequested}-year return shown with only ${listedYears.toFixed(1)}y of price history`));
+  }
   const availableYears = num(plan?.yearsRequested) ?? listedYears ?? historyYears;
   const shownHistoryText = [
     plan?.historyLabel,
@@ -334,6 +336,24 @@ export function failedChecks({
     failures.push(fail(10, `averages use ${tradingDays} sessions while return window requested ${yearsRequested}y`));
   }
 
+  if (plan?.position?.owned) {
+    const lots = Array.isArray(plan.tradebookLots) ? plan.tradebookLots : [];
+    if (!lots.length && !/Holding period unknown/.test(String(plan.guardrails?.taxNote || ''))) {
+      failures.push(fail(11, 'missing lots without Holding period unknown'));
+    }
+    const price = num(plan.position.currentPrice);
+    const average = num(plan.position.avgBuyPrice);
+    if (price != null && average != null && price < average) {
+      const blob = JSON.stringify(plan);
+      if (/book profit|profit booking|profit-booking|Book up/i.test(blob)) {
+        failures.push(fail(11, 'losing position still uses book-profit wording'));
+      }
+    }
+    if (!Array.isArray(plan.checklist) || plan.checklist.some((item) => !item?.triggered)) {
+      failures.push(fail(11, 'checklist includes a check that is not triggered'));
+    }
+  }
+
   return failures;
 }
 
@@ -347,6 +367,7 @@ export function runHoldingSweep({
   scoreRow = null,
   regime = null,
   taxLot = null,
+  kiteResults = null,
   dailyBreadth = null,
   riskStyle = 'balanced',
 } = {}) {
@@ -364,6 +385,14 @@ export function runHoldingSweep({
     scoreRow,
     regime,
     taxLot,
+    kiteResults,
+    tradebookLots: lotsForHolding({
+      symbol: matched?.symbol || holding?.symbol,
+      holdingQuantity: matched?.quantity ?? holding?.quantity,
+      kiteResults,
+      tradebookLots: taxLot?.acquiredOn ? [taxLot] : (Array.isArray(taxLot?.lots) ? taxLot.lots : null),
+      asOf: stock?.end_date ? String(stock.end_date).slice(0, 10) : null,
+    }),
     dailyBreadth,
     allowSellBelowAverage: false,
     analystBrief: brief,
@@ -375,6 +404,8 @@ export function runHoldingSweep({
     price,
     loading: false,
     error: '',
+    overCap: plan?.decision?.state === 'OVER_CAP',
+    asOf: new Date().toISOString().slice(0, 10),
   });
   const forecastView = stockForecastView({
     symbol: matched?.symbol || stock?.symbol,
@@ -384,6 +415,7 @@ export function runHoldingSweep({
     rsi: stock?.rsi14,
     loading: false,
     error: '',
+    asOf: new Date().toISOString().slice(0, 10),
   });
   const failures = failedChecks({
     holding: matched,

@@ -52,7 +52,7 @@ export function rankStanding({ stock, peers = [], asOfToday = null } = {}) {
   }
   const beaten = comparable.filter((row) => row.leftMean > row.rightMean).length;
   const percentile = Math.round((beaten / comparable.length) * 100);
-  const score = Math.min(99, Math.max(1, percentile || 1));
+  const score = Math.min(99, percentile);
   return {
     score,
     peerCount: comparable.length,

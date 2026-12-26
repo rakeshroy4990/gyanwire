@@ -131,8 +131,22 @@ export function getBusinessType({
 
   const classified = classifyOperatingBusiness(typeBlob && typeBlob !== 'nse/bse' ? typeBlob : nameBlob, sector, industry);
   if (classified) return classified;
-  if (text(sector) || text(industry) || text(name)) return 'general';
+  if (isGeneralOperatingBusiness(typeBlob && typeBlob !== 'nse/bse' ? typeBlob : nameBlob, sector, industry)) {
+    return 'general';
+  }
   return 'unknown';
+}
+
+function isGeneralOperatingBusiness(blob, sector, industry) {
+  if (!blob) return false;
+  if (/\b(pharma|pharmaceutical|drug manufacturer|drugs?|chemicals?|automobile|auto parts|auto manufacturers|auto & truck|consumer|retail|household|packaged foods|beverages|apparel)\b/.test(blob)) {
+    return true;
+  }
+  const sectorText = text(sector).toLowerCase();
+  if (/^consumer/.test(sectorText) && text(industry)) return true;
+  if (sectorText === 'healthcare' && /\bdrug/.test(text(industry).toLowerCase())) return true;
+  if (sectorText === 'basic materials' && /\bchemical/.test(text(industry).toLowerCase())) return true;
+  return false;
 }
 
 function classifyOperatingBusiness(blob, sector, industry) {
@@ -243,6 +257,48 @@ function isLossMaker(fundamentals) {
   return (pe != null && pe <= 0) || (eps != null && eps <= 0) || (income != null && income <= 0);
 }
 
+function medianOf(values) {
+  const nums = values.filter((value) => value != null && value > 0).sort((a, b) => a - b);
+  if (nums.length < 3) return null;
+  const mid = Math.floor(nums.length / 2);
+  return nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
+}
+
+export function sameTypePeerMedians({ businessType, stock, peers = [] } = {}) {
+  const self = String(stock?.symbol || '').toUpperCase();
+  const pe = [];
+  const pb = [];
+  const pev = [];
+  for (const peer of peers || []) {
+    const symbol = String(peer?.symbol || '').toUpperCase();
+    if (self && symbol && self === symbol) continue;
+    if (businessTypeFromStock(peer) !== businessType) continue;
+    const fundamentals = peer?.fundamentals;
+    if (!text(fundamentals?.source)) continue;
+    const peerPe = num(fundamentals.pe);
+    const peerPb = num(fundamentals.pb);
+    const peerPev = num(fundamentals.pev ?? fundamentals.p_ev ?? fundamentals.price_to_ev);
+    if (peerPe != null && peerPe > 0) pe.push(peerPe);
+    if (peerPb != null && peerPb > 0) pb.push(peerPb);
+    if (peerPev != null && peerPev > 0) pev.push(peerPev);
+  }
+  return {
+    peerPeMedian: medianOf(pe),
+    peerPbMedian: medianOf(pb),
+    peerPevMedian: medianOf(pev),
+  };
+}
+
+function withPeerMedians(fundamentals, medians) {
+  if (!fundamentals) return fundamentals;
+  return {
+    ...fundamentals,
+    peer_pe_median: num(fundamentals.peer_pe_median) ?? medians?.peerPeMedian ?? null,
+    peer_pb_median: num(fundamentals.peer_pb_median) ?? medians?.peerPbMedian ?? null,
+    peer_pev_median: num(fundamentals.peer_pev_median) ?? medians?.peerPevMedian ?? null,
+  };
+}
+
 export function valuationView({ businessType, fundamentals } = {}) {
   const source = text(fundamentals?.source) || null;
   const pb = source ? num(fundamentals?.pb) : null;
@@ -251,8 +307,10 @@ export function valuationView({ businessType, fundamentals } = {}) {
   const pev = source ? num(fundamentals?.pev ?? fundamentals?.p_ev ?? fundamentals?.price_to_ev) : null;
   const pbMedian = source ? num(fundamentals?.pb_median_5y) : null;
   const peMedian = source ? num(fundamentals?.pe_median_5y) : null;
+  const pevMedian = source ? num(fundamentals?.pev_median_5y ?? fundamentals?.p_ev_median_5y) : null;
   const peerPb = source ? num(fundamentals?.peer_pb_median) : null;
   const peerPe = source ? num(fundamentals?.peer_pe_median) : null;
+  const peerPev = source ? num(fundamentals?.peer_pev_median) : null;
 
   if (businessType === 'bank' || businessType === 'nbfc') {
     const bits = [];
@@ -277,8 +335,12 @@ export function valuationView({ businessType, fundamentals } = {}) {
       method: 'pev',
       usesPe: false,
       headlineValue: pev != null ? `P/EV ${pev.toFixed(2)}` : 'Not available',
-      ownMedianNote: 'Own 5-year median is not available.',
-      peerNote: 'Same-type peer comparison is not available.',
+      ownMedianNote: pevMedian != null
+        ? `Own 5-year P/EV median ${pevMedian.toFixed(2)}.`
+        : 'Own 5-year median is not available.',
+      peerNote: peerPev != null
+        ? `Same-type peer P/EV median ${peerPev.toFixed(2)}.`
+        : 'Same-type peer comparison is not available.',
       status: pev != null ? 'ok' : 'missing',
     };
   }
@@ -301,14 +363,15 @@ export function valuationView({ businessType, fundamentals } = {}) {
   };
 }
 
-export function valuationCheck(businessType, fundamentals, asOfToday = null) {
+export function valuationCheck(businessType, fundamentals, asOfToday = null, comparison = null) {
   if (businessType === 'unknown' || businessType === 'fund_or_trust') return null;
-  const view = valuationView({ businessType, fundamentals });
+  const merged = withPeerMedians(fundamentals, comparison);
+  const view = valuationView({ businessType, fundamentals: merged });
   const period = isoDate(fundamentals?.as_of_date);
   const today = isoDate(asOfToday) || new Date().toISOString().slice(0, 10);
   const stale = view.status === 'ok' && filingStatus(1, period, today) === 'stale';
   const sourced = view.status === 'ok' && !stale;
-  const score = sourced ? scoreValuationForType(businessType, fundamentals) : null;
+  const score = sourced ? scoreValuationForType(businessType, merged) : null;
   const labeled = scoreLabel(score);
   return {
     id: 'valuation',
@@ -333,10 +396,17 @@ export function pledgeApplies(fundamentals) {
   return holding != null && holding > 0;
 }
 
-export function applyBusinessScorecard(checks, { businessType, fundamentals, asOfToday = null } = {}) {
+export function applyBusinessScorecard(checks, {
+  businessType,
+  fundamentals,
+  asOfToday = null,
+  stock = null,
+  peers = [],
+} = {}) {
   const kept = (checks || []).filter((check) => !COMPANY_CHECK_IDS.has(check?.id) && check?.id !== 'buyability' && check?.id !== 'peerRank');
   const scorecard = buildCompanyScorecard({ businessType, fundamentals, asOfToday });
-  const valuation = valuationCheck(businessType, fundamentals, asOfToday);
+  const comparison = sameTypePeerMedians({ businessType, stock, peers });
+  const valuation = valuationCheck(businessType, fundamentals, asOfToday, comparison);
   const ownership = (checks || []).find((check) => check?.id === 'ownership');
   const next = [...kept, ...scorecard];
   if (valuation) next.push(valuation);

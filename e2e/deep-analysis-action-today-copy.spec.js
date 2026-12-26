@@ -14,7 +14,7 @@ function healthyStock(symbol, close, extras = {}) {
     yearsRequested: 10,
     trading_days: 2520,
     start_date: '2016-12-26',
-    end_date: '2026-12-23',
+    end_date: '2026-12-24',
     last_raw_close: close,
     drawdownRecovered: true,
     cagrPct: extras.cagrPct ?? 16.5,

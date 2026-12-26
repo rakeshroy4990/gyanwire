@@ -38,7 +38,7 @@ const analystsLabel = computed(() => {
         @click="open = !open"
       >
         <h4>{{ heading }}</h4>
-        <p>Published analyst targets, with buying, hold, and selling ranges from those targets.</p>
+        <p>Published analyst targets, shown as percent from today’s price.</p>
       </button>
       <button
         type="button"
@@ -69,10 +69,15 @@ const analystsLabel = computed(() => {
             Today’s share price {{ view.priceLabel }}
           </span>
         </div>
+        <p v-if="view.asOf || view.statusLabel" class="analyst-targets__meta">
+          <template v-if="view.asOf">Targets dated {{ view.asOf }}</template>
+          <template v-else>Target date not available</template>
+          <template v-if="view.statusLabel === 'Stale'"> · Stale</template>
+        </p>
 
         <div v-if="view.buying || view.holding || view.selling" class="range-grid">
           <article v-if="view.buying" class="range-tile range-tile--buying">
-            <span class="range-tile__tag">Buying range</span>
+            <span class="range-tile__tag">Add range</span>
             <strong>{{ view.buying }}</strong>
           </article>
           <article v-if="view.holding" class="range-tile range-tile--hold">
@@ -80,7 +85,7 @@ const analystsLabel = computed(() => {
             <strong>{{ view.holding }}</strong>
           </article>
           <article v-if="view.selling" class="range-tile range-tile--selling">
-            <span class="range-tile__tag">Selling range</span>
+            <span class="range-tile__tag">Review valuation</span>
             <strong>{{ view.selling }}</strong>
           </article>
         </div>
@@ -88,7 +93,7 @@ const analystsLabel = computed(() => {
         <dl v-if="view.figures?.length" class="analyst-figures">
           <div v-for="row in view.figures" :key="row.label">
             <dt>{{ row.label }}</dt>
-            <dd>{{ row.value }}</dd>
+            <dd>{{ row.value }}<span v-if="row.pctLabel"> · {{ row.pctLabel }}</span></dd>
           </div>
         </dl>
 
@@ -99,7 +104,7 @@ const analystsLabel = computed(() => {
         </p>
 
         <p class="analyst-targets__note">
-          These ranges come from published analyst targets. Informational only. Not investment advice.
+          {{ view.zoneLabel === 'Above all analyst targets' ? 'Above all analyst targets. ' : '' }}These figures come from published analyst targets. Informational only. Not investment advice.
         </p>
       </template>
     </div>

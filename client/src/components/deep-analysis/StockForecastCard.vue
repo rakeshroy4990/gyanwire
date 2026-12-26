@@ -39,8 +39,9 @@ const heading = computed(() => {
 
     <template v-else-if="view.status === 'ready'">
       <p v-if="view.fallNote" class="stock-forecast__note" role="status">{{ view.fallNote }}</p>
+      <p v-if="view.asOf" class="stock-forecast__note">Analyst targets dated {{ view.asOf }}.</p>
       <p class="stock-forecast__note">
-        {{ view.note || 'Based on analyst 1-year targets, lightly adjusted for growth & ranking. Informational only. Not investment advice.' }}
+        {{ view.note || 'Based on analyst 1-year targets. Informational only. Not investment advice.' }}
       </p>
     </template>
   </section>

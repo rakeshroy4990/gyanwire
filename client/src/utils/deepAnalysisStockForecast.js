@@ -1,4 +1,4 @@
-const NOTE = 'Based on analyst 1-year targets, lightly adjusted for growth & ranking. Informational only. Not investment advice.';
+const NOTE = 'Based on analyst 1-year targets. Informational only. Not investment advice.';
 
 function numberOf(value) {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -12,27 +12,6 @@ function numberOf(value) {
 function textOf(value) {
   if (value == null) return '';
   return String(value).trim();
-}
-
-function clamp(value, low, high) {
-  return Math.min(high, Math.max(low, value));
-}
-
-function checkScore(plan, id) {
-  const check = (plan?.healthChecks || []).find((row) => row?.id === id);
-  if (!check || check.hasData === false || check.score == null) return null;
-  return numberOf(check.score);
-}
-
-function blendScore(plan) {
-  const scores = [
-    checkScore(plan, 'growth'),
-    checkScore(plan, 'recentGrowth'),
-    checkScore(plan, 'profitability'),
-    numberOf(plan?.overallRating?.score),
-  ].filter((score) => score != null);
-  if (!scores.length) return 50;
-  return Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length);
 }
 
 function analystAnchor(brief) {
@@ -63,30 +42,35 @@ function emptyView(symbol, status, message) {
   };
 }
 
-function riseForecast(price, anchor, blend) {
-  const analystRisePct = ((anchor / price) - 1) * 100;
-  const tiltPoints = clamp(((blend - 50) / 50) * 4, -4, 4);
-  const rawRisePct = analystRisePct + tiltPoints;
-  const rawPrice = price * (1 + rawRisePct / 100);
-  const forecastPrice = clamp(rawPrice, anchor * 0.96, anchor * 1.04);
-  return ((forecastPrice / price) - 1) * 100;
+function riseForecast(price, anchor) {
+  return ((anchor / price) - 1) * 100;
 }
 
-function fallForecast(price, analystLow, safetyScore) {
+function fallForecast(price, analystLow) {
   if (analystLow >= price) return 0;
-  const analystFallPct = ((price - analystLow) / price) * 100;
-  const fallTilt = clamp(((50 - safetyScore) / 50) * 4, -4, 4);
-  const rawFallPct = Math.max(0, analystFallPct + fallTilt);
-  const rawFallPrice = price * (1 - rawFallPct / 100);
-  let forecastFallPrice = clamp(rawFallPrice, analystLow * 0.96, analystLow * 1.04);
-  forecastFallPrice = Math.min(forecastFallPrice, price);
-  return ((price - forecastFallPrice) / price) * 100;
+  return ((price - analystLow) / price) * 100;
 }
 
 /**
- * 1-year per-stock forecast anchored to published analyst targets,
- * with a small Stock Plan growth and ranking nudge.
+ * 1-year per-stock forecast from published analyst targets only.
  */
+function isoDate(value) {
+  if (value == null || value === '') return null;
+  const text = String(value).trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+}
+
+function forecastAsOf(brief) {
+  if (!brief || typeof brief !== 'object') return null;
+  const noteDates = Array.isArray(brief.notes) ? brief.notes.map((note) => note?.date) : [];
+  const callDates = Array.isArray(brief.calls) ? brief.calls.map((call) => call?.date) : [];
+  const dates = [brief.asOf, brief.as_of, brief.date, brief.updatedAt, ...noteDates, ...callDates]
+    .map(isoDate)
+    .filter(Boolean)
+    .sort();
+  return dates.length ? dates[dates.length - 1] : null;
+}
+
 export function stockForecastView({
   symbol,
   brief,
@@ -95,6 +79,7 @@ export function stockForecastView({
   rsi,
   loading,
   error,
+  asOf = null,
 } = {}) {
   const ticker = textOf(symbol).toUpperCase();
   if (loading) {
@@ -139,8 +124,15 @@ export function stockForecastView({
       `A 1-year forecast is unavailable for ${ticker} because analyst targets were not published.`,
     );
   }
+  if (!forecastAsOf(brief)) {
+    return emptyView(
+      ticker,
+      'unavailable',
+      `A 1-year forecast is unavailable for ${ticker} because the analyst targets have no date.`,
+    );
+  }
 
-  const risePct = riseForecast(amount, anchor, blendScore(plan));
+  const risePct = riseForecast(amount, anchor);
   const heat = numberOf(rsi);
   const sellingPressure = heat != null && heat < 30;
   let fallPct = null;
@@ -152,8 +144,7 @@ export function stockForecastView({
     if (analystLow == null || !(analystLow > 0)) {
       fallNote = 'Selling pressure is on, but a fall forecast is unavailable because the analyst low target was not published.';
     } else {
-      const safety = checkScore(plan, 'safety');
-      fallPct = fallForecast(amount, analystLow, safety == null ? 50 : safety);
+      fallPct = fallForecast(amount, analystLow);
       fallLabel = `If selling continues: −${Math.abs(fallPct).toFixed(1)}%`;
     }
   }
@@ -169,5 +160,7 @@ export function stockForecastView({
     message: '',
     risePct,
     fallPct,
+    asOf: forecastAsOf(brief),
+    asOfToday: isoDate(asOf),
   };
 }

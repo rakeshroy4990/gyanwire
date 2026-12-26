@@ -18,6 +18,7 @@ import { MIN_SCORE_COVERAGE, weightForCheck, weightsForBusinessType } from './de
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
 import { rankStanding } from './deepAnalysisStanding.js';
 import { applyDecisionToPlan, decidePosition } from './deepAnalysisDecision.js';
+import { analystPriceZones, reviewLevelFromHistory } from './deepAnalysisZones.js';
 import {
   actionAdviceBlocked,
   blockPlanActionAdvice,
@@ -29,6 +30,24 @@ import {
   applyBusinessScorecard,
   businessTypeFromStock,
 } from './deepAnalysisBusinessType.js';
+import {
+  SHARPE_RISK_FREE_RATE_PCT,
+  benchmarkComparison,
+  comparisonSentence,
+  requestedWindowReturn,
+  sharpeLabel,
+  windowCoversYears,
+} from './deepAnalysisReturns.js';
+import { EQUITY_DELIVERY } from '../services/strategy/taxRates.js';
+import {
+  lotsForHolding,
+  positionIsLoss,
+  rewriteLosingPositionCopy,
+  taxBadgeForLots,
+  taxInfoFromLots,
+  taxInstrumentFromStock,
+  taxNoteForLots,
+} from './deepAnalysisTax.js';
 
 const RISK_PROFILES = {
   careful: {
@@ -383,29 +402,33 @@ export function translateFactorStrength(zScore) {
   return { label: 'Weak', tone: 'caution' };
 }
 
-export function translateTaxBucket(lot) {
-  if (!lot) return null;
-  const days = Math.max(0, Math.round(num(lot.holdingDays, 0)));
-  const daysLeft = Math.max(0, Math.round(num(lot.daysToLtcg, 0)));
-  const isLongTerm = days > 365 || String(lot.taxBucket || '').toUpperCase().startsWith('LTCG');
-  if (isLongTerm) {
+export function translateTaxBucket(lot, asOf = null) {
+  if (!lot) {
     return {
-      isLongTerm: true,
-      badge: 'Lower long-term tax (12.5%)',
-      tone: 'good',
-      daysHeld: days,
-      daysToLowerTax: 0,
-      sentence: `Held for ${days} days (over 1 year). Profits qualify for the lower 12.5% long-term tax rate, and the first ₹1.25 lakh of yearly long-term stock gains is tax-free.`,
+      isLongTerm: false,
+      badge: 'Holding period unknown',
+      tone: 'mixed',
+      daysHeld: null,
+      daysToLowerTax: null,
+      sentence: 'Holding period unknown',
     };
   }
-  return {
-    isLongTerm: false,
-    badge: `Higher short-term tax (20%) · ${daysLeft}d left`,
-    tone: 'mixed',
-    daysHeld: days,
-    daysToLowerTax: daysLeft,
-    sentence: `Held for ${days} days so far. Selling profitable shares before 1 year triggers 20% short-term tax. Waiting ${daysLeft} more days lowers the tax rate to 12.5%.`,
-  };
+  const acquiredOn = lot.acquiredOn || lot.lots?.[0]?.acquiredOn;
+  if (!acquiredOn) {
+    return {
+      isLongTerm: false,
+      badge: 'Holding period unknown',
+      tone: 'mixed',
+      daysHeld: null,
+      daysToLowerTax: null,
+      sentence: 'Holding period unknown',
+    };
+  }
+  const day = asOf || new Date().toISOString().slice(0, 10);
+  const lots = Array.isArray(lot.lots) && lot.lots.length
+    ? lot.lots
+    : [{ symbol: lot.symbol, quantity: lot.quantity || 1, price: lot.price || 0, acquiredOn }];
+  return taxInfoFromLots(lots, day, EQUITY_DELIVERY);
 }
 
 export function computeGrowthProjection(initialInr, yearlyReturnPct, years) {
@@ -535,7 +558,31 @@ function buildHealthChecks({
   scoreRow,
   riskStyle = 'balanced',
 }) {
-  const cagr = num(stock?.cagrPct);
+  const yearsRequested = Math.max(1, Math.round(num(stock?.yearsRequested, 10)));
+  const windowReturn = requestedWindowReturn({
+    yearsRequested,
+    firstAdjClose: stock?.first_tr_close,
+    lastAdjClose: stock?.last_tr_close,
+    startDate: stock?.start_date,
+    endDate: stock?.end_date,
+    tradingDays: stock?.trading_days,
+    reportedReturnPct: stock?.cagrPct,
+  });
+  const cagr = windowReturn.returnPct;
+  const comparison = benchmarkComparison({
+    yearsRequested,
+    stockReturnPct: cagr,
+    stockStart: stock?.start_date,
+    stockEnd: stock?.end_date,
+    niftyReturnPct: stock?.nifty50ReturnPct,
+    niftyStart: stock?.nifty50StartDate,
+    niftyEnd: stock?.nifty50EndDate,
+    sectorIndexReturnPct: stock?.sectorIndexReturnPct,
+    sectorIndexLabel: stock?.sectorIndexLabel,
+    sectorStart: stock?.sectorIndexStartDate,
+    sectorEnd: stock?.sectorIndexEndDate,
+  });
+  const returnWindowCovered = windowCoversYears(stock?.start_date, stock?.end_date, yearsRequested);
   const vol = num(stock?.annualizedVolPct);
   const maxDd = num(stock?.maxDrawdownPct); // negative percentage e.g. -32.4
   const rsi = num(stock?.rsi14);
@@ -545,12 +592,23 @@ function buildHealthChecks({
   const effectivePrice = currentPrice > 0 ? currentPrice : latestClose;
   const sma50 = num(stock?.sma50, null);
   const sma200 = resolveOneYearAverage(stock);
-  const hasTrendData = effectivePrice > 0 && (sma50 > 0 || sma200 > 0);
-  const sharpe = num(stock?.sharpeVsRf65);
+  const historyYears = num(stock?.trading_days) != null ? num(stock.trading_days) / 252 : null;
+  const shortHistory = historyYears != null && historyYears < 1;
+  const hasOneYearAverage = sma200 > 0 && !shortHistory;
+  const hasTrendData = effectivePrice > 0 && (sma50 > 0 || hasOneYearAverage);
+  const sharpe = returnWindowCovered ? num(stock?.sharpeVsRf65) : null;
+  const sharpeRiskFreeRatePct = num(stock?.sharpeRiskFreeRatePct, SHARPE_RISK_FREE_RATE_PCT);
+  const sharpeText = sharpeLabel({
+    sharpe,
+    riskFreeRatePct: sharpeRiskFreeRatePct,
+    yearsRequested,
+    startDate: stock?.start_date,
+    endDate: stock?.end_date,
+  });
   const adv20Cr = (num(stock?.adv20_inr, 0) || 0) / 1e7;
 
   // 1. Long-term growth power
-  const hasGrowthData = cagr != null;
+  const hasGrowthData = cagr != null && returnWindowCovered && !shortHistory;
   let growthScore = hasGrowthData ? clamp(Math.round(40 + cagr * 2.6), 10, 98) : null;
   const growthTone = !hasGrowthData ? 'mixed' : (cagr >= 13 ? 'good' : (cagr >= 7 ? 'mixed' : 'caution'));
   const growthStatus = !hasGrowthData
@@ -581,6 +639,13 @@ function buildHealthChecks({
     trendTone = 'mixed';
     trendStatus = 'Not enough recent price history';
     trendPlain = 'Recent average price levels are not available yet for this stock, so treat price direction with extra care.';
+  } else if (!hasOneYearAverage) {
+    trendScore = above50 ? 66 : 40;
+    trendTone = above50 ? 'good' : 'caution';
+    trendStatus = above50 ? 'Above the recent average' : 'Below the recent average';
+    trendPlain = above50
+      ? `Today’s price (${formatPricePlain(effectivePrice)}) sits above its 2.5-month average (${formatPricePlain(sma50)}). There is not enough price history for a longer average.`
+      : `Today’s price (${formatPricePlain(effectivePrice)}) sits below its 2.5-month average (${formatPricePlain(sma50)}). There is not enough price history for a longer average.`;
   } else if (above50 && above200 && shortAboveLong) {
     trendScore = 88;
     trendTone = 'good';
@@ -639,12 +704,12 @@ function buildHealthChecks({
       ? 'Strong reward for the risk'
       : (sharpe >= 0.35 ? 'Decent reward vs safe deposit' : 'Weak reward vs safe 6.5% deposit'));
   const fdPlain = !hasRewardData
-    ? 'The extra-return comparison with a safe bank deposit is not available for this stock yet.'
+    ? 'The Sharpe ratio is not available for this stock yet.'
     : (sharpe >= 0.55
-      ? 'Historically, this stock has paid meaningfully more than a safe 6.5% fixed deposit even after accounting for price bumps.'
+      ? `${sharpeText}. Historically, this stock has paid meaningfully more than a safe ${sharpeRiskFreeRatePct}% fixed deposit even after accounting for price bumps.`
       : (sharpe >= 0.2
-        ? 'Returns have modestly beaten a safe 6.5% bank deposit, though you had to sit through noticeable ups and downs.'
-        : 'Historically, the extra return over a safe 6.5% bank deposit has been thin compared to the price drops you had to endure.'));
+        ? `${sharpeText}. Returns have modestly beaten a safe ${sharpeRiskFreeRatePct}% bank deposit, though you had to sit through noticeable ups and downs.`
+        : `${sharpeText}. Historically, the extra return over a safe ${sharpeRiskFreeRatePct}% bank deposit has been thin compared to the price drops you had to endure.`));
 
   // 5. Buying heat & entry comfort right now
   const hasTimingData = rsi != null;
@@ -688,10 +753,14 @@ function buildHealthChecks({
       score: growthScore,
       tone: growthTone,
       statusLabel: growthStatus,
-      headlineValue: hasGrowthData ? `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}% per year` : 'Growth rate unavailable',
+      headlineValue: hasGrowthData ? `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}% per year` : 'Not available',
       plainMeaning: hasGrowthData
-        ? `Over the last ${history?.label || 'available price history'}, this stock grew at an average of ${cagr.toFixed(1)}% a year (including dividends).`
-        : 'The long-term growth rate could not be calculated from the price history available for this stock.',
+        ? `Over the last ${yearsRequested} ${yearsRequested === 1 ? 'year' : 'years'} (${String(stock.start_date).slice(0, 10)} to ${String(stock.end_date).slice(0, 10)}), this stock grew at an average of ${cagr.toFixed(1)}% a year from its adjusted prices. ${comparisonSentence(comparison)}`
+        : (!returnWindowCovered
+          ? `Not available because this stock does not have ${yearsRequested} ${yearsRequested === 1 ? 'year' : 'years'} of adjusted price history.`
+          : (shortHistory
+            ? 'Not available because this stock has less than one full year of price history.'
+            : 'The long-term growth rate could not be calculated from the price history available for this stock.')),
       exampleSentence: growthExample,
       hasData: hasGrowthData,
     },
@@ -701,7 +770,11 @@ function buildHealthChecks({
       score: trendScore,
       tone: trendTone,
       statusLabel: trendStatus,
-      headlineValue: !hasTrendData ? 'Average price unavailable' : (above200 ? 'Above 1-year average' : 'Below 1-year average'),
+      headlineValue: !hasTrendData
+        ? 'Average price unavailable'
+        : (!hasOneYearAverage
+          ? (above50 ? 'Above 2.5-month average' : 'Below 2.5-month average')
+          : (above200 ? 'Above 1-year average' : 'Below 1-year average')),
       plainMeaning: trendPlain,
       exampleSentence: recent.recent3mPct != null
         ? `Over the last 3 months, the price has moved ${recent.recent3mPct >= 0 ? '+' : ''}${recent.recent3mPct.toFixed(1)}%.`
@@ -714,11 +787,15 @@ function buildHealthChecks({
       tone: safetyTone,
       statusLabel: safetyStatus,
       headlineValue: hasSafetyData
-        ? `±${Math.round(vol)}% typical yearly swing · ${Math.round(maxDd)}% worst fall`
+        ? (shortHistory
+          ? `±${Math.round(vol)}% typical swing · ${Math.round(maxDd)}% worst fall`
+          : `±${Math.round(vol)}% typical yearly swing · ${Math.round(maxDd)}% worst fall`)
         : 'Swing history unavailable',
       plainMeaning: hasSafetyData
-        ? `In a normal year, the share price moves roughly ±${Math.round(vol)}%. Its deepest peak-to-bottom fall was ${Math.round(absDd)}%.`
-        : 'Yearly swing and worst-fall figures are not available for this stock yet.',
+        ? (shortHistory
+          ? `The share price has moved roughly ±${Math.round(vol)}%. Its deepest peak-to-bottom fall was ${Math.round(absDd)}%.`
+          : `In a normal year, the share price moves roughly ±${Math.round(vol)}%. Its deepest peak-to-bottom fall was ${Math.round(absDd)}%.`)
+        : 'Swing and worst-fall figures are not available for this stock yet.',
       exampleSentence: safetyExample,
       hasData: hasSafetyData,
     },
@@ -728,7 +805,7 @@ function buildHealthChecks({
       score: fdScore,
       tone: fdTone,
       statusLabel: fdStatus,
-      headlineValue: hasRewardData ? `${sharpe.toFixed(2)} extra-return score` : 'Deposit comparison unavailable',
+      headlineValue: hasRewardData ? sharpeText : 'Not available',
       plainMeaning: fdPlain,
       hasData: hasRewardData,
       exampleSentence: adv20Cr > 0
@@ -744,7 +821,7 @@ function buildHealthChecks({
       headlineValue: hasTimingData ? `${formatHeatPlain(rsi)} / 100 heat level` : 'Buying heat unavailable',
       plainMeaning: timingPlain,
       hasData: hasTimingData,
-      exampleSentence: recent.high52w > 0 && currentPrice > 0
+      exampleSentence: recent.high52w > 0 && currentPrice > 0 && !shortHistory
         ? `Currently ${Math.abs(Math.round(((currentPrice - recent.high52w) / recent.high52w) * 100))}% ${currentPrice >= recent.high52w * 0.99 ? 'near' : 'below'} its 1-year high of ${formatPricePlain(recent.high52w)}.`
         : '',
     },
@@ -959,7 +1036,7 @@ function buildHealthChecks({
 
   return {
     checks,
-    raw: { cagr, vol, maxDd, absDd, rsi, sma50, sma200, sharpe, adv20Cr, above50, above200, shortAboveLong },
+    raw: { cagr: shortHistory ? null : cagr, vol, maxDd, absDd, rsi, sma50, sma200: hasOneYearAverage ? sma200 : null, sharpe, adv20Cr, above50, above200: hasOneYearAverage && above200, shortAboveLong },
   };
 }
 
@@ -1008,6 +1085,8 @@ function scoreHealthAndOverall({
     businessType,
     fundamentals: stock?.fundamentals || null,
     asOfToday,
+    stock,
+    peers,
   });
   checks.push(standingCheck(stock, peers, asOfToday));
   const raw = built.raw;
@@ -1063,35 +1142,8 @@ export function overallRatingFromStock(stock, scoreRow = null, riskStyle = 'bala
 }
 
 function analystSellLine(brief, symbol) {
-  if (!brief) return null;
-  const briefSymbol = String(brief.symbol || '').trim().toUpperCase();
-  const planSymbol = String(symbol || '').trim().toUpperCase();
-  if (briefSymbol && planSymbol && briefSymbol !== planSymbol) return null;
-  const mean = num(brief.target);
-  const median = num(brief.median);
-  if (mean != null && median != null) return Math.max(mean, median);
-  return mean ?? median;
-}
-
-function applyAnalystSellZones(priceZones, brief, symbol) {
-  const sellAt = analystSellLine(brief, symbol);
-  if (!(sellAt > 0) || !priceZones) return priceZones;
-  const current = priceZones.currentPrice;
-  const minTick = current >= 5000 ? 10 : (current >= 500 ? 5 : (current >= 50 ? 1 : 0.5));
-  // Keep the published analyst line even when NSE rounding lifts today's quote above it.
-  const trimReviewPrice = sellAt;
-  const publishedHigh = num(brief?.high);
-  let stretchSellPrice = publishedHigh != null && publishedHigh > trimReviewPrice
-    ? publishedHigh
-    : Math.max(roundPrice(trimReviewPrice * 1.08) || trimReviewPrice + minTick, trimReviewPrice + minTick);
-  if (current > stretchSellPrice) {
-    stretchSellPrice = Math.max(roundPrice(current * 1.08) || current + minTick, current + minTick);
-  }
-  return {
-    ...priceZones,
-    trimReviewPrice,
-    stretchSellPrice,
-  };
+  if (!briefMatchesSymbol(brief, symbol)) return null;
+  return num(brief?.target);
 }
 
 function briefMatchesSymbol(brief, symbol) {
@@ -1101,57 +1153,79 @@ function briefMatchesSymbol(brief, symbol) {
   return !(briefSymbol && planSymbol && briefSymbol !== planSymbol);
 }
 
-function briefHasPublishedLevels(brief) {
-  return num(brief?.target) != null || num(brief?.median) != null || num(brief?.low) != null;
-}
-
-function applyProfitBuyZones(priceZones, brief, symbol) {
+function applyTask6PriceZones(priceZones, {
+  brief,
+  symbol,
+  asOf,
+  historyYears,
+  overCap = false,
+} = {}) {
   if (!priceZones) return priceZones;
-  const matched = briefMatchesSymbol(brief, symbol) && briefHasPublishedLevels(brief) ? brief : null;
-  const sellLine = priceZones.trimReviewPrice;
-  const publishedHigh = matched
-    ? (() => {
-      const mean = num(matched.target);
-      const median = num(matched.median);
-      if (mean != null && median != null) return Math.min(mean, median);
-      return mean ?? median;
-    })()
-    : priceZones.normalBuyHigh;
-  const publishedLow = matched ? num(matched.low) : priceZones.strongBuyLow;
-  const band = profitBuyBand({
-    low: publishedLow,
-    high: publishedHigh,
-    sellLine,
-    currentPrice: priceZones.currentPrice,
+  const matched = briefMatchesSymbol(brief, symbol) ? brief : null;
+  const zones = analystPriceZones({
+    brief: matched,
+    price: priceZones.currentPrice,
+    asOf,
+    overCap,
   });
-  if (!band) {
-    return {
-      ...priceZones,
-      buyRangeLow: null,
-      buyRangeHigh: null,
-    };
-  }
-  const buyHigh = band.buyHigh;
-  // A matched brief with no published low must not borrow a technical floor — that
-  // prints a different range than the analyst card's "At or under" label.
-  const buyLow = band.buyLow ?? (matched ? null : (priceZones.strongBuyLow ?? buyHigh));
-  const zoneLow = buyLow ?? buyHigh;
-  const mid = floorPriceTick((zoneLow + buyHigh) / 2) || zoneLow;
-  const strongHigh = Math.min(buyHigh, Math.max(zoneLow, mid));
-  const minTick = priceTick(priceZones.currentPrice || buyHigh);
-  let safetyFloorPrice = priceZones.safetyFloorPrice;
-  if (!(safetyFloorPrice < zoneLow)) {
-    safetyFloorPrice = Math.max(minTick * 0.5, floorPriceTick(zoneLow - minTick) || zoneLow - minTick);
-  }
+  const review = reviewLevelFromHistory({
+    low: priceZones.low52w,
+    historyYears,
+  });
+  const bandsOn = zones.bands != null;
   return {
     ...priceZones,
-    buyRangeLow: buyLow,
-    buyRangeHigh: buyHigh,
-    strongBuyLow: zoneLow,
-    strongBuyHigh: strongHigh,
-    normalBuyLow: zoneLow,
-    normalBuyHigh: buyHigh,
-    safetyFloorPrice,
+    buyRangeLow: bandsOn ? zones.add?.low ?? null : null,
+    buyRangeHigh: bandsOn ? zones.add?.high ?? null : null,
+    strongBuyLow: null,
+    strongBuyHigh: null,
+    normalBuyLow: bandsOn ? zones.hold?.low ?? null : null,
+    normalBuyHigh: bandsOn ? zones.hold?.high ?? null : null,
+    holdRangeLow: bandsOn ? zones.hold?.low ?? null : null,
+    holdRangeHigh: bandsOn ? zones.hold?.high ?? null : null,
+    trimReviewPrice: bandsOn ? zones.review?.low ?? null : null,
+    stretchSellPrice: bandsOn ? zones.figures?.high?.value ?? zones.review?.high ?? null : null,
+    safetyFloorPrice: review.price,
+    reviewLevelPrice: review.price,
+    reviewLevelLabel: review.label,
+    zoneState: zones.state,
+    zoneLabel: zones.label,
+    historyOnly: !bandsOn,
+    hideAdd: zones.hideAdd,
+  };
+}
+
+function suppressAddsAboveHighTarget(plan) {
+  if (!plan?.priceZones || plan.priceZones.zoneState !== 'ABOVE_ALL') return plan;
+  const kept = (plan.nextSteps || []).filter((step) => {
+    const label = `${step?.actionLabel || ''} ${step?.reason || ''}`;
+    if (/do not add/i.test(step?.actionLabel || '')) return true;
+    return !/\b(buy|add)\b/i.test(label);
+  }).map((step, index) => ({ ...step, stepNumber: index + 1 }));
+  const note = String(plan.amountRange?.note || '');
+  return {
+    ...plan,
+    nextSteps: kept.length ? kept : [{
+      stepNumber: 1,
+      actionLabel: 'Do not add',
+      timing: 'Right now',
+      triggerPrice: plan.priceZones.currentPrice ?? null,
+      triggerText: 'Above all analyst targets. Do not add.',
+      amountMinInr: 0,
+      amountMaxInr: 0,
+      minShares: 0,
+      maxShares: 0,
+      reason: 'Today’s price is above every published analyst target, so no add is offered.',
+      cancelIf: 'Recheck if dated analyst targets change.',
+    }],
+    amountRange: plan.amountRange
+      ? {
+        ...plan.amountRange,
+        note: /\badd\b/i.test(note)
+          ? 'Keep holding. Today’s price is above every published analyst target.'
+          : plan.amountRange.note,
+      }
+      : plan.amountRange,
   };
 }
 
@@ -1175,7 +1249,7 @@ function buyStepTrigger(price, { near = false } = {}) {
   if (!(price > 0)) {
     return {
       triggerPrice: 0,
-      triggerText: `Only when a purchase still leaves at least ${MIN_BUY_PROFIT_PCT}% profit to the sell line`,
+      triggerText: 'Only inside the add range',
     };
   }
   return {
@@ -1189,7 +1263,7 @@ function buyStepTrigger(price, { near = false } = {}) {
 function buyRangeTriggerText(priceZones) {
   const rangeLabel = formatPriceRange(priceZones?.buyRangeLow, priceZones?.buyRangeHigh);
   if (!rangeLabel) {
-    return `Only when a purchase still leaves at least ${MIN_BUY_PROFIT_PCT}% profit to the sell line`;
+    return 'Only inside the add range';
   }
   return priceZones.buyRangeLow > 0 && priceZones.buyRangeLow < priceZones.buyRangeHigh
     ? `Near ${rangeLabel}`
@@ -1311,6 +1385,7 @@ function buildStaggeredStrategy({
   sellSteps = [],
   sellCapShares = 0,
   above200 = true,
+  hasOneYearAverage = true,
 }) {
   const minTick = currentPrice >= 500 ? 5 : 1;
   const isCaution = verdictCode === 'caution';
@@ -1503,12 +1578,14 @@ function buildStaggeredStrategy({
         pct: buySplits[0],
         ...buyStepTrigger(buy1Price, { near: !(waitForBuyRange || isOverheated) }),
         purpose: waitForBuyRange
-          ? `Waits for the buy range so a purchase still leaves at least ${MIN_BUY_PROFIT_PCT}% profit to the sell line.`
+          ? 'Waits for the add range from dated analyst targets.'
           : (isOverheated
             ? 'Avoids chasing overheated prices while still getting a starter seat.'
             : (above200
               ? 'Opens or adds a calm starter position so you do not miss a steady rally.'
-              : 'Starts a small position in steps while today’s price is still below its 1-year average.')),
+              : (hasOneYearAverage
+                ? 'Starts a small position in steps while today’s price is still below its 1-year average.'
+                : 'Starts a small position in steps while the longer price average is not available.'))),
         pauseIf: `Pause if ${symbol} breaks below ${formatPricePlain(priceZones.safetyFloorPrice)} on weak results.`,
       },
       {
@@ -1550,8 +1627,8 @@ function buildStaggeredStrategy({
   const buyRangeLabel = formatPriceRange(buyLow, buyHigh);
   const buyLadder = {
     summary: buyRangeLabel
-      ? `Buy only in ${buyRangeLabel}, the range that still leaves at least ${MIN_BUY_PROFIT_PCT}% profit to the sell line. Split planned buys across 3 price-triggered tranches (30% / 35% / 35%) while staying under the ${targetMaxPct}% safe limit.`
-      : `No buy range is shown because no price still leaves at least ${MIN_BUY_PROFIT_PCT}% profit to the sell line.`,
+      ? `Add only in ${buyRangeLabel}, from the published low up to the mean divided by 1.10. Split planned adds across 3 price-triggered tranches (30% / 35% / 35%) while staying under the ${targetMaxPct}% safe limit.`
+      : 'No add range is shown.',
     deployBudgetInr,
     tranches: buyTranches,
   };
@@ -1575,6 +1652,10 @@ export function buildDeepAnalysisPlan({
   scoreRow = null,
   regime = null,
   taxLot = null,
+  tradebookLots = null,
+  kiteResults = null,
+  corporateActions = null,
+  realizedLongTermGainInr = null,
   dailyBreadth = null,
   hidePersonalAmounts = false,
   allowSellBelowAverage = false,
@@ -1704,20 +1785,26 @@ export function buildDeepAnalysisPlan({
           : `Strong long-term track record (+${raw.cagr.toFixed(1)}%/yr). The overall score is Good. Price Direction still shows today’s price against its 1-year average.`)
         : (raw.above200
           ? 'Buyers are supporting the price above its 1-year average.'
-          : 'The overall score is Good. Check Price Direction for today’s price against its 1-year average.'),
+          : (raw.sma200 > 0
+            ? 'The overall score is Good. Check Price Direction for today’s price against its 1-year average.'
+            : 'The overall score is Good. A longer price average is not available yet.')),
     },
     mixed: {
       label: 'Mixed — Watch Carefully',
       headline: `${symbol} has both strengths and warning signs`,
       summary: !raw.above200
-        ? `The overall score is Mixed. Price Direction still shows today’s price against its 1-year average.`
+        ? (raw.sma200 > 0
+          ? `The overall score is Mixed. Price Direction still shows today’s price against its 1-year average.`
+          : 'The overall score is Mixed. A longer price average is not available yet.')
         : `Decent business track record, though either recent price heat or bumpiness means you should size carefully and not overpay.`,
     },
     caution: {
       label: 'Be Careful (Weak / Risky)',
       headline: `${symbol} is weak or high-risk right now`,
       summary: raw.above200 || raw.above50
-        ? `The overall score is weak${raw.absDd != null ? ` (${Math.round(raw.absDd)}% worst drop)` : ''}. Price Direction still shows today’s price against its 1-year average. Protect your capital instead of putting fresh money at risk.`
+        ? (raw.sma200 > 0
+          ? `The overall score is weak${raw.absDd != null ? ` (${Math.round(raw.absDd)}% worst drop)` : ''}. Price Direction still shows today’s price against its 1-year average. Protect your capital instead of putting fresh money at risk.`
+          : `The overall score is weak${raw.absDd != null ? ` (${Math.round(raw.absDd)}% worst drop)` : ''}. A longer price average is not available yet. Protect your capital instead of putting fresh money at risk.`)
         : `Weak recent trend or thin reward for the bumps (${Math.round(raw.absDd)}% worst drop). Protect your capital instead of putting fresh money at risk.`,
     },
   }[verdictCode];
@@ -1819,21 +1906,35 @@ export function buildDeepAnalysisPlan({
     targetMaxPct = Math.round(clamp(2.0 * volFactor, 0, 2.5) * 10) / 10;
   }
 
+  if (overallScore == null) {
+    targetMaxPct = profile.maxSinglePct;
+    targetMinPct = Math.min(targetMinPct, targetMaxPct);
+  }
   const targetValueMinInr = roundRupees((portfolioBaseInr * targetMinPct) / 100);
   const targetValueMaxInr = roundRupees((portfolioBaseInr * targetMaxPct) / 100);
   const hardCapInr = roundRupees((portfolioBaseInr * profile.maxSinglePct) / 100);
 
   // 3. Price zones
-  const priceZones = applyProfitBuyZones(
-    applyAnalystSellZones(
-      buildPriceZones(currentPrice, raw.sma50, raw.sma200, recent),
-      analystBrief,
+  const historyYears = num(stock?.trading_days) != null ? num(stock.trading_days) / 252 : history.years;
+  const priceZones = applyTask6PriceZones(
+    buildPriceZones(currentPrice, raw.sma50, raw.sma200, recent),
+    {
+      brief: analystBrief,
       symbol,
-    ),
-    analystBrief,
-    symbol,
+      asOf: asOf || new Date().toISOString().slice(0, 10),
+      historyYears,
+    },
   );
-  const taxInfo = translateTaxBucket(taxLot);
+  const taxAsOf = asOf || (stock.end_date ? String(stock.end_date).slice(0, 10) : new Date().toISOString().slice(0, 10));
+  const openLots = lotsForHolding({
+    symbol,
+    holdingQuantity: owned ? ownedShares : null,
+    tradebookLots: tradebookLots ?? (Array.isArray(taxLot?.lots) ? taxLot.lots : (taxLot?.acquiredOn ? [taxLot] : null)),
+    kiteResults,
+    corporateActions,
+    asOf: taxAsOf,
+  });
+  const taxInfo = openLots.length ? taxInfoFromLots(openLots, taxAsOf, EQUITY_DELIVERY) : null;
 
   // 4. Concrete Action Decision + Amount Range + Next Steps
   const isOverheated = raw.rsi >= 70;
@@ -1900,7 +2001,9 @@ export function buildDeepAnalysisPlan({
             : 'Immediately lowers your exposure so one bad earnings week cannot hurt your portfolio.',
           cancelIf: raw.above200
             ? 'Pause selling only if strong business news improves this weak overall score.'
-            : `Pause selling only if the stock climbs back above its 1-year average (${formatPricePlain(priceZones.avg200)}) with strong business news.`,
+            : (raw.sma200 > 0
+              ? `Pause selling only if the stock climbs back above its 1-year average (${formatPricePlain(priceZones.avg200)}) with strong business news.`
+              : 'Pause selling only if strong business news improves this weak overall score.'),
         },
         {
           stepNumber: 2,
@@ -1914,7 +2017,7 @@ export function buildDeepAnalysisPlan({
           reason: bounceRaisedToAverage
             ? `Uses a rebound back to at least your average buy price (${formatPricePlain(avgBuyPrice)}) instead of selling at the bottom.`
             : 'Uses temporary rebounds to exit at a better price instead of selling at the bottom.',
-          cancelIf: `If price falls below ${formatPricePlain(priceZones.safetyFloorPrice)}, do not wait for a bounce — review exiting the rest.`,
+          cancelIf: `If price falls to the review level (${formatPricePlain(priceZones.safetyFloorPrice)}), recheck the company. This line is not an automatic sale.`,
         },
         {
           stepNumber: 3,
@@ -1993,7 +2096,7 @@ export function buildDeepAnalysisPlan({
           actionLabel: 'Keep your core stake untouched',
           timing: 'Long term',
           triggerPrice: priceZones.safetyFloorPrice,
-          triggerText: `Hold while above ${formatPricePlain(priceZones.safetyFloorPrice)}`,
+          triggerText: `Review if price falls to ${formatPricePlain(priceZones.safetyFloorPrice)}`,
           amountMinInr: Math.max(0, roundRupees(valueAtTrim - trimHigh)),
           amountMaxInr: Math.max(0, roundRupees(valueAtTrim - trimLow)),
           ...sharesRange(Math.max(0, valueAtTrim - trimHigh), Math.max(0, valueAtTrim - trimLow), trimTrigger),
@@ -2047,7 +2150,9 @@ export function buildDeepAnalysisPlan({
             ? 'Avoids paying peak short-term excitement prices.'
             : (raw.above200
               ? 'Builds your position calmly while the trend is healthy.'
-              : 'Builds your position in steps while today’s price is still below its 1-year average.'),
+              : (raw.sma200 > 0
+                ? 'Builds your position in steps while today’s price is still below its 1-year average.'
+                : 'Builds your position in steps while the longer price average is not available.')),
           cancelIf: `Pause if the stock drops below ${formatPricePlain(priceZones.safetyFloorPrice)} on weak results.`,
         },
         {
@@ -2189,7 +2294,9 @@ export function buildDeepAnalysisPlan({
         maxShares: 0,
         note: raw.above200
           ? 'Keep ₹0 in this stock while the overall score stays weak.'
-          : 'Keep ₹0 in this stock until the price climbs back above its 1-year average and steadies.',
+          : (raw.sma200 > 0
+            ? 'Keep ₹0 in this stock until the price climbs back above its 1-year average and steadies.'
+            : 'Keep ₹0 in this stock while the overall score stays weak.'),
       };
       nextSteps = [
         {
@@ -2300,7 +2407,9 @@ export function buildDeepAnalysisPlan({
           title: `Start building ${symbol} over 3 calm steps`,
           subtitle: raw.above200
             ? `Healthy growth, supportive upward trend, and balanced buying heat. Spread ${fmtPersonalInr(buyLow)}–${fmtPersonalInr(buyHigh)} across 3 prices instead of buying all in one day.`
-            : `The overall score is Good, but today’s price (${formatPricePlain(currentPrice)}) is still below its 1-year average (${formatPricePlain(raw.sma200)}). Spread ${fmtPersonalInr(buyLow)}–${fmtPersonalInr(buyHigh)} across 3 prices instead of buying all in one day.`,
+            : (raw.sma200 > 0
+              ? `The overall score is Good, but today’s price (${formatPricePlain(currentPrice)}) is still below its 1-year average (${formatPricePlain(raw.sma200)}). Spread ${fmtPersonalInr(buyLow)}–${fmtPersonalInr(buyHigh)} across 3 prices instead of buying all in one day.`
+              : `The overall score is Good. Spread ${fmtPersonalInr(buyLow)}–${fmtPersonalInr(buyHigh)} across 3 prices instead of buying all in one day.`),
           tone: 'good',
         };
       amountRange = {
@@ -2360,13 +2469,23 @@ export function buildDeepAnalysisPlan({
     action = {
       ...action,
       code: 'buy_wait_dip',
-      badge: hasBuyRange ? 'Wait for the buy range' : 'Do not buy now',
+      badge: hasBuyRange ? 'Wait for the add range' : 'Do not add now',
       title: hasBuyRange
-        ? `Wait to buy ${symbol} until the price is back in the buy range`
-        : `Do not buy ${symbol} at today’s price`,
+        ? `Wait to add ${symbol} until the price is back in the add range`
+        : (priceZones.zoneLabel === 'Above all analyst targets'
+          ? `Above all analyst targets for ${symbol}`
+          : `Do not add ${symbol} at today’s price`),
       subtitle: hasBuyRange
-        ? `Today’s price (${formatPricePlain(currentPrice)}) is above ${formatPricePlain(priceZones.buyRangeHigh)}. Buying now would leave less than ${MIN_BUY_PROFIT_PCT}% profit to the sell line (${formatPricePlain(priceZones.trimReviewPrice)}).`
-        : `Buying at today’s price (${formatPricePlain(currentPrice)}) would leave less than ${MIN_BUY_PROFIT_PCT}% profit to the sell line (${formatPricePlain(priceZones.trimReviewPrice)}).`,
+        ? (currentPrice < priceZones.buyRangeLow
+          ? `Today’s price (${formatPricePlain(currentPrice)}) is below the published analyst low. Recheck before adding.`
+          : `Today’s price (${formatPricePlain(currentPrice)}) is above the add range ${formatPriceRange(priceZones.buyRangeLow, priceZones.buyRangeHigh)}.`)
+        : (priceZones.historyOnly
+          ? 'No add range is shown. Price history only, because dated analyst targets are missing, stale, or from fewer than 3 analysts.'
+          : (priceZones.zoneState === 'RECHECK'
+            ? `Today’s price (${formatPricePlain(currentPrice)}) is below the published analyst low. Recheck before adding.`
+            : (priceZones.zoneLabel === 'Above all analyst targets'
+              ? 'Above all analyst targets. Do not add.'
+              : `Today’s price (${formatPricePlain(currentPrice)}) is outside the add range.`))),
       tone: action.tone,
     };
     if (!hasBuyRange) {
@@ -2377,7 +2496,9 @@ export function buildDeepAnalysisPlan({
         maxInr: 0,
         minShares: 0,
         maxShares: 0,
-        note: `No buy amount is suggested because no price still leaves at least ${MIN_BUY_PROFIT_PCT}% profit to the sell line.`,
+        note: priceZones.historyOnly
+          ? 'No add amount is suggested because no add range is shown.'
+          : 'No add amount is suggested because today’s price is outside the add range.',
       };
     } else if (amountRange?.kind === 'buy') {
       const sharePrice = buyGate.buy1Price || priceZones.buyRangeHigh;
@@ -2451,11 +2572,49 @@ export function buildDeepAnalysisPlan({
         : `Healthy size check: ${symbol} is ${currentWeightPct.toFixed(1)}% of your stock portfolio today (safe size for this rating: ${targetMinPct}%–${targetMaxPct}%; comfort limit: ${profile.maxSinglePct}%).`)
     : `Safe cap rule: Never put more than ${profile.maxSinglePct}% (${fmtPersonalInr(hardCapInr)}) of your stock portfolio into any single company.`;
 
-  const taxNote = taxInfo
-    ? taxInfo.sentence
-    : 'Indian stock tax rule: Selling profitable shares within 12 months is taxed at 20%. Holding longer than 12 months drops the tax to 12.5%, with ₹1.25 lakh of yearly long-term gains tax-free.';
-
   const vix = num(dailyBreadth?.vix);
+  const taxNote = owned
+    ? taxNoteForLots({
+      lots: openLots,
+      asOf: taxAsOf,
+      instrument: taxInstrumentFromStock(sourceStock),
+      salePrice: currentPrice,
+      realizedLongTermGainInr,
+      rates: EQUITY_DELIVERY,
+    })
+    : `Listed equity held ${EQUITY_DELIVERY.holdingMonthsLong} months or less is taxed at ${(EQUITY_DELIVERY.stcgRate * 100).toFixed(0)}% short-term. Longer holdings are taxed at ${(EQUITY_DELIVERY.ltcgRate * 100).toFixed(1)}% long-term above ₹${EQUITY_DELIVERY.ltcgExemptionInr.toLocaleString('en-IN')} a year across all holdings, plus ${(EQUITY_DELIVERY.cessRate * 100).toFixed(0)}% cess. Surcharge is not estimated without total income.`;
+
+  const checklist = [];
+  if (owned && currentWeightPct > profile.maxSinglePct) {
+    checklist.push({
+      triggered: true,
+      text: `Warning: ${symbol} is already ${currentWeightPct.toFixed(1)}% of your stock portfolio (above your ${profile.maxSinglePct}% comfort limit). Avoid adding more.`,
+    });
+  } else if (owned && ownedValue > targetValueMaxInr) {
+    checklist.push({
+      triggered: true,
+      text: `Warning: ${symbol} is ${currentWeightPct.toFixed(1)}% of your stock portfolio today, above the ${targetMaxPct}% safe size for this rating. Avoid adding more.`,
+    });
+  }
+  if (raw.adv20Cr > 0 && raw.adv20Cr < 10) {
+    checklist.push({
+      triggered: true,
+      text: `Smaller daily volume (~₹${raw.adv20Cr.toFixed(1)} crore/day): Always set a fixed maximum price (limit order) instead of a blind market order so you never overpay.`,
+    });
+  }
+  if (vix != null && vix >= 22) {
+    checklist.push({
+      triggered: true,
+      text: `Overall market mood is ${marketMood.label} (fear index at ${vix.toFixed(1)} — nervous). ${marketMood.shortNote}`,
+    });
+  }
+  if (verdictCode === 'caution' && owned) {
+    checklist.push({
+      triggered: true,
+      text: `Follow Your Exact Next Steps to reduce ${symbol}. This is a sell plan for a weak rating, not a profit trim.`,
+    });
+  }
+
   const marketMoodNote = vix != null
     ? `Overall market mood is ${marketMood.label} (fear index at ${vix.toFixed(1)} — ${vix < 15 ? 'calm' : (vix < 22 ? 'watchful' : 'nervous')}). ${marketMood.shortNote}`
     : `Overall market mood is ${marketMood.label}. ${marketMood.shortNote}`;
@@ -2486,15 +2645,17 @@ export function buildDeepAnalysisPlan({
   }
   if (!upgradeTriggers.length) {
     upgradeTriggers.push(
-      `This plan gets stronger if price climbs back above its 1-year average (${formatPricePlain(priceZones.avg200)}) and buying heat returns to the 40–65 zone.`,
+      raw.sma200 > 0
+        ? `This plan gets stronger if price climbs back above its 1-year average (${formatPricePlain(priceZones.avg200)}) and buying heat returns to the 40–65 zone.`
+        : 'This plan gets stronger if buying heat returns to the 40–65 zone.',
     );
   }
 
   const downgradeTriggers = [
-    `Price drops below the safety alert line (${formatPricePlain(priceZones.safetyFloorPrice)}) and fails to recover within a week.`,
+    `Price falls to the review level (${formatPricePlain(priceZones.safetyFloorPrice)}). Recheck the company. This line is not an automatic sale.`,
     verdictCode === 'caution' && owned
       ? `Follow Your Exact Next Steps to reduce ${symbol}. This is a sell plan for a weak rating, not a profit trim.`
-      : `Single-stock share grows above the ${targetMaxPct}% safe size for this rating — time to trim some profit.`,
+      : `Single-stock share grows above the ${targetMaxPct}% safe size for this rating — time to trim the extra shares.`,
     'Major negative company news (founders pledging their shares as loan collateral, sharp profit drop, or heavy new debt).',
   ];
 
@@ -2526,6 +2687,7 @@ export function buildDeepAnalysisPlan({
     sellSteps: ladderSellSteps,
     sellCapShares: ladderSellCapShares,
     above200: raw.above200,
+    hasOneYearAverage: raw.sma200 > 0,
   });
 
   const plan = {
@@ -2539,7 +2701,7 @@ export function buildDeepAnalysisPlan({
     verdict: {
       code: verdictCode,
       label: verdictMeta.label,
-      score: decisionScore,
+      score: overallScore,
       headline: verdictMeta.headline,
       summary: verdictMeta.summary,
     },
@@ -2576,7 +2738,7 @@ export function buildDeepAnalysisPlan({
     scoreWeights,
     guardrails: {
       taxNote,
-      taxBadge: taxInfo?.badge || '12.5% after 1 yr · 20% under 1 yr',
+      taxBadge: owned ? taxBadgeForLots(openLots, taxAsOf, EQUITY_DELIVERY) : taxBadgeForLots([], taxAsOf, EQUITY_DELIVERY),
       concentrationNote,
       marketMoodLabel: marketMood.label,
       marketMoodTone: marketMood.tone,
@@ -2587,6 +2749,8 @@ export function buildDeepAnalysisPlan({
     },
     stockInput,
     actionAdviceBlocked: actionAdviceBlocked(stockInput),
+    checklist,
+    tradebookLots: openLots,
   };
 
   const hasRating = plan.overallRating?.score != null;
@@ -2606,6 +2770,16 @@ export function buildDeepAnalysisPlan({
     profitBookingEnabled,
     advInr: num(stock?.adv20_inr),
   });
-  const decided = applyDecisionToPlan(plan, decision);
-  return blockPlanActionAdvice(decided, stockInput);
+  const decided = suppressAddsAboveHighTarget(applyDecisionToPlan(plan, decision));
+  if (decided?.decision?.state === 'OVER_CAP' && decided.priceZones) {
+    decided.priceZones = {
+      ...decided.priceZones,
+      buyRangeLow: null,
+      buyRangeHigh: null,
+      hideAdd: true,
+      zoneState: decided.priceZones.zoneState === 'ADD' ? 'HOLD' : decided.priceZones.zoneState,
+    };
+  }
+  const blocked = blockPlanActionAdvice(decided, stockInput);
+  return positionIsLoss(blocked?.position) ? rewriteLosingPositionCopy(blocked) : blocked;
 }

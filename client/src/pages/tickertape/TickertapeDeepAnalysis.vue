@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import DeepAnalysisGuide from '../../components/deep-analysis/DeepAnalysisGuide.vue';
 import StockActionPlan from '../../components/deep-analysis/StockActionPlan.vue';
+import SectorPerformanceTable from '../../components/deep-analysis/SectorPerformanceTable.vue';
 import { useAuth } from '../../composables/useAuth.js';
 import { useHoldingBrief } from '../../composables/useHoldingBrief.js';
 import { usePortfolioForecast } from '../../composables/usePortfolioForecast.js';
@@ -26,11 +27,18 @@ import {
   translateFactorStrength,
   translateMarketRegime,
   translateScoreStance,
-  translateTaxBucket,
 } from '../../utils/deepAnalysisPlan.js';
+import { EQUITY_DELIVERY } from '../../services/strategy/taxRates.js';
+import {
+  holdingPeriodLabel,
+  lotsForHolding,
+  sectorAverageText,
+  taxNoteForLots,
+  taxInstrumentFromStock,
+} from '../../utils/deepAnalysisTax.js';
 
 const { isAuthenticated, openLoginPopup } = useAuth();
-const { profile, model } = useShareMarket();
+const { profile, model, results: kiteResults } = useShareMarket();
 const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
 const {
   brief: analystBrief,
@@ -136,6 +144,7 @@ const privacyNotice = ref('');
 
 const subTabs = [
   { id: 'plan', label: 'Stock Plan & Next Steps' },
+  { id: 'portfolio', label: 'Portfolio' },
   { id: 'screener', label: 'Find Strong Stocks' },
   { id: 'assistant', label: 'Ask AI & Market Mood' },
   { id: 'backtest', label: 'Test a Strategy' },
@@ -168,9 +177,48 @@ const matchedScoreRow = computed(() => {
   return rows.find((r) => String(r.symbol || '').toUpperCase() === selectedSymbol.value) || null;
 });
 
-const matchedTaxLot = computed(() => {
-  const lots = taxLots.value?.lots || [];
-  return lots.find((l) => String(l.symbol || '').toUpperCase() === selectedSymbol.value) || null;
+const selectedTradebookLots = computed(() => lotsForHolding({
+  symbol: selectedSymbol.value,
+  holdingQuantity: activeHolding.value?.quantity,
+  kiteResults: kiteResults.value,
+  tradebookLots: Array.isArray(taxLots.value?.lots) ? taxLots.value.lots : null,
+  asOf: stock10Y.value?.end_date ? String(stock10Y.value.end_date).slice(0, 10) : null,
+}));
+
+const taxLotRows = computed(() => {
+  const holdings = portfolioSummary.value?.bySymbol || {};
+  const rows = [];
+  for (const holding of Object.values(holdings)) {
+    const lots = lotsForHolding({
+      symbol: holding.symbol,
+      holdingQuantity: holding.quantity,
+      kiteResults: kiteResults.value,
+      tradebookLots: Array.isArray(taxLots.value?.lots) ? taxLots.value.lots : null,
+    });
+    if (!lots.length) {
+      rows.push({
+        symbol: holding.symbol,
+        quantity: holding.quantity,
+        holdingPeriod: 'Holding period unknown',
+        taxNote: 'Holding period unknown',
+      });
+      continue;
+    }
+    for (const lot of lots) {
+      rows.push({
+        ...lot,
+        holdingPeriod: holdingPeriodLabel([lot]),
+        taxNote: taxNoteForLots({
+          lots: [lot],
+          asOf: new Date().toISOString().slice(0, 10),
+          instrument: taxInstrumentFromStock({ symbol: holding.symbol, sector: holding.sector, name: holding.name }),
+          salePrice: holding.price,
+          rates: EQUITY_DELIVERY,
+        }),
+      });
+    }
+  }
+  return rows;
 });
 
 const standingPeerSymbols = computed(() => {
@@ -188,7 +236,9 @@ const stockPlan = computed(() => buildDeepAnalysisPlan({
   riskStyle: riskStyle.value,
   scoreRow: matchedScoreRow.value,
   regime: scoreboard.value?.regime || null,
-  taxLot: matchedTaxLot.value,
+  taxLot: null,
+  tradebookLots: selectedTradebookLots.value,
+  kiteResults: kiteResults.value,
   dailyBreadth: dailyReport.value?.macro ? { vix: dailyReport.value.macro.INDIA_VIX } : null,
   hidePersonalAmounts: valuesHidden.value,
   allowSellBelowAverage: allowSellBelowAverage.value,
@@ -207,6 +257,8 @@ const analystTargets = computed(() => analystTargetView({
   price: planSharePrice(stockPlan.value, selectedSymbol.value),
   loading: analystBriefLoading.value,
   error: analystBriefError.value,
+  overCap: stockPlan.value?.decision?.state === 'OVER_CAP',
+  asOf: new Date().toISOString().slice(0, 10),
 }));
 
 const stockForecast = computed(() => stockForecastView({
@@ -217,6 +269,7 @@ const stockForecast = computed(() => stockForecastView({
   rsi: stock10Y.value?.rsi14,
   loading: analystBriefLoading.value,
   error: analystBriefError.value,
+  asOf: new Date().toISOString().slice(0, 10),
 }));
 
 const marketMoodInfo = computed(() => translateMarketRegime(scoreboard.value?.regime?.regime));
@@ -691,7 +744,6 @@ watch(
         <StockActionPlan
           v-else-if="planMatchesSelection"
           :plan="stockPlan"
-          :sector-agg="sectorAgg"
           :loading="loading"
           :years="years"
           :risk-style="riskStyle"
@@ -706,6 +758,15 @@ watch(
           @refresh="loadStock10Y(selectedSymbol, years)"
           @toggle-values="toggleValues"
           @open-screener="onTabSelect('screener')"
+          @select-stock="selectStock($event, { markUserChoice: true, switchToPlan: true })"
+        />
+      </div>
+
+      <!-- TAB: Portfolio -->
+      <div v-else-if="activeTab === 'portfolio'" class="deep-panel">
+        <p class="deep-disclosure">{{ sectorAverageText({ stock_count: 0 }) === 'Not available' ? 'An average is shown only when at least 3 stocks were checked.' : '' }}</p>
+        <SectorPerformanceTable
+          :sector-agg="sectorAgg"
           @select-stock="selectStock($event, { markUserChoice: true, switchToPlan: true })"
         />
       </div>
@@ -1109,38 +1170,30 @@ watch(
         <section v-if="taxLots" class="deep-card">
           <h3>Your Tax Timing Check (Short-Term vs Long-Term)</h3>
           <p class="deep-disclosure">
-            In India, selling profitable shares within 12 months is taxed at 20%. Holding past 12 months drops the tax rate to 12.5%, with the first ₹1.25 lakh of yearly profit tax-free.
+            Listed equity with STT: {{ (EQUITY_DELIVERY.stcgRate * 100).toFixed(0) }}% short-term when held {{ EQUITY_DELIVERY.holdingMonthsLong }} months or less; {{ (EQUITY_DELIVERY.ltcgRate * 100).toFixed(1) }}% long-term above ₹{{ EQUITY_DELIVERY.ltcgExemptionInr.toLocaleString('en-IN') }} a year across all holdings; plus {{ (EQUITY_DELIVERY.cessRate * 100).toFixed(0) }}% cess. Surcharge is not estimated without total income. ETF and REIT tax rules: Not available. Lots come from the Zerodha tradebook. No lots means Holding period unknown.
           </p>
-          <div v-if="taxLots.lots?.length" class="deep-table-wrap">
+          <div v-if="taxLotRows.length" class="deep-table-wrap">
             <table class="deep-table">
               <thead>
                 <tr>
                   <th>Company</th>
                   <th>Shares</th>
-                  <th>Days Held</th>
-                  <th>Tax Rate Today</th>
-                  <th>Days Left for Lower Tax</th>
+                  <th>Holding period</th>
+                  <th>Tax note</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(lot, i) in taxLots.lots" :key="i">
+                <tr v-for="(lot, i) in taxLotRows" :key="i">
                   <td data-label="Company"><strong>{{ lot.symbol }}</strong></td>
                   <td data-label="Shares">{{ fmtNum(lot.quantity, 2) }}</td>
-                  <td data-label="Days Held">{{ lot.holdingDays }} days</td>
-                  <td data-label="Tax Rate Today">
-                    <span class="pill-tag" :class="`pill-tag--${translateTaxBucket(lot).tone}`">
-                      {{ translateTaxBucket(lot).isLongTerm ? 'Long-term (12.5%)' : 'Short-term (20%)' }}
-                    </span>
-                  </td>
-                  <td data-label="Days Left for Lower Tax">
-                    {{ translateTaxBucket(lot).isLongTerm ? 'Already eligible' : `${lot.daysToLtcg} days left` }}
-                  </td>
+                  <td data-label="Holding period">{{ lot.holdingPeriod }}</td>
+                  <td data-label="Tax note">{{ lot.taxNote }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <p v-else class="deep-disclosure">
-            No saved purchase-date snapshots yet. Once your connected broker holdings sync over time, holding days appear here automatically.
+            Holding period unknown
           </p>
         </section>
 

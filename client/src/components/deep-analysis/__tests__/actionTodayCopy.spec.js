@@ -38,8 +38,8 @@ describe('Deep Analysis action-today copy', () => {
   });
 
   it('tells someone not to buy a weak unowned stock, without a ₹0 amount headline', () => {
-    expect(planView).toContain('Do not buy now');
-    expect(planView).not.toContain('₹0 (Do not buy now)');
+    expect(planView).toContain('Do not add now');
+    expect(planView).not.toContain('₹0 (Do not add now)');
   });
 
   it('does not tell a below-cost caution holder to sell at both the average and the analyst profit-booking zone', () => {
@@ -70,6 +70,8 @@ describe('Deep Analysis action-today copy', () => {
         median: '510',
         low: '400',
         high: '690',
+        analysts: '14',
+        notes: [{ date: '2026-11-01' }],
       },
     });
 
@@ -84,10 +86,9 @@ describe('Deep Analysis action-today copy', () => {
       planView.indexOf('zone-tile--mixed'),
       planView.indexOf('<h4>Your Exact Next Steps</h4>'),
     );
-    expect(zoneCopy).toContain("plan.action.code === 'sell'");
-    expect(zoneCopy).toMatch(/Follow Your Exact Next Steps for when to sell/);
-    expect(zoneCopy).toMatch(/v-else[\s\S]*Consider trimming extra shares here if \{\{ plan\.symbol \}\} grows larger than the safe size for this rating/);
-    expect(zoneCopy).not.toMatch(/<p>Consider trimming extra shares here if \{\{ plan\.symbol \}\} grows larger than the safe size for this rating\.<\/p>/);
+    expect(zoneCopy).toContain('Review valuation');
+    expect(zoneCopy).toMatch(/Review valuation when the price is above the mean target/);
+    expect(zoneCopy).not.toMatch(/Consider trimming extra shares here if/);
   });
 
   it('prices a waiting trim share count at the analyst sell line, not at today’s price', () => {
@@ -130,7 +131,7 @@ describe('Deep Analysis action-today copy', () => {
       holding: { symbol: 'LICI', quantity: 760, price: 401.5, averagePrice: 402.58, value: 305140 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
-      analystBrief: { symbol: 'LICI', target: '522', median: '510', low: '400', high: '690' },
+      analystBrief: { symbol: 'LICI', target: '522', median: '510', low: '400', high: '690', analysts: '14', notes: [{ date: '2026-11-01' }] },
     });
 
     expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
@@ -139,9 +140,8 @@ describe('Deep Analysis action-today copy', () => {
   });
 
   it('does not say an already oversized trim should wait until the stake grows larger', () => {
-    expect(planView).toContain('plan.action.code === \'trim\'');
-    expect(planView).toMatch(/already above the size cap/i);
-    expect(planView).toMatch(/Trim the extra shares at today’s price/i);
+    expect(planView).toMatch(/Review valuation/);
+    expect(planView).not.toMatch(/Consider trimming extra shares here if/);
   });
 
   it('tells a trim holder that the second half is counted at the higher target', () => {
@@ -172,7 +172,7 @@ describe('Deep Analysis action-today copy', () => {
       totalPortfolioInr: 6270304,
       cashAvailableInr: 50000,
       riskStyle: 'growth',
-      analystBrief: { symbol: 'CAMS', target: '879', median: '880', low: '730', high: '1013' },
+      analystBrief: { symbol: 'CAMS', target: '879', median: '880', low: '730', high: '1013', analysts: '16', notes: [{ date: '2026-11-01' }] },
     });
 
     expect(plan.verdict.code).toBe('good');
@@ -181,7 +181,8 @@ describe('Deep Analysis action-today copy', () => {
     expect(planView).toContain('{{ plan.action.subtitle }}');
     expect(plan.action.subtitle).not.toMatch(/supportive upward trend/i);
     expect(plan.action.subtitle).not.toMatch(/above its 1-year average/i);
-    expect(plan.action.subtitle).toMatch(/below its 1-year average/i);
+    expect(plan.action.subtitle).toMatch(/below the published analyst low/i);
+    expect(plan.action.subtitle).toMatch(/Recheck/i);
   });
 
   it('hides the deeper buy slice and buy ladder on a sell plan, but still shows the same buy range when one exists', () => {
@@ -189,10 +190,10 @@ describe('Deep Analysis action-today copy', () => {
       planView.indexOf('zone-grid'),
       planView.indexOf('<!-- 3b. Staggered'),
     );
-    expect(zones).toMatch(/v-if="plan\.action\.code !== 'sell' && plan\.priceZones\.buyRangeHigh"[\s\S]*Deeper buy slice/);
-    expect(zones).toMatch(/v-if="plan\.priceZones\.buyRangeHigh"[\s\S]*Buy range/);
-    expect(zones).not.toMatch(/v-if="plan\.action\.code !== 'sell' && plan\.priceZones\.buyRangeHigh"[\s\S]{0,160}Buy range/);
+    expect(zones).not.toMatch(/Deeper buy slice/);
+    expect(zones).toMatch(/v-if="plan\.priceZones\.buyRangeHigh"[\s\S]*Add range/);
     expect(zones).toContain('formatPriceRange(plan.priceZones.buyRangeLow, plan.priceZones.buyRangeHigh)');
+    expect(zones).toContain('Review level');
     const staggered = planView.slice(
       planView.indexOf('<!-- 3b. Staggered'),
       planView.indexOf('<!-- 4. Exact Step-by-Step'),

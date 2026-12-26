@@ -157,6 +157,7 @@ describe('Task 4 area scores and coverage', () => {
     expect(plan.overallRating.coverageUsed / plan.overallRating.coverageApplicable).toBeLessThan(0.6);
     expect(plan.overallRating.score).toBeNull();
     expect(plan.overallRating.label).toBe('Not enough data');
+    expect(plan.verdict.score).toBeNull();
   });
 
   it('shows a headline score when coverage is at least 60%', () => {
@@ -305,6 +306,26 @@ describe('Task 4 standing', () => {
     const standing = plan.healthChecks.find((check) => check.id === 'peerRank');
     expect(standing.score).toBeNull();
     expect(standing.statusLabel).toMatch(/no rank|not enough peers|fewer than 3/i);
+  });
+
+  it('keeps a zero standing percentile as 0', () => {
+    const stock = priceStock({
+      fundamentals: {
+        source: 'YAHOO_LIVE_FUNDAMENTALS',
+        as_of_date: '2026-09-30',
+        sector: 'Chemicals',
+        revenue_yoy_pct: 1,
+        pe: 40,
+      },
+    });
+    const peers = [
+      generalPeer('PEERA', 20),
+      generalPeer('PEERB', 22),
+      generalPeer('PEERC', 24),
+    ];
+    const ranked = rankStanding({ stock, peers });
+    expect(ranked.peerCount).toBe(3);
+    expect(ranked.score).toBe(0);
   });
 
   it('ranks within the same business type using the same metrics', () => {

@@ -94,7 +94,7 @@ public class MarketAnalyticsService {
                 : queryParquetAnalytics(yahooCachePath, symbol, lookbackYears, "DUCKDB_YAHOO_CACHE");
         if (cached != null && isFreshEndDate(cached.get("end_date"))) {
             if (!lacksDistinctDailyRange(cached) || flatRangeRefreshAttempted.contains(symbol)) {
-                return cached;
+                return finishWindow(cached, lookbackYears);
             }
             flatRangeRefreshAttempted.add(symbol);
         }
@@ -102,13 +102,13 @@ public class MarketAnalyticsService {
         // 2. Fetch full 10Y real NSE/BSE window once from Yahoo & persist into DuckDB Parquet
         Map<String, Object> live = fetchAndPersistYahoo(symbol, lookbackYears);
         if (live != null) {
-            return live;
+            return finishWindow(live, lookbackYears);
         }
 
         // 3. Offline resilience: if Yahoo failed, serve stale DuckDB Yahoo Parquet copy if available
         if (cached != null) {
             cached.put("source", "DUCKDB_YAHOO_CACHE_STALE");
-            return cached;
+            return finishWindow(cached, lookbackYears);
         }
 
         // 4. Seeded lake is unadjusted sample history. Use it only when Yahoo is not configured.
@@ -117,7 +117,7 @@ public class MarketAnalyticsService {
             Path pricesPath = resolvePricesParquet();
             Map<String, Object> primary = queryParquetAnalytics(pricesPath, symbol, lookbackYears, "DUCKDB_LAKE");
             if (primary != null) {
-                return primary;
+                return finishWindow(primary, lookbackYears);
             }
         }
 
@@ -182,21 +182,23 @@ public class MarketAnalyticsService {
             return null;
         }
         Map<String, Object> row = new LinkedHashMap<>(summaryRows.get(0));
-        double firstTr = num(row.get("first_tr_close"));
-        double lastTr = num(row.get("last_tr_close"));
+        Double firstTr = positiveOrNull(row.get("first_tr_close"));
+        Double lastTr = positiveOrNull(row.get("last_tr_close"));
         long days = row.get("trading_days") instanceof Number n ? n.longValue() : 0L;
-        double yrsActual = Math.max(0.1, days / 252.0);
-        double cagr = (firstTr > 0 && lastTr > 0) ? Math.pow(lastTr / firstTr, 1.0 / yrsActual) - 1.0 : 0.0;
+        LocalDate start = parseDate(row.get("start_date"));
+        LocalDate end = parseDate(row.get("end_date"));
+        Double cagrPct = WindowReturn.annualizedReturnPct(firstTr, lastTr, start, end, days, lookbackYears);
         double vol = num(row.get("annualized_vol"));
-        double sharpeApprox = vol > 1e-6 ? (cagr - 0.065) / vol : 0.0;
+        Double sharpeApprox = cagrPct == null ? null : WindowReturn.sharpe(cagrPct / 100.0, vol);
 
         row.put("found", true);
         row.put("source", source);
         row.put("yearsRequested", lookbackYears);
-        row.put("cagrPct", r2(cagr * 100.0));
+        row.put("cagrPct", cagrPct == null ? null : r2(cagrPct));
         row.put("annualizedVolPct", r2(vol * 100.0));
         row.put("maxDrawdownPct", r2(num(row.get("max_drawdown")) * 100.0));
-        row.put("sharpeVsRf65", r2(sharpeApprox));
+        row.put("sharpeVsRf65", sharpeApprox == null ? null : r2(sharpeApprox));
+        row.put("sharpeRiskFreeRatePct", WindowReturn.RISK_FREE_RATE * 100.0);
         row.put("drawdownRecovered", drawdownRecovered(parquetPath, symbol, lookbackYears));
         applyFullHistoryAveragesAndRsi(row, parquetPath, symbol);
 
@@ -387,7 +389,9 @@ public class MarketAnalyticsService {
                 }
             }
         }
-        if (window.size() < 20) window = bars;
+        if (window.isEmpty()) {
+            return null;
+        }
 
         int n = window.size();
         double[] closes = new double[n];
@@ -445,10 +449,17 @@ public class MarketAnalyticsService {
             }
         }
 
-        double yrsActual = Math.max(0.1, n / 252.0);
-        double cagr = (first > 0 && last > 0) ? Math.pow(last / first, 1.0 / yrsActual) - 1.0 : 0.0;
+        LocalDate start = parseDate(window.get(0).get("date"));
+        LocalDate end = parseDate(window.get(n - 1).get("date"));
+        Double cagrPct = WindowReturn.annualizedReturnPct(
+                first > 0 ? first : null,
+                last > 0 ? last : null,
+                start,
+                end,
+                n,
+                lookbackYears);
         double annVol = sampleStdDev(logRets) * Math.sqrt(252.0);
-        double sharpe = annVol > 1e-6 ? (cagr - 0.065) / annVol : 0.0;
+        Double sharpe = cagrPct == null ? null : WindowReturn.sharpe(cagrPct / 100.0, annVol);
         double[] fullRawCloses = new double[bars.size()];
         int fullN = 0;
         for (Map<String, Object> b : bars) {
@@ -506,10 +517,13 @@ public class MarketAnalyticsService {
         out.put("rsi14", rsi14 == null ? null : r2(rsi14));
         out.put("adv20_inr", r2(adv20));
         out.put("yearsRequested", lookbackYears);
-        out.put("cagrPct", r2(cagr * 100.0));
+        out.put("first_tr_close", first > 0 ? r2(first) : null);
+        out.put("last_tr_close", last > 0 ? r2(last) : null);
+        out.put("cagrPct", cagrPct == null ? null : r2(cagrPct));
         out.put("annualizedVolPct", r2(annVol * 100.0));
         out.put("maxDrawdownPct", r2(maxDd * 100.0));
-        out.put("sharpeVsRf65", r2(sharpe));
+        out.put("sharpeVsRf65", sharpe == null ? null : r2(sharpe));
+        out.put("sharpeRiskFreeRatePct", WindowReturn.RISK_FREE_RATE * 100.0);
         out.put("recentSeries", recent);
         Map<String, Object> fundamentals = findFundamentals(symbol);
         if (fundamentals != null) {
@@ -917,6 +931,103 @@ public class MarketAnalyticsService {
             if (checked >= 20) break;
         }
         return false;
+    }
+
+    private Map<String, Object> finishWindow(Map<String, Object> row, int lookbackYears) {
+        if (row == null || !Boolean.TRUE.equals(row.get("found"))) {
+            return row;
+        }
+        row.put("sharpeRiskFreeRatePct", WindowReturn.RISK_FREE_RATE * 100.0);
+        attachIndexComparison(row, lookbackYears);
+        return row;
+    }
+
+    /**
+     * Nifty 50 uses the existing Yahoo index symbol. No sector-index price series is wired,
+     * so the sector comparison stays null.
+     */
+    private void attachIndexComparison(Map<String, Object> row, int lookbackYears) {
+        row.put("sectorIndexReturnPct", null);
+        row.put("sectorIndexLabel", null);
+        row.put("sectorIndexStartDate", null);
+        row.put("sectorIndexEndDate", null);
+
+        LocalDate stockStart = parseDate(row.get("start_date"));
+        LocalDate stockEnd = parseDate(row.get("end_date"));
+        Map<String, Object> nifty = indexWindow("^NSEI", lookbackYears, stockStart, stockEnd);
+        if (nifty == null) {
+            row.put("nifty50ReturnPct", null);
+            row.put("nifty50StartDate", null);
+            row.put("nifty50EndDate", null);
+            return;
+        }
+        row.put("nifty50ReturnPct", nifty.get("returnPct"));
+        row.put("nifty50StartDate", nifty.get("startDate"));
+        row.put("nifty50EndDate", nifty.get("endDate"));
+    }
+
+    private Map<String, Object> indexWindow(String yahooSymbol, int lookbackYears, LocalDate stockStart, LocalDate stockEnd) {
+        YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
+        if (yahoo == null || stockStart == null || stockEnd == null) {
+            return null;
+        }
+        if (!WindowReturn.coversYears(stockStart, stockEnd, lookbackYears)) {
+            return null;
+        }
+        YahooChartService.ChartRead read = readYahooBars(yahoo, yahooSymbol, 3650);
+        List<Map<String, Object>> bars = read.bars();
+        if (bars == null || bars.isEmpty()) {
+            return null;
+        }
+        List<Map<String, Object>> window = new ArrayList<>();
+        for (Map<String, Object> bar : bars) {
+            LocalDate date = parseDate(bar.get("date"));
+            if (date != null && !date.isBefore(stockStart) && !date.isAfter(stockEnd)) {
+                window.add(bar);
+            }
+        }
+        if (window.size() < 2) {
+            return null;
+        }
+        LocalDate start = parseDate(window.get(0).get("date"));
+        LocalDate end = parseDate(window.get(window.size() - 1).get("date"));
+        if (!WindowReturn.sameWindow(stockStart, stockEnd, start, end, lookbackYears)) {
+            return null;
+        }
+        Double first = positiveOrNull(window.get(0).get("close"));
+        Double last = positiveOrNull(window.get(window.size() - 1).get("close"));
+        Double returnPct = WindowReturn.annualizedReturnPct(first, last, start, end, window.size(), lookbackYears);
+        if (returnPct == null) {
+            return null;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("returnPct", r2(returnPct));
+        out.put("startDate", start.toString());
+        out.put("endDate", end.toString());
+        return out;
+    }
+
+    private static Double positiveOrNull(Object value) {
+        if (value == null || value.toString().isBlank()) {
+            return null;
+        }
+        double n = value instanceof Number number ? number.doubleValue() : num(value);
+        return n > 0 ? n : null;
+    }
+
+    private static LocalDate parseDate(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        if (text.length() < 10) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(text.substring(0, 10));
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private static double positiveOr(Object value, double fallback) {

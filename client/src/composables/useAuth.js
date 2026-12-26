@@ -9,6 +9,7 @@ import {
   openLoginPopup,
   openRegisterPopup,
   registerAccount,
+  setAccountPassword,
 } from '../services/auth.service.js';
 
 /**
@@ -32,6 +33,7 @@ export function useAuth() {
     shortName,
     greetingName,
     loginDisplayName,
+    hasPassword,
   } = storeToRefs(authSession);
 
   const {
@@ -66,6 +68,7 @@ export function useAuth() {
     shortName,
     greetingName,
     loginDisplayName,
+    hasPassword,
 
     // form
     identity,
@@ -98,6 +101,7 @@ export function useAuth() {
     loginWithPassword,
     loginWithGoogle,
     registerAccount,
+    setAccountPassword,
     logoutUser,
   };
 }

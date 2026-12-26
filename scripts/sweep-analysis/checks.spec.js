@@ -113,6 +113,46 @@ describe('sweep checks', () => {
     expect(ids(failures)).toContain(3);
   });
 
+  it('does not treat a dated history close as a second current price', () => {
+    const failures = failedChecks({
+      holding: { symbol: 'TESTCO', quantity: 100, price: 100 },
+      matchBarPrice: 100,
+      plan: basePlan(),
+      analystView: { status: 'ready', priceLabel: '₹100', figures: [], asOf: '2026-11-01' },
+      stock: { found: true, yearsRequested: 10, trading_days: 2520, last_raw_close: 99.4, end_date: '2026-12-24' },
+    });
+    expect(ids(failures)).not.toContain(4);
+  });
+
+  it('does not flag buy text when the holding is inside the decision cap', () => {
+    const failures = failedChecks({
+      holding: { symbol: 'TESTCO', quantity: 112, price: 100 },
+      matchBarPrice: 100,
+      plan: basePlan({
+        decision: { state: 'AT_OR_BELOW_CAP', cap: 0.12 },
+        position: {
+          owned: true,
+          shares: 112,
+          currentPrice: 100,
+          currentValue: 11200,
+          currentWeightPct: 11.2,
+          maxSinglePct: 12,
+          hardCapInr: 12000,
+          targetValueMaxInr: 10000,
+          targetWeightMaxPct: 12,
+        },
+        action: { code: 'hold', badge: 'Hold', title: 'Hold', subtitle: 'Stay patient.' },
+        staggeredStrategy: {
+          profitLadder: { coreShares: 112, tranches: [] },
+          buyLadder: { summary: 'Buy only in ₹90–₹95 while staying under the 12% safe limit.' },
+        },
+      }),
+      analystView: { status: 'ready', rank: 'Buying', priceLabel: '₹100', figures: [], asOf: '2026-11-01' },
+      stock: { found: true, yearsRequested: 10, trading_days: 2520, last_raw_close: 100, end_date: '2026-12-24' },
+    });
+    expect(ids(failures)).not.toContain(3);
+  });
+
   it('flags a price that differs between sections', () => {
     const failures = failedChecks({
       holding: { symbol: 'TESTCO', quantity: 100, price: 101 },
@@ -124,7 +164,7 @@ describe('sweep checks', () => {
     expect(ids(failures)).toContain(4);
   });
 
-  it('flags an empty or reversed buy range', () => {
+  it('allows an empty add range and still flags a reversed buy range', () => {
     const empty = failedChecks({
       holding: { symbol: 'TESTCO', quantity: 100, price: 100 },
       matchBarPrice: 100,
@@ -139,7 +179,7 @@ describe('sweep checks', () => {
       analystView: { status: 'unavailable', figures: [] },
       stock: { found: true, yearsRequested: 10, trading_days: 2520, last_raw_close: 100, end_date: '2026-12-24' },
     });
-    expect(ids(empty)).toContain(5);
+    expect(ids(empty)).not.toContain(5);
     expect(ids(reversed)).toContain(5);
   });
 
@@ -221,6 +261,31 @@ describe('sweep checks', () => {
       brief: { target: '120', median: '118', low: '90', high: '140' },
     });
     expect(ids(failures)).toContain(8);
+  });
+
+  it('does not flag analyst targets that carry a note date', () => {
+    const failures = failedChecks({
+      holding: { symbol: 'TESTCO', quantity: 100, price: 100 },
+      matchBarPrice: 100,
+      plan: basePlan(),
+      analystView: {
+        status: 'ready',
+        priceLabel: '₹100',
+        figures: [{ label: 'Mean', value: '₹120' }],
+        asOf: '2026-11-01',
+      },
+      forecastView: { status: 'ready', asOf: '2026-11-01' },
+      stock: {
+        found: true,
+        yearsRequested: 10,
+        trading_days: 2520,
+        last_raw_close: 100,
+        end_date: '2026-12-24',
+        fundamentals: { as_of_date: '2026-09-30' },
+      },
+      brief: { target: '120', notes: [{ date: '2026-11-01' }] },
+    });
+    expect(ids(failures)).not.toContain(8);
   });
 
   it('flags a score produced from a missing input', () => {

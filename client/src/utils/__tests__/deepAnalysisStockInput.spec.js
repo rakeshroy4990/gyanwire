@@ -30,6 +30,23 @@ describe('Kite sellable quantity', () => {
       settledQty: 10,
       t1Qty: 4,
       pledgedQty: 3,
+      mtfQty: 0,
+      heldQty: 17,
+      sellableQty: 10,
+    });
+  });
+
+  it('counts MTF shares as held and leaves them unsellable', () => {
+    expect(kiteSellableQuantity({
+      quantity: 10,
+      t1_quantity: 2,
+      collateral_quantity: 1,
+      mtf: { quantity: 4 },
+    })).toEqual({
+      settledQty: 10,
+      t1Qty: 2,
+      pledgedQty: 1,
+      mtfQty: 4,
       heldQty: 17,
       sellableQty: 10,
     });
@@ -53,6 +70,35 @@ describe('Kite sellable quantity', () => {
     expect(summary.bySymbol.TESTCO.settledQty).toBe(0);
     expect(summary.bySymbol.TESTCO.t1Qty).toBe(25);
     expect(summary.bySymbol.TESTCO.sellableQty).toBe(0);
+  });
+
+  it('keeps MTF quantity on the summarized holding used by the plan', () => {
+    const account = kiteAccount([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        tradingsymbol: 'TESTCO',
+        quantity: 10,
+        t1_quantity: 2,
+        collateral_quantity: 1,
+        mtf: { quantity: 4 },
+        average_price: 100,
+        last_price: 110,
+      }],
+    }]);
+    const summary = summarizePortfolioHoldings(account.holdings);
+    expect(summary.bySymbol.TESTCO.quantity).toBe(17);
+    expect(summary.bySymbol.TESTCO.mtfQty).toBe(4);
+    expect(summary.bySymbol.TESTCO.sellableQty).toBe(10);
+    const input = buildStockInput({
+      symbol: 'TESTCO',
+      holding: summary.bySymbol.TESTCO,
+      stock: { symbol: 'TESTCO', end_date: '2026-12-24', last_raw_close: 110 },
+      portfolioValue: 500000,
+      asOf: AS_OF,
+    });
+    expect(input.heldQty).toBe(17);
+    expect(input.sellableQty).toBe(10);
   });
 });
 
@@ -149,6 +195,25 @@ describe('StockInput', () => {
     });
     expect(input.targets.asOf).toBe('2026-06-01');
     expect(input.targets.status).toBe('stale');
+  });
+
+  it('marks a company metric not_applicable when the business type never uses it', () => {
+    const input = buildStockInput({
+      symbol: 'TESTBANK',
+      businessType: 'bank',
+      stock: {
+        fundamentals: {
+          revenue_yoy_pct: 8,
+          nim: 3.4,
+          as_of_date: '2026-09-30',
+          source: 'YAHOO_LIVE_FUNDAMENTALS',
+        },
+      },
+      asOf: AS_OF,
+    });
+    expect(input.metrics.nim.status).toBe('ok');
+    expect(input.metrics.revenue_yoy_pct.status).toBe('not_applicable');
+    expect(input.metrics.order_book?.status ?? input.metrics.debt_to_equity.status).toBe('not_applicable');
   });
 
   it('keeps a missing metric null with status missing', () => {

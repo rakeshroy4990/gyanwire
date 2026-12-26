@@ -13,7 +13,7 @@ const RELIANCE_10Y = {
   yearsRequested: 10,
   trading_days: 2520,
   start_date: '2016-12-26',
-  end_date: '2026-12-23',
+  end_date: '2026-12-24',
   last_raw_close: 960,
   drawdownRecovered: true,
   cagrPct: 14.2,
@@ -50,6 +50,7 @@ async function mockDeepAnalysisPlan(page) {
       median: '950',
       consensus: 'Buy',
       analysts: '32',
+      notes: [{ date: '2026-11-01' }],
     }],
   })));
 }
@@ -63,22 +64,26 @@ test('Kite Deep Analysis shows analyst buy, hold, and sell ranges with a price r
   const card = page.getByRole('region', { name: 'Analyst targets for RELIANCE' });
   await expect(card.getByRole('heading', { name: 'Analyst targets for RELIANCE' })).toBeVisible();
   await expect(card.getByText('Hold', { exact: true })).toBeVisible();
-  await expect(card.getByText('Buying range', { exact: true })).toBeVisible();
-  await expect(card.getByText('₹830–₹950')).toBeVisible();
+  await expect(card.getByText('Add range', { exact: true })).toBeVisible();
+  await expect(card.getByText('₹830–₹878.18')).toBeVisible();
   await expect(card.getByText('Hold range', { exact: true })).toBeVisible();
-  await expect(card.getByText('₹950–₹966')).toBeVisible();
-  await expect(card.getByText('Selling range', { exact: true })).toBeVisible();
-  await expect(card.getByText('₹966 and above')).toBeVisible();
+  await expect(card.getByText('₹878.18–₹966')).toBeVisible();
+  await expect(card.getByText('Review valuation', { exact: true })).toBeVisible();
+  await expect(card.getByText('Above ₹966')).toBeVisible();
   await expect(card.getByText('Low', { exact: true })).toBeVisible();
   await expect(card.getByText('Mean', { exact: true })).toBeVisible();
   await expect(card.getByText('Median', { exact: true })).toBeVisible();
   await expect(card.getByText('High', { exact: true })).toBeVisible();
+  await expect(card.getByText(/−13\.5%|−13\.54%/)).toBeVisible();
 
-  const zones = page.getByRole('region', { name: 'Price zones for buying, holding, and taking profit' });
+  const zones = page.getByRole('region', { name: 'Price zones for buying, holding, and reviewing valuation' });
   await expect(zones.getByRole('heading', { name: 'Price Zones Map for RELIANCE' })).toBeVisible();
   await expect(zones.getByText('Today’s share price', { exact: true })).toBeVisible();
+  await expect(zones.getByText('Review level', { exact: true })).toBeVisible();
+  await expect(zones.getByText('₹830–₹878.18')).toBeVisible();
+  await expect(zones.getByText('Add only from the published low up to the mean divided by 1.10.')).toBeVisible();
   await page.getByRole('heading', { name: 'Analyst targets for RELIANCE' }).click();
-  await expect(card.getByText('Buying range', { exact: true })).toHaveCount(0);
+  await expect(card.getByText('Add range', { exact: true })).toHaveCount(0);
   await page.getByRole('heading', { name: 'Analyst targets for RELIANCE' }).click();
-  await expect(card.getByText('Buying range', { exact: true })).toBeVisible();
+  await expect(card.getByText('Add range', { exact: true })).toBeVisible();
 });

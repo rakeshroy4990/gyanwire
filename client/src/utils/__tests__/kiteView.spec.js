@@ -49,6 +49,7 @@ describe('readKite', () => {
         settledQty: 2,
         t1Qty: 0,
         pledgedQty: 0,
+        mtfQty: 0,
         sellableQty: 2,
         average: 1500,
         last: 1600,
@@ -218,6 +219,25 @@ describe('Kite web holding math', () => {
 });
 
 describe('kiteAccount', () => {
+  it('keeps MTF shares on the account holding used by Deep Analysis', () => {
+    const account = kiteAccount([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        tradingsymbol: 'TESTCO',
+        quantity: 10,
+        t1_quantity: 2,
+        collateral_quantity: 1,
+        mtf: { quantity: 4 },
+        average_price: 100,
+        last_price: 110,
+      }],
+    }]);
+    expect(account.holdings[0].quantity).toBe(17);
+    expect(account.holdings[0].mtfQty).toBe(4);
+    expect(account.holdings[0].sellableQty).toBe(10);
+  });
+
   it('maps saved rows into the shared holdings and fund pages', () => {
     const account = kiteAccount(saved);
     expect(account.holdings[0]).toMatchObject({

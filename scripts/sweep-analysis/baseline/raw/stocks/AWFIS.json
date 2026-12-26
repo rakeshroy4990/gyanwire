@@ -3,6 +3,11 @@
     "symbol": "AWFIS",
     "name": "AWFIS",
     "quantity": 746,
+    "settledQty": 746,
+    "t1Qty": 0,
+    "pledgedQty": 0,
+    "mtfQty": 0,
+    "sellableQty": 746,
     "price": 239.6,
     "averagePrice": 253.042493,
     "value": 178741.6,
@@ -2501,24 +2506,28 @@
     "verdict": {
       "code": "mixed",
       "label": "Mixed — Watch Carefully",
-      "score": 49,
+      "score": null,
       "headline": "AWFIS has both strengths and warning signs",
       "summary": "The overall score is Mixed. Price Direction still shows today’s price against its 1-year average."
     },
     "overallRating": {
-      "score": 49,
-      "label": "Mixed",
+      "score": null,
+      "label": "Not enough data",
       "tone": "mixed",
-      "summary": "Mixed overall — neither clearly strong nor clearly weak, so size carefully.",
-      "scoredChecksCount": 14,
-      "totalChecksCount": 14,
-      "basisNote": "Based on all 14 checks (price history + company filings)."
+      "summary": "Fewer than 60% of the applicable checks have a score, so there is no headline rating.",
+      "scoredChecksCount": 5,
+      "totalChecksCount": 12,
+      "basisNote": "Coverage 5 / 11. Based on 5 of 12 checks.",
+      "coverageUsed": 5,
+      "coverageApplicable": 11,
+      "coverageLabel": "5 / 11",
+      "coverageRatio": 0.45454545454545453
     },
     "action": {
       "code": "hold",
       "badge": "Hold & Let It Work",
-      "title": "No urgent buy or sell needed for AWFIS today",
-      "subtitle": "Your position (2.9% of your portfolio) is inside the 1.5%–3.2% safe size for this rating. Stay patient and act only if price reaches the trigger levels below.",
+      "title": "No size trim is needed for AWFIS today",
+      "subtitle": "Your position (2.9% of your portfolio) is inside the 1.5%–12% safe size for this rating. Stay patient and act only if price reaches the trigger levels below.",
       "tone": "mixed"
     },
     "position": {
@@ -2532,9 +2541,9 @@
       "profitLossPct": -5.3,
       "currentWeightPct": 2.9,
       "targetWeightMinPct": 1.5,
-      "targetWeightMaxPct": 3.2,
+      "targetWeightMaxPct": 12,
       "targetValueMinInr": 94000,
-      "targetValueMaxInr": 200000,
+      "targetValueMaxInr": 750000,
       "hardCapInr": 750000,
       "portfolioBaseInr": 6270304,
       "cashAvailableInr": 557,
@@ -2548,17 +2557,17 @@
       "maxInr": 0,
       "minShares": 0,
       "maxShares": 0,
-      "note": "Keep holding your current ₹1,78,742 stake. Only add ₹550–₹550 on a clear dip, or trim ₹63,000–₹1,27,000 if a rally would push this stake above the 3.2% safe size."
+      "note": "Keep holding your current ₹1,78,742 stake. Only add ₹550–₹550 on a clear dip."
     },
     "priceZones": {
       "currentPrice": 239.6,
-      "strongBuyLow": 239.6,
-      "strongBuyHigh": 318,
-      "normalBuyLow": 239.6,
-      "normalBuyHigh": 398,
+      "strongBuyLow": null,
+      "strongBuyHigh": null,
+      "normalBuyLow": 398.18181818181813,
+      "normalBuyHigh": 438,
       "trimReviewPrice": 438,
       "stretchSellPrice": 744,
-      "safetyFloorPrice": 204,
+      "safetyFloorPrice": 216.45,
       "high52w": 501.45,
       "low52w": 216.45,
       "avg50": 259.34,
@@ -2566,71 +2575,45 @@
       "recent1mPct": -12.2,
       "recent3mPct": -10.1,
       "recent1yPct": -54.2,
-      "buyRangeLow": 239.6,
-      "buyRangeHigh": 398
+      "buyRangeLow": 286,
+      "buyRangeHigh": 398.18181818181813,
+      "holdRangeLow": 398.18181818181813,
+      "holdRangeHigh": 438,
+      "reviewLevelPrice": 216.45,
+      "reviewLevelLabel": "1-year low",
+      "zoneState": "RECHECK",
+      "zoneLabel": "Recheck",
+      "historyOnly": false,
+      "hideAdd": false
     },
     "staggeredStrategy": {
       "defaultTab": "profit",
       "profitLadder": {
-        "title": "Profit-Booking",
-        "tabLabel": "Profit-Booking (39% max)",
-        "coreWhy": "Keeps you participating in long-term compounding after booking partial profits along the way.",
+        "title": "Hold",
+        "tabLabel": "Hold",
+        "coreWhy": "Keeps the shares that fit inside the size cap.",
         "showCore": true,
-        "summary": "Book up to 39% in 3 staged tranches as AWFIS rises, starting at ₹438, and keep 61% as a long-term core stake.",
-        "maxBookPct": 39,
-        "coreHoldPct": 61,
-        "coreShares": 456,
-        "coreEstInr": 109000,
-        "trailPrice": 204,
+        "summary": "Keep holding. A sale below the size cap is off.",
+        "maxBookPct": 0,
+        "coreHoldPct": 100,
+        "coreShares": 746,
+        "coreEstInr": 179000,
+        "trailPrice": 216.45,
         "taxNudge": "",
-        "tranches": [
-          {
-            "id": "book-1",
-            "pct": 12,
-            "triggerPrice": 438,
-            "purpose": "Locks in first gains early so a sudden reversal does not erase your profit.",
-            "pauseIf": "Pause if AWFIS drops below ₹204 — review fundamentals first.",
-            "shares": 87,
-            "label": "Book 1 · Early lock-in",
-            "triggerText": "At or above ₹438",
-            "estInr": 38000
-          },
-          {
-            "id": "book-2",
-            "pct": 16,
-            "triggerPrice": 590,
-            "purpose": "Books the core planned profit around the main target zone.",
-            "pauseIf": "Skip if quarterly earnings accelerate sharply and justify holding more.",
-            "shares": 116,
-            "label": "Book 2 · Main target",
-            "triggerText": "At or above ₹590",
-            "estInr": 68000
-          },
-          {
-            "id": "book-3",
-            "pct": 12,
-            "triggerPrice": 744,
-            "purpose": "Captures euphoria on a strong rally without trying to time the exact top.",
-            "pauseIf": "Cancel if price cools back to ₹239.60 before reaching this level.",
-            "shares": 87,
-            "label": "Book 3 · Stretch rally",
-            "triggerText": "At or above ₹744",
-            "estInr": 65000
-          }
-        ]
+        "tranches": []
       },
       "buyLadder": {
-        "summary": "Buy only in ₹239.60–₹398, the range that still leaves at least 10% profit to the sell line. Split planned buys across 3 price-triggered tranches (30% / 35% / 35%) while staying under the 3.2% safe limit.",
+        "summary": "Add only in ₹286–₹398.18, from the published low up to the mean divided by 1.10. Split planned adds across 3 price-triggered tranches (30% / 35% / 35%) while staying under the 12% safe limit.",
         "deployBudgetInr": 550,
         "tranches": [
           {
             "id": "buy-1",
             "label": "Buy 1 · Starter tranche",
             "pct": 30,
-            "triggerPrice": 239.6,
-            "triggerText": "Near ₹239.60 (set a fixed max price)",
-            "purpose": "Starts a small position in steps while today’s price is still below its 1-year average.",
-            "pauseIf": "Pause if AWFIS breaks below ₹204 on weak results.",
+            "triggerPrice": 286,
+            "triggerText": "At or under ₹286",
+            "purpose": "Waits for the add range from dated analyst targets.",
+            "pauseIf": "Pause if AWFIS breaks below ₹216.45 on weak results.",
             "amountInr": 0,
             "shares": 0
           },
@@ -2638,10 +2621,10 @@
             "id": "buy-2",
             "label": "Buy 2 · Normal pullback",
             "pct": 35,
-            "triggerPrice": 239.6,
-            "triggerText": "At or under ₹239.60",
+            "triggerPrice": 286,
+            "triggerText": "At or under ₹286",
             "purpose": "Lowers your average buy price during routine market pullbacks.",
-            "pauseIf": "Skip if total stake in AWFIS would cross the 3.2% safe size.",
+            "pauseIf": "Skip if total stake in AWFIS would cross the 12% safe size.",
             "amountInr": 0,
             "shares": 0
           },
@@ -2649,10 +2632,10 @@
             "id": "buy-3",
             "label": "Buy 3 · Deeper value dip",
             "pct": 35,
-            "triggerPrice": 239.6,
-            "triggerText": "At or under ₹239.60",
+            "triggerPrice": 286,
+            "triggerText": "At or under ₹286",
             "purpose": "Keeps cash ready to accumulate at a real discount during broad dips.",
-            "pauseIf": "Cancel if price closes below ₹204 for several days.",
+            "pauseIf": "Cancel if price closes below ₹216.45 for several days.",
             "amountInr": 0,
             "shares": 0
           }
@@ -2665,7 +2648,7 @@
         "actionLabel": "Do nothing today — hold steady",
         "timing": "Right now",
         "triggerPrice": 239.6,
-        "triggerText": "Between ₹239.60 and ₹438",
+        "triggerText": "Between ₹398.18 and ₹438",
         "amountMinInr": 0,
         "amountMaxInr": 0,
         "minShares": 0,
@@ -2677,27 +2660,14 @@
         "stepNumber": 2,
         "actionLabel": "Optional buy only on a meaningful dip",
         "timing": "Only if price pulls back",
-        "triggerPrice": 398,
-        "triggerText": "Near ₹239.60–₹398",
+        "triggerPrice": 398.18181818181813,
+        "triggerText": "Near ₹286–₹398.18",
         "amountMinInr": 550,
         "amountMaxInr": 550,
         "minShares": 1,
         "maxShares": 1,
         "reason": "Lets you accumulate more shares only when the market hands you a real discount.",
-        "cancelIf": "Do not add if your total stake in AWFIS would cross the 3.2% safe size for this rating."
-      },
-      {
-        "stepNumber": 3,
-        "actionLabel": "Optional partial profit booking on a strong rally",
-        "timing": "Only if price surges",
-        "triggerPrice": 438,
-        "triggerText": "At or above ₹438",
-        "amountMinInr": 63000,
-        "amountMaxInr": 127000,
-        "minShares": 143,
-        "maxShares": 290,
-        "reason": "A rally to the sell line would push this stake above the 3.2% safe size, so trim only that extra slice.",
-        "cancelIf": "Hold longer if you are within 60 days of crossing the 1-year lower-tax mark."
+        "cancelIf": "Do not add if your total stake in AWFIS would cross the 12% safe size for this rating."
       }
     ],
     "waitForAverageAvailable": false,
@@ -2705,13 +2675,13 @@
       {
         "id": "growth",
         "title": "Long-Term Growth Power",
-        "score": 10,
-        "tone": "caution",
-        "statusLabel": "Weak past growth",
-        "headlineValue": "-20.0% per year",
-        "plainMeaning": "Over the last 2.5 years, this stock grew at an average of -20.0% a year (including dividends).",
-        "exampleSentence": "At this pace, ₹1,00,000 put in 2 years ago would be around ₹63,968 today.",
-        "hasData": true
+        "score": null,
+        "tone": "mixed",
+        "statusLabel": "Growth history unavailable",
+        "headlineValue": "Not available",
+        "plainMeaning": "Not available because this stock does not have 10 years of adjusted price history.",
+        "exampleSentence": "This uses the 2.5 years of price history available for this stock.",
+        "hasData": false
       },
       {
         "id": "trend",
@@ -2737,12 +2707,12 @@
       {
         "id": "reward",
         "title": "Reward vs Safe Bank Deposit",
-        "score": 21,
-        "tone": "caution",
-        "statusLabel": "Weak reward vs safe 6.5% deposit",
-        "headlineValue": "-0.56 extra-return score",
-        "plainMeaning": "Historically, the extra return over a safe 6.5% bank deposit has been thin compared to the price drops you had to endure.",
-        "hasData": true,
+        "score": null,
+        "tone": "mixed",
+        "statusLabel": "Deposit comparison unavailable",
+        "headlineValue": "Not available",
+        "plainMeaning": "The Sharpe ratio is not available for this stock yet.",
+        "hasData": false,
         "exampleSentence": "About ₹7.2 crore of shares trade daily — very easy to buy or sell anytime."
       },
       {
@@ -2757,81 +2727,91 @@
         "exampleSentence": "Currently 52% below its 1-year high of ₹501.45."
       },
       {
-        "id": "recentGrowth",
-        "title": "Recent Business Growth",
-        "score": 76,
-        "tone": "good",
-        "statusLabel": "Fast recent sales growth",
-        "headlineValue": "+19.6% yearly sales growth",
-        "plainMeaning": "The company is adding new business briskly, which usually supports share price growth over time.",
-        "exampleSentence": "Total yearly sales stand at roughly ₹1,656 crore.",
-        "hasData": true
+        "id": "occupancy",
+        "title": "Occupancy or revenue per unit",
+        "value": null,
+        "period": "2026-09-30",
+        "asOf": "2026-09-30",
+        "source": "YAHOO_LIVE_FUNDAMENTALS",
+        "status": "missing",
+        "score": null,
+        "hasData": false,
+        "tone": "mixed",
+        "statusLabel": "Not available",
+        "headlineValue": "Not available",
+        "plainMeaning": "Occupancy or revenue per unit is not available from a sourced filing.",
+        "exampleSentence": ""
       },
       {
-        "id": "profitability",
-        "title": "Profit & Margins",
-        "score": 69,
-        "tone": "good",
-        "statusLabel": "Healthy profitability",
-        "headlineValue": "18.0% profit return · 12.2% margin",
-        "plainMeaning": "The business earns ₹18 in profit for every ₹100 of owners' money and keeps about ₹12 operating profit per ₹100 of sales.",
-        "exampleSentence": "",
-        "hasData": true
+        "id": "ebitdaMargin",
+        "title": "EBITDA margin",
+        "value": null,
+        "period": "2026-09-30",
+        "asOf": "2026-09-30",
+        "source": "YAHOO_LIVE_FUNDAMENTALS",
+        "status": "missing",
+        "score": null,
+        "hasData": false,
+        "tone": "mixed",
+        "statusLabel": "Not available",
+        "headlineValue": "Not available",
+        "plainMeaning": "EBITDA margin is not available from a sourced filing.",
+        "exampleSentence": ""
       },
       {
-        "id": "orderBook",
-        "title": "Order Book & Demand Visibility",
-        "score": 80,
-        "tone": "good",
-        "statusLabel": "Strong demand & order pipeline",
-        "headlineValue": "Growing orders with pricing power",
-        "plainMeaning": "Strong sales growth (+19.6%) alongside solid operating margins (12.2%) signals healthy order inflows and customer demand.",
-        "exampleSentence": "Tip: For exact order-book backlog (in ₹ crore) and new contract wins, confirm the latest quarterly investor presentation.",
-        "hasData": true
+        "id": "leaseAdjustedDebt",
+        "title": "Lease-adjusted debt",
+        "value": null,
+        "period": "2026-09-30",
+        "asOf": "2026-09-30",
+        "source": "YAHOO_LIVE_FUNDAMENTALS",
+        "status": "missing",
+        "score": null,
+        "hasData": false,
+        "tone": "mixed",
+        "statusLabel": "Not available",
+        "headlineValue": "Not available",
+        "plainMeaning": "Lease-adjusted debt is not available from a sourced filing.",
+        "exampleSentence": ""
       },
       {
-        "id": "financialHealth",
-        "title": "Financial Health & Debt",
-        "score": 26,
-        "tone": "caution",
-        "statusLabel": "Heavy debt — watch interest costs",
-        "headlineValue": "2.50x debt vs own money · 28% founders' stake",
-        "plainMeaning": "Debt is on the higher side. If profits dip or interest rates stay high, debt repayments can pressure the stock.",
-        "exampleSentence": "",
-        "hasData": true
+        "id": "cashFlow",
+        "title": "Cash flow",
+        "value": 702.29,
+        "period": "2026-09-30",
+        "asOf": "2026-09-30",
+        "source": "YAHOO_LIVE_FUNDAMENTALS",
+        "status": "ok",
+        "score": 84,
+        "hasData": true,
+        "tone": "good",
+        "statusLabel": "From filings",
+        "headlineValue": "702.29",
+        "plainMeaning": "Cash flow is 702.29 for the period ending 2026-09-30, source YAHOO_LIVE_FUNDAMENTALS.",
+        "exampleSentence": ""
       },
       {
         "id": "valuation",
         "title": "Price Versus Business Value",
-        "score": 68,
-        "tone": "good",
-        "statusLabel": "Supports a buy",
-        "headlineValue": "P/E 17.3 · P/B 2.82",
-        "plainMeaning": "Today’s price looks reasonable compared with the company’s earnings or book value.",
-        "exampleSentence": "",
-        "hasData": true
-      },
-      {
-        "id": "earningsQuality",
-        "title": "Earnings Quality",
-        "score": 76,
-        "tone": "good",
-        "statusLabel": "Supports a buy",
-        "headlineValue": "76 / 100 earnings quality",
-        "plainMeaning": "Profits look backed by cash, interest cover, and clean income rather than one-off items.",
-        "exampleSentence": "",
-        "hasData": true
-      },
-      {
-        "id": "balanceSheet",
-        "title": "Cash Cycle & Hidden Liabilities",
-        "score": 45,
+        "score": null,
+        "hasData": true,
+        "status": "ok",
         "tone": "mixed",
-        "statusLabel": "Needs a closer look",
-        "headlineValue": "45 / 100 balance-sheet extras",
-        "plainMeaning": "Working-capital stretch, weak short-term cover, or large hidden liabilities make a fresh buy riskier.",
+        "statusLabel": "From filings",
+        "headlineValue": "P/E 17.3 · P/B 2.82",
+        "plainMeaning": "Own 5-year median is not available. Same-type peer comparison is not available.",
         "exampleSentence": "",
-        "hasData": true
+        "valuation": {
+          "method": "pe",
+          "usesPe": true,
+          "headlineValue": "P/E 17.3 · P/B 2.82",
+          "ownMedianNote": "Own 5-year median is not available.",
+          "peerNote": "Same-type peer comparison is not available.",
+          "status": "ok"
+        },
+        "period": "2026-09-30",
+        "asOf": "2026-09-30",
+        "source": "YAHOO_LIVE_FUNDAMENTALS"
       },
       {
         "id": "ownership",
@@ -2842,113 +2822,125 @@
         "headlineValue": "82 / 100 ownership extras",
         "plainMeaning": "Founders have not pledged a large slice of shares, and their stake has not dropped sharply.",
         "exampleSentence": "",
-        "hasData": true
+        "hasData": true,
+        "status": "ok"
       },
       {
-        "id": "buyability",
-        "title": "Ease of Buying Today",
-        "score": 64,
+        "id": "peerRank",
+        "title": "Standing vs Same Business Type",
+        "score": null,
+        "rankEligible": false,
+        "hasData": false,
+        "status": "missing",
         "tone": "mixed",
-        "statusLabel": "Needs a closer look",
-        "headlineValue": "64 / 100 buyability",
-        "plainMeaning": "Thin trading, a hot run-up, or an unrecovered fall means any buy should be smaller and slower.",
+        "statusLabel": "No rank — fewer than 3 same-type peers",
+        "headlineValue": "No rank",
+        "plainMeaning": "A same-type rank needs at least 3 peers that share the same scored metrics.",
         "exampleSentence": "",
-        "hasData": true
+        "peerCount": 0
       }
     ],
     "ratingSections": [
       {
         "id": "growth",
         "label": "Growth",
-        "score": 46,
-        "hasData": true,
+        "score": null,
+        "hasData": false,
         "tone": "mixed",
+        "labelText": "Not enough data",
+        "coverageUsed": 0,
+        "coverageApplicable": 1,
+        "coverageLabel": "0 / 1",
+        "coverageRatio": 0,
         "checks": [
           {
             "id": "growth",
             "title": "Long-Term Growth Power",
-            "score": 10,
-            "tone": "caution",
-            "statusLabel": "Weak past growth",
-            "headlineValue": "-20.0% per year",
-            "plainMeaning": "Over the last 2.5 years, this stock grew at an average of -20.0% a year (including dividends).",
-            "exampleSentence": "At this pace, ₹1,00,000 put in 2 years ago would be around ₹63,968 today.",
-            "hasData": true
-          },
-          {
-            "id": "recentGrowth",
-            "title": "Recent Business Growth",
-            "score": 76,
-            "tone": "good",
-            "statusLabel": "Fast recent sales growth",
-            "headlineValue": "+19.6% yearly sales growth",
-            "plainMeaning": "The company is adding new business briskly, which usually supports share price growth over time.",
-            "exampleSentence": "Total yearly sales stand at roughly ₹1,656 crore.",
-            "hasData": true
-          },
-          {
-            "id": "orderBook",
-            "title": "Order Book & Demand Visibility",
-            "score": 80,
-            "tone": "good",
-            "statusLabel": "Strong demand & order pipeline",
-            "headlineValue": "Growing orders with pricing power",
-            "plainMeaning": "Strong sales growth (+19.6%) alongside solid operating margins (12.2%) signals healthy order inflows and customer demand.",
-            "exampleSentence": "Tip: For exact order-book backlog (in ₹ crore) and new contract wins, confirm the latest quarterly investor presentation.",
-            "hasData": true
+            "score": null,
+            "tone": "mixed",
+            "statusLabel": "Growth history unavailable",
+            "headlineValue": "Not available",
+            "plainMeaning": "Not available because this stock does not have 10 years of adjusted price history.",
+            "exampleSentence": "This uses the 2.5 years of price history available for this stock.",
+            "hasData": false
           }
         ]
       },
       {
         "id": "finance",
         "label": "Finance",
-        "score": 59,
-        "hasData": true,
+        "score": null,
+        "hasData": false,
         "tone": "mixed",
+        "labelText": "Not enough data",
+        "coverageUsed": 2,
+        "coverageApplicable": 5,
+        "coverageLabel": "2 / 5",
+        "coverageRatio": 0.4,
         "checks": [
           {
-            "id": "profitability",
-            "title": "Profit & Margins",
-            "score": 69,
-            "tone": "good",
-            "statusLabel": "Healthy profitability",
-            "headlineValue": "18.0% profit return · 12.2% margin",
-            "plainMeaning": "The business earns ₹18 in profit for every ₹100 of owners' money and keeps about ₹12 operating profit per ₹100 of sales.",
-            "exampleSentence": "",
-            "hasData": true
-          },
-          {
-            "id": "earningsQuality",
-            "title": "Earnings Quality",
-            "score": 76,
-            "tone": "good",
-            "statusLabel": "Supports a buy",
-            "headlineValue": "76 / 100 earnings quality",
-            "plainMeaning": "Profits look backed by cash, interest cover, and clean income rather than one-off items.",
-            "exampleSentence": "",
-            "hasData": true
-          },
-          {
-            "id": "financialHealth",
-            "title": "Financial Health & Debt",
-            "score": 26,
-            "tone": "caution",
-            "statusLabel": "Heavy debt — watch interest costs",
-            "headlineValue": "2.50x debt vs own money · 28% founders' stake",
-            "plainMeaning": "Debt is on the higher side. If profits dip or interest rates stay high, debt repayments can pressure the stock.",
-            "exampleSentence": "",
-            "hasData": true
-          },
-          {
-            "id": "balanceSheet",
-            "title": "Cash Cycle & Hidden Liabilities",
-            "score": 45,
+            "id": "ebitdaMargin",
+            "title": "EBITDA margin",
+            "value": null,
+            "period": "2026-09-30",
+            "asOf": "2026-09-30",
+            "source": "YAHOO_LIVE_FUNDAMENTALS",
+            "status": "missing",
+            "score": null,
+            "hasData": false,
             "tone": "mixed",
-            "statusLabel": "Needs a closer look",
-            "headlineValue": "45 / 100 balance-sheet extras",
-            "plainMeaning": "Working-capital stretch, weak short-term cover, or large hidden liabilities make a fresh buy riskier.",
-            "exampleSentence": "",
-            "hasData": true
+            "statusLabel": "Not available",
+            "headlineValue": "Not available",
+            "plainMeaning": "EBITDA margin is not available from a sourced filing.",
+            "exampleSentence": ""
+          },
+          {
+            "id": "cashFlow",
+            "title": "Cash flow",
+            "value": 702.29,
+            "period": "2026-09-30",
+            "asOf": "2026-09-30",
+            "source": "YAHOO_LIVE_FUNDAMENTALS",
+            "status": "ok",
+            "score": 84,
+            "hasData": true,
+            "tone": "good",
+            "statusLabel": "From filings",
+            "headlineValue": "702.29",
+            "plainMeaning": "Cash flow is 702.29 for the period ending 2026-09-30, source YAHOO_LIVE_FUNDAMENTALS.",
+            "exampleSentence": ""
+          },
+          {
+            "id": "occupancy",
+            "title": "Occupancy or revenue per unit",
+            "value": null,
+            "period": "2026-09-30",
+            "asOf": "2026-09-30",
+            "source": "YAHOO_LIVE_FUNDAMENTALS",
+            "status": "missing",
+            "score": null,
+            "hasData": false,
+            "tone": "mixed",
+            "statusLabel": "Not available",
+            "headlineValue": "Not available",
+            "plainMeaning": "Occupancy or revenue per unit is not available from a sourced filing.",
+            "exampleSentence": ""
+          },
+          {
+            "id": "leaseAdjustedDebt",
+            "title": "Lease-adjusted debt",
+            "value": null,
+            "period": "2026-09-30",
+            "asOf": "2026-09-30",
+            "source": "YAHOO_LIVE_FUNDAMENTALS",
+            "status": "missing",
+            "score": null,
+            "hasData": false,
+            "tone": "mixed",
+            "statusLabel": "Not available",
+            "headlineValue": "Not available",
+            "plainMeaning": "Lease-adjusted debt is not available from a sourced filing.",
+            "exampleSentence": ""
           },
           {
             "id": "ownership",
@@ -2959,16 +2951,22 @@
             "headlineValue": "82 / 100 ownership extras",
             "plainMeaning": "Founders have not pledged a large slice of shares, and their stake has not dropped sharply.",
             "exampleSentence": "",
-            "hasData": true
+            "hasData": true,
+            "status": "ok"
           }
         ]
       },
       {
         "id": "price",
         "label": "Price & risk",
-        "score": 32,
+        "score": 29,
         "hasData": true,
         "tone": "caution",
+        "labelText": "Weak",
+        "coverageUsed": 3,
+        "coverageApplicable": 4,
+        "coverageLabel": "3 / 4",
+        "coverageRatio": 0.75,
         "checks": [
           {
             "id": "trend",
@@ -2994,12 +2992,12 @@
           {
             "id": "reward",
             "title": "Reward vs Safe Bank Deposit",
-            "score": 21,
-            "tone": "caution",
-            "statusLabel": "Weak reward vs safe 6.5% deposit",
-            "headlineValue": "-0.56 extra-return score",
-            "plainMeaning": "Historically, the extra return over a safe 6.5% bank deposit has been thin compared to the price drops you had to endure.",
-            "hasData": true,
+            "score": null,
+            "tone": "mixed",
+            "statusLabel": "Deposit comparison unavailable",
+            "headlineValue": "Not available",
+            "plainMeaning": "The Sharpe ratio is not available for this stock yet.",
+            "hasData": false,
             "exampleSentence": "About ₹7.2 crore of shares trade daily — very easy to buy or sell anytime."
           },
           {
@@ -3012,45 +3010,94 @@
             "plainMeaning": "Sellers have pushed the price down recently (32.14 out of 100). Can offer better prices if the business is strong, but enter slowly.",
             "hasData": true,
             "exampleSentence": "Currently 52% below its 1-year high of ₹501.45."
-          },
-          {
-            "id": "buyability",
-            "title": "Ease of Buying Today",
-            "score": 64,
-            "tone": "mixed",
-            "statusLabel": "Needs a closer look",
-            "headlineValue": "64 / 100 buyability",
-            "plainMeaning": "Thin trading, a hot run-up, or an unrecovered fall means any buy should be smaller and slower.",
-            "exampleSentence": "",
-            "hasData": true
           }
         ]
       },
       {
         "id": "value",
         "label": "Value",
-        "score": 68,
-        "hasData": true,
-        "tone": "good",
+        "score": null,
+        "hasData": false,
+        "tone": "mixed",
+        "labelText": "Not enough data",
+        "coverageUsed": 0,
+        "coverageApplicable": 1,
+        "coverageLabel": "0 / 1",
+        "coverageRatio": 0,
         "checks": [
           {
             "id": "valuation",
             "title": "Price Versus Business Value",
-            "score": 68,
-            "tone": "good",
-            "statusLabel": "Supports a buy",
+            "score": null,
+            "hasData": true,
+            "status": "ok",
+            "tone": "mixed",
+            "statusLabel": "From filings",
             "headlineValue": "P/E 17.3 · P/B 2.82",
-            "plainMeaning": "Today’s price looks reasonable compared with the company’s earnings or book value.",
+            "plainMeaning": "Own 5-year median is not available. Same-type peer comparison is not available.",
             "exampleSentence": "",
-            "hasData": true
+            "valuation": {
+              "method": "pe",
+              "usesPe": true,
+              "headlineValue": "P/E 17.3 · P/B 2.82",
+              "ownMedianNote": "Own 5-year median is not available.",
+              "peerNote": "Same-type peer comparison is not available.",
+              "status": "ok"
+            },
+            "period": "2026-09-30",
+            "asOf": "2026-09-30",
+            "source": "YAHOO_LIVE_FUNDAMENTALS"
+          }
+        ]
+      },
+      {
+        "id": "standing",
+        "label": "Standing",
+        "score": null,
+        "hasData": false,
+        "tone": "mixed",
+        "labelText": "Not enough data",
+        "coverageUsed": 0,
+        "coverageApplicable": 0,
+        "coverageLabel": "0 / 0",
+        "coverageRatio": 0,
+        "checks": [
+          {
+            "id": "peerRank",
+            "title": "Standing vs Same Business Type",
+            "score": null,
+            "rankEligible": false,
+            "hasData": false,
+            "status": "missing",
+            "tone": "mixed",
+            "statusLabel": "No rank — fewer than 3 same-type peers",
+            "headlineValue": "No rank",
+            "plainMeaning": "A same-type rank needs at least 3 peers that share the same scored metrics.",
+            "exampleSentence": "",
+            "peerCount": 0
           }
         ]
       }
     ],
+    "businessType": "asset_heavy_services",
+    "scoreWeights": {
+      "growth": 0.14,
+      "trend": 0.14,
+      "safety": 0.1,
+      "reward": 0.08,
+      "timing": 0.08,
+      "peerRank": 0.08,
+      "valuation": 0.18,
+      "ownership": 0.06,
+      "occupancy": 0.15,
+      "ebitdaMargin": 0.15,
+      "leaseAdjustedDebt": 0.15,
+      "cashFlow": 0.15
+    },
     "guardrails": {
-      "taxNote": "Indian stock tax rule: Selling profitable shares within 12 months is taxed at 20%. Holding longer than 12 months drops the tax to 12.5%, with ₹1.25 lakh of yearly long-term gains tax-free.",
-      "taxBadge": "12.5% after 1 yr · 20% under 1 yr",
-      "concentrationNote": "Healthy size check: AWFIS is 2.9% of your stock portfolio today (safe size for this rating: 1.5%–3.2%; comfort limit: 12%).",
+      "taxNote": "Holding period unknown",
+      "taxBadge": "Holding period unknown",
+      "concentrationNote": "Healthy size check: AWFIS is 2.9% of your stock portfolio today (safe size for this rating: 1.5%–12%; comfort limit: 12%).",
       "marketMoodLabel": "Mixed / Sideways",
       "marketMoodTone": "mixed",
       "marketMoodNote": "Overall market mood is Mixed / Sideways (fear index at 12.7 — calm). The market is selective right now. Stick to strong companies and buy on mild dips.",
@@ -3059,70 +3106,1927 @@
         "This plan gets stronger if price climbs back above its 1-year average (₹310.49) and buying heat returns to the 40–65 zone."
       ],
       "downgradeTriggers": [
-        "Price drops below the safety alert line (₹204) and fails to recover within a week.",
-        "Single-stock share grows above the 3.2% safe size for this rating — time to trim some profit.",
+        "Price falls to the review level (₹216.45). Recheck the company. This line is not an automatic sale.",
+        "Single-stock share grows above the 12% safe size for this rating — time to trim the extra shares.",
         "Major negative company news (founders pledging their shares as loan collateral, sharp profit drop, or heavy new debt)."
       ]
+    },
+    "stockInput": {
+      "symbol": "AWFIS",
+      "businessType": "asset_heavy_services",
+      "sellableQty": 746,
+      "avgPrice": 253.042493,
+      "price": 239.6,
+      "priceAsOf": "2026-12-24",
+      "lotSize": null,
+      "portfolioValue": 6270304,
+      "ratingCap": null,
+      "userCap": null,
+      "priceHistory": [
+        {
+          "date": "2026-12-24",
+          "close": 239.6,
+          "high": 243.4,
+          "low": 238.2
+        },
+        {
+          "date": "2026-12-23",
+          "close": 241.25,
+          "high": 243.85,
+          "low": 238.2
+        },
+        {
+          "date": "2026-12-22",
+          "close": 240.65,
+          "high": 244,
+          "low": 238.1
+        },
+        {
+          "date": "2026-12-21",
+          "close": 245.1,
+          "high": 247.5,
+          "low": 241.1
+        },
+        {
+          "date": "2026-12-18",
+          "close": 242.6,
+          "high": 251.6,
+          "low": 238.6
+        },
+        {
+          "date": "2026-12-17",
+          "close": 250.3,
+          "high": 258.3,
+          "low": 248.4
+        },
+        {
+          "date": "2026-12-16",
+          "close": 255.5,
+          "high": 264.65,
+          "low": 253.05
+        },
+        {
+          "date": "2026-12-15",
+          "close": 263,
+          "high": 273,
+          "low": 256.05
+        },
+        {
+          "date": "2026-12-14",
+          "close": 273.05,
+          "high": 277.95,
+          "low": 269.85
+        },
+        {
+          "date": "2026-12-11",
+          "close": 273.45,
+          "high": 276.7,
+          "low": 266.1
+        },
+        {
+          "date": "2026-12-10",
+          "close": 274.5,
+          "high": 278.55,
+          "low": 266.25
+        },
+        {
+          "date": "2026-12-09",
+          "close": 269.35,
+          "high": 272.85,
+          "low": 264.9
+        },
+        {
+          "date": "2026-12-08",
+          "close": 267.45,
+          "high": 273.5,
+          "low": 266.25
+        },
+        {
+          "date": "2026-12-07",
+          "close": 271.75,
+          "high": 279.55,
+          "low": 264.25
+        },
+        {
+          "date": "2026-12-04",
+          "close": 267,
+          "high": 269.55,
+          "low": 261.05
+        },
+        {
+          "date": "2026-12-03",
+          "close": 268.6,
+          "high": 271.8,
+          "low": 260.2
+        },
+        {
+          "date": "2026-12-02",
+          "close": 260.45,
+          "high": 268.1,
+          "low": 256.45
+        },
+        {
+          "date": "2026-12-01",
+          "close": 259.4,
+          "high": 263.8,
+          "low": 258
+        },
+        {
+          "date": "2026-11-30",
+          "close": 259.7,
+          "high": 274.14,
+          "low": 258.12
+        },
+        {
+          "date": "2026-11-27",
+          "close": 270.59,
+          "high": 278.44,
+          "low": 269.23
+        },
+        {
+          "date": "2026-11-26",
+          "close": 272.24,
+          "high": 276,
+          "low": 270.42
+        },
+        {
+          "date": "2026-11-25",
+          "close": 272.91,
+          "high": 281.24,
+          "low": 269.82
+        },
+        {
+          "date": "2026-11-23",
+          "close": 276.73,
+          "high": 282,
+          "low": 274.67
+        },
+        {
+          "date": "2026-11-20",
+          "close": 277.19,
+          "high": 284.43,
+          "low": 272.4
+        },
+        {
+          "date": "2026-11-19",
+          "close": 282.25,
+          "high": 285.28,
+          "low": 280.1
+        },
+        {
+          "date": "2026-11-18",
+          "close": 285.4,
+          "high": 294.5,
+          "low": 280.56
+        },
+        {
+          "date": "2026-11-17",
+          "close": 286.72,
+          "high": 298.98,
+          "low": 283.69
+        },
+        {
+          "date": "2026-11-16",
+          "close": 290.06,
+          "high": 291.58,
+          "low": 284
+        },
+        {
+          "date": "2026-11-13",
+          "close": 291.58,
+          "high": 292.9,
+          "low": 284.49
+        },
+        {
+          "date": "2026-11-12",
+          "close": 290.21,
+          "high": 292.68,
+          "low": 286
+        },
+        {
+          "date": "2026-11-11",
+          "close": 287.12,
+          "high": 290,
+          "low": 278.54
+        },
+        {
+          "date": "2026-11-09",
+          "close": 278.57,
+          "high": 291.4,
+          "low": 276.23
+        },
+        {
+          "date": "2026-11-06",
+          "close": 280.95,
+          "high": 287.77,
+          "low": 262.9
+        },
+        {
+          "date": "2026-11-05",
+          "close": 270.65,
+          "high": 272.5,
+          "low": 257.19
+        },
+        {
+          "date": "2026-11-04",
+          "close": 256.19,
+          "high": 275,
+          "low": 251.02
+        },
+        {
+          "date": "2026-11-03",
+          "close": 241.2,
+          "high": 251,
+          "low": 235.4
+        },
+        {
+          "date": "2026-11-02",
+          "close": 241.42,
+          "high": 244.68,
+          "low": 232.74
+        },
+        {
+          "date": "2026-10-30",
+          "close": 233.88,
+          "high": 240.85,
+          "low": 231.3
+        },
+        {
+          "date": "2026-10-29",
+          "close": 239.27,
+          "high": 242.33,
+          "low": 233.3
+        },
+        {
+          "date": "2026-10-28",
+          "close": 239.66,
+          "high": 245.1,
+          "low": 233.07
+        },
+        {
+          "date": "2026-10-27",
+          "close": 238.99,
+          "high": 240.79,
+          "low": 222.61
+        },
+        {
+          "date": "2026-10-26",
+          "close": 224.89,
+          "high": 229.64,
+          "low": 216.45
+        },
+        {
+          "date": "2026-10-23",
+          "close": 221.4,
+          "high": 230.76,
+          "low": 218.28
+        },
+        {
+          "date": "2026-10-22",
+          "close": 231.8,
+          "high": 234.35,
+          "low": 225.9
+        },
+        {
+          "date": "2026-10-21",
+          "close": 234.5,
+          "high": 239.24,
+          "low": 230.34
+        },
+        {
+          "date": "2026-10-19",
+          "close": 239.24,
+          "high": 246.41,
+          "low": 237.6
+        },
+        {
+          "date": "2026-10-16",
+          "close": 244.77,
+          "high": 249.58,
+          "low": 238
+        },
+        {
+          "date": "2026-10-15",
+          "close": 241.63,
+          "high": 251.76,
+          "low": 240.1
+        },
+        {
+          "date": "2026-10-14",
+          "close": 252.18,
+          "high": 253.9,
+          "low": 246.79
+        },
+        {
+          "date": "2026-10-13",
+          "close": 250.34,
+          "high": 251.78,
+          "low": 241.6
+        },
+        {
+          "date": "2026-10-12",
+          "close": 245.96,
+          "high": 253,
+          "low": 244.1
+        },
+        {
+          "date": "2026-10-09",
+          "close": 247.03,
+          "high": 248.5,
+          "low": 236.4
+        },
+        {
+          "date": "2026-10-08",
+          "close": 238.12,
+          "high": 253.04,
+          "low": 235.75
+        },
+        {
+          "date": "2026-10-07",
+          "close": 250.75,
+          "high": 256.2,
+          "low": 241
+        },
+        {
+          "date": "2026-10-06",
+          "close": 243.54,
+          "high": 249,
+          "low": 235
+        },
+        {
+          "date": "2026-10-05",
+          "close": 235.59,
+          "high": 244,
+          "low": 234.5
+        },
+        {
+          "date": "2026-10-01",
+          "close": 235.26,
+          "high": 246.6,
+          "low": 233.51
+        },
+        {
+          "date": "2026-09-30",
+          "close": 244.1,
+          "high": 250.7,
+          "low": 242.6
+        },
+        {
+          "date": "2026-09-29",
+          "close": 247.1,
+          "high": 251.7,
+          "low": 244.05
+        },
+        {
+          "date": "2026-09-28",
+          "close": 250.2,
+          "high": 259.75,
+          "low": 249.65
+        },
+        {
+          "date": "2026-09-25",
+          "close": 257.2,
+          "high": 267.4,
+          "low": 253
+        },
+        {
+          "date": "2026-09-24",
+          "close": 262.4,
+          "high": 269.9,
+          "low": 257.8
+        },
+        {
+          "date": "2026-09-23",
+          "close": 269.05,
+          "high": 271.95,
+          "low": 264.3
+        },
+        {
+          "date": "2026-09-22",
+          "close": 266.55,
+          "high": 274,
+          "low": 264.5
+        },
+        {
+          "date": "2026-09-21",
+          "close": 271.35,
+          "high": 282.6,
+          "low": 270.15
+        },
+        {
+          "date": "2026-09-18",
+          "close": 275.75,
+          "high": 279,
+          "low": 263.5
+        },
+        {
+          "date": "2026-09-17",
+          "close": 264.7,
+          "high": 274.15,
+          "low": 263.1
+        },
+        {
+          "date": "2026-09-16",
+          "close": 271.1,
+          "high": 275.9,
+          "low": 264.2
+        },
+        {
+          "date": "2026-09-15",
+          "close": 275.15,
+          "high": 304.5,
+          "low": 268.3
+        },
+        {
+          "date": "2026-09-11",
+          "close": 293.2,
+          "high": 299.45,
+          "low": 244.1
+        },
+        {
+          "date": "2026-09-10",
+          "close": 249.6,
+          "high": 255.65,
+          "low": 247.05
+        },
+        {
+          "date": "2026-09-09",
+          "close": 253.9,
+          "high": 255.5,
+          "low": 251.05
+        },
+        {
+          "date": "2026-09-08",
+          "close": 253,
+          "high": 255.85,
+          "low": 250.1
+        },
+        {
+          "date": "2026-09-07",
+          "close": 255.2,
+          "high": 264,
+          "low": 254.15
+        },
+        {
+          "date": "2026-09-04",
+          "close": 260.8,
+          "high": 262.95,
+          "low": 256.55
+        },
+        {
+          "date": "2026-09-03",
+          "close": 256.5,
+          "high": 259.4,
+          "low": 254.9
+        },
+        {
+          "date": "2026-09-02",
+          "close": 256.4,
+          "high": 261.3,
+          "low": 255.1
+        },
+        {
+          "date": "2026-09-01",
+          "close": 262.8,
+          "high": 268.3,
+          "low": 255.55
+        },
+        {
+          "date": "2026-08-31",
+          "close": 258.9,
+          "high": 267,
+          "low": 250.6
+        },
+        {
+          "date": "2026-08-28",
+          "close": 253.25,
+          "high": 262,
+          "low": 251.9
+        },
+        {
+          "date": "2026-08-27",
+          "close": 257.65,
+          "high": 269.9,
+          "low": 255.8
+        },
+        {
+          "date": "2026-08-26",
+          "close": 268.35,
+          "high": 275.7,
+          "low": 267.55
+        },
+        {
+          "date": "2026-08-25",
+          "close": 272.55,
+          "high": 284,
+          "low": 271.35
+        },
+        {
+          "date": "2026-08-24",
+          "close": 277.7,
+          "high": 284.6,
+          "low": 269.6
+        },
+        {
+          "date": "2026-08-21",
+          "close": 268.2,
+          "high": 270.6,
+          "low": 263
+        },
+        {
+          "date": "2026-08-20",
+          "close": 263,
+          "high": 268,
+          "low": 262
+        },
+        {
+          "date": "2026-08-19",
+          "close": 266.45,
+          "high": 269.2,
+          "low": 264.85
+        },
+        {
+          "date": "2026-08-18",
+          "close": 265.6,
+          "high": 268.95,
+          "low": 265
+        },
+        {
+          "date": "2026-08-17",
+          "close": 268.95,
+          "high": 271.4,
+          "low": 266.9
+        },
+        {
+          "date": "2026-08-14",
+          "close": 266.55,
+          "high": 279.9,
+          "low": 265.4
+        },
+        {
+          "date": "2026-08-13",
+          "close": 272,
+          "high": 278.15,
+          "low": 270
+        },
+        {
+          "date": "2026-08-12",
+          "close": 274.05,
+          "high": 275,
+          "low": 264
+        },
+        {
+          "date": "2026-08-11",
+          "close": 266.65,
+          "high": 274,
+          "low": 264.6
+        },
+        {
+          "date": "2026-08-10",
+          "close": 269.6,
+          "high": 272.3,
+          "low": 267.6
+        },
+        {
+          "date": "2026-08-07",
+          "close": 271.65,
+          "high": 276.4,
+          "low": 270
+        },
+        {
+          "date": "2026-08-06",
+          "close": 271.9,
+          "high": 277.4,
+          "low": 271.05
+        },
+        {
+          "date": "2026-08-05",
+          "close": 275.2,
+          "high": 287.15,
+          "low": 273.05
+        },
+        {
+          "date": "2026-08-04",
+          "close": 273.05,
+          "high": 281.55,
+          "low": 271.9
+        },
+        {
+          "date": "2026-08-03",
+          "close": 277.3,
+          "high": 283.1,
+          "low": 276.05
+        },
+        {
+          "date": "2026-07-31",
+          "close": 278.1,
+          "high": 280.4,
+          "low": 272.2
+        },
+        {
+          "date": "2026-07-30",
+          "close": 276,
+          "high": 283.1,
+          "low": 274
+        },
+        {
+          "date": "2026-07-29",
+          "close": 281.3,
+          "high": 285.6,
+          "low": 280.5
+        },
+        {
+          "date": "2026-07-28",
+          "close": 281.85,
+          "high": 288.95,
+          "low": 280
+        },
+        {
+          "date": "2026-07-27",
+          "close": 288.65,
+          "high": 295.15,
+          "low": 273.25
+        },
+        {
+          "date": "2026-07-24",
+          "close": 271.85,
+          "high": 276.95,
+          "low": 270.05
+        },
+        {
+          "date": "2026-07-23",
+          "close": 278.3,
+          "high": 284.7,
+          "low": 277.05
+        },
+        {
+          "date": "2026-07-22",
+          "close": 284.1,
+          "high": 290.3,
+          "low": 282.3
+        },
+        {
+          "date": "2026-07-21",
+          "close": 290.3,
+          "high": 293.8,
+          "low": 288
+        },
+        {
+          "date": "2026-07-20",
+          "close": 287.5,
+          "high": 291.85,
+          "low": 286
+        },
+        {
+          "date": "2026-07-17",
+          "close": 288.3,
+          "high": 293,
+          "low": 287.2
+        },
+        {
+          "date": "2026-07-16",
+          "close": 291.25,
+          "high": 297.8,
+          "low": 290
+        },
+        {
+          "date": "2026-07-15",
+          "close": 292.2,
+          "high": 298.4,
+          "low": 287.95
+        },
+        {
+          "date": "2026-07-14",
+          "close": 290.45,
+          "high": 300.6,
+          "low": 290
+        },
+        {
+          "date": "2026-07-13",
+          "close": 299.2,
+          "high": 306.05,
+          "low": 298.5
+        },
+        {
+          "date": "2026-07-10",
+          "close": 303.2,
+          "high": 320.45,
+          "low": 302
+        },
+        {
+          "date": "2026-07-09",
+          "close": 305.85,
+          "high": 311,
+          "low": 298.9
+        },
+        {
+          "date": "2026-07-08",
+          "close": 298.2,
+          "high": 312.95,
+          "low": 296.1
+        },
+        {
+          "date": "2026-07-07",
+          "close": 302,
+          "high": 305.1,
+          "low": 298.2
+        },
+        {
+          "date": "2026-07-06",
+          "close": 301.5,
+          "high": 304.95,
+          "low": 300
+        },
+        {
+          "date": "2026-07-03",
+          "close": 301.4,
+          "high": 309,
+          "low": 300.5
+        },
+        {
+          "date": "2026-07-02",
+          "close": 305.6,
+          "high": 314.2,
+          "low": 302.1
+        },
+        {
+          "date": "2026-07-01",
+          "close": 310,
+          "high": 321.9,
+          "low": 301.3
+        },
+        {
+          "date": "2026-06-30",
+          "close": 302.4,
+          "high": 304.4,
+          "low": 290.55
+        },
+        {
+          "date": "2026-06-29",
+          "close": 294.3,
+          "high": 304.85,
+          "low": 293
+        },
+        {
+          "date": "2026-06-25",
+          "close": 304.85,
+          "high": 316,
+          "low": 303.7
+        },
+        {
+          "date": "2026-06-24",
+          "close": 310.15,
+          "high": 317.3,
+          "low": 296.95
+        },
+        {
+          "date": "2026-06-23",
+          "close": 299.3,
+          "high": 305,
+          "low": 297.6
+        },
+        {
+          "date": "2026-06-22",
+          "close": 301.3,
+          "high": 306.95,
+          "low": 299.25
+        },
+        {
+          "date": "2026-06-19",
+          "close": 304.1,
+          "high": 307,
+          "low": 299.3
+        },
+        {
+          "date": "2026-06-18",
+          "close": 304.45,
+          "high": 308.95,
+          "low": 299.4
+        },
+        {
+          "date": "2026-06-17",
+          "close": 303.6,
+          "high": 307.9,
+          "low": 299
+        },
+        {
+          "date": "2026-06-16",
+          "close": 304.05,
+          "high": 310.45,
+          "low": 300.75
+        },
+        {
+          "date": "2026-06-15",
+          "close": 303.25,
+          "high": 316.65,
+          "low": 300.15
+        },
+        {
+          "date": "2026-06-12",
+          "close": 303.05,
+          "high": 306.9,
+          "low": 289.5
+        },
+        {
+          "date": "2026-06-11",
+          "close": 288.7,
+          "high": 290.8,
+          "low": 281.4
+        },
+        {
+          "date": "2026-06-10",
+          "close": 291.35,
+          "high": 299.85,
+          "low": 288
+        },
+        {
+          "date": "2026-06-09",
+          "close": 296.9,
+          "high": 301,
+          "low": 292
+        },
+        {
+          "date": "2026-06-08",
+          "close": 297.2,
+          "high": 307.95,
+          "low": 292.2
+        },
+        {
+          "date": "2026-06-05",
+          "close": 312.75,
+          "high": 321.55,
+          "low": 307
+        },
+        {
+          "date": "2026-06-04",
+          "close": 308.95,
+          "high": 313.35,
+          "low": 303.25
+        },
+        {
+          "date": "2026-06-03",
+          "close": 311.55,
+          "high": 319.95,
+          "low": 309.5
+        },
+        {
+          "date": "2026-06-02",
+          "close": 317.15,
+          "high": 325.95,
+          "low": 312
+        },
+        {
+          "date": "2026-06-01",
+          "close": 318.25,
+          "high": 328.9,
+          "low": 317
+        },
+        {
+          "date": "2026-05-29",
+          "close": 327.9,
+          "high": 344.95,
+          "low": 324.1
+        },
+        {
+          "date": "2026-05-27",
+          "close": 345.85,
+          "high": 353.75,
+          "low": 342
+        },
+        {
+          "date": "2026-05-26",
+          "close": 356.15,
+          "high": 424,
+          "low": 350.6
+        },
+        {
+          "date": "2026-05-25",
+          "close": 360.6,
+          "high": 376.75,
+          "low": 340.3
+        },
+        {
+          "date": "2026-05-22",
+          "close": 343.55,
+          "high": 350.9,
+          "low": 335.6
+        },
+        {
+          "date": "2026-05-21",
+          "close": 341.15,
+          "high": 346.45,
+          "low": 314.4
+        },
+        {
+          "date": "2026-05-20",
+          "close": 313.75,
+          "high": 318.1,
+          "low": 310.25
+        },
+        {
+          "date": "2026-05-19",
+          "close": 316.9,
+          "high": 327.8,
+          "low": 314.35
+        },
+        {
+          "date": "2026-05-18",
+          "close": 322.25,
+          "high": 325,
+          "low": 308.7
+        },
+        {
+          "date": "2026-05-15",
+          "close": 317.9,
+          "high": 326.2,
+          "low": 314.1
+        },
+        {
+          "date": "2026-05-14",
+          "close": 324.45,
+          "high": 358,
+          "low": 318.9
+        },
+        {
+          "date": "2026-05-13",
+          "close": 351.95,
+          "high": 365.95,
+          "low": 343
+        },
+        {
+          "date": "2026-05-12",
+          "close": 366.4,
+          "high": 393,
+          "low": 361.9
+        },
+        {
+          "date": "2026-05-11",
+          "close": 388.65,
+          "high": 395,
+          "low": 372
+        },
+        {
+          "date": "2026-05-08",
+          "close": 379.15,
+          "high": 384.8,
+          "low": 355.25
+        },
+        {
+          "date": "2026-05-07",
+          "close": 366.4,
+          "high": 372,
+          "low": 359
+        },
+        {
+          "date": "2026-05-06",
+          "close": 364.4,
+          "high": 367,
+          "low": 356.2
+        },
+        {
+          "date": "2026-05-05",
+          "close": 359.05,
+          "high": 363.5,
+          "low": 343
+        },
+        {
+          "date": "2026-05-04",
+          "close": 351.1,
+          "high": 363.7,
+          "low": 348.35
+        },
+        {
+          "date": "2026-04-30",
+          "close": 351.42,
+          "high": 356.63,
+          "low": 337.55
+        },
+        {
+          "date": "2026-04-29",
+          "close": 350.9,
+          "high": 361,
+          "low": 347.5
+        },
+        {
+          "date": "2026-04-28",
+          "close": 356.42,
+          "high": 362,
+          "low": 350
+        },
+        {
+          "date": "2026-04-27",
+          "close": 350.05,
+          "high": 354.94,
+          "low": 347.1
+        },
+        {
+          "date": "2026-04-24",
+          "close": 349.34,
+          "high": 353.92,
+          "low": 346.61
+        },
+        {
+          "date": "2026-04-23",
+          "close": 351.21,
+          "high": 364.99,
+          "low": 346.49
+        },
+        {
+          "date": "2026-04-22",
+          "close": 359.24,
+          "high": 360.9,
+          "low": 341.2
+        },
+        {
+          "date": "2026-04-21",
+          "close": 350.02,
+          "high": 363.28,
+          "low": 346.01
+        },
+        {
+          "date": "2026-04-20",
+          "close": 347.12,
+          "high": 365.8,
+          "low": 345
+        },
+        {
+          "date": "2026-04-17",
+          "close": 362.36,
+          "high": 369,
+          "low": 360
+        },
+        {
+          "date": "2026-04-16",
+          "close": 363.78,
+          "high": 374.77,
+          "low": 352.05
+        },
+        {
+          "date": "2026-04-15",
+          "close": 362.32,
+          "high": 378.4,
+          "low": 321
+        },
+        {
+          "date": "2026-04-13",
+          "close": 318.31,
+          "high": 323.69,
+          "low": 302.75
+        },
+        {
+          "date": "2026-04-10",
+          "close": 321.02,
+          "high": 323,
+          "low": 309.9
+        },
+        {
+          "date": "2026-04-09",
+          "close": 310.81,
+          "high": 315.58,
+          "low": 297.94
+        },
+        {
+          "date": "2026-04-08",
+          "close": 306.14,
+          "high": 309,
+          "low": 285
+        },
+        {
+          "date": "2026-04-07",
+          "close": 281.39,
+          "high": 286.79,
+          "low": 268.88
+        },
+        {
+          "date": "2026-04-06",
+          "close": 272.71,
+          "high": 275.36,
+          "low": 254.28
+        },
+        {
+          "date": "2026-04-02",
+          "close": 258.33,
+          "high": 261.5,
+          "low": 238.74
+        },
+        {
+          "date": "2026-04-01",
+          "close": 250.32,
+          "high": 252.99,
+          "low": 237.01
+        },
+        {
+          "date": "2026-03-30",
+          "close": 230.65,
+          "high": 252,
+          "low": 229.05
+        },
+        {
+          "date": "2026-03-27",
+          "close": 254.25,
+          "high": 258.85,
+          "low": 237.65
+        },
+        {
+          "date": "2026-03-25",
+          "close": 252.4,
+          "high": 271.85,
+          "low": 245.8
+        },
+        {
+          "date": "2026-03-24",
+          "close": 242.85,
+          "high": 256.05,
+          "low": 237.9
+        },
+        {
+          "date": "2026-03-23",
+          "close": 250.3,
+          "high": 262.05,
+          "low": 244.55
+        },
+        {
+          "date": "2026-03-20",
+          "close": 263.6,
+          "high": 276.05,
+          "low": 258
+        },
+        {
+          "date": "2026-03-19",
+          "close": 268.65,
+          "high": 275,
+          "low": 265.3
+        },
+        {
+          "date": "2026-03-18",
+          "close": 276.05,
+          "high": 292.75,
+          "low": 274.95
+        },
+        {
+          "date": "2026-03-17",
+          "close": 277.1,
+          "high": 284.5,
+          "low": 263.25
+        },
+        {
+          "date": "2026-03-16",
+          "close": 271.15,
+          "high": 276.3,
+          "low": 255.65
+        },
+        {
+          "date": "2026-03-13",
+          "close": 270.1,
+          "high": 286.2,
+          "low": 269
+        },
+        {
+          "date": "2026-03-12",
+          "close": 286.15,
+          "high": 292.35,
+          "low": 268.4
+        },
+        {
+          "date": "2026-03-11",
+          "close": 278.8,
+          "high": 285.8,
+          "low": 257
+        },
+        {
+          "date": "2026-03-10",
+          "close": 255.6,
+          "high": 268.45,
+          "low": 254.75
+        },
+        {
+          "date": "2026-03-09",
+          "close": 254,
+          "high": 263.85,
+          "low": 250.7
+        },
+        {
+          "date": "2026-03-06",
+          "close": 266.1,
+          "high": 274.5,
+          "low": 262.35
+        },
+        {
+          "date": "2026-03-05",
+          "close": 263.65,
+          "high": 276.45,
+          "low": 260.3
+        },
+        {
+          "date": "2026-03-04",
+          "close": 273.05,
+          "high": 285.4,
+          "low": 270.35
+        },
+        {
+          "date": "2026-03-02",
+          "close": 283.65,
+          "high": 287.45,
+          "low": 272.05
+        },
+        {
+          "date": "2026-02-27",
+          "close": 292.4,
+          "high": 299.75,
+          "low": 291
+        },
+        {
+          "date": "2026-02-26",
+          "close": 297.35,
+          "high": 306,
+          "low": 294.35
+        },
+        {
+          "date": "2026-02-25",
+          "close": 298.3,
+          "high": 309.15,
+          "low": 296.05
+        },
+        {
+          "date": "2026-02-24",
+          "close": 304.7,
+          "high": 325.15,
+          "low": 302.45
+        },
+        {
+          "date": "2026-02-23",
+          "close": 318.05,
+          "high": 325,
+          "low": 291.7
+        },
+        {
+          "date": "2026-02-20",
+          "close": 299.75,
+          "high": 312.9,
+          "low": 298.95
+        },
+        {
+          "date": "2026-02-19",
+          "close": 307.9,
+          "high": 325.65,
+          "low": 305.05
+        },
+        {
+          "date": "2026-02-18",
+          "close": 319.85,
+          "high": 328.7,
+          "low": 317
+        },
+        {
+          "date": "2026-02-17",
+          "close": 325.9,
+          "high": 341.7,
+          "low": 322
+        },
+        {
+          "date": "2026-02-16",
+          "close": 322.7,
+          "high": 330.25,
+          "low": 316.5
+        },
+        {
+          "date": "2026-02-13",
+          "close": 323.95,
+          "high": 359.95,
+          "low": 320.7
+        },
+        {
+          "date": "2026-02-12",
+          "close": 359.65,
+          "high": 389.95,
+          "low": 357
+        },
+        {
+          "date": "2026-02-11",
+          "close": 385.55,
+          "high": 390.85,
+          "low": 382.05
+        },
+        {
+          "date": "2026-02-10",
+          "close": 390.85,
+          "high": 395.3,
+          "low": 384.05
+        },
+        {
+          "date": "2026-02-09",
+          "close": 396.9,
+          "high": 401.85,
+          "low": 358.5
+        },
+        {
+          "date": "2026-02-06",
+          "close": 363,
+          "high": 375,
+          "low": 356.4
+        },
+        {
+          "date": "2026-02-05",
+          "close": 373.35,
+          "high": 386.15,
+          "low": 370.35
+        },
+        {
+          "date": "2026-02-04",
+          "close": 388.95,
+          "high": 404.2,
+          "low": 379.3
+        },
+        {
+          "date": "2026-02-03",
+          "close": 382.8,
+          "high": 400,
+          "low": 374.05
+        },
+        {
+          "date": "2026-02-02",
+          "close": 387.7,
+          "high": 398.8,
+          "low": 385
+        },
+        {
+          "date": "2026-01-30",
+          "close": 388.4,
+          "high": 398.2,
+          "low": 386.8
+        },
+        {
+          "date": "2026-01-29",
+          "close": 394.5,
+          "high": 414.9,
+          "low": 388.8
+        },
+        {
+          "date": "2026-01-28",
+          "close": 403.65,
+          "high": 418.95,
+          "low": 401
+        },
+        {
+          "date": "2026-01-27",
+          "close": 406.95,
+          "high": 418.25,
+          "low": 403.45
+        },
+        {
+          "date": "2026-01-23",
+          "close": 412.35,
+          "high": 420.9,
+          "low": 409.55
+        },
+        {
+          "date": "2026-01-22",
+          "close": 412.8,
+          "high": 420,
+          "low": 400.4
+        },
+        {
+          "date": "2026-01-21",
+          "close": 401.05,
+          "high": 416.7,
+          "low": 398
+        },
+        {
+          "date": "2026-01-20",
+          "close": 408.8,
+          "high": 437.2,
+          "low": 402.1
+        },
+        {
+          "date": "2026-01-19",
+          "close": 437.35,
+          "high": 448.9,
+          "low": 435.2
+        },
+        {
+          "date": "2026-01-16",
+          "close": 448.7,
+          "high": 453.25,
+          "low": 445.7
+        },
+        {
+          "date": "2026-01-15",
+          "close": 451,
+          "high": 451,
+          "low": 451
+        },
+        {
+          "date": "2026-01-14",
+          "close": 451,
+          "high": 465.05,
+          "low": 449
+        },
+        {
+          "date": "2026-01-13",
+          "close": 460.7,
+          "high": 468.05,
+          "low": 458
+        },
+        {
+          "date": "2026-01-12",
+          "close": 468.1,
+          "high": 477.95,
+          "low": 460.35
+        },
+        {
+          "date": "2026-01-09",
+          "close": 472.95,
+          "high": 479.3,
+          "low": 464.45
+        },
+        {
+          "date": "2026-01-08",
+          "close": 479.05,
+          "high": 485,
+          "low": 476.5
+        },
+        {
+          "date": "2026-01-07",
+          "close": 481.25,
+          "high": 489.5,
+          "low": 474
+        },
+        {
+          "date": "2026-01-06",
+          "close": 485,
+          "high": 489.15,
+          "low": 477.55
+        },
+        {
+          "date": "2026-01-05",
+          "close": 485.7,
+          "high": 499.7,
+          "low": 481.9
+        },
+        {
+          "date": "2026-01-02",
+          "close": 493.9,
+          "high": 500.1,
+          "low": 492
+        },
+        {
+          "date": "2026-01-01",
+          "close": 498.4,
+          "high": 501.45,
+          "low": 489.95
+        },
+        {
+          "date": "2025-12-31",
+          "close": 492.8,
+          "high": 500,
+          "low": 474
+        },
+        {
+          "date": "2025-12-30",
+          "close": 476.8,
+          "high": 495,
+          "low": 463.15
+        },
+        {
+          "date": "2025-12-29",
+          "close": 483.85,
+          "high": 492.2,
+          "low": 480
+        },
+        {
+          "date": "2025-12-26",
+          "close": 490.3,
+          "high": 496.4,
+          "low": 486.2
+        },
+        {
+          "date": "2025-12-24",
+          "close": 494.4,
+          "high": 508,
+          "low": 491.85
+        },
+        {
+          "date": "2025-12-23",
+          "close": 500.15,
+          "high": 503.7,
+          "low": 493.3
+        },
+        {
+          "date": "2025-12-22",
+          "close": 501.7,
+          "high": 534.7,
+          "low": 498.1
+        },
+        {
+          "date": "2025-12-19",
+          "close": 518.15,
+          "high": 521.85,
+          "low": 505.95
+        },
+        {
+          "date": "2025-12-18",
+          "close": 508.1,
+          "high": 528.5,
+          "low": 507
+        },
+        {
+          "date": "2025-12-17",
+          "close": 523.25,
+          "high": 536.45,
+          "low": 513.8
+        },
+        {
+          "date": "2025-12-16",
+          "close": 517.05,
+          "high": 520.1,
+          "low": 506
+        },
+        {
+          "date": "2025-12-15",
+          "close": 521,
+          "high": 527.65,
+          "low": 490
+        },
+        {
+          "date": "2025-12-12",
+          "close": 494.1,
+          "high": 497.15,
+          "low": 486.55
+        },
+        {
+          "date": "2025-12-11",
+          "close": 492.2,
+          "high": 496.8,
+          "low": 485.8
+        },
+        {
+          "date": "2025-12-10",
+          "close": 494.95,
+          "high": 503.9,
+          "low": 483.9
+        },
+        {
+          "date": "2025-12-09",
+          "close": 486.15,
+          "high": 489,
+          "low": 472.55
+        },
+        {
+          "date": "2025-12-08",
+          "close": 484.2,
+          "high": 493.9,
+          "low": 479.35
+        },
+        {
+          "date": "2025-12-05",
+          "close": 492.5,
+          "high": 497,
+          "low": 483.8
+        }
+      ],
+      "targets": {
+        "mean": 438,
+        "median": 425,
+        "low": 286,
+        "high": 744,
+        "asOf": "2026-11-05",
+        "source": null,
+        "status": "ok"
+      },
+      "metrics": {
+        "revenue_yoy_pct": {
+          "value": 19.6,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "ttm_revenue_cr": {
+          "value": 1655.57,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "roe_pct": {
+          "value": 18,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "opm_pct": {
+          "value": 12.17,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "debt_to_equity": {
+          "value": 2.5,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "promoter_holding_pct": {
+          "value": 27.63,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "dividend_yield_pct": {
+          "value": 0,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "pe": {
+          "value": 17.274694,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "ok"
+        },
+        "pb": {
+          "value": 2.819985,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "ok"
+        },
+        "interest_coverage": {
+          "value": 6.92,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "working_capital_days": {
+          "value": -50.26,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "promoter_pledge_pct": {
+          "value": 0,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "bookValue": {
+          "value": 84.965,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "peg": {
+          "value": 0.19,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "ev_ebitda": {
+          "value": 8.733,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "eps_ttm": {
+          "value": 13.87,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "roa_pct": {
+          "value": 4.36,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "current_ratio": {
+          "value": 0.706,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "quick_ratio": {
+          "value": 0.288,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "operating_cashflow": {
+          "value": 702.29,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "ok"
+        },
+        "free_cashflow": {
+          "value": 421.97,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "earnings_yoy_pct": {
+          "value": 94.6,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "profit_margin_pct": {
+          "value": 6.02,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "net_income": {
+          "value": 70.85,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "loss_years_5y": {
+          "value": 1,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "fundamentals_map_version": {
+          "value": 4,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "other_income": {
+          "value": 1.4,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "profit_before_tax": {
+          "value": 72.2600000000001,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "working_capital_days_prior": {
+          "value": -34.22,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "net_worth": {
+          "value": 552.45,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "cfo_to_pat": {
+          "value": 8.7,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "ok"
+        },
+        "promoter_holding_change_1y": {
+          "value": -0.01,
+          "period": "2026-09-30",
+          "asOf": "2026-09-30",
+          "source": "YAHOO_LIVE_FUNDAMENTALS",
+          "status": "not_applicable"
+        },
+        "cagrPct": {
+          "value": -20.02,
+          "period": "2026-12-24",
+          "asOf": "2026-12-24",
+          "source": "DUCKDB_YAHOO_CACHE",
+          "status": "ok"
+        },
+        "annualizedVolPct": {
+          "value": 47.17,
+          "period": "2026-12-24",
+          "asOf": "2026-12-24",
+          "source": "DUCKDB_YAHOO_CACHE",
+          "status": "ok"
+        },
+        "maxDrawdownPct": {
+          "value": -75.4,
+          "period": "2026-12-24",
+          "asOf": "2026-12-24",
+          "source": "DUCKDB_YAHOO_CACHE",
+          "status": "ok"
+        },
+        "rsi14": {
+          "value": 32.14,
+          "period": "2026-12-24",
+          "asOf": "2026-12-24",
+          "source": "DUCKDB_YAHOO_CACHE",
+          "status": "ok"
+        }
+      },
+      "quantityMissing": false,
+      "heldQty": 746
+    },
+    "actionAdviceBlocked": false,
+    "checklist": [
+      {
+        "triggered": true,
+        "text": "Smaller daily volume (~₹7.2 crore/day): Always set a fixed maximum price (limit order) instead of a blind market order so you never overpay."
+      }
+    ],
+    "tradebookLots": [],
+    "decision": {
+      "state": "AT_OR_BELOW_CAP",
+      "cap": 0.12,
+      "excessInr": 0,
+      "trimShares": 0,
+      "profitShares": 0,
+      "profitTranches": [],
+      "keepShares": 746,
+      "trimPrice": null,
+      "remainingShares": 0,
+      "remainingNote": null,
+      "advRatio": null,
+      "advNote": null
     }
   },
   "analystView": {
     "status": "ready",
     "symbol": "AWFIS",
-    "rank": "Buying",
-    "buying": "₹239.60–₹398",
-    "holding": "₹398–₹438",
-    "selling": "₹438 and above",
+    "rank": "Recheck",
+    "buying": "₹286–₹398.18",
+    "holding": "₹398.18–₹438",
+    "selling": "Above ₹438",
     "figures": [
       {
         "label": "Low",
-        "value": "₹286"
-      },
-      {
-        "label": "Mean",
-        "value": "₹438"
+        "value": "₹286",
+        "pctFromToday": 19.36560934891487,
+        "pctLabel": "+19.4%"
       },
       {
         "label": "Median",
-        "value": "₹425"
+        "value": "₹425",
+        "pctFromToday": 77.37896494156928,
+        "pctLabel": "+77.4%"
+      },
+      {
+        "label": "Mean",
+        "value": "₹438",
+        "pctFromToday": 82.80467445742904,
+        "pctLabel": "+82.8%"
       },
       {
         "label": "High",
-        "value": "₹744"
+        "value": "₹744",
+        "pctFromToday": 210.51752921535893,
+        "pctLabel": "+210.5%"
       }
     ],
     "consensus": "Buy",
     "analysts": "8",
     "priceLabel": "₹239.60",
+    "asOf": "2026-11-05",
+    "statusLabel": "Dated",
+    "zoneLabel": "Recheck",
     "message": ""
   },
   "forecastView": {
     "status": "ready",
     "symbol": "AWFIS",
     "heading": "1-year forecast for AWFIS",
-    "riseLabel": "+77.5%",
+    "riseLabel": "+77.4%",
     "fallLabel": "",
     "fallNote": "",
-    "note": "Based on analyst 1-year targets, lightly adjusted for growth & ranking. Informational only. Not investment advice.",
+    "note": "Based on analyst 1-year targets. Informational only. Not investment advice.",
     "message": "",
-    "risePct": 77.45896494156928,
-    "fallPct": null
+    "risePct": 77.37896494156928,
+    "fallPct": null,
+    "asOf": "2026-11-05",
+    "asOfToday": "2026-12-26"
   },
-  "failures": [
-    {
-      "check": 7,
-      "detail": "order book shown for asset_heavy_services"
-    },
-    {
-      "check": 8,
-      "detail": "analyst targets have no period or date"
-    },
-    {
-      "check": 8,
-      "detail": "forecast uses analyst targets with no date"
-    },
-    {
-      "check": 9,
-      "detail": "order book scored without a published order-book input"
-    }
-  ]
+  "failures": []
 }

@@ -44,12 +44,14 @@ function holdingQuantityBuckets(row) {
   const settled = quantityOrNull(row?.settledQty);
   const t1 = quantityOrNull(row?.t1Qty ?? row?.t1_quantity);
   const pledged = quantityOrNull(row?.pledgedQty ?? row?.collateral_quantity);
+  const mtf = quantityOrNull(row?.mtfQty ?? (row?.mtf && typeof row.mtf === 'object' ? row.mtf.quantity : row?.mtf));
   const sellable = quantityOrNull(row?.sellableQty);
-  if (settled != null || t1 != null || pledged != null || sellable != null) {
+  if (settled != null || t1 != null || pledged != null || mtf != null || sellable != null) {
     return {
       settledQty: settled,
       t1Qty: t1,
       pledgedQty: pledged,
+      mtfQty: mtf,
       sellableQty: sellable != null ? sellable : settled,
     };
   }
@@ -57,6 +59,7 @@ function holdingQuantityBuckets(row) {
     settledQty: null,
     t1Qty: null,
     pledgedQty: null,
+    mtfQty: null,
     sellableQty: null,
   };
 }
@@ -149,6 +152,7 @@ export function summarizePortfolioHoldings(holdings) {
       existing.settledQty = addNullable(existing.settledQty, buckets.settledQty);
       existing.t1Qty = addNullable(existing.t1Qty, buckets.t1Qty);
       existing.pledgedQty = addNullable(existing.pledgedQty, buckets.pledgedQty);
+      existing.mtfQty = addNullable(existing.mtfQty, buckets.mtfQty);
       existing.sellableQty = addNullable(existing.sellableQty, buckets.sellableQty);
       existing.investedValue = prevInvested + Math.max(0, addInvested);
       if (price != null && price > 0) existing.price = price;
@@ -169,6 +173,7 @@ export function summarizePortfolioHoldings(holdings) {
         settledQty: buckets.settledQty,
         t1Qty: buckets.t1Qty,
         pledgedQty: buckets.pledgedQty,
+        mtfQty: buckets.mtfQty,
         sellableQty: buckets.sellableQty,
         price: price != null && price > 0 ? price : (quantity > 0 && value > 0 ? value / quantity : null),
         averagePrice: avg,

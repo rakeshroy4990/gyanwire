@@ -172,7 +172,7 @@ function weightTitle(plan, id) {
         <div class="hero-card__bar">
           <div class="pill-row">
             <span class="status-pill" :class="`status-pill--${plan.verdict.code}`">
-              {{ plan.verdict.label }} · {{ plan.verdict.score }}/100
+              {{ plan.verdict.label }} · {{ plan.verdict.score == null ? 'Not enough data' : `${plan.verdict.score}/100` }}
             </span>
             <span class="status-pill status-pill--action" :class="`status-pill--${plan.action.tone}`">
               {{ plan.action.badge }}
@@ -242,7 +242,7 @@ function weightTitle(plan, id) {
               Keep holding
             </template>
             <template v-else-if="plan.amountRange.kind === 'none'">
-              Do not buy now
+              Do not add now
             </template>
             <template v-else-if="plan.amountRange.kind === 'blocked'">
               {{ plan.amountRange.label }}
@@ -293,6 +293,7 @@ function weightTitle(plan, id) {
               </template>
               <template v-if="plan.position.profitLossInr != null">
                 <span :class="plan.position.profitLossInr >= 0 ? 'txt-good' : 'txt-caution'">
+                  {{ plan.position.profitLossInr < 0 ? 'Loss' : 'Gain' }}
                   {{ maskableSignedInr(plan.position.profitLossInr) }}
                   <template v-if="plan.position.profitLossPct != null">
                     ({{ plan.position.profitLossPct >= 0 ? '+' : '' }}{{ plan.position.profitLossPct }}%)
@@ -452,7 +453,7 @@ function weightTitle(plan, id) {
     </section>
 
     <!-- 3. Visual Price Zones Map -->
-    <section v-if="!plan.actionAdviceBlocked" class="card" aria-label="Price zones for buying, holding, and taking profit">
+    <section v-if="!plan.actionAdviceBlocked" class="card" aria-label="Price zones for buying, holding, and reviewing valuation">
       <div class="section-head">
         <button
           type="button"
@@ -486,25 +487,30 @@ function weightTitle(plan, id) {
 
       <div v-if="openSections.zones" class="zone-grid">
         <article class="zone-tile zone-tile--caution">
-          <span class="zone-tile__tag">Safety alert floor</span>
-          <strong>Below {{ formatPricePlain(plan.priceZones.safetyFloorPrice) }}</strong>
-          <p>Pause buying and re-check quarterly results &amp; company news before holding further.</p>
-        </article>
-
-        <article v-if="plan.action.code !== 'sell' && plan.priceZones.buyRangeHigh" class="zone-tile zone-tile--good">
-          <span class="zone-tile__tag">Deeper buy slice</span>
+          <span class="zone-tile__tag">Review level</span>
           <strong>
-            {{ formatPriceRange(plan.priceZones.strongBuyLow, plan.priceZones.strongBuyHigh) }}
+            <template v-if="plan.priceZones.reviewLevelPrice">
+              {{ plan.priceZones.reviewLevelLabel }} {{ formatPricePlain(plan.priceZones.reviewLevelPrice) }}
+            </template>
+            <template v-else>Not available</template>
           </strong>
-          <p>Lower half of the buy range, kept for the last buying slice if the market pulls back.</p>
+          <p>This review line is the history low. It is not a band and not an automatic sale.</p>
         </article>
 
         <article v-if="plan.priceZones.buyRangeHigh" class="zone-tile zone-tile--accent">
-          <span class="zone-tile__tag">Buy range</span>
+          <span class="zone-tile__tag">Add range</span>
           <strong>
             {{ formatPriceRange(plan.priceZones.buyRangeLow, plan.priceZones.buyRangeHigh) }}
           </strong>
-          <p>Buy only in this range. Every price here still leaves at least 10% profit to the sell line.</p>
+          <p>Add only from the published low up to the mean divided by 1.10.</p>
+        </article>
+
+        <article v-if="plan.priceZones.holdRangeHigh" class="zone-tile zone-tile--hold">
+          <span class="zone-tile__tag">Hold range</span>
+          <strong>
+            {{ formatPriceRange(plan.priceZones.holdRangeLow, plan.priceZones.holdRangeHigh) }}
+          </strong>
+          <p>Hold while the price is in this range.</p>
         </article>
 
         <article class="zone-tile zone-tile--current">
@@ -516,22 +522,25 @@ function weightTitle(plan, id) {
           </p>
         </article>
 
-        <article class="zone-tile zone-tile--mixed">
-          <span class="zone-tile__tag">Profit-booking review</span>
+        <article v-if="plan.priceZones.trimReviewPrice" class="zone-tile zone-tile--mixed">
+          <span class="zone-tile__tag">Review valuation</span>
           <strong>
-            {{ formatPricePlain(plan.priceZones.trimReviewPrice) }} –
-            {{ formatPricePlain(plan.priceZones.stretchSellPrice) }}
+            {{ formatPricePlain(plan.priceZones.trimReviewPrice) }}
+            <template v-if="plan.priceZones.stretchSellPrice">
+              – {{ formatPricePlain(plan.priceZones.stretchSellPrice) }}
+            </template>
           </strong>
-          <p v-if="plan.action.code === 'sell'">
-            Follow Your Exact Next Steps for when to sell {{ plan.symbol }}. This zone is not that sell trigger.
-          </p>
-          <p v-else-if="plan.action.code === 'trim'">
-            {{ plan.symbol }} is already above the size cap. Trim the extra shares at today’s price.
+          <p v-if="plan.priceZones.zoneLabel === 'Above all analyst targets'">
+            Above all analyst targets. Do not add.
           </p>
           <p v-else>
-            Consider trimming extra shares here if {{ plan.symbol }} grows larger than the safe size for this rating.
+            Review valuation when the price is above the mean target.
           </p>
         </article>
+
+        <p v-if="plan.priceZones.historyOnly" class="zone-history-note">
+          No buy, hold, or sell bands. Price history only.
+        </p>
       </div>
     </section>
 
@@ -767,7 +776,7 @@ function weightTitle(plan, id) {
           @click="toggleSection('guardrails')"
         >
           <h4>Before You Place Any Order</h4>
-          <p>Four practical checks that protect real investors from avoidable mistakes.</p>
+          <p>Tax timing for this holding, then only the checks that are triggered for this stock.</p>
         </button>
         <div class="section-head__actions">
           <button
@@ -783,146 +792,15 @@ function weightTitle(plan, id) {
       </div>
 
       <div v-if="openSections.guardrails" class="section-body">
-        <div class="guardrail-grid">
         <article class="guardrail-tile">
           <span class="guardrail-tile__label">Tax timing</span>
           <strong class="guardrail-tile__badge">{{ plan.guardrails.taxBadge }}</strong>
           <p>{{ plan.guardrails.taxNote }}</p>
         </article>
-
-        <article class="guardrail-tile">
-          <span class="guardrail-tile__label">Portfolio balance</span>
-          <p>{{ plan.guardrails.concentrationNote }}</p>
-        </article>
-
-        <article class="guardrail-tile">
-          <span class="guardrail-tile__label">Market mood check</span>
-          <p>{{ plan.guardrails.marketMoodNote }}</p>
-        </article>
-
-        <article class="guardrail-tile">
-          <span class="guardrail-tile__label">How to place the order</span>
-          <p>{{ plan.guardrails.liquidityNote }}</p>
-        </article>
-      </div>
-
-      <div class="triggers-split">
-        <div class="trigger-col trigger-col--good">
-          <h5>What makes this plan even stronger</h5>
-          <ul>
-            <li v-for="(item, idx) in plan.guardrails.upgradeTriggers" :key="idx">{{ item }}</li>
-          </ul>
-        </div>
-        <div class="trigger-col trigger-col--caution">
-          <h5>Warning signs to pause or exit</h5>
-          <ul>
-            <li v-for="(item, idx) in plan.guardrails.downgradeTriggers" :key="idx">{{ item }}</li>
-          </ul>
-        </div>
-      </div>
-      </div>
-    </section>
-
-    <!-- 7. Sector Context (Collapsible so main plan stays clean) -->
-    <section v-if="sectorAgg && sectorAgg.buckets?.length" class="card" aria-label="How Indian sectors are performing">
-      <div class="section-head">
-        <button
-          type="button"
-          class="section-head__trigger"
-          :aria-expanded="openSections.sectors"
-          @click="toggleSection('sectors')"
-        >
-          <h4>How Different Indian Sectors Are Performing</h4>
-          <p>Compare average returns, price bumps, and daily trading activity across sectors. Click any sector to see its best-performing stocks.</p>
-        </button>
-        <div class="section-head__actions">
-          <button
-            type="button"
-            class="btn btn--ghost section-toggle-btn"
-            :aria-expanded="openSections.sectors"
-            @click="toggleSection('sectors')"
-          >
-            <span>{{ openSections.sectors ? 'Hide' : 'Show' }}</span>
-            <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.sectors ? '▾' : '▸' }}</span>
-          </button>
-        </div>
-      </div>
-
-      <div v-if="openSections.sectors" class="table-wrap">
-        <table class="plain-table">
-          <thead>
-            <tr>
-              <th>Sector</th>
-              <th>Company Size</th>
-              <th>Stocks Checked</th>
-              <th>Average Total Return</th>
-              <th>Typical Yearly Swing</th>
-              <th>Daily Trading Volume (₹ Cr)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="(b, idx) in sectorAgg.buckets" :key="bucketKey(b) || idx">
-              <tr
-                class="sector-row"
-                :class="{ 'sector-row--open': selectedSectorKey === bucketKey(b) }"
-                role="button"
-                tabindex="0"
-                :aria-expanded="selectedSectorKey === bucketKey(b)"
-                @click="toggleSector(b)"
-                @keydown.enter.prevent="toggleSector(b)"
-                @keydown.space.prevent="toggleSector(b)"
-              >
-                <td data-label="Sector">
-                  <span class="sector-row__chevron" aria-hidden="true">{{ selectedSectorKey === bucketKey(b) ? '▾' : '▸' }}</span>
-                  <strong>{{ b.sector }}</strong>
-                </td>
-                <td data-label="Company Size">{{ formatCapTier(b.cap_tier) }}</td>
-                <td data-label="Stocks Checked">{{ b.stock_count }}</td>
-                <td data-label="Average Total Return" :class="Number(b.avg_total_return_pct) >= 0 ? 'txt-good' : 'txt-caution'">
-                  {{ Number(b.avg_total_return_pct) >= 0 ? '+' : '' }}{{ Number(b.avg_total_return_pct || 0).toFixed(1) }}%
-                </td>
-                <td data-label="Typical Yearly Swing">±{{ Number(b.avg_ann_vol_pct || 0).toFixed(1) }}%</td>
-                <td data-label="Daily Trading Volume (₹ Cr)">₹{{ Number(b.total_adv20_cr || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 }) }} Cr</td>
-              </tr>
-              <tr v-if="selectedSectorKey === bucketKey(b)" class="sector-detail-row">
-                <td colspan="6">
-                  <div class="sector-stocks">
-                    <div class="sector-stocks__head">
-                      <strong>Best stocks in {{ b.sector }} · {{ formatCapTier(b.cap_tier) }}</strong>
-                      <span>Ranked by historical total return. Tap Open Plan for exact buy/sell steps.</span>
-                    </div>
-                    <div v-if="b.top_stocks && b.top_stocks.length" class="sector-stocks__grid">
-                      <div v-for="(s, sIdx) in b.top_stocks" :key="s.symbol" class="sector-stock-card">
-                        <div class="sector-stock-card__top">
-                          <span class="sector-stock-card__rank">#{{ sIdx + 1 }}</span>
-                          <strong class="sector-stock-card__sym">{{ s.symbol }}</strong>
-                          <span
-                            class="sector-stock-card__ret"
-                            :class="Number(s.total_return_pct) >= 0 ? 'txt-good' : 'txt-caution'"
-                          >
-                            {{ Number(s.total_return_pct) >= 0 ? '+' : '' }}{{ Number(s.total_return_pct || 0).toFixed(1) }}%
-                          </span>
-                        </div>
-                        <div class="sector-stock-card__meta">
-                          <span>Yearly swing: ±{{ Number(s.ann_vol_pct || 0).toFixed(1) }}%</span>
-                          <span>Daily vol: ₹{{ Number(s.adv20_cr || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 }) }} Cr</span>
-                        </div>
-                        <button
-                          type="button"
-                          class="btn btn--ghost sector-stock-card__btn"
-                          @click.stop="emit('select-stock', s.symbol)"
-                        >
-                          Open Plan
-                        </button>
-                      </div>
-                    </div>
-                    <p v-else class="sector-stocks__empty">No individual stock breakdown available for this sector yet.</p>
-                  </div>
-                </td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
+        <ul v-if="plan.checklist?.length" class="checklist">
+          <li v-for="(item, idx) in plan.checklist" :key="idx">{{ item.text }}</li>
+        </ul>
+        <p v-else class="deep-disclosure">No checks triggered for this stock.</p>
       </div>
     </section>
 

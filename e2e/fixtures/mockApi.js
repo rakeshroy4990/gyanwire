@@ -2,7 +2,7 @@
  * Signed-in flow without a real account or LLM spend: auth, usage, profile, ideas and plans
  * are answered here; everything else (news feed, catalog) goes to the dev backend.
  */
-export const USER = { userId: 'e2e-user', email: 'e2e@gyanwire.test', firstName: 'Asha', lastName: 'Rao' };
+export const USER = { userId: 'e2e-user', email: 'e2e@gyanwire.test', firstName: 'Asha', lastName: 'Rao', hasPassword: true };
 
 export const STORY = {
   id: 'e2e-news-1',
@@ -129,16 +129,19 @@ function ok(data, message = 'OK') {
   return { status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, message, data }) };
 }
 
-export async function mockSignedIn(page, { plan = PLAN, ideas = IDEAS, profile = true } = {}) {
-  await page.addInitScript((user) => {
-    sessionStorage.setItem('gyanwire_auth_session_profile', JSON.stringify({ ...user, authMethod: 'password' }));
-    localStorage.setItem(`gw-onboarded:${user.userId}`, '1');
-  }, USER);
+export async function mockSignedIn(page, { plan = PLAN, ideas = IDEAS, profile = true, user = USER } = {}) {
+  await page.addInitScript((signedIn) => {
+    sessionStorage.setItem('gyanwire_auth_session_profile', JSON.stringify({
+      ...signedIn,
+      authMethod: signedIn.hasPassword === false ? 'google' : 'password',
+    }));
+    localStorage.setItem(`gw-onboarded:${signedIn.userId}`, '1');
+  }, user);
 
   let current = JSON.parse(JSON.stringify(plan));
 
-  await page.route('**/api/auth/me', (route) => route.fulfill(ok(USER)));
-  await page.route('**/api/auth/refresh', (route) => route.fulfill(ok(USER)));
+  await page.route('**/api/auth/me', (route) => route.fulfill(ok(user)));
+  await page.route('**/api/auth/refresh', (route) => route.fulfill(ok(user)));
   await page.route('**/api/me/usage', (route) => route.fulfill(ok({
     plan: { name: 'Free', dailySearchLimit: 5, dailyIdeaLimit: 3 },
     searchesToday: 1, searchLimit: 5, searchesRemaining: 4,

@@ -13,7 +13,7 @@ const RELIANCE_10Y = {
   yearsRequested: 10,
   trading_days: 2520,
   start_date: '2016-12-26',
-  end_date: '2026-12-23',
+  end_date: '2026-12-24',
   last_raw_close: 960,
   drawdownRecovered: true,
   cagrPct: 14.2,
@@ -131,7 +131,7 @@ test('Open Plan from recommendations uses the 10-year Stock Plan window', async 
   const tenYear = page.waitForRequest((req) => req.url().includes('/api/analytics/stocks/INFY/10y') && req.url().includes('years=10'));
   await table.getByRole('row', { name: /INFY/ }).getByRole('button', { name: 'Open Plan' }).click();
   await tenYear;
-  await expect(page.getByRole('button', { name: '10 years' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '10 years', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('recommendations table hides a 70 rating and never shows more than 10 rows', async ({ page }) => {

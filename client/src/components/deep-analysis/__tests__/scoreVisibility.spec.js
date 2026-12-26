@@ -16,6 +16,8 @@ describe('Task 4 score visibility', () => {
   it('does not print a headline score when the plan has none', () => {
     expect(plan).toContain('overallRating?.score == null');
     expect(plan).toContain('Not enough data');
+    expect(plan).toMatch(/plan\.verdict\.score == null[\s\S]*Not enough data/);
+    expect(plan).not.toMatch(/plan\.verdict\.score \}\/100/);
   });
 
   it('passes same-type peers into the plan when the page has them', () => {

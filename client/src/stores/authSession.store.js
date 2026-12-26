@@ -20,6 +20,7 @@ function emptySession() {
     profilePic: '',
     preferredLocale: '',
     authMethod: '',
+    hasPassword: null,
   };
 }
 
@@ -67,6 +68,7 @@ export const useAuthSessionStore = defineStore('authSession', {
             profilePic: this.profilePic,
             preferredLocale: this.preferredLocale,
             authMethod: this.authMethod,
+            hasPassword: this.hasPassword,
           }),
         );
       } catch {
@@ -99,6 +101,8 @@ export const useAuthSessionStore = defineStore('authSession', {
       this.roleStatus = toStringSafe(userData.roleStatus || userData.RoleStatus || 'active').toLowerCase();
       this.profilePic = toStringSafe(userData.profilePic || userData.ProfilePic);
       this.preferredLocale = toStringSafe(userData.preferredLocale || userData.PreferredLocale);
+      if (typeof userData.hasPassword === 'boolean') this.hasPassword = userData.hasPassword;
+      else if (typeof userData.HasPassword === 'boolean') this.hasPassword = userData.HasPassword;
       if (authMethod) this.authMethod = authMethod;
 
       if (persist) this.persistProfile();

@@ -23,6 +23,24 @@ describe('Deep Analysis history and taste filters', () => {
     expect(plan).toContain('aria-label="Why this verdict"');
   });
 
+  it('shows core rating subsections with a score on the Stock Plan', () => {
+    expect(plan).toContain('Rating by core area');
+    expect(plan).toContain('plan.ratingSections');
+    expect(plan).toContain('section.score');
+    expect(plan).toContain('section.label');
+    expect(plan).toContain('rating-section__score');
+    expect(plan).toContain("openSections.rating ? 'Hide' : 'Show'");
+    expect(plan).toContain('Area ratings could not be loaded');
+    expect(plan).toContain('Left out of the overall rating');
+    expect(plan).not.toContain('Not scored — excluded from the overall rating');
+    const ratingBlock = plan.slice(
+      plan.indexOf('class="rating-sections"'),
+      plan.indexOf('Price Zones Map'),
+    );
+    expect(ratingBlock).toContain('rating-section__score');
+    expect(ratingBlock).not.toContain('score-num">{{ section.score }}');
+  });
+
   it('sizes the plan from the connected portfolio and Kite cash, without editable money fields', () => {
     expect(page).toContain('equityCash');
     expect(page).not.toContain('customBudgetInr');

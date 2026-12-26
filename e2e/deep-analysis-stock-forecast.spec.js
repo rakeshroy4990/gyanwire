@@ -64,9 +64,9 @@ const RELIANCE_10Y = {
 };
 
 const BRIEFS = {
-  HDFCBANK: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270', consensus: 'Buy', analysts: '40' },
-  INFY: { symbol: 'INFY', target: '1800', median: '1750', low: '1400', high: '2100', consensus: 'Buy', analysts: '32' },
-  RELIANCE: { symbol: 'RELIANCE', target: '1100', median: '1080', low: '900', high: '1300', consensus: 'Buy', analysts: '28' },
+  HDFCBANK: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270', consensus: 'Buy', analysts: '40', notes: [{ date: '2026-10-19' }] },
+  INFY: { symbol: 'INFY', target: '1800', median: '1750', low: '1400', high: '2100', consensus: 'Buy', analysts: '32', notes: [{ date: '2026-11-01' }] },
+  RELIANCE: { symbol: 'RELIANCE', target: '1100', median: '1080', low: '900', high: '1300', consensus: 'Buy', analysts: '28', notes: [{ date: '2026-11-01' }] },
 };
 
 async function expectPageWidthToken(page) {

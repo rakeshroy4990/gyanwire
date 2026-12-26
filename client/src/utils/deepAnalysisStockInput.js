@@ -3,6 +3,8 @@
  * when price or a holding quantity is missing.
  */
 
+import { SCORECARD_METRICS } from './deepAnalysisBusinessType.js';
+
 const COMPANY_STALE_DAYS = 200;
 const ANALYST_STALE_DAYS = 90;
 
@@ -224,16 +226,19 @@ function holdingBuckets(holding) {
     return { quantityMissing: false, heldQty: null, sellableQty: null };
   }
   const mapped = (holding.settledQty != null || holding.t1Qty != null || holding.pledgedQty != null
-    || holding.quantity != null || holding.t1_quantity != null || holding.collateral_quantity != null)
+    || holding.mtfQty != null || holding.quantity != null || holding.t1_quantity != null
+    || holding.collateral_quantity != null || holding.mtf)
     ? kiteSellableQuantity({
       quantity: holding.settledQty ?? holding.quantity,
       t1_quantity: holding.t1Qty ?? holding.t1_quantity,
       collateral_quantity: holding.pledgedQty ?? holding.collateral_quantity,
+      mtfQty: holding.mtfQty,
+      mtf: holding.mtf,
     })
     : null;
 
   if (holding.sellableQty != null || holding.sellableQty === 0) {
-    const held = toNumber(holding.quantity);
+    const held = toNumber(holding.quantity) ?? mapped?.heldQty ?? null;
     return {
       quantityMissing: held == null,
       heldQty: held,
@@ -274,11 +279,14 @@ export function kiteSellableQuantity(item = {}) {
   const settledPresent = item.quantity != null && item.quantity !== '';
   const t1Present = item.t1_quantity != null && item.t1_quantity !== '';
   const pledgedPresent = item.collateral_quantity != null && item.collateral_quantity !== '';
-  if (!settledPresent && !t1Present && !pledgedPresent) {
+  const mtfRaw = item.mtf && typeof item.mtf === 'object' ? item.mtf.quantity : item.mtfQty;
+  const mtfPresent = mtfRaw != null && mtfRaw !== '';
+  if (!settledPresent && !t1Present && !pledgedPresent && !mtfPresent) {
     return {
       settledQty: null,
       t1Qty: null,
       pledgedQty: null,
+      mtfQty: null,
       heldQty: null,
       sellableQty: null,
     };
@@ -286,13 +294,36 @@ export function kiteSellableQuantity(item = {}) {
   const settledQty = toNumber(item.quantity) ?? 0;
   const t1Qty = toNumber(item.t1_quantity) ?? 0;
   const pledgedQty = toNumber(item.collateral_quantity) ?? 0;
+  const mtfQty = toNumber(mtfRaw) ?? 0;
   return {
     settledQty,
     t1Qty,
     pledgedQty,
-    heldQty: settledQty + t1Qty + pledgedQty,
+    mtfQty,
+    heldQty: settledQty + t1Qty + pledgedQty + mtfQty,
     sellableQty: settledQty,
   };
+}
+
+function applicableMetricKeys(businessType) {
+  const rows = SCORECARD_METRICS[businessType];
+  if (!rows) return null;
+  const keys = new Set();
+  for (const [, , aliases] of rows) {
+    for (const key of aliases) keys.add(key);
+  }
+  if (businessType === 'bank' || businessType === 'nbfc') {
+    keys.add('pb');
+    keys.add('roe_pct');
+  } else if (businessType === 'insurer') {
+    keys.add('pev');
+    keys.add('p_ev');
+    keys.add('price_to_ev');
+  } else if (businessType !== 'unknown' && businessType !== 'fund_or_trust') {
+    keys.add('pe');
+    keys.add('pb');
+  }
+  return keys;
 }
 
 export function buildStockInput({
@@ -325,6 +356,14 @@ export function buildStockInput({
       if (metrics[key] || key === 'as_of_date' || key === 'source') continue;
       if (toNumber(raw) == null) continue;
       metrics[key] = companyMetric(key, fundamentals, asOf);
+    }
+  }
+  const applicable = applicableMetricKeys(businessType);
+  if (applicable) {
+    for (const [key, metric] of Object.entries(metrics)) {
+      if (!applicable.has(key)) {
+        metrics[key] = { ...metric, status: 'not_applicable' };
+      }
     }
   }
   const priceAsOf = latestHistoryDate(series, stock);

@@ -247,6 +247,7 @@ export function applyDecisionToPlan(plan, decision) {
   }
 
   const convertedFromSale = plan.action?.code === 'trim' || plan.action?.code === 'sell';
+  const ownedHold = plan.position?.owned && (convertedFromSale || plan.action?.code === 'hold');
   if (convertedFromSale) {
     next.action = {
       code: 'hold',
@@ -264,6 +265,11 @@ export function applyDecisionToPlan(plan, decision) {
       maxShares: 0,
       sharePrice: plan.position?.currentPrice ?? null,
       note: 'Profit booking below the cap is off.',
+    };
+  } else if (ownedHold) {
+    next.action = {
+      ...plan.action,
+      title: `No size trim is needed for ${plan.symbol} today`,
     };
   }
 
@@ -292,6 +298,14 @@ export function applyDecisionToPlan(plan, decision) {
       'When the trigger price is reached',
     ),
   }));
+  if (profitBookingOff && plan.guardrails?.downgradeTriggers) {
+    next.guardrails = {
+      ...plan.guardrails,
+      downgradeTriggers: plan.guardrails.downgradeTriggers.map((line) => (
+        String(line).replace(/trim some profit/gi, 'trim the extra shares')
+      )),
+    };
+  }
   next.waitForAverageAvailable = false;
   next.staggeredStrategy = {
     ...ladder,

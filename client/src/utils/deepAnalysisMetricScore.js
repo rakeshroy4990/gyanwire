@@ -37,20 +37,22 @@ function rawPbScore(pb) {
   return 26;
 }
 
-function peScore(pe, sectorPeMedian) {
-  if (pe == null) return null;
-  if (pe <= 0) return 18;
-  if (sectorPeMedian != null && sectorPeMedian > 0) {
-    const ratio = pe / sectorPeMedian;
-    if (ratio <= 0.9) return 86;
-    if (ratio <= 1.15) return 68;
-    if (ratio <= 1.4) return 46;
-    return 28;
-  }
-  if (pe <= 18) return 82;
-  if (pe <= 28) return 64;
-  if (pe <= 40) return 44;
-  return 26;
+function medianCompareScore(value, median) {
+  if (value == null || median == null || !(value > 0) || !(median > 0)) return null;
+  const ratio = value / median;
+  if (ratio <= 0.9) return 86;
+  if (ratio <= 1.15) return 68;
+  if (ratio <= 1.4) return 46;
+  return 28;
+}
+
+function comparisonScores(value, ownMedian, peerMedian) {
+  const parts = [];
+  const own = medianCompareScore(value, ownMedian);
+  const peer = medianCompareScore(value, peerMedian);
+  if (own != null) parts.push(own);
+  if (peer != null) parts.push(peer);
+  return avgScore(parts);
 }
 
 function justifiedPbScore(pb, roePct) {
@@ -104,21 +106,26 @@ export function scoreCompanyMetric(id, value, fundamentals = null) {
 
 export function scoreValuationForType(businessType, fundamentals) {
   if (!fundamentals || !String(fundamentals.source || '').trim()) return null;
-  const pb = num(fundamentals.pb);
-  const roe = num(fundamentals.roe_pct);
-  const pe = num(fundamentals.pe);
-  const sectorPe = num(fundamentals.sector_pe_median);
-  if (businessType === 'bank' || businessType === 'nbfc') {
-    return justifiedPbScore(pb, roe) ?? rawPbScore(pb);
-  }
-  if (businessType === 'insurer') return null;
   if (businessType === 'unknown' || businessType === 'fund_or_trust') return null;
+  const pb = num(fundamentals.pb);
+  const pe = num(fundamentals.pe);
+  const pev = num(fundamentals.pev ?? fundamentals.p_ev ?? fundamentals.price_to_ev);
+  if (businessType === 'bank' || businessType === 'nbfc') {
+    return comparisonScores(pb, num(fundamentals.pb_median_5y), num(fundamentals.peer_pb_median));
+  }
+  if (businessType === 'insurer') {
+    return comparisonScores(
+      pev,
+      num(fundamentals.pev_median_5y ?? fundamentals.p_ev_median_5y),
+      num(fundamentals.peer_pev_median),
+    );
+  }
   const parts = [];
   if (!isLossMaker(fundamentals)) {
-    const pePart = peScore(pe, sectorPe);
+    const pePart = comparisonScores(pe, num(fundamentals.pe_median_5y), num(fundamentals.peer_pe_median));
     if (pePart != null) parts.push(pePart);
   }
-  const pbPart = rawPbScore(pb);
+  const pbPart = comparisonScores(pb, num(fundamentals.pb_median_5y), num(fundamentals.peer_pb_median));
   if (pbPart != null) parts.push(pbPart);
   return avgScore(parts);
 }

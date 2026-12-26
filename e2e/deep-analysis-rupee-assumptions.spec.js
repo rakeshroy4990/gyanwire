@@ -14,7 +14,7 @@ function healthyStock(years = 10) {
     yearsRequested: years,
     trading_days: years * 252,
     start_date: '2016-12-26',
-    end_date: '2026-12-23',
+    end_date: '2026-12-24',
     last_raw_close: 1400,
     drawdownRecovered: true,
     cagrPct: 14.2,
@@ -118,15 +118,27 @@ test('old rupee and verdict sections are gone and filters sit above the plan', a
   await expect(page.getByText('Rupee ranges follow your connected portfolio')).toHaveCount(0);
 });
 
-test('the verdict info button opens health-check details', async ({ page }) => {
+test('the Stock Plan shows core area ratings and the verdict drawer still opens', async ({ page }) => {
   await openPlan(page);
 
-  await expect(page.getByText('Long-Term Growth Power')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Growth' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Finance' })).toHaveCount(0);
+  await expect(page.getByLabel(/Growth rating: \d+ out of 100/)).toBeVisible();
+  await expect(page.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
+  await expect(page.getByText('Price Calmness & Drop Risk', { exact: true })).toBeVisible();
+  await expect(page.getByText('NIM')).toHaveCount(0);
+  await expect(page.getByText('Order book')).toHaveCount(0);
+  const ratingCard = page.locator('section.rating-card');
+  await ratingCard.getByRole('button', { name: 'Hide' }).click();
+  await expect(page.getByRole('heading', { name: 'Growth' })).toHaveCount(0);
+  await ratingCard.getByRole('button', { name: 'Show' }).click();
+  await expect(page.getByRole('heading', { name: 'Growth' })).toBeVisible();
   await page.getByRole('button', { name: 'Why this verdict' }).click();
   const drawer = page.getByRole('dialog', { name: 'Why this verdict' });
   await expect(drawer.getByLabel(/Overall rating: \d+ out of 100/)).toBeVisible();
-  await expect(drawer.getByText('Long-Term Growth Power')).toBeVisible();
-  await expect(drawer.getByText('Price Calmness & Drop Risk')).toBeVisible();
+  await expect(drawer.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
+  await expect(drawer.getByText('Price Calmness & Drop Risk', { exact: true })).toBeVisible();
 });
 
 test('changing the year window reloads history', async ({ page }) => {
@@ -183,7 +195,7 @@ test('Kite cash of zero keeps the buy plan from suggesting a purchase', async ({
   await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('RELIANCE');
   await page.getByRole('button', { name: 'Build Stock Plan' }).click();
   await expect(page.getByRole('group', { name: 'Stock Plan filters' })).toBeVisible();
-  await expect(page.getByText(/no buy amount is suggested/)).toBeVisible();
+  await expect(page.getByText(/no add amount is suggested/i)).toBeVisible();
 });
 
 test('Tickertape Deep Analysis shows the same filters and verdict details', async ({ page }) => {

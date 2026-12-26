@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
@@ -117,6 +118,23 @@ public class AuthController {
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> me(HttpServletRequest request) {
         Map<String, Object> user = authService.getCurrentUser(cookieService.readAccessToken(request));
         return ResponseEntity.ok(StandardApiResponse.success("OK", user));
+    }
+
+    @PostMapping("/password")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> setPassword(
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request
+    ) {
+        Map<String, Object> current = authService.getCurrentUser(cookieService.readAccessToken(request));
+        UUID userId = UUID.fromString(String.valueOf(current.get("userId")));
+        Map<String, Object> user = authService.setPassword(
+                userId,
+                str(body, "Password", "password"),
+                str(body, "ConfirmPassword", "confirmPassword", "confirm")
+        );
+        return ResponseEntity.ok(StandardApiResponse.success(
+                "Password saved. You can sign in with email and password.",
+                user));
     }
 
     private void rateLimit(HttpServletRequest request) {

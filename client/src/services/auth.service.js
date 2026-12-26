@@ -172,6 +172,24 @@ export async function registerAccount() {
   }
 }
 
+export async function setAccountPassword({ password = '', confirmPassword = '' } = {}) {
+  const { res, payload } = await apiPost('/api/auth/password', {
+    password,
+    confirmPassword,
+  });
+  if (!res.ok || !payload?.success) {
+    throw new Error(payload?.message || 'Could not save the password.');
+  }
+  const data = payload.data || {};
+  const authSession = useAuthSessionStore();
+  authSession.applyProfile(data, {
+    identityFallback: authSession.email,
+    authMethod: authSession.authMethod,
+    persist: true,
+  });
+  return data;
+}
+
 export async function logoutUser() {
   const authSession = useAuthSessionStore();
   try {

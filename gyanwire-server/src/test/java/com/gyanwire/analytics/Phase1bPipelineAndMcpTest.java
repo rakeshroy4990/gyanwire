@@ -207,7 +207,7 @@ class Phase1bPipelineAndMcpTest {
             assertThat(first.get("found")).isEqualTo(true);
             assertThat(first.get("source")).isEqualTo("DUCKDB_YAHOO_CACHE");
             assertThat(first.get("symbol")).isEqualTo("ZOMATO");
-            assertThat(((Number) first.get("cagrPct")).doubleValue()).isGreaterThan(0.0);
+            assertThat(first.get("cagrPct")).isNull();
 
             // Second call (even on a different 1Y horizon) serves straight from DuckDB Parquet -> 0 extra Yahoo calls
             Map<String, Object> second = market.analyze10YStock("ZOMATO", 1);

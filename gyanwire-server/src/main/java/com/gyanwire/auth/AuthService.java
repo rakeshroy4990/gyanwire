@@ -59,8 +59,43 @@ public class AuthService {
     @Transactional(readOnly = true)
     public boolean hasPassword(UUID userId) {
         return userRepository.findActiveById(userId)
-                .map(user -> user.getPasswordHash() != null && !user.getPasswordHash().isBlank())
+                .map(AuthService::passwordIsSet)
                 .orElse(false);
+    }
+
+    /**
+     * Lets a signed-in passwordless account (Google) add a password so they can
+     * later sign in with email. Accounts that already have a password must not
+     * overwrite it here.
+     */
+    @Transactional
+    public Map<String, Object> setPassword(UUID userId, String password, String confirm) {
+        // Lock the row so two concurrent first-time sets cannot both pass the
+        // "no password yet" check and let the later write overwrite the first.
+        UserEntity user = userRepository.findByIdForUpdate(userId)
+                .filter(UserEntity::isActive)
+                .orElseThrow(() -> new AuthException("Not authenticated.", "AUTH_UNAUTHORIZED", 401));
+        if (passwordIsSet(user)) {
+            throw new AuthException("This account already has a password.", "AUTH_PASSWORD_ALREADY_SET", 409);
+        }
+        String raw = password == null ? "" : password;
+        String again = confirm == null ? "" : confirm;
+        if (raw.isBlank()) {
+            throw new AuthException("Password is required.", "AUTH_VALIDATION_FAILED", 400);
+        }
+        if (again.isBlank()) {
+            throw new AuthException("Confirm password is required.", "AUTH_VALIDATION_FAILED", 400);
+        }
+        if (!raw.equals(again)) {
+            throw new AuthException("Passwords do not match.", "AUTH_PASSWORD_MISMATCH", 400);
+        }
+        String policy = passwordPolicy(raw);
+        if (policy != null) {
+            throw new AuthException(policy, "AUTH_PASSWORD_POLICY", 400);
+        }
+        user.setPasswordHash(passwordEncoder.encode(raw));
+        userRepository.save(user);
+        return toPublicUser(user);
     }
 
     @Transactional
@@ -257,7 +292,12 @@ public class AuthService {
         out.put("username", displayName(user));
         out.put("role", user.getRole() == null ? "user" : user.getRole());
         out.put("profilePic", nullToEmpty(user.getProfilePic()));
+        out.put("hasPassword", passwordIsSet(user));
         return out;
+    }
+
+    private static boolean passwordIsSet(UserEntity user) {
+        return user.getPasswordHash() != null && !user.getPasswordHash().isBlank();
     }
 
     private static String displayName(UserEntity user) {

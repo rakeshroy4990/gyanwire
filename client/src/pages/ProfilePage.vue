@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useAuth } from '../composables/useAuth.js';
 import { useProfile } from '../composables/useProfile.js';
 import PageSkeleton from '../components/ui/PageSkeleton.vue';
@@ -74,7 +74,7 @@ function withCurrent(options, value) {
   return [{ value, label: String(value) }, ...options];
 }
 
-const { isAuthenticated, openLoginPopup } = useAuth();
+const { isAuthenticated, openLoginPopup, hasPassword, setAccountPassword, email } = useAuth();
 const { load, save, remove, store, referral, redeem, error, saving } = useProfile();
 
 const loading = ref(true);
@@ -87,7 +87,16 @@ const confirmDelete = ref(false);
 const deletePassword = ref('');
 const deleteConfirmWord = ref('');
 const copied = ref(false);
+const newPassword = ref('');
+const confirmPassword = ref('');
+const passwordSaving = ref(false);
+const showNewPassword = ref(false);
+const showConfirmPassword = ref(false);
+const passwordError = ref('');
+const noticeEl = ref(null);
 const form = reactive(blankForm());
+const needsPassword = computed(() => hasPassword.value === false);
+const passwordReady = computed(() => hasPassword.value === true);
 
 const hasProfile = computed(() => Boolean(store.profile?.persona && store.profile?.consentAt));
 const industryOptions = computed(() => {
@@ -209,6 +218,53 @@ async function copyCode() {
   }
 }
 
+function passwordPolicyError(password) {
+  if (!password) return 'Password is required.';
+  if (password.length < 8) return 'Password must be at least 8 characters.';
+  if (!/\p{L}/u.test(password) || !/\d/.test(password)) {
+    return 'Password must include at least one letter and one number.';
+  }
+  return '';
+}
+
+async function submitPassword() {
+  if (passwordSaving.value) return;
+  setNotice('');
+  passwordError.value = '';
+  const policy = passwordPolicyError(newPassword.value);
+  if (policy) {
+    passwordError.value = policy;
+    return;
+  }
+  if (!confirmPassword.value) {
+    passwordError.value = 'Confirm password is required.';
+    return;
+  }
+  if (newPassword.value !== confirmPassword.value) {
+    passwordError.value = 'Passwords do not match.';
+    return;
+  }
+  passwordSaving.value = true;
+  try {
+    await setAccountPassword({
+      password: newPassword.value,
+      confirmPassword: confirmPassword.value,
+    });
+    newPassword.value = '';
+    confirmPassword.value = '';
+    showNewPassword.value = false;
+    showConfirmPassword.value = false;
+    passwordError.value = '';
+    setNotice('Password saved. You can sign in with email and password, or keep using Google.');
+    await nextTick();
+    noticeEl.value?.scrollIntoView({ block: 'nearest' });
+  } catch (err) {
+    passwordError.value = err.message;
+  } finally {
+    passwordSaving.value = false;
+  }
+}
+
 async function onDelete() {
   if (!confirmDelete.value) {
     confirmDelete.value = true;
@@ -253,7 +309,13 @@ async function onDelete() {
     <template v-else>
       <PageSkeleton v-if="loading" variant="facts" :rows="6" label="Loading profile" />
       <template v-else>
-      <p v-if="notice || error" class="account-notice" :class="{ 'form-error': noticeError || (!notice && error) }" role="status">
+      <p
+        v-if="notice || error"
+        ref="noticeEl"
+        class="account-notice"
+        :class="{ 'form-error': noticeError || (!notice && error) }"
+        role="status"
+      >
         {{ notice || error }}
       </p>
 
@@ -337,6 +399,83 @@ async function onDelete() {
         </div>
       </form>
 
+      <section v-if="needsPassword" class="account-card">
+        <h2>Set a password</h2>
+        <p>
+          You signed in with Google, so this account has no password yet.
+          Add one for {{ email }} to also sign in with email and password.
+          Google sign-in will still work.
+        </p>
+        <form class="account-form" novalidate @submit.prevent="submitPassword">
+          <label class="auth-field">
+            <span class="auth-field__label">New password</span>
+            <span class="auth-field__control">
+              <input
+                id="profile-new-password"
+                v-model="newPassword"
+                name="new-password"
+                :type="showNewPassword ? 'text' : 'password'"
+                autocomplete="new-password"
+                placeholder="At least 8 characters"
+                minlength="8"
+                required
+                :disabled="passwordSaving"
+                :aria-invalid="Boolean(passwordError)"
+                :aria-describedby="passwordError ? 'profile-password-hint profile-password-error' : 'profile-password-hint'"
+              >
+              <button
+                type="button"
+                class="auth-field__reveal"
+                :disabled="passwordSaving"
+                :aria-pressed="showNewPassword"
+                :aria-label="showNewPassword ? 'Hide password' : 'Show password'"
+                @click="showNewPassword = !showNewPassword"
+              >
+                {{ showNewPassword ? 'Hide' : 'Show' }}
+              </button>
+            </span>
+          </label>
+          <p id="profile-password-hint" class="auth-field__hint">Use 8+ characters with a letter and a number.</p>
+          <label class="auth-field">
+            <span class="auth-field__label">Confirm password</span>
+            <span class="auth-field__control">
+              <input
+                id="profile-confirm-password"
+                v-model="confirmPassword"
+                name="confirm-password"
+                :type="showConfirmPassword ? 'text' : 'password'"
+                autocomplete="new-password"
+                placeholder="Re-enter the password"
+                minlength="8"
+                required
+                :disabled="passwordSaving"
+                :aria-invalid="Boolean(passwordError)"
+                :aria-describedby="passwordError ? 'profile-password-error' : undefined"
+              >
+              <button
+                type="button"
+                class="auth-field__reveal"
+                :disabled="passwordSaving"
+                :aria-pressed="showConfirmPassword"
+                :aria-label="showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'"
+                @click="showConfirmPassword = !showConfirmPassword"
+              >
+                {{ showConfirmPassword ? 'Hide' : 'Show' }}
+              </button>
+            </span>
+          </label>
+          <p v-if="passwordError" id="profile-password-error" class="form-error" role="alert">{{ passwordError }}</p>
+          <button
+            class="btn btn--primary"
+            type="submit"
+            :disabled="passwordSaving"
+            :aria-busy="passwordSaving"
+          >
+            {{ passwordSaving ? 'Saving…' : 'Save password' }}
+          </button>
+        </form>
+      </section>
+
       <section class="account-card">
         <h2>Referral</h2>
         <p>Share this code. When someone redeems it, the credit applies to their account.</p>
@@ -364,12 +503,12 @@ async function onDelete() {
         <h2>Delete profile data</h2>
         <p>This removes your persona, goals, and skills. Your sign-in stays.</p>
         <template v-if="confirmDelete">
-          <label class="auth-field">
+          <label v-if="passwordReady || hasPassword == null" class="auth-field">
             <span class="auth-field__label">Password</span>
             <input v-model="deletePassword" type="password" autocomplete="current-password" placeholder="Account password">
           </label>
-          <label class="auth-field">
-            <span class="auth-field__label">Or type DELETE (Google accounts)</span>
+          <label v-if="needsPassword || hasPassword == null" class="auth-field">
+            <span class="auth-field__label">{{ needsPassword ? 'Type DELETE to confirm' : 'Or type DELETE (Google accounts)' }}</span>
             <input v-model="deleteConfirmWord" type="text" autocomplete="off" placeholder="DELETE">
           </label>
         </template>

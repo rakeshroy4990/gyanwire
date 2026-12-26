@@ -13,7 +13,7 @@ const INFY_10Y = {
   yearsRequested: 10,
   trading_days: 2520,
   start_date: '2016-12-26',
-  end_date: '2026-12-23',
+  end_date: '2026-12-24',
   last_raw_close: 1600,
   drawdownRecovered: true,
   cagrPct: 16.5,

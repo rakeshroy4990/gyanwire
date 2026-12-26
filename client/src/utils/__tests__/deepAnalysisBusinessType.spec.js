@@ -4,8 +4,10 @@ import {
   buildCompanyScorecard,
   getBusinessType,
   pledgeApplies,
+  valuationCheck,
   valuationView,
 } from '../deepAnalysisBusinessType.js';
+import { scoreValuationForType } from '../deepAnalysisMetricScore.js';
 
 describe('getBusinessType', () => {
   it('maps sector and industry to the task types and leaves unmapped names unknown', () => {
@@ -33,7 +35,10 @@ describe('getBusinessType', () => {
       name: 'Bank of Something Tech',
     })).toBe('it_software');
     expect(getBusinessType({ sector: 'Financial Services', industry: 'Mortgage Finance' })).toBe('nbfc');
-    expect(getBusinessType({ sector: 'Financial Services', industry: 'Insurance Brokers' })).toBe('general');
+    expect(getBusinessType({ sector: 'Financial Services', industry: 'Insurance Brokers' })).toBe('unknown');
+    expect(getBusinessType({ sector: 'Industrials', industry: 'Engineering & Construction' })).toBe('unknown');
+    expect(getBusinessType({ sector: 'Basic Materials', industry: 'Steel' })).toBe('unknown');
+    expect(getBusinessType({ name: 'Some Unlisted Company' })).toBe('unknown');
   });
 
   it('lets the manual override file win over sector and industry', () => {
@@ -218,6 +223,51 @@ describe('valuation by business type', () => {
     expect(view.method).toBe('pev');
     expect(view.usesPe).toBe(false);
     expect(view.headlineValue).toBe('Not available');
+  });
+
+  it('scores valuation from the stock’s own 5-year median and same-type peers, not a fixed P/E band', () => {
+    const cheapVsOwn = scoreValuationForType('general', {
+      source: 'YAHOO_LIVE_FUNDAMENTALS',
+      pe: 12,
+      pe_median_5y: 20,
+      pb: 4,
+    });
+    const dearVsOwn = scoreValuationForType('general', {
+      source: 'YAHOO_LIVE_FUNDAMENTALS',
+      pe: 40,
+      pe_median_5y: 20,
+      pb: 1,
+    });
+    expect(cheapVsOwn).toEqual(expect.any(Number));
+    expect(dearVsOwn).toEqual(expect.any(Number));
+    expect(cheapVsOwn).toBeGreaterThan(dearVsOwn);
+    expect(scoreValuationForType('general', {
+      source: 'YAHOO_LIVE_FUNDAMENTALS',
+      pe: 12,
+      pb: 1.2,
+    })).toBeNull();
+    const withPeers = valuationCheck('general', {
+      source: 'YAHOO_LIVE_FUNDAMENTALS',
+      as_of_date: '2026-09-30',
+      pe: 18,
+      pb: 2,
+    }, '2026-12-26', { peerPeMedian: 24, peerPbMedian: 3 });
+    expect(withPeers.plainMeaning).toMatch(/same-type peer/i);
+    expect(withPeers.score).toEqual(expect.any(Number));
+  });
+
+  it('scores an insurer from P/EV against its own median when that figure exists', () => {
+    expect(scoreValuationForType('insurer', {
+      source: 'YAHOO_LIVE_FUNDAMENTALS',
+      pe: 70,
+      pb: 8,
+    })).toBeNull();
+    const scored = scoreValuationForType('insurer', {
+      source: 'YAHOO_LIVE_FUNDAMENTALS',
+      pev: 1.4,
+      pev_median_5y: 2.0,
+    });
+    expect(scored).toEqual(expect.any(Number));
   });
 
   it('gives a loss-maker no P/E', () => {

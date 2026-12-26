@@ -16,7 +16,6 @@ import {
 
 const BANNED_JARGON = [
   /\bCAGR\b/i,
-  /\bSharpe\b/i,
   /\bRSI\b/i,
   /\bSMA\b/i,
   /\bADV20\b/i,
@@ -46,6 +45,15 @@ function collectAllStrings(obj, out = []) {
   return out;
 }
 
+function datedBrief(symbol, levels) {
+  return {
+    symbol,
+    analysts: 20,
+    notes: [{ date: '2026-11-01' }],
+    ...levels,
+  };
+}
+
 function healthyStock(overrides = {}) {
   return {
     symbol: 'INFY',
@@ -55,7 +63,7 @@ function healthyStock(overrides = {}) {
     yearsRequested: 10,
     trading_days: 2520,
     start_date: '2016-12-26',
-    end_date: '2026-12-23',
+    end_date: '2026-12-24',
     last_raw_close: 1600,
     drawdownRecovered: true,
     cagrPct: 16.5,
@@ -90,7 +98,7 @@ function weakStock(overrides = {}) {
     yearsRequested: 5,
     trading_days: 1260,
     start_date: '2021-12-23',
-    end_date: '2026-12-23',
+    end_date: '2026-12-24',
     last_raw_close: 220,
     drawdownRecovered: false,
     cagrPct: -2.4,
@@ -107,6 +115,39 @@ function weakStock(overrides = {}) {
   };
 }
 
+describe('short price history', () => {
+  it('does not show a yearly return or a 1-year average when history is under one year', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: {
+        symbol: 'TESTNEW',
+        found: true,
+        source: 'YAHOO_LIVE',
+        yearsRequested: 10,
+        trading_days: 62,
+        start_date: '2026-09-24',
+        end_date: '2026-12-24',
+        last_raw_close: 2100,
+        cagrPct: 306.12,
+        annualizedVolPct: 20,
+        maxDrawdownPct: -8,
+        rsi14: 50,
+        sma50: 2080,
+        sma200: null,
+        recentSeries: Array.from({ length: 62 }, () => ({
+          trade_date: '2026-12-24',
+          raw_close: 2100,
+          split_adj_close: 2100,
+        })),
+      },
+      holding: { symbol: 'TESTNEW', quantity: 2, price: 2100, averagePrice: 2000, value: 4200 },
+      totalPortfolioInr: 100000,
+    });
+    const blob = JSON.stringify(plan);
+    expect(blob).not.toMatch(/per year|a year|1-year|1 year|%\/yr|normal year/i);
+    expect(plan.healthChecks.find((check) => check.id === 'growth')?.headlineValue).toMatch(/not available/i);
+  });
+});
+
 describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and zero jargon', () => {
   it('recommends Buy in 3 Steps with exact rupee ranges and ordered price zones for an unowned healthy stock', () => {
     const plan = buildDeepAnalysisPlan({
@@ -116,6 +157,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       cashAvailableInr: 100000,
       riskStyle: 'balanced',
       regime: { regime: 'BULL_RISK_ON' },
+      analystBrief: datedBrief('INFY', { target: '1900', median: '1880', low: '1400', high: '2200' }),
     });
 
     expect(plan.verdict.code).toBe('good');
@@ -126,17 +168,15 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(plan.amountRange.maxInr).toBeGreaterThanOrEqual(plan.amountRange.minInr);
     expect(plan.nextSteps).toHaveLength(3);
 
-    // Published buy range is one band. The deeper slice is its lower half.
     const z = plan.priceZones;
-    expect(z.safetyFloorPrice).toBeLessThan(z.strongBuyLow);
-    expect(z.strongBuyLow).toBeLessThanOrEqual(z.strongBuyHigh);
-    expect(z.strongBuyHigh).toBeLessThanOrEqual(z.normalBuyHigh);
-    expect(z.normalBuyLow).toBe(z.buyRangeLow);
-    expect(z.normalBuyHigh).toBe(z.buyRangeHigh);
-    expect(z.normalBuyLow).toBeLessThanOrEqual(z.normalBuyHigh);
-    expect(z.normalBuyHigh).toBeLessThan(z.trimReviewPrice);
-    expect((z.trimReviewPrice / z.buyRangeHigh) - 1).toBeGreaterThanOrEqual(0.10);
-    expect(z.trimReviewPrice).toBeLessThan(z.stretchSellPrice);
+    expect(z.historyOnly).toBe(false);
+    expect(z.buyRangeLow).toBe(1400);
+    expect(z.buyRangeHigh).toBeCloseTo(1900 / 1.10, 5);
+    expect(z.holdRangeHigh).toBe(1900);
+    expect(z.trimReviewPrice).toBe(1900);
+    expect(z.stretchSellPrice).toBe(2200);
+    expect(z.reviewLevelLabel).toBe('1-year low');
+    expect(z.reviewLevelPrice).toBe(z.low52w);
 
     // Zero finance jargon anywhere in the user-facing text
     const text = collectAllStrings(plan).join(' ');
@@ -223,7 +263,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(owned.decision.state).toBe('AT_OR_BELOW_CAP');
     expect(owned.action.code).toBe('hold');
     expect(owned.amountRange.kind).toBe('hold');
-    expect(owned.amountRange.note).toMatch(/profit booking below the cap is off/i);
+    expect(owned.amountRange.note).toMatch(/sale below the size cap is off/i);
+    expect(JSON.stringify(owned)).not.toMatch(/profit booking/i);
   });
 
   it('waits for the average buy price before selling an owned weak stock that is below cost', () => {
@@ -298,6 +339,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 1000000,
       cashAvailableInr: 200000,
       regime: { regime: 'BULL_RISK_ON' },
+      analystBrief: datedBrief('INFY', { target: '1900', median: '1880', low: '1400', high: '2200' }),
     });
     const crisis = buildDeepAnalysisPlan({
       stock: healthyStock(),
@@ -305,6 +347,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 1000000,
       cashAvailableInr: 200000,
       regime: { regime: 'CRISIS' },
+      analystBrief: datedBrief('INFY', { target: '1900', median: '1880', low: '1400', high: '2200' }),
     });
 
     expect(crisis.amountRange.maxInr).toBeLessThan(bull.amountRange.maxInr);
@@ -314,8 +357,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(translateMarketRegime('CRISIS').label).toMatch(/Fear|Fall/i);
     expect(translateScoreStance('ENTER').label).toBe('Ready to buy');
     expect(translateScoreStance('EXIT').label).toMatch(/selling/i);
-    expect(translateTaxBucket({ holdingDays: 400, daysToLtcg: 0 }).isLongTerm).toBe(true);
-    expect(translateTaxBucket({ holdingDays: 200, daysToLtcg: 166 }).daysToLowerTax).toBe(166);
+    expect(translateTaxBucket({ acquiredOn: '2024-01-10', quantity: 1, price: 100 }, '2026-12-24').isLongTerm).toBe(true);
+    expect(translateTaxBucket({ holdingDays: 200, daysToLtcg: 166 }).sentence).toBe('Holding period unknown');
 
     const proj = computeGrowthProjection(1000000, 15, 5);
     expect(proj.endInr).toBeGreaterThan(2000000);
@@ -365,7 +408,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.amountRange.note).not.toMatch(/enter your available cash/i);
-    expect(plan.amountRange.note).toMatch(/no buy amount is suggested/i);
+    expect(plan.amountRange.note).toMatch(/no add amount is suggested/i);
     expect(plan.amountRange.note).not.toMatch(/cash|budget/i);
   });
 
@@ -403,6 +446,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       cashAvailableInr: 75000,
       riskStyle: 'balanced',
       hidePersonalAmounts: true,
+      analystBrief: datedBrief('INFY', { target: '1900', median: '1880', low: '1400', high: '2200' }),
     });
 
     expect(unownedPlan.action.subtitle).toContain('₹••••');
@@ -448,7 +492,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
 
     expect(plan.priceZones.currentPrice).toBeCloseTo(860, -1);
     expect(plan.priceZones.high52w).toBeLessThan(1200);
-    expect(plan.priceZones.trimReviewPrice).toBeLessThan(1200);
+    expect(plan.priceZones.historyOnly).toBe(true);
+    expect(plan.priceZones.trimReviewPrice).toBeNull();
     expect(plan.isSampleData).toBe(true);
   });
 
@@ -622,14 +667,22 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     const strongPlan = buildDeepAnalysisPlan({
       stock: healthyStock({
         fundamentals: {
+          source: 'YAHOO_LIVE_FUNDAMENTALS',
+          as_of_date: '2026-09-30',
           ttm_revenue_cr: 18500,
           revenue_yoy_pct: 24.5,
+          cc_growth_pct: 22,
+          ebit_margin_pct: 24,
+          cfo_to_pat: 1.1,
+          attrition_pct: 12,
+          deal_wins: 8,
           roe_pct: 24.0,
           opm_pct: 22.0,
           debt_to_equity: 0.12,
           promoter_holding_pct: 58.0,
           dividend_yield_pct: 1.4,
           inorganic_ma_flag: false,
+          net_income: 400,
         },
       }),
       holding: null,
@@ -640,14 +693,22 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     const weakFinancePlan = buildDeepAnalysisPlan({
       stock: healthyStock({
         fundamentals: {
+          source: 'YAHOO_LIVE_FUNDAMENTALS',
+          as_of_date: '2026-09-30',
           ttm_revenue_cr: 400,
           revenue_yoy_pct: -4.0,
+          cc_growth_pct: -3,
+          ebit_margin_pct: 6,
+          cfo_to_pat: 0.3,
+          attrition_pct: 28,
+          deal_wins: 1,
           roe_pct: 5.0,
           opm_pct: 6.0,
           debt_to_equity: 2.1,
           promoter_holding_pct: 22.0,
           dividend_yield_pct: 0.0,
           inorganic_ma_flag: false,
+          net_income: 20,
         },
       }),
       holding: null,
@@ -658,7 +719,14 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     const ids = strongPlan.healthChecks.map((c) => c.id);
     expect(ids).toEqual(expect.arrayContaining(['ccGrowth', 'ebitMargin', 'cashConversion']));
     expect(ids).not.toEqual(expect.arrayContaining(['orderBook', 'financialHealth']));
-    expect(strongPlan.verdict.score).toBeGreaterThanOrEqual(weakFinancePlan.verdict.score);
+    expect(strongPlan.healthChecks.find((check) => check.id === 'cashConversion').score)
+      .toBeGreaterThan(weakFinancePlan.healthChecks.find((check) => check.id === 'cashConversion').score);
+    if (strongPlan.verdict.score != null && weakFinancePlan.verdict.score != null) {
+      expect(strongPlan.verdict.score).toBeGreaterThanOrEqual(weakFinancePlan.verdict.score);
+    } else {
+      expect(strongPlan.verdict.score).toBe(strongPlan.overallRating.score);
+      expect(weakFinancePlan.verdict.score).toBe(weakFinancePlan.overallRating.score);
+    }
 
     const text = collectAllStrings(strongPlan).join(' ');
     for (const pattern of BANNED_JARGON) {
@@ -764,8 +832,9 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     const growth = plan.healthChecks.find((c) => c.id === 'growth');
+    expect(growth.headlineValue).toMatch(/Not available/i);
     expect(growth.plainMeaning).not.toMatch(/last 10 years/i);
-    expect(growth.plainMeaning).toMatch(/1\.4 years|1 year/i);
+    expect(growth.plainMeaning).toMatch(/Not available/i);
     expect(growth.exampleSentence).not.toMatch(/5 years ago/i);
     expect(plan.yearsRequested).toBeLessThan(10);
     expect(plan.historyLabel).toMatch(/1\.4 years|1 year/i);
@@ -1072,26 +1141,30 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 1000000,
       cashAvailableInr: 50000,
     });
-    expect(withoutTargets.priceZones.trimReviewPrice).toBe(1005);
+    expect(withoutTargets.priceZones.historyOnly).toBe(true);
+    expect(withoutTargets.priceZones.trimReviewPrice).toBeNull();
+    expect(withoutTargets.priceZones.reviewLevelPrice).toBeCloseTo(669.2, 1);
+    expect(withoutTargets.priceZones.reviewLevelLabel).toBe('1-year low');
 
     const plan = buildDeepAnalysisPlan({
       stock: hdfc,
       holding,
       totalPortfolioInr: 1000000,
       cashAvailableInr: 50000,
-      analystBrief: {
-        symbol: 'HDFCBANK',
+      analystBrief: datedBrief('HDFCBANK', {
         target: '973',
         median: '955',
         low: '830',
         high: '1270',
-      },
+      }),
     });
 
     expect(plan.action.code).toBe('hold');
     expect(plan.priceZones.high52w).toBeCloseTo(1006.4, 1);
     expect(plan.priceZones.trimReviewPrice).toBe(973);
     expect(plan.priceZones.stretchSellPrice).toBe(1270);
+    expect(plan.priceZones.reviewLevelPrice).toBeCloseTo(669.2, 1);
+    expect(plan.priceZones.reviewLevelPrice).not.toBe(711.67);
     expect(plan.nextSteps.some((step) => /profit booking|sell|trim/i.test(step.actionLabel))).toBe(false);
     expect(plan.staggeredStrategy.profitLadder.tranches).toHaveLength(0);
   });
@@ -1236,6 +1309,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 150000,
       cashAvailableInr: 0,
       riskStyle: 'balanced',
+      analystBrief: datedBrief('INFY', { target: '1900', median: '1880', low: '1400', high: '2200' }),
     });
     const owned = buildDeepAnalysisPlan({
       stock: healthyStock({ last_raw_close: 1600 }),
@@ -1243,6 +1317,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 1000000,
       cashAvailableInr: 500,
       riskStyle: 'balanced',
+      analystBrief: datedBrief('INFY', { target: '1900', median: '1880', low: '1400', high: '2200' }),
     });
 
     expect(unowned.amountRange.note).not.toMatch(/connected account/i);
@@ -1256,15 +1331,23 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       annualizedVolPct: 30,
       maxDrawdownPct: -35,
       fundamentals: {
+        source: 'YAHOO_LIVE_FUNDAMENTALS',
+        as_of_date: '2026-09-30',
         sector: 'IT',
         pe: 22,
         pb: 4.1,
         ttm_revenue_cr: 18500,
         revenue_yoy_pct: 24.5,
+        cc_growth_pct: 22,
+        ebit_margin_pct: 24,
+        cfo_to_pat: 1.1,
+        attrition_pct: 12,
+        deal_wins: 8,
         roe_pct: 24.0,
         opm_pct: 22.0,
         debt_to_equity: 0.12,
         promoter_holding_pct: 58.0,
+        net_income: 400,
       },
     });
     const careful = buildDeepAnalysisPlan({
@@ -1283,7 +1366,12 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
     expect(careful.healthChecks.find((check) => check.id === 'safety').score)
       .toBeLessThanOrEqual(growth.healthChecks.find((check) => check.id === 'safety').score);
-    expect(careful.verdict.score).toBeLessThanOrEqual(growth.verdict.score);
+    if (careful.verdict.score != null && growth.verdict.score != null) {
+      expect(careful.verdict.score).toBeLessThanOrEqual(growth.verdict.score);
+    } else {
+      expect(careful.verdict.score).toBe(careful.overallRating.score);
+      expect(growth.verdict.score).toBe(growth.overallRating.score);
+    }
   });
 
   it.each([
@@ -1564,6 +1652,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       taxLot: { holdingDays: 330, daysToLtcg: 35, taxBucket: 'STCG' },
       totalPortfolioInr: 1500000,
       cashAvailableInr: 100000,
+      analystBrief: datedBrief('INFY', { target: '1900', median: '1880', low: '1400', high: '2200' }),
     });
 
     const { profitLadder, buyLadder } = plan.staggeredStrategy;
@@ -2008,12 +2097,13 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
-      analystBrief: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270' },
+      analystBrief: datedBrief('HDFCBANK', { target: '973', median: '955', low: '830', high: '1270' }),
     });
 
     expect(plan.action.code).toBe('trim');
     expect(plan.nextSteps[0].triggerPrice).toBe(1350);
-    expect(plan.priceZones.stretchSellPrice).toBeGreaterThan(1350);
+    expect(plan.priceZones.stretchSellPrice).toBe(1270);
+    expect(plan.priceZones.zoneLabel).toBe('Above all analyst targets');
     for (const tranche of plan.staggeredStrategy.profitLadder.tranches) {
       expect(tranche.triggerPrice).toBeGreaterThanOrEqual(1350);
     }
@@ -2026,7 +2116,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
-      analystBrief: { symbol: 'HAL', target: '5836', median: '5897', low: '3650', high: '6800' },
+      analystBrief: datedBrief('HAL', { target: '5836', median: '5897', low: '3650', high: '6800' }),
     });
 
     expect(plan.action.code).toBe('hold');

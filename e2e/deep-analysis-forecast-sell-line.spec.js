@@ -52,8 +52,8 @@ const INFY_10Y = {
 };
 
 const BRIEFS = {
-  HDFCBANK: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270', consensus: 'Buy', analysts: '40' },
-  INFY: { symbol: 'INFY', target: '1800', median: '1750', low: '1400', high: '2100', consensus: 'Buy', analysts: '32' },
+  HDFCBANK: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270', consensus: 'Buy', analysts: '40', notes: [{ date: '2026-10-19' }] },
+  INFY: { symbol: 'INFY', target: '1800', median: '1750', low: '1400', high: '2100', consensus: 'Buy', analysts: '32', notes: [{ date: '2026-11-01' }] },
 };
 
 async function mockForecastPlan(page) {
@@ -109,7 +109,7 @@ test('HDFCBANK profit-booking uses the analyst sell line and the header shows th
   await page.getByRole('button', { name: /#2 HDFCBANK/ }).click();
   await expect(page.getByRole('heading', { name: 'Analyst targets for HDFCBANK' })).toBeVisible();
 
-  const zones = page.getByRole('region', { name: 'Price zones for buying, holding, and taking profit' });
+  const zones = page.getByRole('region', { name: 'Price zones for buying, holding, and reviewing valuation' });
   await expect(zones.getByText('₹973 – ₹1,270')).toBeVisible();
   await expect(zones.getByText('₹1,005 – ₹1,085')).toHaveCount(0);
 

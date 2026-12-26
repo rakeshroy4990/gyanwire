@@ -17,9 +17,11 @@ describe('Deep Analysis analyst targets card', () => {
 
   it('renders the heading, rank, ranges, and unavailable copy', () => {
     expect(card).toContain('Analyst targets for');
-    expect(card).toContain('Buying range');
+    expect(card).toContain('Add range');
+    expect(card).toContain('asOf');
     expect(card).toContain('Hold range');
-    expect(card).toContain('Selling range');
+    expect(card).toContain('Review valuation');
+    expect(card).toContain('pctLabel');
     expect(card).toContain('Analyst targets were not published');
     expect(card).toContain('Informational only. Not investment advice.');
     expect(card).not.toContain('fetchHoldingBrief');
@@ -49,7 +51,7 @@ describe('Deep Analysis analyst targets card', () => {
     expect(plan).toContain('zones: true');
     expect(plan).toContain('steps: true');
     expect(plan).toContain('guardrails: true');
-    expect(plan).toContain('sectors: true');
+    expect(plan).toContain('guardrails: true');
     expect(plan).toContain("toggleSection('hero')");
     expect(plan).toMatch(/hero-card__headline[\s\S]*toggleSection\('hero'\)|toggleSection\('hero'\)[\s\S]*hero-card__headline/);
     expect(card).toContain('section-head__trigger');

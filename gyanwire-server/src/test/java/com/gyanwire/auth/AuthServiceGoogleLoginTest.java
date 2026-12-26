@@ -68,7 +68,9 @@ class AuthServiceGoogleLoginTest {
         verify(userRepository).save(captor.capture());
         assertThat(captor.getValue().getAuthProvider()).isEqualTo("google");
         assertThat(captor.getValue().getEmail()).isEqualTo("new@example.com");
+        assertThat(captor.getValue().getPasswordHash()).isNull();
         assertThat(session.get("email")).isEqualTo("new@example.com");
+        assertThat(session.get("hasPassword")).isEqualTo(false);
         assertThat(session.get("accessToken")).isEqualTo("access");
         verify(refreshTokenRepository).save(any());
     }

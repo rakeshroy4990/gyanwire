@@ -111,6 +111,7 @@ for (const holding of Object.values(summary.bySymbol)) {
       scoreRow: scoreRowFor(symbol, scoreboard),
       regime,
       taxLot: taxLotFor(symbol, taxLots),
+      kiteResults: kiteSaved.results,
       dailyBreadth,
       riskStyle: 'balanced',
     });

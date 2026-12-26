@@ -174,6 +174,33 @@ describe('Task 5 plan surfaces', () => {
     expect(plan.amountRange.sharePrice).toBe(100);
   });
 
+  it('prints the same size cap the decision used when there is no headline rating', () => {
+    const plan = buildDeepAnalysisPlan({
+      stock: healthyStock({
+        symbol: 'HDFCBANK',
+        sector: 'Banks',
+        fundamentals: { sector: 'Financial Services', industry: 'Banks - Regional', source: 'YAHOO_LIVE_FUNDAMENTALS' },
+      }),
+      holding: {
+        symbol: 'HDFCBANK',
+        quantity: 112,
+        settledQty: 112,
+        sellableQty: 112,
+        price: 100,
+        averagePrice: 90,
+        value: 11200,
+      },
+      totalPortfolioInr: 100000,
+      cashAvailableInr: 0,
+      riskStyle: 'balanced',
+    });
+    expect(plan.overallRating.score).toBeNull();
+    expect(plan.decision.cap).toBe(0.12);
+    expect(plan.position.targetWeightMaxPct).toBe(12);
+    expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(plan.staggeredStrategy.buyLadder?.summary || '').not.toMatch(/10% safe/);
+  });
+
   it('does not show buy text while the holding is over the cap', () => {
     const plan = buildDeepAnalysisPlan({
       stock: healthyStock(),
@@ -230,6 +257,9 @@ describe('Task 5 plan surfaces', () => {
     expect(plan.staggeredStrategy.profitLadder.coreShares).toBe(plan.decision.keepShares);
     expect(plan.staggeredStrategy.profitLadder.coreWhy).not.toMatch(/booking partial profits/i);
     expect(plan.waitForAverageAvailable).toBe(false);
+    expect(plan.action.title).toBe('No size trim is needed for HDFCBANK today');
+    expect(plan.staggeredStrategy.profitLadder.summary).toMatch(/profit booking below the cap is off/i);
+    expect(plan.guardrails.downgradeTriggers.join(' ')).not.toMatch(/trim some profit/i);
   });
 
   it('does not wait for the average buy price when a size trim is due', () => {

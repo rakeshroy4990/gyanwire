@@ -14,7 +14,7 @@ function planWith({ growth = 50, recentGrowth = 50, profitability = 50, safety =
   };
 }
 
-const brief = { symbol: 'HDFCBANK', median: '1100', target: '1120', low: '900' };
+const brief = { symbol: 'HDFCBANK', median: '1100', target: '1120', low: '900', notes: [{ date: '2026-10-19' }] };
 
 describe('stockForecastView', () => {
   it('leaves the analyst rise unchanged when the blend is 50', () => {
@@ -42,39 +42,30 @@ describe('stockForecastView', () => {
     expect(flat.riseLabel).toBe('+0.0%');
   });
 
-  it('nudges a strong blend up and stays within 4 points and 4% of the analyst anchor', () => {
-    const view = stockForecastView({
+  it('does not adjust the analyst rise for growth or ranking', () => {
+    const strong = stockForecastView({
       symbol: 'HDFCBANK',
       brief,
       price: 1000,
       plan: planWith({ growth: 99, recentGrowth: 99, profitability: 99, overall: 99 }),
       rsi: 52,
     });
-    expect(view.risePct).toBeGreaterThan(10);
-    expect(view.risePct - 10).toBeLessThanOrEqual(4);
-    const forecastPrice = 1000 * (1 + view.risePct / 100);
-    expect(forecastPrice).toBeLessThanOrEqual(1100 * 1.04);
-    expect(forecastPrice).toBeGreaterThanOrEqual(1100 * 0.96);
-  });
-
-  it('nudges a weak blend down and stays within 4 points and 4% of the analyst anchor', () => {
-    const view = stockForecastView({
+    const weak = stockForecastView({
       symbol: 'HDFCBANK',
       brief,
       price: 1000,
       plan: planWith({ growth: 10, recentGrowth: 10, profitability: 10, overall: 10 }),
       rsi: 52,
     });
-    expect(view.risePct).toBeLessThan(10);
-    expect(10 - view.risePct).toBeLessThanOrEqual(4);
-    const forecastPrice = 1000 * (1 + view.risePct / 100);
-    expect(forecastPrice).toBeGreaterThanOrEqual(1100 * 0.96);
+    expect(strong.risePct).toBeCloseTo(10, 5);
+    expect(weak.risePct).toBeCloseTo(10, 5);
+    expect(strong.note).not.toMatch(/adjusted/i);
   });
 
   it('uses the mean target when no median exists', () => {
     const view = stockForecastView({
       symbol: 'HDFCBANK',
-      brief: { symbol: 'HDFCBANK', target: '1100' },
+      brief: { symbol: 'HDFCBANK', target: '1100', notes: [{ date: '2026-10-19' }] },
       price: 1000,
       plan: planWith(),
       rsi: 52,
@@ -134,14 +125,14 @@ describe('stockForecastView', () => {
       plan: planWith({ growth: 100, recentGrowth: 100, profitability: 100, overall: 100, safety: 0 }),
       rsi: 20,
     });
-    expect(view.risePct).toBeCloseTo(14, 5);
-    expect(view.fallPct).toBeCloseTo(13.6, 5);
+    expect(view.risePct).toBeCloseTo(10, 5);
+    expect(view.fallPct).toBeCloseTo(10, 5);
   });
 
   it('keeps the rise and marks the fall unavailable when selling pressure is on and no low exists', () => {
     const view = stockForecastView({
       symbol: 'HDFCBANK',
-      brief: { symbol: 'HDFCBANK', median: '1100' },
+      brief: { symbol: 'HDFCBANK', median: '1100', notes: [{ date: '2026-10-19' }] },
       price: 1000,
       plan: planWith(),
       rsi: 20,
@@ -155,7 +146,7 @@ describe('stockForecastView', () => {
   it('shows a 0.0% fall when the published low is already at or above today’s price', () => {
     const view = stockForecastView({
       symbol: 'HDFCBANK',
-      brief: { symbol: 'HDFCBANK', median: '1100', low: '1000' },
+      brief: { symbol: 'HDFCBANK', median: '1100', low: '1000', notes: [{ date: '2026-10-19' }] },
       price: 1000,
       plan: planWith(),
       rsi: 20,
@@ -173,6 +164,31 @@ describe('stockForecastView', () => {
       rsi: 20,
     });
     expect(view.status).toBe('unavailable');
+  });
+
+  it('does not forecast from analyst targets that have no date', () => {
+    const view = stockForecastView({
+      symbol: 'HDFCBANK',
+      brief: { symbol: 'HDFCBANK', median: '1100', target: '1120', low: '900' },
+      price: 1000,
+      plan: planWith(),
+      rsi: 52,
+    });
+    expect(view.status).toBe('unavailable');
+    expect(view.risePct).toBeNull();
+  });
+
+  it('dates the forecast from the analyst target notes', () => {
+    const view = stockForecastView({
+      symbol: 'HDFCBANK',
+      brief: { ...brief, notes: [{ date: '2026-10-19' }] },
+      price: 1000,
+      plan: planWith(),
+      rsi: 52,
+      asOf: '2026-12-26',
+    });
+    expect(view.status).toBe('ready');
+    expect(view.asOf).toBe('2026-10-19');
   });
 
   it('returns loading and error copy without inventing percentages', () => {
