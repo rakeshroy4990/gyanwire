@@ -22,6 +22,11 @@ import {
   holdingWithAdjustedAverage,
   stockWithAdjustedPrices,
 } from './deepAnalysisStockInput.js';
+import {
+  applyBusinessScorecard,
+  businessTypeFromStock,
+  pledgeApplies,
+} from './deepAnalysisBusinessType.js';
 
 const RISK_PROFILES = {
   careful: {
@@ -78,8 +83,8 @@ function num(value, fallback = null) {
 }
 
 export const RATING_SECTION_DEFS = [
-  { id: 'growth', label: 'Growth', checkIds: ['growth', 'recentGrowth', 'orderBook'] },
-  { id: 'finance', label: 'Finance', checkIds: ['profitability', 'earningsQuality', 'financialHealth', 'balanceSheet', 'ownership'] },
+  { id: 'growth', label: 'Growth', checkIds: ['growth', 'recentGrowth', 'salesGrowth', 'revenueGrowth', 'ccGrowth', 'nii', 'loanDepositGrowth', 'aumGrowth', 'premiumGrowth', 'orderBook', 'orderInflow', 'bookToBill'] },
+  { id: 'finance', label: 'Finance', checkIds: ['profitability', 'earningsQuality', 'financialHealth', 'balanceSheet', 'nim', 'roa', 'gnpa', 'nnpa', 'cet1', 'casa', 'costToIncome', 'roe', 'operatingMargin', 'ebitMargin', 'ebitdaMargin', 'roce', 'debtEquity', 'interestCover', 'workingCapitalDays', 'cashConversion', 'cashFlow', 'creditCost', 'capitalRatio', 'borrowingMix', 'solvency', 'vnbMargin', 'persistency', 'dealWins', 'attrition', 'volumeDriver', 'clientConcentration', 'occupancy', 'leaseAdjustedDebt', 'receivableDays', 'ownership'] },
   { id: 'price', label: 'Price & risk', checkIds: ['trend', 'safety', 'reward', 'timing', 'buyability'] },
   { id: 'value', label: 'Value', checkIds: ['valuation'] },
   { id: 'standing', label: 'Standing', checkIds: ['peerRank'] },
@@ -954,7 +959,7 @@ function scoreHealthAndOverall({
   scoreRow,
   riskStyle = 'balanced',
 }) {
-  const { checks, raw } = buildHealthChecks({
+  const built = buildHealthChecks({
     stock,
     currentPrice,
     history,
@@ -962,18 +967,24 @@ function scoreHealthAndOverall({
     scoreRow,
     riskStyle,
   });
+  const businessType = businessTypeFromStock(stock);
+  const checks = applyBusinessScorecard(built.checks, {
+    businessType,
+    fundamentals: stock?.fundamentals || null,
+  });
+  const raw = built.raw;
   let weightedSum = 0;
   let weightTotal = 0;
-  let scoredChecksCount = 0;
-  for (const c of checks) {
+  for (const c of built.checks) {
+    if (c.id === 'ownership' && (!pledgeApplies(stock?.fundamentals) || !stock?.fundamentals?.source)) continue;
     if (c.hasData === false || c.score == null) continue;
     const w = OVERALL_RATING_WEIGHTS[c.id] || 0.15;
     weightedSum += c.score * w;
     weightTotal += w;
-    scoredChecksCount += 1;
   }
+  const scoredChecksCount = checks.filter((c) => c.hasData !== false && c.score != null).length;
   const uncapped = clamp(Math.round(weightedSum / (weightTotal || 1)), 1, 99);
-  const overallScore = applyRatingCaps(uncapped, checks);
+  const overallScore = applyRatingCaps(uncapped, built.checks);
   return { checks, raw, overallScore, scoredChecksCount };
 }
 
@@ -1536,8 +1547,10 @@ export function buildDeepAnalysisPlan({
   const sourceStock = stock;
   stock = stockWithAdjustedPrices(sourceStock);
   holding = holdingWithAdjustedAverage(holding, sourceStock);
+  const businessType = businessTypeFromStock(sourceStock);
   const stockInput = buildStockInput({
     symbol: sourceStock.symbol,
+    businessType,
     holding,
     stock: sourceStock,
     portfolioValue: portfolioValue ?? totalPortfolioInr,
@@ -1655,15 +1668,16 @@ export function buildDeepAnalysisPlan({
   // One overall rating that sits beside the health-check heading, derived
   // from the same overall score and coloured with the same verdict tone.
   const totalChecksCount = checks.length;
-  const filingChecksMissing = checks.some((c) => (
-    ['recentGrowth', 'profitability', 'orderBook', 'financialHealth', 'valuation'].includes(c.id)
-    && (c.hasData === false || c.score == null)
+  const filingChecksMissing = !stock?.fundamentals || checks.some((c) => (
+    c.hasData === false && !['growth', 'trend', 'safety', 'reward', 'timing', 'buyability', 'peerRank'].includes(c.id)
   ));
   const basisNote = scoredChecksCount < totalChecksCount
     ? (filingChecksMissing && !stock?.fundamentals
       ? `Based on ${scoredChecksCount} of ${totalChecksCount} checks (price history only; unsynced filings excluded).`
       : `Based on ${scoredChecksCount} of ${totalChecksCount} checks.`)
-    : `Based on all ${totalChecksCount} checks (price history + company filings).`;
+    : (checks.some((c) => c.hasData !== false && !['growth', 'trend', 'safety', 'reward', 'timing', 'buyability', 'peerRank'].includes(c.id))
+      ? `Based on all ${totalChecksCount} checks (price history + company filings).`
+      : `Based on all ${totalChecksCount} checks (price history only).`);
   const overallRating = (() => {
     if (verdictCode === 'good') {
       return overallScore >= 80

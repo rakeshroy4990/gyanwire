@@ -648,7 +648,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     const ids = strongPlan.healthChecks.map((c) => c.id);
-    expect(ids).toEqual(expect.arrayContaining(['recentGrowth', 'profitability', 'orderBook', 'financialHealth']));
+    expect(ids).toEqual(expect.arrayContaining(['ccGrowth', 'ebitMargin', 'cashConversion']));
+    expect(ids).not.toEqual(expect.arrayContaining(['orderBook', 'financialHealth']));
     expect(strongPlan.overallRating.score).toBeGreaterThan(weakFinancePlan.overallRating.score);
 
     const text = collectAllStrings(strongPlan).join(' ');
@@ -669,7 +670,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(unsynced.length).toBeGreaterThan(0);
     expect(unsynced.every((c) => c.score === null)).toBe(true);
     expect(unsynced.map((c) => c.statusLabel)).toEqual(
-      expect.arrayContaining(['Live filings not available yet']),
+      expect.arrayContaining(['Not available']),
     );
     expect(plan.overallRating.scoredChecksCount).toBe(plan.healthChecks.length - unsynced.length);
     expect(plan.overallRating.totalChecksCount).toBe(plan.healthChecks.length);
@@ -865,22 +866,23 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       cashAvailableInr: 100000,
     });
 
-    const profit = plan.healthChecks.find((c) => c.id === 'profitability');
-    const orders = plan.healthChecks.find((c) => c.id === 'orderBook');
-    const debt = plan.healthChecks.find((c) => c.id === 'financialHealth');
-    expect(profit.headlineValue).toContain('19.4%');
-    expect(profit.headlineValue).not.toMatch(/14\.0% margin/);
-    expect(orders.plainMeaning).not.toMatch(/14\.0% operating margin/);
-    expect(debt.headlineValue).not.toMatch(/0\.50x debt/);
-    expect(debt.headlineValue).toMatch(/41%/);
-    expect(debt.plainMeaning).toMatch(/founders' stake only/i);
-    expect(debt.statusLabel).not.toMatch(/yet/i);
+    const blob = JSON.stringify(plan.healthChecks);
+    expect(plan.healthChecks.find((c) => c.id === 'ccGrowth')).toMatchObject({
+      value: null,
+      headlineValue: 'Not available',
+    });
+    expect(blob).not.toMatch(/14\.0% margin|0\.50x debt|19\.4%/);
+    expect(plan.healthChecks.some((c) => c.id === 'profitability' || c.id === 'orderBook' || c.id === 'financialHealth')).toBe(false);
   });
 
   it('treats reported zero debt as a strong no-debt balance sheet', () => {
     const plan = buildDeepAnalysisPlan({
       stock: healthyStock({
+        sector: 'Chemicals',
         fundamentals: {
+          sector: 'Chemicals',
+          source: 'YAHOO_LIVE_FUNDAMENTALS',
+          as_of_date: '2026-09-30',
           debt_to_equity: 0,
           promoter_holding_pct: 90,
           dividend_yield_pct: 2.5,
@@ -890,12 +892,12 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 1000000,
       cashAvailableInr: 100000,
     });
-    const debt = plan.healthChecks.find((c) => c.id === 'financialHealth');
+    const debt = plan.healthChecks.find((c) => c.id === 'debtEquity');
     expect(debt.hasData).toBe(true);
-    expect(debt.headlineValue).toMatch(/0\.00x debt/);
-    expect(debt.statusLabel).toMatch(/no reported debt|very strong balance sheet/i);
-    expect(debt.plainMeaning).toMatch(/no debt/i);
-    expect(debt.score).toBeGreaterThanOrEqual(90);
+    expect(debt.value).toBe(0);
+    expect(debt.headlineValue).toMatch(/0/);
+    expect(debt.source).toBe('YAHOO_LIVE_FUNDAMENTALS');
+    expect(plan.healthChecks.some((c) => c.id === 'financialHealth')).toBe(false);
   });
 
   it('uses daily highs and lows for the 1-year range instead of closing prices', () => {

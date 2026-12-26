@@ -366,6 +366,7 @@ describe('Stock Plan buy-strategy rating', () => {
       adv20_inr: 450e7,
       recentSeries: series,
       fundamentals: {
+        source: 'YAHOO_LIVE_FUNDAMENTALS',
         sector: 'Information Technology',
         ttm_revenue_cr: 18500,
         revenue_yoy_pct: 24.5,
@@ -398,11 +399,11 @@ describe('Stock Plan buy-strategy rating', () => {
     });
     expect(plan.healthChecks.map((c) => c.id)).toEqual(expect.arrayContaining([
       'valuation',
-      'earningsQuality',
-      'balanceSheet',
+      'cashConversion',
       'ownership',
       'buyability',
     ]));
+    expect(plan.healthChecks.some((c) => ['earningsQuality', 'balanceSheet', 'orderBook'].includes(c.id))).toBe(false);
     expect(plan.overallRating.score).toBeGreaterThan(70);
     expect(overallRatingFromStock(stock).score).toBe(plan.overallRating.score);
   });
@@ -448,8 +449,8 @@ describe('Stock Plan buy-strategy rating', () => {
 
     expect(pledged.healthChecks.find((c) => c.id === 'ownership').hasData).toBe(true);
     expect(pledged.overallRating.score).toBeLessThan(unpublished.overallRating.score);
-    expect(weakCover.healthChecks.find((c) => c.id === 'earningsQuality').score)
-      .toBeLessThan(unpublished.healthChecks.find((c) => c.id === 'earningsQuality').score);
+    expect(weakCover.healthChecks.find((c) => c.id === 'cashConversion')).toBeTruthy();
+    expect(weakCover.healthChecks.some((c) => c.id === 'earningsQuality')).toBe(false);
     expect(weakCover.overallRating.score).toBeLessThan(unpublished.overallRating.score);
     expect(overallRatingFromStock(pledgedStock).score).toBe(pledged.overallRating.score);
   });

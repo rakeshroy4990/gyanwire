@@ -1,0 +1,332 @@
+import { BUSINESS_TYPE_OVERRIDES } from './deepAnalysisBusinessOverrides.js';
+
+const TYPES = new Set([
+  'bank',
+  'nbfc',
+  'insurer',
+  'market_services',
+  'it_software',
+  'order_driven',
+  'general',
+  'asset_heavy_services',
+  'fund_or_trust',
+  'unknown',
+]);
+
+export const SCORECARD_METRICS = {
+  bank: [
+    ['nii', 'NII', ['nii', 'net_interest_income']],
+    ['loanDepositGrowth', 'Loan and deposit growth', ['loan_growth_pct', 'deposit_growth_pct']],
+    ['nim', 'NIM', ['nim']],
+    ['costToIncome', 'Cost-to-income', ['cost_to_income', 'cost_to_income_pct']],
+    ['roa', 'ROA', ['roa_pct', 'roa']],
+    ['gnpa', 'GNPA', ['gnpa', 'gnpa_pct']],
+    ['nnpa', 'NNPA', ['nnpa', 'nnpa_pct']],
+    ['cet1', 'CET1', ['cet1', 'cet1_pct']],
+    ['casa', 'CASA', ['casa', 'casa_pct']],
+  ],
+  nbfc: [
+    ['aumGrowth', 'AUM growth', ['aum_growth_pct']],
+    ['nim', 'NIM', ['nim']],
+    ['roa', 'ROA', ['roa_pct', 'roa']],
+    ['gnpa', 'GNPA', ['gnpa', 'gnpa_pct']],
+    ['creditCost', 'Credit cost', ['credit_cost', 'credit_cost_pct']],
+    ['capitalRatio', 'Capital ratio', ['capital_ratio', 'crar']],
+    ['borrowingMix', 'Borrowing mix', ['borrowing_mix']],
+  ],
+  insurer: [
+    ['premiumGrowth', 'Premium growth', ['premium_growth_pct']],
+    ['vnbMargin', 'VNB margin', ['vnb_margin', 'vnb_margin_pct']],
+    ['persistency', 'Persistency', ['persistency', 'persistency_pct']],
+    ['solvency', 'Solvency', ['solvency', 'solvency_ratio']],
+  ],
+  market_services: [
+    ['revenueGrowth', 'Revenue growth', ['revenue_yoy_pct']],
+    ['operatingMargin', 'Operating margin', ['opm_pct']],
+    ['roe', 'ROE', ['roe_pct']],
+    ['volumeDriver', 'Volume driver', ['volume_driver']],
+    ['clientConcentration', 'Client concentration', ['client_concentration']],
+  ],
+  it_software: [
+    ['ccGrowth', 'Constant-currency growth', ['cc_growth_pct', 'constant_currency_growth_pct']],
+    ['ebitMargin', 'EBIT margin', ['ebit_margin_pct']],
+    ['dealWins', 'Deal wins', ['deal_wins']],
+    ['attrition', 'Attrition', ['attrition_pct']],
+    ['cashConversion', 'Cash conversion', ['cfo_to_pat']],
+  ],
+  order_driven: [
+    ['orderBook', 'Order book', ['order_book', 'order_book_cr']],
+    ['orderInflow', 'Order inflow', ['order_inflow', 'order_inflow_cr']],
+    ['bookToBill', 'Book-to-bill', ['book_to_bill']],
+    ['roce', 'ROCE', ['roce_pct', 'roce']],
+    ['receivableDays', 'Receivable days', ['receivable_days']],
+    ['cashConversion', 'Cash conversion', ['cfo_to_pat']],
+  ],
+  general: [
+    ['salesGrowth', 'Sales growth', ['revenue_yoy_pct']],
+    ['ebitdaMargin', 'EBITDA margin', ['ebitda_margin_pct']],
+    ['roce', 'ROCE', ['roce_pct', 'roce']],
+    ['debtEquity', 'Debt/equity', ['debt_to_equity']],
+    ['interestCover', 'Interest cover', ['interest_coverage']],
+    ['workingCapitalDays', 'Working-capital days', ['working_capital_days']],
+    ['cashConversion', 'Cash conversion', ['cfo_to_pat']],
+  ],
+  asset_heavy_services: [
+    ['occupancy', 'Occupancy or revenue per unit', ['occupancy_pct', 'revenue_per_unit']],
+    ['ebitdaMargin', 'EBITDA margin', ['ebitda_margin_pct']],
+    ['leaseAdjustedDebt', 'Lease-adjusted debt', ['lease_adjusted_debt']],
+    ['cashFlow', 'Cash flow', ['operating_cashflow', 'cfo_to_pat']],
+  ],
+  fund_or_trust: [],
+  unknown: [],
+};
+
+const COMPANY_CHECK_IDS = new Set([
+  'recentGrowth',
+  'profitability',
+  'orderBook',
+  'financialHealth',
+  'valuation',
+  'earningsQuality',
+  'balanceSheet',
+  'ownership',
+]);
+
+function text(value) {
+  return String(value || '').trim();
+}
+
+function num(value) {
+  if (value == null || value === '') return null;
+  const parsed = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function blobOf(sector, industry) {
+  return `${sector || ''} ${industry || ''}`.toLowerCase();
+}
+
+export function getBusinessType({
+  symbol = '',
+  sector = '',
+  industry = '',
+  name = '',
+  overrides = BUSINESS_TYPE_OVERRIDES,
+} = {}) {
+  const key = text(symbol).toUpperCase();
+  const override = key && overrides ? overrides[key] : null;
+  if (override && TYPES.has(override)) return override;
+
+  const typeBlob = blobOf(sector, industry).trim();
+  const nameBlob = text(name).toLowerCase();
+  const blob = `${typeBlob} ${nameBlob}`.trim();
+  if (!blob || blob === 'nse/bse') return 'unknown';
+  if (/\b(etf|reit|bees|gold bond|sovereign gold)\b/.test(blob)) return 'fund_or_trust';
+  if (!text(industry) && /^(silver|gold)$/.test(text(sector).toLowerCase())) return 'fund_or_trust';
+  if (/\b(computer age management|depository|registrar)\b/.test(nameBlob)) return 'market_services';
+
+  const classified = classifyOperatingBusiness(typeBlob && typeBlob !== 'nse/bse' ? typeBlob : nameBlob, sector, industry);
+  if (classified) return classified;
+  if (text(sector) || text(industry) || text(name)) return 'general';
+  return 'unknown';
+}
+
+function classifyOperatingBusiness(blob, sector, industry) {
+  if (!blob) return null;
+  if (/\bbanks?\b/.test(blob)) return 'bank';
+  if (/\b(nbfc|non[- ]banking|housing finance|mortgage finance|credit services|microfinance)\b/.test(blob)) return 'nbfc';
+  if (/\binsurance\b/.test(blob) && !/\bbrokers?\b/.test(blob)) return 'insurer';
+  if (/\b(capital markets|stock exchanges|financial data|depository|registrar|computer age management)\b/.test(blob)) {
+    return 'market_services';
+  }
+  if (/\b(software|information technology|it services)\b/.test(blob) || /^it$/.test(text(sector).toLowerCase())) {
+    return 'it_software';
+  }
+  if (/\b(aerospace|defen[cs]e|shipbuilding)\b/.test(blob)) return 'order_driven';
+  if (/\b(lodging|hotel|hospitality|co-?working|rental & leasing)\b/.test(blob)) {
+    return 'asset_heavy_services';
+  }
+  if (/\b(financial services|financials)\b/.test(blob) && !text(industry)) return 'unknown';
+  return null;
+}
+
+function filingValue(fundamentals, keys) {
+  if (!fundamentals || !text(fundamentals.source)) return null;
+  for (const key of keys) {
+    const value = num(fundamentals[key]);
+    if (value != null) return value;
+  }
+  return null;
+}
+
+function formatMetric(value) {
+  if (value == null) return 'Not available';
+  return String(value);
+}
+
+export function buildCompanyScorecard({ businessType, fundamentals } = {}) {
+  const metrics = SCORECARD_METRICS[businessType] || [];
+  const period = text(fundamentals?.as_of_date).slice(0, 10) || null;
+  const source = text(fundamentals?.source) || null;
+  return metrics.map(([id, title, keys]) => {
+    const loan = id === 'loanDepositGrowth' && fundamentals && text(fundamentals.source)
+      ? num(fundamentals.loan_growth_pct)
+      : null;
+    const deposit = id === 'loanDepositGrowth' && fundamentals && text(fundamentals.source)
+      ? num(fundamentals.deposit_growth_pct)
+      : null;
+    const value = id === 'loanDepositGrowth'
+      ? (loan ?? deposit)
+      : filingValue(fundamentals, keys);
+    const available = value != null;
+    const headlineValue = id === 'loanDepositGrowth' && available
+      ? [
+        loan != null ? `Loans ${loan}` : null,
+        deposit != null ? `Deposits ${deposit}` : null,
+      ].filter(Boolean).join(' · ')
+      : formatMetric(value);
+    return {
+      id,
+      title,
+      value,
+      period,
+      asOf: period,
+      source,
+      status: available ? 'ok' : 'missing',
+      score: null,
+      hasData: available,
+      tone: 'mixed',
+      statusLabel: available ? 'From filings' : 'Not available',
+      headlineValue,
+      plainMeaning: available
+        ? `${title} is ${headlineValue}${period ? ` for the period ending ${period}` : ''}${source ? `, source ${source}` : ''}.`
+        : `${title} is not available from a sourced filing.`,
+      exampleSentence: '',
+    };
+  });
+}
+
+function isLossMaker(fundamentals) {
+  const pe = num(fundamentals?.pe);
+  const eps = num(fundamentals?.eps_ttm);
+  const income = num(fundamentals?.net_income);
+  return (pe != null && pe <= 0) || (eps != null && eps <= 0) || (income != null && income <= 0);
+}
+
+export function valuationView({ businessType, fundamentals } = {}) {
+  const source = text(fundamentals?.source) || null;
+  const pb = source ? num(fundamentals?.pb) : null;
+  const roe = source ? num(fundamentals?.roe_pct) : null;
+  const pe = source ? num(fundamentals?.pe) : null;
+  const pev = source ? num(fundamentals?.pev ?? fundamentals?.p_ev ?? fundamentals?.price_to_ev) : null;
+  const pbMedian = source ? num(fundamentals?.pb_median_5y) : null;
+  const peMedian = source ? num(fundamentals?.pe_median_5y) : null;
+  const peerPb = source ? num(fundamentals?.peer_pb_median) : null;
+  const peerPe = source ? num(fundamentals?.peer_pe_median) : null;
+
+  if (businessType === 'bank' || businessType === 'nbfc') {
+    const bits = [];
+    if (pb != null) bits.push(`P/B ${pb.toFixed(2)}`);
+    if (roe != null) bits.push(`ROE ${roe.toFixed(1)}%`);
+    return {
+      method: 'pb_roe',
+      usesPe: false,
+      headlineValue: bits.length ? bits.join(' · ') : 'Not available',
+      ownMedianNote: pbMedian != null
+        ? `Own 5-year P/B median ${pbMedian.toFixed(2)}.`
+        : 'Own 5-year median is not available.',
+      peerNote: peerPb != null
+        ? `Same-type peer P/B median ${peerPb.toFixed(2)}.`
+        : 'Same-type peer comparison is not available.',
+      status: bits.length ? 'ok' : 'missing',
+    };
+  }
+
+  if (businessType === 'insurer') {
+    return {
+      method: 'pev',
+      usesPe: false,
+      headlineValue: pev != null ? `P/EV ${pev.toFixed(2)}` : 'Not available',
+      ownMedianNote: 'Own 5-year median is not available.',
+      peerNote: 'Same-type peer comparison is not available.',
+      status: pev != null ? 'ok' : 'missing',
+    };
+  }
+
+  const loss = isLossMaker(fundamentals);
+  const bits = [];
+  if (!loss && pe != null) bits.push(`P/E ${pe.toFixed(1)}`);
+  if (pb != null) bits.push(`P/B ${pb.toFixed(2)}`);
+  return {
+    method: loss ? 'no_pe' : 'pe',
+    usesPe: !loss && pe != null,
+    headlineValue: bits.length ? bits.join(' · ') : 'Not available',
+    ownMedianNote: !loss && peMedian != null
+      ? `Own 5-year P/E median ${peMedian.toFixed(1)}.`
+      : 'Own 5-year median is not available.',
+    peerNote: !loss && peerPe != null
+      ? `Same-type peer P/E median ${peerPe.toFixed(1)}.`
+      : 'Same-type peer comparison is not available.',
+    status: bits.length ? 'ok' : 'missing',
+  };
+}
+
+export function valuationCheck(businessType, fundamentals) {
+  if (businessType === 'unknown' || businessType === 'fund_or_trust') return null;
+  const view = valuationView({ businessType, fundamentals });
+  return {
+    id: 'valuation',
+    title: 'Price Versus Business Value',
+    score: null,
+    hasData: view.status === 'ok',
+    tone: 'mixed',
+    statusLabel: view.status === 'ok' ? 'From filings' : 'Not available',
+    headlineValue: view.headlineValue,
+    plainMeaning: `${view.ownMedianNote} ${view.peerNote}`,
+    exampleSentence: '',
+    valuation: view,
+  };
+}
+
+export function pledgeApplies(fundamentals) {
+  const holding = num(fundamentals?.promoter_holding_pct);
+  return holding != null && holding > 0;
+}
+
+export function applyBusinessScorecard(checks, { businessType, fundamentals } = {}) {
+  const kept = (checks || []).filter((check) => !COMPANY_CHECK_IDS.has(check?.id));
+  const scorecard = buildCompanyScorecard({ businessType, fundamentals });
+  const priorValuation = (checks || []).find((check) => check?.id === 'valuation');
+  const valuation = valuationCheck(businessType, fundamentals);
+  const ownership = (checks || []).find((check) => check?.id === 'ownership');
+  const next = [...kept, ...scorecard];
+  if (valuation) {
+    const sourced = valuation.hasData === true;
+    next.push({
+      ...valuation,
+      score: sourced ? (priorValuation?.score ?? null) : null,
+      hasData: sourced,
+      tone: sourced ? (priorValuation?.tone || valuation.tone) : 'mixed',
+    });
+  }
+  if (
+    ownership
+    && pledgeApplies(fundamentals)
+    && text(fundamentals?.source)
+    && businessType !== 'unknown'
+    && businessType !== 'fund_or_trust'
+  ) {
+    next.push(ownership);
+  }
+  return next;
+}
+
+export function businessTypeFromStock(stock) {
+  const fundamentals = stock?.fundamentals || {};
+  return getBusinessType({
+    symbol: stock?.symbol,
+    sector: fundamentals.sector || stock?.sector,
+    industry: fundamentals.industry || stock?.industry,
+    name: fundamentals.company_name || stock?.name || stock?.companyName,
+  });
+}
