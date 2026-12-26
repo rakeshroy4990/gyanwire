@@ -92,12 +92,9 @@ test('owned LICI below average waits for ₹402 until selling below average is a
   await page.goto('/share-market/kite/deep-analysis');
 
   const steps = page.getByRole('region', { name: 'Step-by-step next actions' });
-  await expect(steps.getByText('At or above ₹402')).toBeVisible();
-  await expect(steps.getByText('Near ₹401.50 or higher')).toHaveCount(0);
-  const toggle = steps.getByLabel('I am willing to sell below my average');
-  await expect(toggle).toBeVisible();
-  await toggle.check();
-  await expect(steps.getByText('Near ₹401.50 or higher')).toBeVisible();
+  await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
+  await expect(steps.getByText('At or above ₹402')).toHaveCount(0);
+  await expect(steps.getByLabel('I am willing to sell below my average')).toHaveCount(0);
   await expectPageWidthToken(page);
 });
 
@@ -111,16 +108,16 @@ test('opening another stock turns the sell-below-average toggle off', async ({ p
   await page.goto('/share-market/kite/deep-analysis');
 
   const steps = page.getByRole('region', { name: 'Step-by-step next actions' });
-  await steps.getByLabel('I am willing to sell below my average').check();
-  await expect(steps.getByText('Near ₹401.50 or higher')).toBeVisible();
+  await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
+  await expect(steps.getByLabel('I am willing to sell below my average')).toHaveCount(0);
 
   await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('INFY');
   await page.getByRole('button', { name: 'Build Stock Plan' }).click();
   await expect(page.getByText('INFY · Infosys Ltd')).toBeVisible();
 
   await page.getByRole('button', { name: /#1 LICI/ }).click();
-  await expect(steps.getByText('At or above ₹402')).toBeVisible();
-  await expect(steps.getByLabel('I am willing to sell below my average')).not.toBeChecked();
+  await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
+  await expect(steps.getByLabel('I am willing to sell below my average')).toHaveCount(0);
 });
 
 test('Tickertape Deep Analysis uses the same wait-for-average sell steps', async ({ page }) => {
@@ -149,7 +146,7 @@ test('Tickertape Deep Analysis uses the same wait-for-average sell steps', async
   await page.goto('/share-market/mcp/deep-analysis');
 
   const steps = page.getByRole('region', { name: 'Step-by-step next actions' });
-  await expect(steps.getByText('At or above ₹402')).toBeVisible();
-  await expect(steps.getByLabel('I am willing to sell below my average')).toBeVisible();
+  await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
+  await expect(steps.getByLabel('I am willing to sell below my average')).toHaveCount(0);
   await expectPageWidthToken(page);
 });

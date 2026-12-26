@@ -17,6 +17,7 @@ import {
 import { MIN_SCORE_COVERAGE, weightForCheck, weightsForBusinessType } from './deepAnalysisScoreWeights.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
 import { rankStanding } from './deepAnalysisStanding.js';
+import { applyDecisionToPlan, decidePosition } from './deepAnalysisDecision.js';
 import {
   actionAdviceBlocked,
   blockPlanActionAdvice,
@@ -1583,6 +1584,7 @@ export function buildDeepAnalysisPlan({
   ratingCap = null,
   userCap = null,
   peers = [],
+  profitBookingEnabled = false,
 } = {}) {
   if (!stock || !stock.found) return null;
 
@@ -1885,7 +1887,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 1,
           actionLabel: waitingForAverage ? 'Wait, then sell first slice' : 'Sell first slice',
-          timing: waitingForAverage ? 'When price is back at your average' : 'This week, on a green day',
+          timing: waitingForAverage ? 'When price is back at your average' : 'At today’s price',
           triggerPrice: firstTrigger,
           triggerText: waitingForAverage
             ? `At or above ${formatPricePlain(avgBuyPrice)}`
@@ -1903,7 +1905,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 2,
           actionLabel: 'Sell second slice on bounce',
-          timing: 'Next 2–4 weeks',
+          timing: 'When the trigger price is reached',
           triggerPrice: secondTrigger,
           triggerText: `If price bounces toward ${formatPricePlain(secondTrigger)}`,
           amountMinInr: tranches[1].minInr,
@@ -1977,7 +1979,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 2,
           actionLabel: 'Trim second half at higher target',
-          timing: 'Over next 1–2 months',
+          timing: 'When the trigger price is reached',
           triggerPrice: Math.max(priceZones.stretchSellPrice, trimTrigger),
           triggerText: `At or above ${formatPricePlain(Math.max(priceZones.stretchSellPrice, trimTrigger))}`,
           amountMinInr: tranches[1].minInr,
@@ -2036,7 +2038,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 1,
           actionLabel: isOverheated ? 'Small starter add on mild pullback' : 'Buy Step 1 now',
-          timing: isOverheated ? 'Wait for mild dip' : 'Today / this week',
+          timing: isOverheated ? 'Wait for mild dip' : 'When the trigger price is reached',
           ...buyStepTrigger(buyGate.buy1Price, { near: buyGate.inRange && !isOverheated }),
           amountMinInr: tranches[0].minInr,
           amountMaxInr: tranches[0].maxInr,
@@ -2051,7 +2053,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 2,
           actionLabel: 'Buy Step 2 on normal dip',
-          timing: 'Over the next 2–3 weeks',
+          timing: 'When the trigger price is reached',
           ...buyStepTrigger(buyGate.buy2Price),
           amountMinInr: tranches[1].minInr,
           amountMaxInr: tranches[1].maxInr,
@@ -2062,7 +2064,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 3,
           actionLabel: 'Keep final step for deeper value dip',
-          timing: 'Next 1–2 months',
+          timing: 'When the trigger price is reached',
           ...buyStepTrigger(buyGate.buy3Price),
           amountMinInr: tranches[2].minInr,
           amountMaxInr: tranches[2].maxInr,
@@ -2205,7 +2207,7 @@ export function buildDeepAnalysisPlan({
             : 'Buying a stock in a downward trend often locks up money for months.',
           cancelIf: raw.above200
             ? 'Re-evaluate if the overall score recovers or major company news improves the outlook.'
-            : `Re-evaluate only after ${symbol} stays above ${formatPricePlain(priceZones.avg200)} for 2–3 weeks.`,
+            : `Re-evaluate only after ${symbol} stays above ${formatPricePlain(priceZones.avg200)}.`,
         },
         {
           stepNumber: 2,
@@ -2253,7 +2255,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 1,
           actionLabel: 'Wait for a dip (or buy a tiny tracker)',
-          timing: 'Next 1–2 weeks',
+          timing: 'When the trigger price is reached',
           ...buyStepTrigger(buyGate.buy2Price),
           amountMinInr: tranches[0].minInr,
           amountMaxInr: tranches[0].maxInr,
@@ -2316,7 +2318,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 1,
           actionLabel: isOverheated ? 'Small starter buy (25%)' : 'First buy — start your position (40%)',
-          timing: 'Today or this week',
+          timing: 'When the trigger price is reached',
           ...buyStepTrigger(buyGate.buy1Price, { near: buyGate.inRange && !isOverheated }),
           amountMinInr: tranches[0].minInr,
           amountMaxInr: tranches[0].maxInr,
@@ -2329,7 +2331,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 2,
           actionLabel: 'Second buy — on a normal dip (35%–40%)',
-          timing: 'Next 2–4 weeks',
+          timing: 'When the trigger price is reached',
           ...buyStepTrigger(buyGate.buy2Price),
           amountMinInr: tranches[1].minInr,
           amountMaxInr: tranches[1].maxInr,
@@ -2340,7 +2342,7 @@ export function buildDeepAnalysisPlan({
         {
           stepNumber: 3,
           actionLabel: 'Final buy — deeper value zone (25%–35%)',
-          timing: 'Over the next 1–2 months',
+          timing: 'When the trigger price is reached',
           ...buyStepTrigger(buyGate.buy3Price),
           amountMinInr: tranches[2].minInr,
           amountMaxInr: tranches[2].maxInr,
@@ -2587,5 +2589,23 @@ export function buildDeepAnalysisPlan({
     actionAdviceBlocked: actionAdviceBlocked(stockInput),
   };
 
-  return blockPlanActionAdvice(plan, stockInput);
+  const hasRating = plan.overallRating?.score != null;
+  const resolvedUserCap = userCap != null ? userCap : (profile.maxSinglePct / 100);
+  const resolvedRatingCap = ratingCap != null
+    ? ratingCap
+    : (hasRating ? targetMaxPct / 100 : null);
+  const decision = decidePosition({
+    qty: stockInput.heldQty ?? ownedShares,
+    sellableQty: stockInput.sellableQty ?? ownedShares,
+    price: stockInput.price ?? currentPrice,
+    portfolioValue: stockInput.portfolioValue ?? totalPortfolioInr,
+    ratingCap: resolvedRatingCap,
+    userCap: resolvedUserCap,
+    lotSize: stockInput.lotSize,
+    blocked: actionAdviceBlocked(stockInput),
+    profitBookingEnabled,
+    advInr: num(stock?.adv20_inr),
+  });
+  const decided = applyDecisionToPlan(plan, decision);
+  return blockPlanActionAdvice(decided, stockInput);
 }

@@ -126,13 +126,16 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(plan.amountRange.maxInr).toBeGreaterThanOrEqual(plan.amountRange.minInr);
     expect(plan.nextSteps).toHaveLength(3);
 
-    // Price zones must be strictly ordered
+    // Published buy range is one band. The deeper slice is its lower half.
     const z = plan.priceZones;
     expect(z.safetyFloorPrice).toBeLessThan(z.strongBuyLow);
     expect(z.strongBuyLow).toBeLessThanOrEqual(z.strongBuyHigh);
-    expect(z.strongBuyHigh).toBeLessThan(z.normalBuyLow);
+    expect(z.strongBuyHigh).toBeLessThanOrEqual(z.normalBuyHigh);
+    expect(z.normalBuyLow).toBe(z.buyRangeLow);
+    expect(z.normalBuyHigh).toBe(z.buyRangeHigh);
     expect(z.normalBuyLow).toBeLessThanOrEqual(z.normalBuyHigh);
     expect(z.normalBuyHigh).toBeLessThan(z.trimReviewPrice);
+    expect((z.trimReviewPrice / z.buyRangeHigh) - 1).toBeGreaterThanOrEqual(0.10);
     expect(z.trimReviewPrice).toBeLessThan(z.stretchSellPrice);
 
     // Zero finance jargon anywhere in the user-facing text
@@ -185,7 +188,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(plan.action.code).toBe('hold');
     expect(plan.amountRange.kind).toBe('hold');
     expect(plan.amountRange.minInr).toBe(0);
-    expect(plan.nextSteps).toHaveLength(3);
+    expect(plan.nextSteps.some((step) => /sell|trim|profit booking/i.test(step.actionLabel))).toBe(false);
+    expect(plan.staggeredStrategy.profitLadder.tranches).toHaveLength(0);
   });
 
   it('recommends Avoid (₹0) for an unowned weak stock and Reduce/Exit for an owned weak stock', () => {
@@ -206,8 +210,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 500000,
       taxLot: { symbol: 'WEAKCO', holdingDays: 330, taxBucket: 'STCG (<=365d)', daysToLtcg: 36 },
     });
-    expect(ownedWait.action.code).toBe('sell');
-    expect(ownedWait.nextSteps[0].triggerText).toBe('At or above ₹300');
+    expect(ownedWait.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(ownedWait.action.code).toBe('hold');
 
     const owned = buildDeepAnalysisPlan({
       stock: weakStock(),
@@ -216,10 +220,10 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       taxLot: { symbol: 'WEAKCO', holdingDays: 330, taxBucket: 'STCG (<=365d)', daysToLtcg: 36 },
       allowSellBelowAverage: true,
     });
-    expect(owned.action.code).toBe('sell');
-    expect(owned.amountRange.kind).toBe('sell');
-    expect(owned.amountRange.minInr).toBeGreaterThan(0);
-    expect(owned.amountRange.note).toMatch(/36 days left/i);
+    expect(owned.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(owned.action.code).toBe('hold');
+    expect(owned.amountRange.kind).toBe('hold');
+    expect(owned.amountRange.note).toMatch(/profit booking below the cap is off/i);
   });
 
   it('waits for the average buy price before selling an owned weak stock that is below cost', () => {
@@ -238,16 +242,10 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.verdict.code).toBe('caution');
-    expect(plan.waitForAverageAvailable).toBe(true);
-    expect(plan.action.code).toBe('sell');
-    expect(plan.action.badge).toBe('Wait for your average');
-    expect(plan.action.title).toMatch(/Wait to sell LICI until the price is back at your average/);
-    expect(plan.action.subtitle).toMatch(/₹402/);
-    expect(plan.nextSteps[0].actionLabel).toBe('Wait, then sell first slice');
-    expect(plan.nextSteps[0].triggerPrice).toBe(402);
-    expect(plan.nextSteps[0].triggerText).toBe('At or above ₹402');
-    expect(plan.nextSteps[0].triggerText).not.toMatch(/401\.50/);
-    expect(plan.nextSteps[1].triggerPrice).toBeGreaterThanOrEqual(402);
+    expect(plan.decision.state).toBe('OVER_CAP');
+    expect(plan.action.code).toBe('trim');
+    expect(plan.amountRange.sharePrice).toBe(401.5);
+    expect(plan.nextSteps[0].triggerPrice).toBe(401.5);
   });
 
   it('restores sell-now triggers when the person allows selling below average', () => {
@@ -266,9 +264,9 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       allowSellBelowAverage: true,
     });
 
-    expect(plan.waitForAverageAvailable).toBe(true);
-    expect(plan.nextSteps[0].actionLabel).toBe('Sell first slice');
-    expect(plan.nextSteps[0].triggerText).toMatch(/Near ₹401\.50 or higher/);
+    expect(plan.decision.state).toBe('OVER_CAP');
+    expect(plan.action.code).toBe('trim');
+    expect(plan.nextSteps[0].triggerPrice).toBe(401.5);
   });
 
   it('keeps sell-now steps when the owned weak stock is already at or above average', () => {
@@ -278,9 +276,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 500000,
     });
 
-    expect(plan.waitForAverageAvailable).toBe(false);
-    expect(plan.nextSteps[0].actionLabel).toBe('Sell first slice');
-    expect(plan.nextSteps[0].triggerText).toMatch(/Near ₹220 or higher/);
+    expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(plan.action.code).toBe('hold');
   });
 
   it('keeps sell-now steps when average buy price is missing', () => {
@@ -290,8 +287,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 500000,
     });
 
-    expect(plan.waitForAverageAvailable).toBe(false);
-    expect(plan.nextSteps[0].triggerText).toMatch(/Near ₹220 or higher/);
+    expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(plan.action.code).toBe('hold');
   });
 
   it('reduces immediate buy size during a market crisis', () => {
@@ -1095,11 +1092,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     expect(plan.priceZones.high52w).toBeCloseTo(1006.4, 1);
     expect(plan.priceZones.trimReviewPrice).toBe(973);
     expect(plan.priceZones.stretchSellPrice).toBe(1270);
-    expect(plan.nextSteps[0].triggerText).toMatch(/₹973/);
-    expect(plan.nextSteps[0].triggerText).not.toMatch(/₹1,005/);
-    expect(plan.nextSteps[2].triggerPrice).toBe(973);
-    expect(plan.nextSteps[2].triggerText).toBe('At or above ₹973');
-    expect(plan.nextSteps[2].triggerText).not.toMatch(/₹1,005/);
+    expect(plan.nextSteps.some((step) => /profit booking|sell|trim/i.test(step.actionLabel))).toBe(false);
+    expect(plan.staggeredStrategy.profitLadder.tranches).toHaveLength(0);
   });
 
   it('does not round a 29.97 buying-heat reading up to 30 while calling it heavy selling', () => {
@@ -1309,14 +1303,14 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
           sma252: 807.93,
           cagrPct: 12.6,
         }),
-        holding: { symbol: 'HDFCBANK', quantity: 812, price: 861.2, averagePrice: 711.67, value: 699294 },
+        holding: { symbol: 'HDFCBANK', quantity: 900, price: 861.2, averagePrice: 711.67, value: 775080 },
         brief: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270' },
         sellLine: 973,
       },
       {
         symbol: 'INFY',
         stock: healthyStock({ symbol: 'INFY', last_raw_close: 1600 }),
-        holding: { symbol: 'INFY', quantity: 70, price: 1600, averagePrice: 1400, value: 112000 },
+        holding: { symbol: 'INFY', quantity: 90, price: 1600, averagePrice: 1400, value: 144000 },
         brief: { symbol: 'INFY', target: '1800', median: '1750', low: '1400', high: '2100' },
         sellLine: 1800,
         totalPortfolioInr: 1000000,
@@ -1333,7 +1327,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
           cagrPct: 7.4,
           rsi14: 52,
         }),
-        holding: { symbol: 'CAMS', quantity: 840, price: 721, averagePrice: 664.70, value: 605640 },
+        holding: { symbol: 'CAMS', quantity: 1100, price: 721, averagePrice: 664.70, value: 793100 },
         brief: { symbol: 'CAMS', target: '879', median: '880', low: '730', high: '1013' },
         sellLine: 880,
       },
@@ -1350,19 +1344,12 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.symbol).toBe(row.symbol);
-    expect(plan.verdict.code).not.toBe('caution');
-    expect(plan.position.currentValue).toBeGreaterThan(plan.position.targetValueMaxInr);
+    expect(plan.decision.state).toBe('OVER_CAP');
     expect(plan.action.code).toBe('trim');
-    expect(plan.action.subtitle).not.toMatch(/comfortably in the safe zone/i);
-    expect(plan.action.subtitle).not.toMatch(/above your 12% safe limit/i);
-    const valueAtSellLine = plan.position.currentValue * (row.sellLine / row.holding.price);
-    expect(plan.amountRange.maxInr).toBeLessThanOrEqual(valueAtSellLine - plan.position.targetValueMinInr + 5000);
-    expect(plan.amountRange.minInr).toBeGreaterThanOrEqual(Math.max(1, valueAtSellLine - plan.position.targetValueMaxInr - 5000));
-    expect(plan.amountRange.maxInr).toBeLessThanOrEqual(valueAtSellLine);
-    expect(valueAtSellLine - plan.amountRange.minInr).toBeLessThanOrEqual(plan.position.targetValueMaxInr + 5000);
-    expect(plan.nextSteps[0].triggerPrice).toBe(row.sellLine);
-    expect(plan.nextSteps[0].triggerText).toBe(`At or above ${formatPricePlain(row.sellLine)}`);
-    expect(plan.nextSteps[0].triggerText).not.toMatch(new RegExp(`₹${Math.round(row.holding.price)}`));
+    expect(plan.amountRange.maxShares).toBe(plan.decision.trimShares);
+    expect(plan.nextSteps[0].maxShares).toBe(plan.decision.trimShares);
+    expect(plan.nextSteps[0].triggerPrice).toBe(row.holding.price);
+    expect(plan.amountRange.sharePrice).toBe(row.holding.price);
     expect(plan.nextSteps.some((step) => /buy|add/i.test(step.actionLabel))).toBe(false);
   });
 
@@ -1399,17 +1386,12 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
 
       expect(plan.verdict.code).toBe('good');
       expect(plan.position.currentValue).toBeLessThanOrEqual(plan.position.targetValueMaxInr);
+      expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
       expect(plan.action.code).toBe('hold');
       expect(plan.amountRange.note).not.toMatch(/trim ₹1,/i);
       const rally = plan.nextSteps.find((step) => /profit|trim|rally/i.test(`${step.actionLabel} ${step.reason}`));
-      expect(rally).toBeTruthy();
-      expect(rally.triggerPrice).toBe(plan.priceZones.trimReviewPrice);
-      const projectedAtSellLine = plan.position.currentValue * (plan.priceZones.trimReviewPrice / plan.position.currentPrice);
-      if (projectedAtSellLine <= plan.position.targetValueMaxInr) {
-        expect(rally.amountMaxInr).toBe(0);
-      } else {
-        expect(rally.amountMaxInr).toBeLessThan(plan.position.currentValue * 0.2);
-      }
+      expect(rally).toBeUndefined();
+      expect(plan.staggeredStrategy.profitLadder.tranches).toHaveLength(0);
     }
   });
 
@@ -1425,19 +1407,17 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         cagrPct: 9.2,
         rsi14: 48,
       }),
-      holding: { symbol: 'THERMAX', quantity: 130, price: 3548, averagePrice: 2830.11, value: 461240 },
+      holding: { symbol: 'THERMAX', quantity: 230, price: 3548, averagePrice: 2830.11, value: 816040 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
       analystBrief: { symbol: 'THERMAX', target: '3548', median: '3426', low: '2650', high: '4965' },
     });
 
-    expect(plan.verdict.code).not.toBe('caution');
+    expect(plan.decision.state).toBe('OVER_CAP');
     expect(plan.action.code).toBe('trim');
-    expect(plan.priceZones.trimReviewPrice).toBe(3548);
     expect(plan.nextSteps[0].triggerPrice).toBe(3548);
-    expect(plan.nextSteps[0].triggerText).toBe('At or above ₹3,548');
-    expect(plan.nextSteps[0].triggerText).not.toMatch(/₹3,550/);
+    expect(plan.amountRange.sharePrice).toBe(3548);
     expect(plan.nextSteps[0].actionLabel).not.toMatch(/Wait for the analyst sell line/i);
   });
 
@@ -1453,30 +1433,26 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         cagrPct: 9.2,
         rsi14: 48,
       }),
-      holding: { symbol: 'THERMAX', quantity: 130, price: 2677.70, averagePrice: 2830.11, value: 348101 },
+      holding: { symbol: 'THERMAX', quantity: 300, price: 2677.70, averagePrice: 2830.11, value: 803310 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
       analystBrief: { symbol: 'THERMAX', target: '3548', median: '3426', low: '2650', high: '4965' },
     });
 
+    expect(plan.decision.state).toBe('OVER_CAP');
     expect(plan.action.code).toBe('trim');
-    expect(plan.nextSteps[0].triggerPrice).toBe(3548);
-    expect(plan.nextSteps[1].triggerPrice).toBe(4965);
+    expect(plan.nextSteps[0].triggerPrice).toBe(2677.70);
+    expect(plan.amountRange.maxShares).toBe(plan.decision.trimShares);
+    expect(plan.nextSteps[0].maxShares).toBe(plan.decision.trimShares);
 
-    const step1Min = Math.floor(plan.nextSteps[0].amountMinInr / 3548);
-    const step1Max = Math.round(plan.nextSteps[0].amountMaxInr / 3548);
-    const step2Min = Math.floor(plan.nextSteps[1].amountMinInr / 4965);
-    const step2Max = Math.round(plan.nextSteps[1].amountMaxInr / 4965);
-    const todayStep2Max = Math.round(plan.nextSteps[1].amountMaxInr / 2677.70);
+    const step1Min = Math.floor(plan.nextSteps[0].amountMinInr / 2677.70);
+    const step1Max = Math.round(plan.nextSteps[0].amountMaxInr / 2677.70);
 
     expect(plan.nextSteps[0].minShares).toBe(step1Min);
     expect(plan.nextSteps[0].maxShares).toBe(step1Max);
-    expect(plan.nextSteps[1].minShares).toBe(step2Min);
-    expect(plan.nextSteps[1].maxShares).toBe(step2Max);
-    expect(plan.nextSteps[1].maxShares).toBeLessThan(todayStep2Max);
-    expect(plan.amountRange.minShares).toBe(Math.floor(plan.amountRange.minInr / 3548));
-    expect(plan.amountRange.maxShares).toBe(Math.min(130, Math.round(plan.amountRange.maxInr / 3548)));
+    expect(plan.amountRange.minShares).toBe(Math.floor(plan.amountRange.minInr / 2677.70));
+    expect(plan.amountRange.maxShares).toBe(Math.min(300, Math.round(plan.amountRange.maxInr / 2677.70)));
   });
 
   it('sizes a waiting trim from the stake at the sell line, so the minimum sale brings it back inside the printed safe size', () => {
@@ -1490,20 +1466,18 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         sma252: 807.93,
         cagrPct: 12.6,
       }),
-      holding: { symbol: 'HDFCBANK', quantity: 812, price: 861.2, averagePrice: 711.67, value: 699294 },
+      holding: { symbol: 'HDFCBANK', quantity: 900, price: 861.2, averagePrice: 711.67, value: 775080 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
       analystBrief: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270' },
     });
 
+    expect(plan.decision.state).toBe('OVER_CAP');
     expect(plan.action.code).toBe('trim');
-    expect(plan.nextSteps[0].triggerPrice).toBe(973);
-    const valueAtSellLine = 812 * 973;
-    const remainingAfterMinTrim = valueAtSellLine - plan.amountRange.minInr;
-    expect(plan.amountRange.minInr).toBeGreaterThan(plan.position.currentValue - plan.position.targetValueMaxInr);
-    expect(remainingAfterMinTrim).toBeLessThanOrEqual(plan.position.targetValueMaxInr + 5000);
-    expect(plan.amountRange.note).toMatch(/₹/);
+    expect(plan.nextSteps[0].triggerPrice).toBe(861.2);
+    expect(plan.amountRange.maxShares).toBe(plan.decision.trimShares);
+    expect(plan.decision.keepShares + plan.decision.trimShares).toBe(900);
   });
 
   it('does not collapse the trim amount when a holding is only barely above the printed safe size today', () => {
@@ -1517,17 +1491,17 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         sma252: 807.93,
         cagrPct: 12.6,
       }),
-      holding: { symbol: 'HDFCBANK', quantity: 728, price: 861.2, averagePrice: 711.67, value: 728 * 861.2 },
+      holding: { symbol: 'HDFCBANK', quantity: 880, price: 861.2, averagePrice: 711.67, value: 880 * 861.2 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
       analystBrief: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270' },
     });
 
+    expect(barelyOver.decision.state).toBe('OVER_CAP');
     expect(barelyOver.action.code).toBe('trim');
-    const valueAtSellLine = 728 * 973;
-    expect(barelyOver.amountRange.minInr).toBeGreaterThan(20000);
-    expect(valueAtSellLine - barelyOver.amountRange.minInr).toBeLessThanOrEqual(barelyOver.position.targetValueMaxInr + 5000);
+    expect(barelyOver.decision.trimShares).toBeGreaterThan(0);
+    expect(barelyOver.amountRange.maxShares).toBe(barelyOver.decision.trimShares);
   });
 
   it('does not call a price-history sell line an analyst sell line when no analyst brief is available', () => {
@@ -1541,7 +1515,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         sma252: 807.93,
         cagrPct: 12.6,
       }),
-      holding: { symbol: 'HDFCBANK', quantity: 812, price: 861.2, averagePrice: 711.67, value: 699294 },
+      holding: { symbol: 'HDFCBANK', quantity: 900, price: 861.2, averagePrice: 711.67, value: 775080 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
@@ -1560,13 +1534,15 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         found: true,
         source: 'YAHOO_LIVE',
         last_raw_close: 300,
-        cagrPct: -0.74,
-        annualizedVolPct: 28.0,
-        maxDrawdownPct: -42.0,
-        rsi14: 42,
+        drawdownRecovered: false,
+        cagrPct: -2.4,
+        annualizedVolPct: 44.0,
+        maxDrawdownPct: -62.0,
+        rsi14: 28,
         sma50: 401.75,
         sma200: 410.11,
         sma252: 410.11,
+        sharpeVsRf65: -0.25,
         recentSeries: [],
       },
       holding: { symbol: 'LICI', quantity: 760, price: 300, averagePrice: 402.58, value: 228000 },
@@ -1576,10 +1552,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.verdict.code).toBe('caution');
-    expect(plan.action.code).toBe('sell');
-    expect(plan.nextSteps[0].triggerPrice).toBe(402.58);
-    expect(plan.amountRange.sharePrice).toBe(402.58);
-    expect(plan.amountRange.minShares).toBe(Math.floor(plan.amountRange.minInr / 402.58));
+    expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(plan.action.code).toBe('hold');
     expect(plan.guardrails.downgradeTriggers.join(' ')).not.toMatch(/trim some profit/i);
   });
 
@@ -1593,16 +1567,10 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     const { profitLadder, buyLadder } = plan.staggeredStrategy;
-    expect(profitLadder.tranches).toHaveLength(3);
-    expect(profitLadder.maxBookPct).toBe(50);
-    expect(profitLadder.coreHoldPct).toBe(50);
-    expect(profitLadder.coreShares).toBe(50);
-    const totalSellShares = profitLadder.tranches.reduce((sum, t) => sum + t.shares, 0);
-    expect(totalSellShares).toBe(50);
-    expect(profitLadder.tranches[0].triggerPrice).toBeLessThan(profitLadder.tranches[1].triggerPrice);
-    expect(profitLadder.tranches[1].triggerPrice).toBeLessThanOrEqual(profitLadder.tranches[2].triggerPrice);
-    expect(profitLadder.tranches[1].triggerPrice).toBe(plan.nextSteps[1].triggerPrice);
-    expect(profitLadder.taxNudge).toMatch(/35 days/);
+    expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(profitLadder.tranches).toHaveLength(0);
+    expect(profitLadder.coreShares).toBe(100);
+    expect(profitLadder.taxNudge).toBe('');
 
     expect(buyLadder.tranches).toHaveLength(3);
     expect(buyLadder.tranches.map((t) => t.pct)).toEqual([30, 35, 35]);
@@ -1639,7 +1607,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         sma252: 807.93,
         cagrPct: 12.6,
       }),
-      holding: { symbol: 'HDFCBANK', quantity: 812, price: 861.2, averagePrice: 711.67, value: 699294 },
+      holding: { symbol: 'HDFCBANK', quantity: 900, price: 861.2, averagePrice: 711.67, value: 775080 },
       brief: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270' },
       sellLine: 973,
     },
@@ -1655,7 +1623,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         cagrPct: 7.4,
         rsi14: 52,
       }),
-      holding: { symbol: 'CAMS', quantity: 840, price: 721, averagePrice: 664.70, value: 605640 },
+      holding: { symbol: 'CAMS', quantity: 1100, price: 721, averagePrice: 664.70, value: 793100 },
       brief: { symbol: 'CAMS', target: '879', median: '880', low: '730', high: '1013' },
       sellLine: 880,
     },
@@ -1674,14 +1642,11 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       analystBrief: brief,
     });
 
+    expect(plan.decision.state).toBe('OVER_CAP');
     expect(plan.action.code).toBe('trim');
-    expect(plan.priceZones.trimReviewPrice).toBe(sellLine);
-    for (const tranche of plan.staggeredStrategy.profitLadder.tranches) {
-      expect(tranche.triggerPrice).toBeGreaterThanOrEqual(sellLine);
-    }
-    expect(plan.staggeredStrategy.profitLadder.tranches[0].triggerPrice).toBe(sellLine);
-    expect(plan.staggeredStrategy.profitLadder.tranches[1].triggerPrice).toBe(plan.nextSteps[1].triggerPrice);
-    expect(plan.amountRange.note).toMatch(/second half is counted at/i);
+    expect(plan.staggeredStrategy.profitLadder.tranches[0].triggerPrice).toBe(holding.price);
+    expect(plan.staggeredStrategy.profitLadder.tranches[0].shares).toBe(plan.decision.trimShares);
+    expect(plan.staggeredStrategy.profitLadder.coreShares).toBe(plan.decision.keepShares);
   });
 
   it('does not let a right-sized Hold plan book profit on the staggered ladder', () => {
@@ -1702,7 +1667,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.action.code).toBe('hold');
-    expect(plan.nextSteps[2].actionLabel).toMatch(/No profit booking needed/i);
+    expect(plan.nextSteps.some((step) => /profit booking|sell|trim/i.test(step.actionLabel))).toBe(false);
     const sold = plan.staggeredStrategy.profitLadder.tranches.reduce((sum, tranche) => sum + tranche.shares, 0);
     expect(sold).toBe(0);
     expect(plan.staggeredStrategy.profitLadder.summary).toMatch(/no profit booking|keep holding/i);
@@ -1762,17 +1727,13 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     const ladder = plan.staggeredStrategy.profitLadder;
-    expect(plan.action.code).toBe('sell');
-    const planPrices = plan.nextSteps.slice(0, 2).map((s) => s.triggerPrice);
-    for (const tranche of ladder.tranches) {
-      expect(planPrices).toContain(tranche.triggerPrice);
-      expect(tranche.label).toMatch(/^Reduce/);
-    }
-    expect(ladder.taxNudge).not.toMatch(/Book 1/);
-    expect(ladder.taxNudge).toMatch(/Reduce 1/);
+    expect(plan.decision.state).toBe(
+      holding.quantity * holding.price > plan.decision.cap * 500000 ? 'OVER_CAP' : 'AT_OR_BELOW_CAP',
+    );
+    expect(plan.action.code).toBe(plan.decision.state === 'OVER_CAP' ? 'trim' : 'hold');
+    expect(ladder.tranches).toHaveLength(plan.decision.state === 'OVER_CAP' ? 1 : 0);
     expect(ladder.tabLabel).not.toMatch(/profit/i);
     expect(ladder.title).not.toMatch(/profit/i);
-    expect(ladder.coreWhy).not.toMatch(/profit/i);
   });
 
   it('hides the core-hold row when a small caution holding has no ladder slice', () => {
@@ -1784,9 +1745,9 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     const ladder = plan.staggeredStrategy.profitLadder;
-    expect(plan.action.code).toBe('sell');
+    expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(plan.action.code).toBe('hold');
     expect(ladder.tranches).toHaveLength(0);
-    expect(ladder.showCore).toBe(false);
   });
 
   const halStock = () => healthyStock({
@@ -1803,7 +1764,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       return { cap: plan.amountRange.maxShares, steps: plan.nextSteps.slice(0, 2) };
     }
     if (plan.action.code === 'hold') {
-      return { cap: plan.nextSteps[2].maxShares, steps: [plan.nextSteps[2]] };
+      return { cap: plan.nextSteps[2]?.maxShares || 0, steps: plan.nextSteps[2] ? [plan.nextSteps[2]] : [] };
     }
     return { cap: 0, steps: [] };
   }
@@ -1899,8 +1860,11 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       expect(tranche.shares).toBeGreaterThan(0);
       expect(tranche.pct).toBe(Math.round((tranche.shares / totalShares) * 100));
       expect(tranche.triggerPrice).toBeGreaterThanOrEqual(firstSellPrice);
-      if (plan.action.code !== 'sell') {
+      if (plan.action.code !== 'sell' && plan.decision?.state !== 'OVER_CAP') {
         expect(tranche.triggerPrice).toBeGreaterThanOrEqual(plan.priceZones.trimReviewPrice);
+      }
+      if (plan.decision?.state === 'OVER_CAP') {
+        expect(tranche.triggerPrice).toBe(plan.decision.trimPrice);
       }
       cumulative += tranche.shares;
       const reachedSteps = steps.filter((s) => s.triggerPrice <= tranche.triggerPrice);
@@ -1940,12 +1904,13 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.verdict.code).toBe('caution');
-    expect(plan.action.code).toBe('sell');
+    expect(plan.decision.state).toBe('AT_OR_BELOW_CAP');
+    expect(plan.action.code).toBe('hold');
     const sellSteps = plan.nextSteps.slice(0, 2);
-    const stepShares = sellSteps.reduce((sum, s) => sum + s.maxShares, 0);
+    const stepShares = sellSteps.reduce((sum, s) => sum + (s.maxShares || 0), 0);
     const ladder = plan.staggeredStrategy.profitLadder;
     const booked = ladder.tranches.reduce((sum, t) => sum + t.shares, 0);
-    expect(booked).toBeGreaterThan(0);
+    expect(booked).toBe(0);
     expect(booked).toBeLessThanOrEqual(stepShares);
     let cumulative = 0;
     for (const tranche of ladder.tranches) {
@@ -1970,13 +1935,13 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         sma252: 640,
         recentSeries: [],
       }),
-      holding: { symbol: 'SHARDACROP', quantity: 423, price: 625.2, averagePrice: 748.18, value: 264459.6 },
+      holding: { symbol: 'SHARDACROP', quantity: 1300, price: 625.2, averagePrice: 748.18, value: 812760 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
     });
 
-    expect(plan.verdict.code).toBe('mixed');
+    expect(plan.verdict.code).toBe('good');
     expect(plan.action.code).toBe('trim');
     expect(plan.nextSteps[0].triggerPrice).toBeLessThan(748.18);
     expect(plan.action.badge).not.toMatch(/profit/i);
@@ -1994,7 +1959,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
   it('keeps profit-booking copy on a HDFCBANK trim that sells above the average buy price', () => {
     const plan = buildDeepAnalysisPlan({
       stock: healthyStock({ symbol: 'HDFCBANK', sector: 'Banks', last_raw_close: 861.2, sma50: 800.61, sma200: 807.93, sma252: 807.93, cagrPct: 12.6 }),
-      holding: { symbol: 'HDFCBANK', quantity: 812, price: 861.2, averagePrice: 711.67, value: 699294 },
+      holding: { symbol: 'HDFCBANK', quantity: 900, price: 861.2, averagePrice: 711.67, value: 775080 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
@@ -2002,14 +1967,14 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.action.code).toBe('trim');
-    expect(plan.action.badge).toMatch(/Book Partial Profit/);
-    expect(plan.staggeredStrategy.profitLadder.title).toBe('Profit-Booking');
+    expect(plan.action.badge).toMatch(/Reduce Size/);
+    expect(plan.staggeredStrategy.profitLadder.title).toBe('Reduce');
   });
 
   it('tells a waiting HDFCBANK trim to wait for the analyst sell line in the headline', () => {
     const plan = buildDeepAnalysisPlan({
       stock: healthyStock({ symbol: 'HDFCBANK', sector: 'Banks', last_raw_close: 861.2, sma50: 800.61, sma200: 807.93, sma252: 807.93, cagrPct: 12.6 }),
-      holding: { symbol: 'HDFCBANK', quantity: 812, price: 861.2, averagePrice: 711.67, value: 699294 },
+      holding: { symbol: 'HDFCBANK', quantity: 900, price: 861.2, averagePrice: 711.67, value: 775080 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
@@ -2017,23 +1982,23 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.action.code).toBe('trim');
-    expect(plan.action.subtitle).toMatch(/₹973/);
-    expect(plan.action.subtitle).toMatch(/wait/i);
+    expect(plan.amountRange.sharePrice).toBe(861.2);
+    expect(plan.action.subtitle).not.toMatch(/wait/i);
   });
 
   it('keeps the HDFCBANK trim headline share count inside the two sell steps', () => {
     const plan = buildDeepAnalysisPlan({
       stock: healthyStock({ symbol: 'HDFCBANK', sector: 'Banks', last_raw_close: 861.2, sma50: 800.61, sma200: 807.93, sma252: 807.93, cagrPct: 12.6 }),
-      holding: { symbol: 'HDFCBANK', quantity: 812, price: 861.2, averagePrice: 711.67, value: 699294 },
+      holding: { symbol: 'HDFCBANK', quantity: 900, price: 861.2, averagePrice: 711.67, value: 775080 },
       totalPortfolioInr: 6270304,
       cashAvailableInr: 550,
       riskStyle: 'balanced',
       analystBrief: { symbol: 'HDFCBANK', target: '973', median: '955', low: '830', high: '1270' },
     });
 
-    expect(plan.amountRange.sharePrice).toBe(973);
-    expect(plan.amountRange.maxShares).toBe(Math.min(812, Math.round(plan.amountRange.maxInr / 973)));
-    expect(plan.nextSteps[0].maxShares + plan.nextSteps[1].maxShares).toBeLessThanOrEqual(plan.amountRange.maxShares);
+    expect(plan.amountRange.sharePrice).toBe(861.2);
+    expect(plan.amountRange.maxShares).toBe(plan.decision.trimShares);
+    expect(plan.nextSteps[0].maxShares).toBe(plan.amountRange.maxShares);
   });
 
   it('does not print a sell trigger below today’s price when the share is already above its analyst line', () => {
@@ -2047,8 +2012,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     expect(plan.action.code).toBe('trim');
-    expect(plan.nextSteps[0].triggerPrice).toBeGreaterThanOrEqual(1350);
-    expect(plan.nextSteps[1].triggerPrice).toBeGreaterThan(plan.nextSteps[0].triggerPrice);
+    expect(plan.nextSteps[0].triggerPrice).toBe(1350);
     expect(plan.priceZones.stretchSellPrice).toBeGreaterThan(1350);
     for (const tranche of plan.staggeredStrategy.profitLadder.tranches) {
       expect(tranche.triggerPrice).toBeGreaterThanOrEqual(1350);

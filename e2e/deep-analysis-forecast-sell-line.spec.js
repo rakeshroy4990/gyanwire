@@ -114,7 +114,8 @@ test('HDFCBANK profit-booking uses the analyst sell line and the header shows th
   await expect(zones.getByText('₹1,005 – ₹1,085')).toHaveCount(0);
 
   const steps = page.getByRole('region', { name: 'Step-by-step next actions' });
-  await expect(steps.getByText('At or above ₹973')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No size trim is needed for HDFCBANK today' })).toBeVisible();
+  await expect(steps.getByText('At or above ₹973')).toHaveCount(0);
   await expect(steps.getByText('At or above ₹1,005')).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });

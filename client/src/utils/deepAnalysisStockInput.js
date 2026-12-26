@@ -435,6 +435,13 @@ export function blockPlanActionAdvice(plan, input) {
     ...plan,
     stockInput: input,
     actionAdviceBlocked: true,
+    decision: {
+      ...(plan.decision || {}),
+      state: 'BLOCKED',
+      trimShares: 0,
+      profitShares: 0,
+      profitTranches: [],
+    },
     verdict: {
       ...(plan.verdict || {}),
       headline: 'Action advice is paused',

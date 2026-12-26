@@ -257,11 +257,10 @@ function weightTitle(plan, id) {
           >
             {{ valuesHidden ? '••• shares' : formatSharesLabel(plan.amountRange.minShares, plan.amountRange.maxShares) }} at
             {{ formatPricePlain(plan.amountRange.sharePrice || plan.position.currentPrice) }}/share
-            <template v-if="plan.action.code === 'trim' && plan.priceZones.stretchSellPrice > (plan.amountRange.sharePrice || 0)">
-              . The second half is counted at {{ formatPricePlain(plan.priceZones.stretchSellPrice) }} in Your Exact Next Steps.
-            </template>
           </span>
           <p class="money-box__note">{{ plan.amountRange.note }}</p>
+          <p v-if="plan.decision?.remainingNote" class="money-box__note">{{ plan.decision.remainingNote }}</p>
+          <p v-if="plan.decision?.advNote" class="money-box__note">{{ plan.decision.advNote }}</p>
         </article>
 
         <article v-if="!plan.actionAdviceBlocked" class="money-box">
@@ -527,7 +526,7 @@ function weightTitle(plan, id) {
             Follow Your Exact Next Steps for when to sell {{ plan.symbol }}. This zone is not that sell trigger.
           </p>
           <p v-else-if="plan.action.code === 'trim'">
-            {{ plan.symbol }} is already above the safe size for this rating. Trim the extra shares in this zone, starting at the sell line.
+            {{ plan.symbol }} is already above the size cap. Trim the extra shares at today’s price.
           </p>
           <p v-else>
             Consider trimming extra shares here if {{ plan.symbol }} grows larger than the safe size for this rating.
