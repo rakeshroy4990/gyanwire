@@ -1,4 +1,8 @@
 import { BUSINESS_TYPE_OVERRIDES } from './deepAnalysisBusinessOverrides.js';
+import { scoreCompanyMetric, scoreValuationForType } from './deepAnalysisMetricScore.js';
+import { scoreLabel } from './deepAnalysisScoreLabel.js';
+
+const COMPANY_STALE_DAYS = 200;
 
 const TYPES = new Set([
   'bank',
@@ -164,10 +168,33 @@ function formatMetric(value) {
   return String(value);
 }
 
-export function buildCompanyScorecard({ businessType, fundamentals } = {}) {
+function isoDate(value) {
+  const textValue = text(value).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(textValue) ? textValue : null;
+}
+
+function daysBetween(earlier, later) {
+  const start = isoDate(earlier);
+  const end = isoDate(later);
+  if (!start || !end) return null;
+  const startMs = Date.parse(`${start}T00:00:00Z`);
+  const endMs = Date.parse(`${end}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
+  return Math.round((endMs - startMs) / 86400000);
+}
+
+function filingStatus(value, period, asOfToday) {
+  if (value == null) return 'missing';
+  const age = daysBetween(period, asOfToday);
+  if (age != null && age > COMPANY_STALE_DAYS) return 'stale';
+  return 'ok';
+}
+
+export function buildCompanyScorecard({ businessType, fundamentals, asOfToday = null } = {}) {
   const metrics = SCORECARD_METRICS[businessType] || [];
-  const period = text(fundamentals?.as_of_date).slice(0, 10) || null;
+  const period = isoDate(fundamentals?.as_of_date);
   const source = text(fundamentals?.source) || null;
+  const today = isoDate(asOfToday) || new Date().toISOString().slice(0, 10);
   return metrics.map(([id, title, keys]) => {
     const loan = id === 'loanDepositGrowth' && fundamentals && text(fundamentals.source)
       ? num(fundamentals.loan_growth_pct)
@@ -178,8 +205,11 @@ export function buildCompanyScorecard({ businessType, fundamentals } = {}) {
     const value = id === 'loanDepositGrowth'
       ? (loan ?? deposit)
       : filingValue(fundamentals, keys);
-    const available = value != null;
-    const headlineValue = id === 'loanDepositGrowth' && available
+    const status = filingStatus(value, period, today);
+    const available = status === 'ok';
+    const score = available ? scoreCompanyMetric(id, value, fundamentals) : null;
+    const labeled = scoreLabel(score);
+    const headlineValue = id === 'loanDepositGrowth' && value != null
       ? [
         loan != null ? `Loans ${loan}` : null,
         deposit != null ? `Deposits ${deposit}` : null,
@@ -192,13 +222,13 @@ export function buildCompanyScorecard({ businessType, fundamentals } = {}) {
       period,
       asOf: period,
       source,
-      status: available ? 'ok' : 'missing',
-      score: null,
-      hasData: available,
-      tone: 'mixed',
-      statusLabel: available ? 'From filings' : 'Not available',
-      headlineValue,
-      plainMeaning: available
+      status,
+      score,
+      hasData: value != null,
+      tone: score == null ? 'mixed' : labeled.tone,
+      statusLabel: status === 'ok' ? 'From filings' : (status === 'stale' ? 'Stale' : 'Not available'),
+      headlineValue: value == null ? 'Not available' : headlineValue,
+      plainMeaning: value != null
         ? `${title} is ${headlineValue}${period ? ` for the period ending ${period}` : ''}${source ? `, source ${source}` : ''}.`
         : `${title} is not available from a sourced filing.`,
       exampleSentence: '',
@@ -271,20 +301,30 @@ export function valuationView({ businessType, fundamentals } = {}) {
   };
 }
 
-export function valuationCheck(businessType, fundamentals) {
+export function valuationCheck(businessType, fundamentals, asOfToday = null) {
   if (businessType === 'unknown' || businessType === 'fund_or_trust') return null;
   const view = valuationView({ businessType, fundamentals });
+  const period = isoDate(fundamentals?.as_of_date);
+  const today = isoDate(asOfToday) || new Date().toISOString().slice(0, 10);
+  const stale = view.status === 'ok' && filingStatus(1, period, today) === 'stale';
+  const sourced = view.status === 'ok' && !stale;
+  const score = sourced ? scoreValuationForType(businessType, fundamentals) : null;
+  const labeled = scoreLabel(score);
   return {
     id: 'valuation',
     title: 'Price Versus Business Value',
-    score: null,
+    score,
     hasData: view.status === 'ok',
-    tone: 'mixed',
-    statusLabel: view.status === 'ok' ? 'From filings' : 'Not available',
+    status: stale ? 'stale' : view.status,
+    tone: score == null ? 'mixed' : labeled.tone,
+    statusLabel: stale ? 'Stale' : (view.status === 'ok' ? 'From filings' : 'Not available'),
     headlineValue: view.headlineValue,
     plainMeaning: `${view.ownMedianNote} ${view.peerNote}`,
     exampleSentence: '',
     valuation: view,
+    period,
+    asOf: period,
+    source: text(fundamentals?.source) || null,
   };
 }
 
@@ -293,22 +333,13 @@ export function pledgeApplies(fundamentals) {
   return holding != null && holding > 0;
 }
 
-export function applyBusinessScorecard(checks, { businessType, fundamentals } = {}) {
-  const kept = (checks || []).filter((check) => !COMPANY_CHECK_IDS.has(check?.id));
-  const scorecard = buildCompanyScorecard({ businessType, fundamentals });
-  const priorValuation = (checks || []).find((check) => check?.id === 'valuation');
-  const valuation = valuationCheck(businessType, fundamentals);
+export function applyBusinessScorecard(checks, { businessType, fundamentals, asOfToday = null } = {}) {
+  const kept = (checks || []).filter((check) => !COMPANY_CHECK_IDS.has(check?.id) && check?.id !== 'buyability' && check?.id !== 'peerRank');
+  const scorecard = buildCompanyScorecard({ businessType, fundamentals, asOfToday });
+  const valuation = valuationCheck(businessType, fundamentals, asOfToday);
   const ownership = (checks || []).find((check) => check?.id === 'ownership');
   const next = [...kept, ...scorecard];
-  if (valuation) {
-    const sourced = valuation.hasData === true;
-    next.push({
-      ...valuation,
-      score: sourced ? (priorValuation?.score ?? null) : null,
-      hasData: sourced,
-      tone: sourced ? (priorValuation?.tone || valuation.tone) : 'mixed',
-    });
-  }
+  if (valuation) next.push(valuation);
   if (
     ownership
     && pledgeApplies(fundamentals)
@@ -316,7 +347,12 @@ export function applyBusinessScorecard(checks, { businessType, fundamentals } = 
     && businessType !== 'unknown'
     && businessType !== 'fund_or_trust'
   ) {
-    next.push(ownership);
+    const period = isoDate(fundamentals?.as_of_date);
+    const today = isoDate(asOfToday) || new Date().toISOString().slice(0, 10);
+    const stale = filingStatus(1, period, today) === 'stale';
+    next.push(stale
+      ? { ...ownership, score: null, status: 'stale', statusLabel: 'Stale', tone: 'mixed' }
+      : { ...ownership, status: ownership.hasData === false ? 'missing' : 'ok' });
   }
   return next;
 }

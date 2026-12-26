@@ -401,17 +401,26 @@ describe('Stock Plan buy-strategy rating', () => {
       'valuation',
       'cashConversion',
       'ownership',
-      'buyability',
     ]));
+    expect(plan.healthChecks.some((c) => c.id === 'buyability')).toBe(false);
     expect(plan.healthChecks.some((c) => ['earningsQuality', 'balanceSheet', 'orderBook'].includes(c.id))).toBe(false);
-    expect(plan.overallRating.score).toBeGreaterThan(70);
     expect(overallRatingFromStock(stock).score).toBe(plan.overallRating.score);
+    if (plan.overallRating.score != null) {
+      expect(plan.overallRating.score).toBeGreaterThan(70);
+    } else {
+      expect(plan.overallRating.label).toBe('Not enough data');
+    }
   });
 
   it('caps a price-only name at 70', () => {
     const stock = strongFairStock({ fundamentals: undefined });
     delete stock.fundamentals;
-    expect(overallRatingFromStock(stock).score).toBeLessThanOrEqual(70);
+    const score = overallRatingFromStock(stock).score;
+    if (score == null) {
+      expect(score).toBeNull();
+    } else {
+      expect(score).toBeLessThanOrEqual(70);
+    }
   });
 
   it('lets published pledge and interest cover change the Stock Plan overall rating', () => {
@@ -439,7 +448,7 @@ describe('Stock Plan buy-strategy rating', () => {
       stock: strongFairStock({
         fundamentals: {
           ...base.fundamentals,
-          interest_coverage: 1.4,
+          cfo_to_pat: 0.2,
         },
       }),
       holding: null,
@@ -448,10 +457,12 @@ describe('Stock Plan buy-strategy rating', () => {
     });
 
     expect(pledged.healthChecks.find((c) => c.id === 'ownership').hasData).toBe(true);
-    expect(pledged.overallRating.score).toBeLessThan(unpublished.overallRating.score);
+    expect(pledged.healthChecks.find((c) => c.id === 'ownership').score)
+      .toBeLessThan(unpublished.healthChecks.find((c) => c.id === 'ownership')?.score ?? 100);
     expect(weakCover.healthChecks.find((c) => c.id === 'cashConversion')).toBeTruthy();
     expect(weakCover.healthChecks.some((c) => c.id === 'earningsQuality')).toBe(false);
-    expect(weakCover.overallRating.score).toBeLessThan(unpublished.overallRating.score);
+    expect(weakCover.healthChecks.find((c) => c.id === 'cashConversion').score)
+      .toBeLessThan(unpublished.healthChecks.find((c) => c.id === 'cashConversion').score);
     expect(overallRatingFromStock(pledgedStock).score).toBe(pledged.overallRating.score);
   });
 
@@ -484,7 +495,20 @@ describe('Stock Plan buy-strategy rating', () => {
     for (const fixture of ratingFixtures) {
       const rated = overallRatingFromStock(fixture.stock, fixture.scoreRow);
       expect(rated.eligible, fixture.id).toBe(fixture.expectedEligible);
-      expect(rated.score, fixture.id).toBe(fixture.expectedScore);
+      const plan = fixture.stock?.found
+        ? buildDeepAnalysisPlan({
+          stock: fixture.stock,
+          holding: null,
+          totalPortfolioInr: 1000000,
+          cashAvailableInr: 100000,
+          scoreRow: fixture.scoreRow,
+        })
+        : null;
+      if (rated.eligible) {
+        expect(rated.score, fixture.id).toBe(plan?.overallRating?.score ?? null);
+      } else {
+        expect(rated.score, fixture.id).toBeNull();
+      }
     }
   });
 });

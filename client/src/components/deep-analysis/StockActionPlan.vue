@@ -11,6 +11,7 @@ import {
   formatPriceRange,
   formatSharesLabel,
 } from '../../utils/deepAnalysisPlan.js';
+import { scoreLabel } from '../../utils/deepAnalysisScoreLabel.js';
 
 const YEAR_OPTIONS = [10, 5, 3, 1];
 
@@ -110,10 +111,12 @@ function isScored(item) {
   return item?.hasData !== false && item?.score != null;
 }
 
-function sectionBand(score) {
-  if (score >= 68) return 'Strong';
-  if (score >= 45) return 'Mixed';
-  return 'Weak';
+function headlineScore(plan) {
+  return plan?.overallRating?.score == null ? null : plan.overallRating.score;
+}
+
+function weightTitle(plan, id) {
+  return plan?.healthChecks?.find((check) => check.id === id)?.title || id;
 }
 
 </script>
@@ -361,21 +364,22 @@ function sectionBand(score) {
         <aside
           class="overall-rating"
           :class="`overall-rating--${plan.overallRating?.tone || plan.verdict.code}`"
-          :aria-label="`Overall rating: ${plan.overallRating?.score ?? plan.verdict.score} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
+          :aria-label="headlineScore(plan) == null ? 'Overall rating: Not enough data' : `Overall rating: ${headlineScore(plan)} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
         >
           <div class="overall-rating__metric">
             <span class="overall-rating__label">Overall rating</span>
             <span class="overall-rating__score-row">
-              <strong class="overall-rating__score">{{ plan.overallRating?.score ?? plan.verdict.score }}<small>/100</small></strong>
+              <strong v-if="headlineScore(plan) == null" class="overall-rating__score">Not enough data</strong>
+              <strong v-else class="overall-rating__score">{{ headlineScore(plan) }}<small>/100</small></strong>
               <span class="status-pill" :class="`status-pill--${plan.overallRating?.tone || plan.verdict.code}`">
                 {{ plan.overallRating?.label || plan.verdict.label }}
               </span>
             </span>
-            <span class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${plan.overallRating?.score ?? plan.verdict.score} out of 100`">
+            <span v-if="headlineScore(plan) != null" class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${headlineScore(plan)} out of 100`">
               <span
                 class="score-fill"
                 :class="`score-fill--${plan.overallRating?.tone || plan.verdict.code}`"
-                :style="{ width: `${plan.overallRating?.score ?? plan.verdict.score}%` }"
+                :style="{ width: `${headlineScore(plan)}%` }"
               />
             </span>
           </div>
@@ -388,12 +392,15 @@ function sectionBand(score) {
         <p v-if="!plan.ratingSections?.length" class="rating-empty" role="status">
           Area ratings could not be loaded for {{ plan.symbol }} yet. Refresh prices to try again.
         </p>
-        <div v-else class="rating-sections">
+        <ul v-if="plan.scoreWeights" class="score-weights" aria-label="Score weights for this business type">
+          <li v-for="(weight, id) in plan.scoreWeights" :key="id">{{ weightTitle(plan, id) }} {{ weight }}</li>
+        </ul>
+        <div v-if="plan.ratingSections?.length" class="rating-sections">
           <article
             v-for="section in plan.ratingSections"
             :key="section.id"
             class="rating-section"
-            :aria-label="isScored(section) ? `${section.label} rating: ${section.score} out of 100, ${sectionBand(section.score)}` : `${section.label} rating: no score`"
+            :aria-label="isScored(section) ? `${section.label} rating: ${section.score} out of 100, ${scoreLabel(section.score).label}` : `${section.label} rating: ${section.labelText || 'Not enough data'}`"
           >
             <header class="rating-section__head">
               <div class="rating-section__title">
@@ -407,9 +414,10 @@ function sectionBand(score) {
                 class="status-pill"
                 :class="`status-pill--${section.tone}`"
               >
-                {{ sectionBand(section.score) }}
+                {{ scoreLabel(section.score).label }}
               </span>
-              <p v-else class="rating-section__empty">No score for this area, so it is left out of the overall rating.</p>
+              <p v-else class="rating-section__empty">{{ section.labelText || 'Not enough data' }}</p>
+              <p v-if="section.coverageLabel" class="rating-section__coverage">Coverage {{ section.coverageLabel }}</p>
             </header>
             <div
               v-if="isScored(section)"
@@ -931,21 +939,22 @@ function sectionBand(score) {
       <aside
         class="overall-rating"
         :class="`overall-rating--${plan.overallRating?.tone || plan.verdict.code}`"
-        :aria-label="`Overall rating: ${plan.overallRating?.score ?? plan.verdict.score} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
+        :aria-label="headlineScore(plan) == null ? 'Overall rating: Not enough data' : `Overall rating: ${headlineScore(plan)} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
       >
         <div class="overall-rating__metric">
           <span class="overall-rating__label">Overall rating</span>
           <span class="overall-rating__score-row">
-            <strong class="overall-rating__score">{{ plan.overallRating?.score ?? plan.verdict.score }}<small>/100</small></strong>
+            <strong v-if="headlineScore(plan) == null" class="overall-rating__score">Not enough data</strong>
+            <strong v-else class="overall-rating__score">{{ headlineScore(plan) }}<small>/100</small></strong>
             <span class="status-pill" :class="`status-pill--${plan.overallRating?.tone || plan.verdict.code}`">
               {{ plan.overallRating?.label || plan.verdict.label }}
             </span>
           </span>
-          <span class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${plan.overallRating?.score ?? plan.verdict.score} out of 100`">
+          <span v-if="headlineScore(plan) != null" class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${headlineScore(plan)} out of 100`">
             <span
               class="score-fill"
               :class="`score-fill--${plan.overallRating?.tone || plan.verdict.code}`"
-              :style="{ width: `${plan.overallRating?.score ?? plan.verdict.score}%` }"
+              :style="{ width: `${headlineScore(plan)}%` }"
             />
           </span>
         </div>
@@ -1831,6 +1840,24 @@ function sectionBand(score) {
   color: var(--ink-soft);
   font-size: 0.86rem;
   line-height: 1.4;
+}
+
+.score-weights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.rating-section__coverage {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
 }
 
 .checks-grid {

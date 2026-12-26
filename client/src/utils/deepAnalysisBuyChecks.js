@@ -1,3 +1,5 @@
+import { scoreLabel } from './deepAnalysisScoreLabel.js';
+
 /** Buy-strategy health checks used by the Stock Plan Overall rating. */
 
 export const OVERALL_RATING_WEIGHTS = {
@@ -26,9 +28,7 @@ function num(value, fallback = null) {
 
 function toneFor(score, hasData) {
   if (!hasData || score == null) return 'mixed';
-  if (score >= 68) return 'good';
-  if (score >= 45) return 'mixed';
-  return 'caution';
+  return scoreLabel(score).tone;
 }
 
 function avgScore(parts) {
@@ -365,7 +365,6 @@ export function buildBuyStrategyChecks({ stock, currentPrice, recent }) {
     buildEarningsQualityCheck(fundamentals, financial),
     buildBalanceSheetCheck(fundamentals, sector),
     buildOwnershipCheck(fundamentals),
-    buildBuyabilityCheck(stock, fundamentals, currentPrice, recent),
   ];
 }
 

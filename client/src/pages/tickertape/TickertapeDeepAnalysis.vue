@@ -46,6 +46,7 @@ const {
 const {
   symbols,
   stock10Y,
+  peerStocks,
   sectorAgg,
   screenerResult,
   recommendationsResult,
@@ -62,6 +63,7 @@ const {
   loadBootstrap,
   resolveSymbol,
   loadStock10Y,
+  loadPeerStocks,
   loadStrategyContext,
   loadScreener,
   loadGyanwireRecommendations,
@@ -171,6 +173,13 @@ const matchedTaxLot = computed(() => {
   return lots.find((l) => String(l.symbol || '').toUpperCase() === selectedSymbol.value) || null;
 });
 
+const standingPeerSymbols = computed(() => {
+  const selected = String(selectedSymbol.value || '').toUpperCase();
+  const fromBoard = (scoreboard.value?.scores || []).map((row) => String(row.symbol || '').toUpperCase());
+  const fromHoldings = (model.value?.holdings || []).map((row) => String(row.symbol || row.tradingsymbol || '').toUpperCase());
+  return [...new Set([...fromBoard, ...fromHoldings].filter((symbol) => symbol && symbol !== selected))];
+});
+
 const stockPlan = computed(() => buildDeepAnalysisPlan({
   stock: stock10Y.value,
   holding: activeHolding.value,
@@ -184,6 +193,7 @@ const stockPlan = computed(() => buildDeepAnalysisPlan({
   hidePersonalAmounts: valuesHidden.value,
   allowSellBelowAverage: allowSellBelowAverage.value,
   analystBrief: analystBrief.value,
+  peers: peerStocks.value,
 }));
 
 const planMatchesSelection = computed(() => {
@@ -296,6 +306,7 @@ async function selectStock(rawSymbol, { markUserChoice = true, switchToPlan = fa
   if (switchToPlan) activeTab.value = 'plan';
   if (activeTab.value === 'plan') {
     await loadStock10Y(sym, years.value);
+    await loadPeerStocks(standingPeerSymbols.value, years.value);
   }
 }
 
@@ -342,6 +353,7 @@ async function chooseResolvedMatch(match) {
 async function onYearsChange(nextYears) {
   years.value = nextYears;
   await loadStock10Y(selectedSymbol.value, years.value);
+  await loadPeerStocks(standingPeerSymbols.value, years.value);
 }
 
 async function onRiskStyleChange(nextStyle) {
@@ -385,6 +397,7 @@ async function onTabSelect(id) {
   activeTab.value = id;
   if (id === 'plan' && (!stock10Y.value || stock10Y.value.symbol !== selectedSymbol.value)) {
     await loadStock10Y(selectedSymbol.value, years.value);
+    await loadPeerStocks(standingPeerSymbols.value, years.value);
   } else if (id === 'screener' && !screenerResult.value) {
     await loadScreener(screenerForm.value);
   } else if (id === 'assistant' && !dailyReport.value) {
@@ -427,6 +440,7 @@ async function initializeWhenSignedIn() {
     loadStock10Y(preferred, years.value),
     loadStrategyContext(),
   ]);
+  await loadPeerStocks(standingPeerSymbols.value, years.value);
 }
 
 onMounted(initializeWhenSignedIn);

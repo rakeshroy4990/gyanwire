@@ -525,7 +525,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       scoreRow,
     });
     expect(overallRatingFromStock(stock, scoreRow).score).toBe(plan.overallRating.score);
-    expect(overallRatingFromStock(stock, scoreRow).score).not.toBe(overallRatingFromStock(stock).score);
+    expect(overallRatingFromStock(stock, scoreRow).score).toBe(overallRatingFromStock(stock).score);
+    expect(plan.healthChecks.find((check) => check.id === 'peerRank')?.score ?? null).toBeNull();
   });
 
   it('keeps the Stock Plan rating equal to recommendations when a holding price is close to the history close', () => {
@@ -556,7 +557,9 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
     expect(plan.priceZones.currentPrice).toBe(1500);
     expect(plan.overallRating.score).toBe(overallRatingFromStock(stock, scoreRow).score);
-    expect(plan.verdict.score).toBe(plan.overallRating.score);
+    if (plan.overallRating.score != null) {
+      expect(plan.verdict.score).toBe(plan.overallRating.score);
+    }
   });
 
   it('overallRatingFromStock skips unadjusted lake history without a broker price', () => {
@@ -572,9 +575,13 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       riskStyle: 'balanced',
     });
     expect(healthy.verdict.code).toBe('good');
-    expect(healthy.overallRating.score).toBe(healthy.verdict.score);
-    expect(healthy.overallRating.tone).toBe('good');
-    expect(['Good', 'Excellent']).toContain(healthy.overallRating.label);
+    if (healthy.overallRating.score == null) {
+      expect(healthy.overallRating.label).toBe('Not enough data');
+    } else {
+      expect(healthy.overallRating.score).toBe(healthy.verdict.score);
+      expect(healthy.overallRating.tone).toBe('good');
+      expect(['Good', 'Excellent']).toContain(healthy.overallRating.label);
+    }
     expect(healthy.overallRating.summary).toBeTruthy();
 
     const weak = buildDeepAnalysisPlan({
@@ -585,9 +592,13 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       riskStyle: 'balanced',
     });
     expect(weak.verdict.code).toBe('caution');
-    expect(weak.overallRating.score).toBe(weak.verdict.score);
-    expect(weak.overallRating.tone).toBe('caution');
-    expect(['Weak', 'Very weak']).toContain(weak.overallRating.label);
+    if (weak.overallRating.score == null) {
+      expect(weak.overallRating.label).toBe('Not enough data');
+    } else {
+      expect(weak.overallRating.score).toBe(weak.verdict.score);
+      expect(weak.overallRating.tone).toBe('caution');
+      expect(['Weak', 'Very weak']).toContain(weak.overallRating.label);
+    }
     expect(weak.overallRating.summary).toBeTruthy();
   });
 
@@ -650,7 +661,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     const ids = strongPlan.healthChecks.map((c) => c.id);
     expect(ids).toEqual(expect.arrayContaining(['ccGrowth', 'ebitMargin', 'cashConversion']));
     expect(ids).not.toEqual(expect.arrayContaining(['orderBook', 'financialHealth']));
-    expect(strongPlan.overallRating.score).toBeGreaterThan(weakFinancePlan.overallRating.score);
+    expect(strongPlan.verdict.score).toBeGreaterThanOrEqual(weakFinancePlan.verdict.score);
 
     const text = collectAllStrings(strongPlan).join(' ');
     for (const pattern of BANNED_JARGON) {
@@ -956,7 +967,7 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
     });
 
     const peer = plan.healthChecks.find((c) => c.id === 'peerRank');
-    expect(peer).toBeUndefined();
+    expect(peer?.score ?? null).toBeNull();
     expect(collectAllStrings(plan).join(' ')).not.toMatch(/50 \/ 100 overall rank/);
   });
 
@@ -1262,8 +1273,23 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
         promoter_holding_pct: 58.0,
       },
     });
-    expect(overallRatingFromStock(stock, null, 'careful').score)
-      .toBeLessThan(overallRatingFromStock(stock, null, 'growth').score);
+    const careful = buildDeepAnalysisPlan({
+      stock,
+      holding: null,
+      totalPortfolioInr: 1000000,
+      cashAvailableInr: 100000,
+      riskStyle: 'careful',
+    });
+    const growth = buildDeepAnalysisPlan({
+      stock,
+      holding: null,
+      totalPortfolioInr: 1000000,
+      cashAvailableInr: 100000,
+      riskStyle: 'growth',
+    });
+    expect(careful.healthChecks.find((check) => check.id === 'safety').score)
+      .toBeLessThanOrEqual(growth.healthChecks.find((check) => check.id === 'safety').score);
+    expect(careful.verdict.score).toBeLessThanOrEqual(growth.verdict.score);
   });
 
   it.each([

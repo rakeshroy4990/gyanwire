@@ -23,6 +23,7 @@ export function useQuantAnalytics() {
   const config = ref(null);
   const symbols = ref([]);
   const stock10Y = ref(null);
+  const peerStocks = ref([]);
   const sectorAgg = ref(null);
   const screenerResult = ref(null);
   const recommendationsResult = ref(null);
@@ -101,6 +102,13 @@ export function useQuantAnalytics() {
     } finally {
       endGuarded();
     }
+  }
+
+  async function loadPeerStocks(symbols = [], years = 10) {
+    const unique = [...new Set((symbols || []).map((symbol) => String(symbol || '').trim().toUpperCase()).filter(Boolean))];
+    const rows = await Promise.all(unique.map((symbol) => fetchStock10YAnalytics(symbol, years).catch(() => null)));
+    peerStocks.value = rows.filter((row) => row && row.found);
+    return peerStocks.value;
   }
 
   async function loadStrategyContext() {
@@ -202,6 +210,7 @@ export function useQuantAnalytics() {
     config.value = null;
     symbols.value = [];
     stock10Y.value = null;
+    peerStocks.value = [];
     sectorAgg.value = null;
     screenerResult.value = null;
     recommendationsResult.value = null;
@@ -223,6 +232,7 @@ export function useQuantAnalytics() {
     config,
     symbols,
     stock10Y,
+    peerStocks,
     sectorAgg,
     screenerResult,
     recommendationsResult,
@@ -239,6 +249,7 @@ export function useQuantAnalytics() {
     loadBootstrap,
     resolveSymbol,
     loadStock10Y,
+    loadPeerStocks,
     loadStrategyContext,
     loadScreener,
     loadGyanwireRecommendations,

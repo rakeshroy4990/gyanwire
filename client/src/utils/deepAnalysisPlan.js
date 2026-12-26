@@ -13,8 +13,10 @@
 import {
   applyRatingCaps,
   buildBuyStrategyChecks,
-  OVERALL_RATING_WEIGHTS,
 } from './deepAnalysisBuyChecks.js';
+import { MIN_SCORE_COVERAGE, weightForCheck, weightsForBusinessType } from './deepAnalysisScoreWeights.js';
+import { scoreLabel } from './deepAnalysisScoreLabel.js';
+import { rankStanding } from './deepAnalysisStanding.js';
 import {
   actionAdviceBlocked,
   blockPlanActionAdvice,
@@ -25,7 +27,6 @@ import {
 import {
   applyBusinessScorecard,
   businessTypeFromStock,
-  pledgeApplies,
 } from './deepAnalysisBusinessType.js';
 
 const RISK_PROFILES = {
@@ -85,40 +86,68 @@ function num(value, fallback = null) {
 export const RATING_SECTION_DEFS = [
   { id: 'growth', label: 'Growth', checkIds: ['growth', 'recentGrowth', 'salesGrowth', 'revenueGrowth', 'ccGrowth', 'nii', 'loanDepositGrowth', 'aumGrowth', 'premiumGrowth', 'orderBook', 'orderInflow', 'bookToBill'] },
   { id: 'finance', label: 'Finance', checkIds: ['profitability', 'earningsQuality', 'financialHealth', 'balanceSheet', 'nim', 'roa', 'gnpa', 'nnpa', 'cet1', 'casa', 'costToIncome', 'roe', 'operatingMargin', 'ebitMargin', 'ebitdaMargin', 'roce', 'debtEquity', 'interestCover', 'workingCapitalDays', 'cashConversion', 'cashFlow', 'creditCost', 'capitalRatio', 'borrowingMix', 'solvency', 'vnbMargin', 'persistency', 'dealWins', 'attrition', 'volumeDriver', 'clientConcentration', 'occupancy', 'leaseAdjustedDebt', 'receivableDays', 'ownership'] },
-  { id: 'price', label: 'Price & risk', checkIds: ['trend', 'safety', 'reward', 'timing', 'buyability'] },
+  { id: 'price', label: 'Price & risk', checkIds: ['trend', 'safety', 'reward', 'timing'] },
   { id: 'value', label: 'Value', checkIds: ['valuation'] },
   { id: 'standing', label: 'Standing', checkIds: ['peerRank'] },
 ];
 
-function toneForSectionScore(score) {
-  if (score == null) return 'mixed';
-  if (score >= 68) return 'good';
-  if (score >= 45) return 'mixed';
-  return 'caution';
+function checkIsUsed(check) {
+  if (!check || check.score == null) return false;
+  if (check.status === 'missing' || check.status === 'stale') return false;
+  if (check.hasData === false) return false;
+  return true;
 }
 
-export function groupHealthChecksIntoSections(checks = []) {
+function checkIsApplicable(check) {
+  if (!check) return false;
+  if (check.id === 'peerRank' && check.rankEligible === false) return false;
+  return true;
+}
+
+export function coverageOf(checks = []) {
+  const applicable = (checks || []).filter(checkIsApplicable);
+  const used = applicable.filter(checkIsUsed);
+  return {
+    coverageUsed: used.length,
+    coverageApplicable: applicable.length,
+    coverageLabel: `${used.length} / ${applicable.length}`,
+    coverageRatio: applicable.length ? used.length / applicable.length : 0,
+  };
+}
+
+function weightedScore(checks, businessType) {
+  let weightedSum = 0;
+  let weightTotal = 0;
+  for (const check of checks || []) {
+    if (!checkIsUsed(check)) continue;
+    const weight = weightForCheck(businessType, check.id);
+    if (weight == null) continue;
+    weightedSum += check.score * weight;
+    weightTotal += weight;
+  }
+  if (!weightTotal) return null;
+  return clamp(Math.round(weightedSum / weightTotal), 1, 99);
+}
+
+export function groupHealthChecksIntoSections(checks = [], businessType = 'general') {
   const byId = new Map((checks || []).map((check) => [check?.id, check]));
   return RATING_SECTION_DEFS
     .map((def) => {
       const sectionChecks = def.checkIds.map((id) => byId.get(id)).filter(Boolean);
       if (!sectionChecks.length) return null;
-      let weightedSum = 0;
-      let weightTotal = 0;
-      for (const check of sectionChecks) {
-        if (check.hasData === false || check.score == null) continue;
-        const weight = OVERALL_RATING_WEIGHTS[check.id] || 0.15;
-        weightedSum += check.score * weight;
-        weightTotal += weight;
-      }
-      const hasData = weightTotal > 0;
-      const score = hasData ? clamp(Math.round(weightedSum / weightTotal), 1, 99) : null;
+      const coverage = coverageOf(sectionChecks);
+      const enough = coverage.coverageRatio >= MIN_SCORE_COVERAGE;
+      const rawScore = weightedScore(sectionChecks, businessType);
+      const score = enough ? rawScore : null;
+      const labeled = scoreLabel(score);
       return {
         id: def.id,
         label: def.label,
         score,
-        hasData,
-        tone: toneForSectionScore(score),
+        hasData: score != null,
+        tone: labeled.tone,
+        labelText: labeled.label,
+        ...coverage,
         checks: sectionChecks,
       };
     })
@@ -925,29 +954,33 @@ function buildHealthChecks({
     });
   }
 
-  // Optional check when the stock is in the multi-factor ranking
-  if (scoreRow && num(scoreRow.compositeScore) != null) {
-    const rankScore = clamp(Math.round(num(scoreRow.compositeScore)), 1, 99);
-    const rankTone = rankScore >= 70 ? 'good' : (rankScore >= 45 ? 'mixed' : 'caution');
-    const quality = translateFactorStrength(scoreRow.qualityZ);
-    const growthF = translateFactorStrength(scoreRow.growthZ);
-    checks.push({
-      id: 'peerRank',
-      title: 'Standing vs Other Tracked Stocks',
-      score: rankScore,
-      tone: rankTone,
-      statusLabel: `Stronger than ${rankScore}% of tracked stocks`,
-      headlineValue: `${rankScore} / 100 overall rank`,
-      plainMeaning: `Business quality looks ${quality.label.toLowerCase()} and sales growth looks ${growthF.label.toLowerCase()} compared with other tracked NSE stocks.`,
-      exampleSentence: '',
-    });
-  }
-
   checks.push(...buildBuyStrategyChecks({ stock, currentPrice, recent }));
 
   return {
     checks,
     raw: { cagr, vol, maxDd, absDd, rsi, sma50, sma200, sharpe, adv20Cr, above50, above200, shortAboveLong },
+  };
+}
+
+function standingCheck(stock, peers, asOfToday) {
+  const ranked = rankStanding({ stock, peers, asOfToday });
+  const labeled = scoreLabel(ranked.score);
+  const eligible = ranked.peerCount >= 3 && ranked.score != null;
+  return {
+    id: 'peerRank',
+    title: 'Standing vs Same Business Type',
+    score: eligible ? ranked.score : null,
+    rankEligible: ranked.peerCount >= 3,
+    hasData: eligible,
+    status: eligible ? 'ok' : 'missing',
+    tone: eligible ? labeled.tone : 'mixed',
+    statusLabel: ranked.statusLabel,
+    headlineValue: eligible ? `${ranked.score} / 100 same-type rank` : 'No rank',
+    plainMeaning: ranked.peerCount >= 3
+      ? 'This rank compares the same scored metrics with other stocks of the same business type.'
+      : 'A same-type rank needs at least 3 peers that share the same scored metrics.',
+    exampleSentence: '',
+    peerCount: ranked.peerCount,
   };
 }
 
@@ -958,6 +991,8 @@ function scoreHealthAndOverall({
   recent,
   scoreRow,
   riskStyle = 'balanced',
+  peers = [],
+  asOfToday = null,
 }) {
   const built = buildHealthChecks({
     stock,
@@ -971,21 +1006,25 @@ function scoreHealthAndOverall({
   const checks = applyBusinessScorecard(built.checks, {
     businessType,
     fundamentals: stock?.fundamentals || null,
+    asOfToday,
   });
+  checks.push(standingCheck(stock, peers, asOfToday));
   const raw = built.raw;
-  let weightedSum = 0;
-  let weightTotal = 0;
-  for (const c of built.checks) {
-    if (c.id === 'ownership' && (!pledgeApplies(stock?.fundamentals) || !stock?.fundamentals?.source)) continue;
-    if (c.hasData === false || c.score == null) continue;
-    const w = OVERALL_RATING_WEIGHTS[c.id] || 0.15;
-    weightedSum += c.score * w;
-    weightTotal += w;
-  }
-  const scoredChecksCount = checks.filter((c) => c.hasData !== false && c.score != null).length;
-  const uncapped = clamp(Math.round(weightedSum / (weightTotal || 1)), 1, 99);
-  const overallScore = applyRatingCaps(uncapped, built.checks);
-  return { checks, raw, overallScore, scoredChecksCount };
+  const coverage = coverageOf(checks);
+  const scoredChecksCount = checks.filter(checkIsUsed).length;
+  const uncapped = weightedScore(checks, businessType);
+  const decisionScore = uncapped == null ? null : applyRatingCaps(uncapped, checks);
+  const overallScore = coverage.coverageRatio >= MIN_SCORE_COVERAGE ? decisionScore : null;
+  return {
+    checks,
+    raw,
+    overallScore,
+    decisionScore,
+    scoredChecksCount,
+    coverage,
+    businessType,
+    scoreWeights: weightsForBusinessType(businessType),
+  };
 }
 
 function historyClosePrice(stock) {
@@ -1000,7 +1039,7 @@ function historyClosePrice(stock) {
  * Uses the history close as today's price. Unadjusted lake history is ineligible
  * unless a later caller supplies a broker price through buildDeepAnalysisPlan.
  */
-export function overallRatingFromStock(stock, scoreRow = null, riskStyle = 'balanced') {
+export function overallRatingFromStock(stock, scoreRow = null, riskStyle = 'balanced', peers = []) {
   if (!stock || !stock.found) return { eligible: false, score: null };
   if (String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE') {
     return { eligible: false, score: null };
@@ -1016,6 +1055,8 @@ export function overallRatingFromStock(stock, scoreRow = null, riskStyle = 'bala
     recent,
     scoreRow,
     riskStyle,
+    peers,
+    asOfToday: stock?.end_date || null,
   });
   return { eligible: true, score: overallScore };
 }
@@ -1541,6 +1582,7 @@ export function buildDeepAnalysisPlan({
   portfolioValue = null,
   ratingCap = null,
   userCap = null,
+  peers = [],
 } = {}) {
   if (!stock || !stock.found) return null;
 
@@ -1613,13 +1655,24 @@ export function buildDeepAnalysisPlan({
     : recent;
 
   // 1. Score the stock across 5–6 plain-English pillars
-  const { checks, raw, overallScore, scoredChecksCount } = scoreHealthAndOverall({
+  const {
+    checks,
+    raw,
+    overallScore,
+    decisionScore,
+    scoredChecksCount,
+    coverage,
+    businessType: ratingBusinessType,
+    scoreWeights,
+  } = scoreHealthAndOverall({
     stock: ratingStock,
     currentPrice: ratingPrice,
     history,
     recent: ratingRecent,
     scoreRow,
     riskStyle,
+    peers,
+    asOfToday: asOf || stock?.end_date || null,
   });
 
   // Determine overall Good / Mixed / Be Careful verdict
@@ -1629,9 +1682,11 @@ export function buildDeepAnalysisPlan({
     || safetyScore == null
     || safetyScore >= verdictTaste.safetyMin;
   let verdictCode = 'mixed';
-  if (overallScore >= verdictTaste.goodMin && carefulSafetyOk) {
+  if (decisionScore == null) {
+    verdictCode = 'mixed';
+  } else if (decisionScore >= verdictTaste.goodMin && carefulSafetyOk) {
     verdictCode = 'good';
-  } else if (overallScore < verdictTaste.cautionBelow) {
+  } else if (decisionScore < verdictTaste.cautionBelow) {
     verdictCode = 'caution';
   } else {
     verdictCode = 'mixed';
@@ -1671,27 +1726,40 @@ export function buildDeepAnalysisPlan({
   const filingChecksMissing = !stock?.fundamentals || checks.some((c) => (
     c.hasData === false && !['growth', 'trend', 'safety', 'reward', 'timing', 'buyability', 'peerRank'].includes(c.id)
   ));
+  const coverageNote = `Coverage ${coverage.coverageUsed} / ${coverage.coverageApplicable}.`;
   const basisNote = scoredChecksCount < totalChecksCount
     ? (filingChecksMissing && !stock?.fundamentals
-      ? `Based on ${scoredChecksCount} of ${totalChecksCount} checks (price history only; unsynced filings excluded).`
-      : `Based on ${scoredChecksCount} of ${totalChecksCount} checks.`)
-    : (checks.some((c) => c.hasData !== false && !['growth', 'trend', 'safety', 'reward', 'timing', 'buyability', 'peerRank'].includes(c.id))
-      ? `Based on all ${totalChecksCount} checks (price history + company filings).`
-      : `Based on all ${totalChecksCount} checks (price history only).`);
+      ? `${coverageNote} Based on ${scoredChecksCount} of ${totalChecksCount} checks (price history only; unsynced filings excluded).`
+      : `${coverageNote} Based on ${scoredChecksCount} of ${totalChecksCount} checks.`)
+    : (checks.some((c) => c.hasData !== false && !['growth', 'trend', 'safety', 'reward', 'timing', 'peerRank'].includes(c.id))
+      ? `${coverageNote} Based on all ${totalChecksCount} checks (price history + company filings).`
+      : `${coverageNote} Based on all ${totalChecksCount} checks (price history only).`);
   const overallRating = (() => {
+    if (overallScore == null) {
+      return {
+        score: null,
+        label: 'Not enough data',
+        tone: 'mixed',
+        summary: 'Fewer than 60% of the applicable checks have a score, so there is no headline rating.',
+        scoredChecksCount,
+        totalChecksCount,
+        basisNote,
+        ...coverage,
+      };
+    }
     if (verdictCode === 'good') {
       return overallScore >= 80
-        ? { score: overallScore, label: 'Excellent', tone: verdictCode, summary: 'Very strong overall — most checks below are working in your favour.', scoredChecksCount, totalChecksCount, basisNote }
-        : { score: overallScore, label: 'Good', tone: verdictCode, summary: 'Solid overall — the strengths outweigh the warning signs.', scoredChecksCount, totalChecksCount, basisNote };
+        ? { score: overallScore, label: 'Excellent', tone: verdictCode, summary: 'Very strong overall — most checks below are working in your favour.', scoredChecksCount, totalChecksCount, basisNote, ...coverage }
+        : { score: overallScore, label: 'Good', tone: verdictCode, summary: 'Solid overall — the strengths outweigh the warning signs.', scoredChecksCount, totalChecksCount, basisNote, ...coverage };
     }
     if (verdictCode === 'caution') {
       return overallScore >= 45
-        ? { score: overallScore, label: 'Weak', tone: verdictCode, summary: 'Weak overall — more warning signs than strengths, so protect your money first.', scoredChecksCount, totalChecksCount, basisNote }
-        : { score: overallScore, label: 'Very weak', tone: verdictCode, summary: 'Poor overall — avoid fresh buying and protect the money you already have.', scoredChecksCount, totalChecksCount, basisNote };
+        ? { score: overallScore, label: 'Weak', tone: verdictCode, summary: 'Weak overall — more warning signs than strengths, so protect your money first.', scoredChecksCount, totalChecksCount, basisNote, ...coverage }
+        : { score: overallScore, label: 'Very weak', tone: verdictCode, summary: 'Poor overall — avoid fresh buying and protect the money you already have.', scoredChecksCount, totalChecksCount, basisNote, ...coverage };
     }
     return overallScore >= 55
-      ? { score: overallScore, label: 'Fair', tone: verdictCode, summary: 'Mixed overall — there are real strengths, but you should proceed carefully.', scoredChecksCount, totalChecksCount, basisNote }
-      : { score: overallScore, label: 'Mixed', tone: verdictCode, summary: 'Mixed overall — neither clearly strong nor clearly weak, so size carefully.', scoredChecksCount, totalChecksCount, basisNote };
+      ? { score: overallScore, label: 'Fair', tone: verdictCode, summary: 'Mixed overall — there are real strengths, but you should proceed carefully.', scoredChecksCount, totalChecksCount, basisNote, ...coverage }
+      : { score: overallScore, label: 'Mixed', tone: verdictCode, summary: 'Mixed overall — neither clearly strong nor clearly weak, so size carefully.', scoredChecksCount, totalChecksCount, basisNote, ...coverage };
   })();
 
   // 2. Position sizing & rupee base
@@ -2469,7 +2537,7 @@ export function buildDeepAnalysisPlan({
     verdict: {
       code: verdictCode,
       label: verdictMeta.label,
-      score: overallScore,
+      score: decisionScore,
       headline: verdictMeta.headline,
       summary: verdictMeta.summary,
     },
@@ -2501,7 +2569,9 @@ export function buildDeepAnalysisPlan({
     nextSteps,
     waitForAverageAvailable,
     healthChecks: checks,
-    ratingSections: groupHealthChecksIntoSections(checks),
+    ratingSections: groupHealthChecksIntoSections(checks, ratingBusinessType),
+    businessType: ratingBusinessType,
+    scoreWeights,
     guardrails: {
       taxNote,
       taxBadge: taxInfo?.badge || '12.5% after 1 yr · 20% under 1 yr',

@@ -36,6 +36,8 @@ const INFY_10Y = {
     };
   }),
   fundamentals: {
+    source: 'YAHOO_LIVE_FUNDAMENTALS',
+    as_of_date: '2026-09-30',
     sector: 'Information Technology',
     ttm_revenue_cr: 18500,
     revenue_yoy_pct: 24.5,
@@ -78,19 +80,20 @@ async function openInfyPlan(page, path) {
   await expect(table.getByText('79')).toBeVisible();
   await table.getByRole('row', { name: /INFY/ }).getByRole('button', { name: 'Open Plan' }).click();
   await expect(page.getByRole('tab', { name: 'Stock Plan & Next Steps' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: 'Why this verdict' }).click();
+  await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible();
 }
 
 for (const path of ['/share-market/kite/deep-analysis', '/share-market/mcp/deep-analysis']) {
   test(`Stock Plan shows buy-strategy checks on ${path}`, async ({ page }) => {
     await openInfyPlan(page, path);
     await expect(page.getByText('Price Versus Business Value', { exact: true })).toBeVisible();
-    await expect(page.getByText('Earnings Quality', { exact: true })).toBeVisible();
-    await expect(page.getByText('Cash Cycle & Hidden Liabilities', { exact: true })).toBeVisible();
-    await expect(page.getByText('Founders’ Pledge & Stake Change', { exact: true })).toBeVisible();
-    await expect(page.getByText('Ease of Buying Today', { exact: true })).toBeVisible();
-    await expect(page.getByText(/published company filings/)).toBeVisible();
-    await expect(page.getByLabel(/Overall rating: \d+ out of 100/)).toBeVisible();
+    await expect(page.getByText('Cash conversion', { exact: true })).toBeVisible();
+    await expect(page.getByText('Earnings Quality', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Ease of Buying Today', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/price history and company reports/)).toBeVisible();
+    await expect(page.getByLabel(/Overall rating:/)).toBeVisible();
+    await expect(page.getByLabel('Score weights for this business type')).toBeVisible();
+    await expect(page.getByText(/Coverage \d+ \/ \d+/).first()).toBeVisible();
   });
 }
 
@@ -100,6 +103,8 @@ const LICI_10Y = {
   sector: 'Financial Services',
   last_raw_close: 401.5,
   fundamentals: {
+    source: 'YAHOO_LIVE_FUNDAMENTALS',
+    as_of_date: '2026-09-30',
     sector: 'Financial Services',
     industry: 'Insurance - Life',
     ttm_revenue_cr: 102020,
@@ -122,6 +127,8 @@ const HDFC_10Y = {
   sector: 'Financial Services',
   last_raw_close: 1400,
   fundamentals: {
+    source: 'YAHOO_LIVE_FUNDAMENTALS',
+    as_of_date: '2026-09-30',
     sector: 'Financial Services',
     industry: 'Banks - Regional',
     ttm_revenue_cr: 250000,
@@ -151,27 +158,20 @@ async function openSearchedPlan(page, path, symbol, payload) {
   await page.goto(path);
   await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill(symbol);
   await page.getByRole('button', { name: 'Build Stock Plan' }).click();
-  await page.getByRole('button', { name: 'Why this verdict' }).click();
-  await expect(page.getByText('Cash Cycle & Hidden Liabilities', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible();
 }
 
 test('LIC Stock Plan treats zero debt as no reported debt and skips insurer cash ratios', async ({ page }) => {
   await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'LICI', LICI_10Y);
-  await expect(page.getByText('No reported debt')).toBeVisible();
-  await expect(page.getByText(/0\.00x debt vs own money/)).toBeVisible();
-  await expect(page.getByText('The company reports no debt compared with its own money, which keeps interest costs from squeezing profits.')).toBeVisible();
-  const cashCycle = page.locator('article.check-card').filter({ hasText: 'Cash Cycle & Hidden Liabilities' });
-  await expect(cashCycle.getByText(/Not scored — excluded from the overall rating/)).toBeVisible();
-  await expect(cashCycle.getByText(/\/ 100 balance-sheet extras/)).toHaveCount(0);
+  await expect(page.getByText('Cash Cycle & Hidden Liabilities', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/debt vs own money/i)).toHaveCount(0);
+  await expect(page.getByText('Price Versus Business Value', { exact: true })).toBeVisible();
 });
 
 test('bank Stock Plan skips cash-cycle ratios and names the unpublished liability figures', async ({ page }) => {
   await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', HDFC_10Y);
-  const cashCycle = page.locator('article.check-card').filter({ hasText: 'Cash Cycle & Hidden Liabilities' });
-  await expect(cashCycle.getByText('Cash-cycle ratios skipped')).toBeVisible();
-  await expect(cashCycle.getByText(/skipped for financial companies/)).toBeVisible();
-  await expect(cashCycle.getByText(/Contingent-liability and capitalized-interest figures were not published/)).toBeVisible();
-  await expect(cashCycle.getByText(/Not scored yet/)).toHaveCount(0);
-  await expect(cashCycle.getByText(/Not scored — excluded from the overall rating/)).toBeVisible();
-  await expect(page.getByText(/founders' stake only/)).toBeVisible();
+  await expect(page.getByText('Cash Cycle & Hidden Liabilities', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('NIM', { exact: true })).toBeVisible();
+  await expect(page.getByText(/order book/i)).toHaveCount(0);
+  await expect(page.getByLabel('Score weights for this business type')).toBeVisible();
 });
