@@ -1,0 +1,64 @@
+{
+  "holdings": [
+    {
+      "target": "359",
+      "consensus": "Buy",
+      "name": "The Karnataka Bank Limited",
+      "stories": [],
+      "low": "325",
+      "high": "393",
+      "symbol": "KTKBANK",
+      "median": "359",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Karnataka Bank; target of Rs 364: Anand Rathi",
+          "stance": "Buy",
+          "target": "364",
+          "date": "2026-07-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260731071541_Karnataka-Bank-3107026-anand.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Karnataka Bank; target of Rs 330: Anand Rathi",
+          "stance": "Buy",
+          "target": "330",
+          "date": "2026-05-21",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260522085731_Karnataka-Bank-2205026-anand.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "364",
+          "date": "2026-07-31"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "50"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "2"
+    }
+  ]
+}

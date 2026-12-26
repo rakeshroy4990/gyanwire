@@ -1,0 +1,55 @@
+{
+  "holdings": [
+    {
+      "target": "619",
+      "consensus": "Hold",
+      "name": "Tanla Platforms Ltd",
+      "stories": [
+        {
+          "title": "Tanla Platforms Q2FY27 results: Net profit up 17% YoY to ₹146 crore",
+          "url": "https://news.google.com/rss/articles/CBMivgFBVV95cUxNT19LRmprR250RHFZZVFWYTg2Y2RTVGRjVWMwemtEcTV1UWxuRENtWmN3ZVlWaFh6RFFtcWFvZ3NabVJPa2pyWlBKWkFDeC05cTZ6MDNCcGcwOWVHbWh0dlJhWmN4UTlTNmJGTzFfREpkWlB0S05jOVRQVDJOWkI3cGpQaURBUE8yNjFTVWwwYWhVNXBDQ0NkRWpKM2pGY3Bxcmp1clFPS1ZRajItRTV5Y25yWndLUVFqQWJtQ2V3?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-24T23:06:59Z"
+        },
+        {
+          "title": "Tanla Platforms promoter reports no share encumbrance in FY26",
+          "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxQSlNwLWJRcDkyQlVpQVYyT2pzZEpWMG5ZVjFBdFFqQTNDSHY5eXZHSFRhTThNSTN6NTNXalotdC1JR0pfN0t6UGcyZG5UZVIwTDdnQnVVeG9Ncy1uN21sdURUNGp6SnQ5Vm5sSm1ydnBzNFI3bWFTV2Z0UXlLUV9FTzVMU1dicTBSNjhxdDhncnctQ1JibGFBSjd5Zkx5Y0NXSDJwOHZvdnc3WkdZUmxFZzdQZjJ2U2k5c2c?oc=5",
+          "source": "scanx.trade",
+          "kind": "investor",
+          "publishedAt": "2026-12-19T03:57:38Z"
+        }
+      ],
+      "low": "423",
+      "high": "815",
+      "symbol": "TANLA",
+      "median": "619",
+      "sector": "Software Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "50"
+        }
+      ],
+      "analysts": "2"
+    }
+  ]
+}

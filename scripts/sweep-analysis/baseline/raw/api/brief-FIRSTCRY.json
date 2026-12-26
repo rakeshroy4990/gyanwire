@@ -1,0 +1,62 @@
+{
+  "holdings": [
+    {
+      "target": "215",
+      "consensus": "Outperform",
+      "name": "Brainbees Solutions Limited",
+      "stories": [
+        {
+          "title": "Firstcry subsidiary extends Mush Textile stake sale deadline to Dec 31",
+          "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxOUzdoeXZQWTVuMkpzQUM1a0QyM1pQVC1SZmhJZHEydF9oRUxicFJOdk5wbEwtUVRabDM3Q3VRa25wNFVnYUZEMkNzallWeC1LYS03WEt3VjdiM0RuN3plbUNoWFpRWGxJUVFYZzhSTjRIU1RwdUZjcnJ1UE94OHViLVJuOV9rb0NoeDhXV2l0UklJRGcyeDFYck5MdjEtZ21DQzVLbG9jQ2Z5bDVSMm1tUzV3UUZNUmU4SUgxN292dmhVUQ?oc=5",
+          "source": "scanx.trade",
+          "kind": "investor",
+          "publishedAt": "2026-11-30T08:00:00Z"
+        },
+        {
+          "title": "FirstCry Halves Stake Sale To ₹150 Cr In Swara Baby IPO",
+          "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxQQmhRSVBGbUJZS0ptOEZmbGNuQ1hJTnRlNzFDalZmbnRhREVMWVpqT19tRlZnZW9RMFA5XzlHZUprRUNNQkpRSnVhM0dab0pVMFJmd3RjaUVPSGtnUDhGcGExZEU2dGNNQXA3b0l1WGJKbF9rR0xQVGVTTFpYUDZYc1pYVWxVMFUxTTRGd3dtN0o?oc=5",
+          "source": "Inc42",
+          "kind": "investor",
+          "publishedAt": "2026-11-27T08:00:00Z"
+        },
+        {
+          "title": "Firstcry sells subsidiary stake for ₹87.46 crore via IPO OFS",
+          "url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxOdFlRRmFXSFhjZE0zMXlFTWF3UjBPOEZDZnc0VDFlblJQSHJVZmVQTU1RSzR5Z0EwTzJuYXctOEI1SEg0ZFN4TE9xcF9ZNUhIeFhhb3FoMlJiY05LNU41OS1JLU9rWXN3b19YcGZUUWNBcFFlalJDUXBMdnBOemwwX2xiM0VQWGszNFhtbmFVa0R3alJWTllBZGpKM3ppNk9DS1lNNzM3WERtRkc4WWt5WERB?oc=5",
+          "source": "scanx.trade",
+          "kind": "investor",
+          "publishedAt": "2026-12-07T08:00:00Z"
+        }
+      ],
+      "low": "165",
+      "high": "245",
+      "symbol": "FIRSTCRY",
+      "median": "220",
+      "sector": "Retail - Apparel",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "17"
+        },
+        {
+          "name": "Hold",
+          "value": "17"
+        },
+        {
+          "name": "Underperform",
+          "value": "17"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "6"
+    }
+  ]
+}

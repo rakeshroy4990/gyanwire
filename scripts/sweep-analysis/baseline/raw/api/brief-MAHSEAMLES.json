@@ -1,0 +1,40 @@
+{
+  "holdings": [
+    {
+      "target": "790",
+      "consensus": "Buy",
+      "name": "Maharashtra Seamless Ltd",
+      "stories": [],
+      "low": "790",
+      "high": "790",
+      "symbol": "MAHSEAMLES",
+      "median": "",
+      "sector": "Building Products - Pipes",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "100"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    }
+  ]
+}

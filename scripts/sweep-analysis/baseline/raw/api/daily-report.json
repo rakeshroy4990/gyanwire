@@ -1,0 +1,178 @@
+{
+  "generatedAt": "2026-12-26T07:18:23.409483Z",
+  "requestedDate": "2026-12-25",
+  "breadth": {
+    "as_of_date": "2026-12-25",
+    "universe_size": 16,
+    "advancers": 9,
+    "decliners": 7,
+    "pct_above_sma200": 62.5,
+    "near_52w_high_count": 2
+  },
+  "macro": {
+    "IN10Y": 7.36,
+    "INDIA_VIX": 12.71,
+    "NIFTY_500_TRI": 78201.81,
+    "USDINR": 81.8
+  },
+  "sectorHeatmap": [
+    {
+      "sector": "IT",
+      "stocks": 4,
+      "avg_1d_pct": -0.8,
+      "avg_1m_pct": 6.54
+    },
+    {
+      "sector": "Energy",
+      "stocks": 2,
+      "avg_1d_pct": 2.22,
+      "avg_1m_pct": 5.33
+    },
+    {
+      "sector": "Industrials",
+      "stocks": 3,
+      "avg_1d_pct": 0.3,
+      "avg_1m_pct": 4.59
+    },
+    {
+      "sector": "Consumer Discretionary",
+      "stocks": 3,
+      "avg_1d_pct": 1.57,
+      "avg_1m_pct": 4.58
+    },
+    {
+      "sector": "Healthcare",
+      "stocks": 1,
+      "avg_1d_pct": -0.38,
+      "avg_1m_pct": -1.43
+    },
+    {
+      "sector": "Financials",
+      "stocks": 3,
+      "avg_1d_pct": -0.41,
+      "avg_1m_pct": -2.65
+    }
+  ],
+  "topMovers": [
+    {
+      "symbol": "COALINDIA",
+      "sector": "Energy",
+      "raw_close": 484.23,
+      "day_change_pct": 2.98,
+      "dist_52w_high_pct": -30.74,
+      "trend_state": "NEUTRAL"
+    },
+    {
+      "symbol": "TRENT",
+      "sector": "Consumer Discretionary",
+      "raw_close": 10530.78,
+      "day_change_pct": 2.63,
+      "dist_52w_high_pct": -31.69,
+      "trend_state": "NEUTRAL"
+    },
+    {
+      "symbol": "HAL",
+      "sector": "Industrials",
+      "raw_close": 7230.52,
+      "day_change_pct": 2.01,
+      "dist_52w_high_pct": -8.06,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "RELIANCE",
+      "sector": "Energy",
+      "raw_close": 7154.19,
+      "day_change_pct": 1.46,
+      "dist_52w_high_pct": -6.51,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "HDFCBANK",
+      "sector": "Financials",
+      "raw_close": 2019.85,
+      "day_change_pct": 1.26,
+      "dist_52w_high_pct": -14.97,
+      "trend_state": "NEUTRAL"
+    },
+    {
+      "symbol": "DIXON",
+      "sector": "Consumer Discretionary",
+      "raw_close": 236902.76,
+      "day_change_pct": 1.18,
+      "dist_52w_high_pct": -0.28,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "TITAN",
+      "sector": "Consumer Discretionary",
+      "raw_close": 4732.42,
+      "day_change_pct": 0.92,
+      "dist_52w_high_pct": -18.71,
+      "trend_state": "NEUTRAL"
+    },
+    {
+      "symbol": "INFY",
+      "sector": "IT",
+      "raw_close": 5413.19,
+      "day_change_pct": 0.73,
+      "dist_52w_high_pct": 0,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "BEL",
+      "sector": "Industrials",
+      "raw_close": 1239,
+      "day_change_pct": 0.59,
+      "dist_52w_high_pct": -12.04,
+      "trend_state": "NEUTRAL"
+    },
+    {
+      "symbol": "SUNPHARMA",
+      "sector": "Healthcare",
+      "raw_close": 2704.91,
+      "day_change_pct": -0.38,
+      "dist_52w_high_pct": -3.13,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "PERSISTENT",
+      "sector": "IT",
+      "raw_close": 1403.52,
+      "day_change_pct": -0.49,
+      "dist_52w_high_pct": -6.64,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "BAJFINANCE",
+      "sector": "Financials",
+      "raw_close": 6718,
+      "day_change_pct": -0.85,
+      "dist_52w_high_pct": -5.1,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "TCS",
+      "sector": "IT",
+      "raw_close": 6167.76,
+      "day_change_pct": -0.94,
+      "dist_52w_high_pct": -3.59,
+      "trend_state": "UPTREND"
+    },
+    {
+      "symbol": "ICICIBANK",
+      "sector": "Financials",
+      "raw_close": 1538.52,
+      "day_change_pct": -1.64,
+      "dist_52w_high_pct": -20.89,
+      "trend_state": "NEUTRAL"
+    },
+    {
+      "symbol": "SMALLBASE",
+      "sector": "Industrials",
+      "raw_close": 216.18,
+      "day_change_pct": -1.69,
+      "dist_52w_high_pct": -9.46,
+      "trend_state": "UPTREND"
+    }
+  ]
+}

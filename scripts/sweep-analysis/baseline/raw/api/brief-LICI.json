@@ -1,0 +1,56 @@
+{
+  "holdings": [
+    {
+      "target": "522",
+      "consensus": "Buy",
+      "name": "Life Insurance Corporation Of India",
+      "stories": [],
+      "low": "388",
+      "high": "690",
+      "symbol": "LICI",
+      "median": "510",
+      "sector": "Insurance",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Life Insurance Corporation; target of Rs 480: Motilal Oswal",
+          "stance": "Buy",
+          "target": "480",
+          "date": "2026-08-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260807093422_Life-Insurance-Corporation_07082026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "480",
+          "date": "2026-08-06"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "78"
+        },
+        {
+          "name": "Outperform",
+          "value": "9"
+        },
+        {
+          "name": "Hold",
+          "value": "9"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "4"
+        }
+      ],
+      "analysts": "23"
+    }
+  ]
+}

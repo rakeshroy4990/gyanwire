@@ -1,0 +1,118 @@
+{
+  "holdings": [
+    {
+      "target": "440",
+      "consensus": "Buy",
+      "name": "Nuvoco Vistas Corporation Ltd",
+      "stories": [
+        {
+          "title": "Nuvoco Vistas Q2FY27 Results: Net profit rises 79% YoY to ₹65.30 crore",
+          "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxOMGtrTFltNUd2RnNMb1o3TmxjOWloWmZvM3BQSDhYVlo2Y01iX0lrbzF4amIyUmxIdU9MZDNYS19uY3JiLTAwYXJ2QlljWUtwY2pxdEI1SHdjTjBtVDlKdm5Oa3k0UDR6WFVaaHA3XzB5Z01kZzhuc2tpTDVaV09xVDU5SF9lWWhSYjhjYmdaZWZqUktxeXJCT2E1TVVRUG0wMk0zd1FEbFR3VzczZnc?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-24T21:58:26Z"
+        }
+      ],
+      "low": "348",
+      "high": "560",
+      "symbol": "NUVOCO",
+      "median": "445",
+      "sector": "Cement",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Nuvoco Vistas Corporation: target of Rs 348: ICICI Securities",
+          "stance": "Hold",
+          "target": "348",
+          "date": "2026-10-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026072849_Nuvoco-Vistas-Corporation-2610026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 560: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "560",
+          "date": "2026-10-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026064418_Nuvoco-Vistas-Corporation-2610026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Nuvoco Vistas Corporation; target of Rs 358: ICICI Securities",
+          "stance": "Hold",
+          "target": "358",
+          "date": "2026-07-15",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260715055829_Nuvoco-Vistas-Corporation-1507026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 510: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "510",
+          "date": "2026-07-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260715050148_Nuvoco-Vistas-Corporation-1507026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 474: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "474",
+          "date": "2026-04-16",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260416065140_Nuvoco-Vistas-Corporation-1604026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Nuvoco Vistas Corporation: target of Rs 369: ICICI Securities",
+          "stance": "Hold",
+          "target": "369",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260121092738_Nuvoco-Vistas-Corporation_20012026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 443: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "443",
+          "date": "2026-01-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260120073459_Nuvoco-Vistas-Corporation-2001026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "348",
+          "date": "2026-10-26"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "560",
+          "date": "2026-10-23"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "74"
+        },
+        {
+          "name": "Outperform",
+          "value": "5"
+        },
+        {
+          "name": "Hold",
+          "value": "21"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "19"
+    }
+  ]
+}

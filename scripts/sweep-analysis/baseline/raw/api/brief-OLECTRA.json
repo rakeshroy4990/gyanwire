@@ -1,0 +1,40 @@
+{
+  "holdings": [
+    {
+      "target": "1732",
+      "consensus": "Outperform",
+      "name": "Olectra Greentech Ltd",
+      "stories": [],
+      "low": "1732",
+      "high": "1732",
+      "symbol": "OLECTRA",
+      "median": "",
+      "sector": "Electrical Components & Equipments",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "0"
+        },
+        {
+          "name": "Outperform",
+          "value": "100"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    }
+  ]
+}

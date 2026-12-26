@@ -1,0 +1,318 @@
+{
+  "holdings": [
+    {
+      "target": "973",
+      "consensus": "Buy",
+      "name": "HDFC Bank Limited",
+      "stories": [
+        {
+          "title": "HDFC Bank shares: Macquarie keeps Outperform with ₹875 target, expects more exits",
+          "url": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxPc1dEWUlUMVBSemUtSFNjTUpLZnJId0lxajRMeHFpWDBJWXdUMHdNckRCN0VLWUY3eVcwQjZxS3lCeHI1OG1nemRBTklGTWJXLWt1YllmVVNwQUJfWGREUnBKU2lZelRhdVRDLXRaQkhrY2NrZEx5LTVVSkI5ekhzZU5XWHU2VFpvVmpMVFFKTzRIYzFXM0RkLVR6dVdRbUNZMWVQaDdZVnNJYkQzT1pzdm9Ia2pOeVJnNUJGRkRXemJ3NC1rdEFQcndneXB2SDQwNVE?oc=5",
+          "source": "Business Upturn",
+          "kind": "broker",
+          "broker": "Macquarie",
+          "stance": "Buy",
+          "target": "875",
+          "publishedAt": "2026-12-10T08:00:00Z"
+        },
+        {
+          "title": "HDFC Bank Limited Schedules Board Meeting for Financial Results and Announces Trading Window Closure",
+          "url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxPX2JTak0tYk9wYXp0TVJpZ1RmYUx0cU5mSmhpb0sxYVVNNGNBWjZaQnNxS1p2Q1UwY0dhQ24xY0NMa0haSHhOaEh5ekFPbE1OVG5YaGR6ckZSTmVVbFRwdWx4NGRna21FMjQ1VXpTSEZUTExkMndKcDVmOFlBbnJ2bk1kVTYteU1mR1dxWWM4Slluc2hJSnk3ckdVQ0ItbU40bkdrdW1TbFAxMzFTbGphNkhvYlRJT09lbFMxLQ?oc=5",
+          "source": "Nasdaq",
+          "kind": "major",
+          "publishedAt": "2026-12-22T11:39:00Z"
+        }
+      ],
+      "low": "830",
+      "high": "1270",
+      "symbol": "HDFCBANK",
+      "median": "955",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy HDFC Bank; target of Rs 966: Anand Rathi",
+          "stance": "Buy",
+          "target": "966",
+          "date": "2026-10-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019053502_HDFC-Bank-1910026-anand.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 920: ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019101545_HDFC-Bank-1910026-icici.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy HDFC Bank; target of Rs 1050: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019081935_HDFC-Bank-1910026-emkay.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 925: Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019052047_HDFC-Bank-1910026-moti.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 950: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019041229_HDFC-Bank-1910026-prabhu.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy HDFC Bank; target of Rs 1225: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1225",
+          "date": "2026-10-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005062940_HDFC-Bank-0510026-emkay.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 920: ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-10-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005084231_HDFC-Bank-0510026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 925: Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-10-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005052325_HDFC-Bank-0510026-moti.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 950: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-10-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005041600_HDFC-Bank-0510026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 950: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-08-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260901053425_HDFC-Bank-0109026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 920: ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-08-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260901035444_HDFC-Bank-0109026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 925: Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-08-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260901062744_HDFC-Bank-0109026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1050: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720085823_HDFC-Bank_20072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy HDFC Bank; target of Rs 963: Anand Rathi",
+          "stance": "Buy",
+          "target": "963",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720071235_HDFC-Bank-2007026-anand.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 1020: ICICI Securities",
+          "stance": "Buy",
+          "target": "1020",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720053849_HDFC-Bank-2007026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 1040: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1040",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720042124_HDFC-Bank-2007026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-07-15",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260716070845_HDFC-Bank-1607026-moti.pdf"
+        },
+        {
+          "name": "Deven Choksey",
+          "heading": "Buy HDFC Bank; target of Rs 1011: Deven Choksey",
+          "stance": "Buy",
+          "target": "1011",
+          "date": "2026-04-22",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260422091700_HDFC-Bank-2204026-deven.pdf"
+        },
+        {
+          "name": "LKP Securities Limited",
+          "heading": "Buy HDFC Bank; target of Rs 1002: LKP Research",
+          "stance": "Buy",
+          "target": "1002",
+          "date": "2026-04-21",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260421043143_HDFC-Bank-2104026-lkp.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy HDFC Bank; target of Rs 967: Anand Rathi",
+          "stance": "Buy",
+          "target": "967",
+          "date": "2026-04-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420073348_HDFC-Bank-2004026-anand.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-04-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420042934_HDFC-Bank-2004026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 1080: ICICI Securities",
+          "stance": "Buy",
+          "target": "1080",
+          "date": "2026-04-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420055232_HDFC-Bank-2004026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-04-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420045604_HDFC-Bank-2004026-moti.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 1120: ICICI Securities",
+          "stance": "Buy",
+          "target": "1120",
+          "date": "2026-03-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260320063109_HDFC-Bank-2003026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-03-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260320040014_HDFC-Bank-2003026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1175: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1175",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260121072251_HDFC-Bank_20012026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 1150: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1150",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260119084532_HDFC-Bank-1901026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "966",
+          "date": "2026-10-19"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "Deven Choksey",
+          "stance": "Buy",
+          "target": "1011",
+          "date": "2026-04-22"
+        },
+        {
+          "name": "LKP Securities Limited",
+          "stance": "Buy",
+          "target": "1002",
+          "date": "2026-04-21"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "83"
+        },
+        {
+          "name": "Outperform",
+          "value": "13"
+        },
+        {
+          "name": "Hold",
+          "value": "5"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "40"
+    }
+  ]
+}

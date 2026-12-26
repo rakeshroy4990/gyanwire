@@ -1,0 +1,1306 @@
+{
+  "holding": {
+    "symbol": "NSE",
+    "name": "NSE",
+    "quantity": 23,
+    "price": 2566.5,
+    "averagePrice": 1731.569565,
+    "value": 59029.5,
+    "investedValue": 39826.099995,
+    "pnl": 19203.400005,
+    "weightPct": 0.9,
+    "profitLossPct": 48.2
+  },
+  "stock": {
+    "symbol": "NSE",
+    "sector": "NSE/BSE",
+    "cap_tier": "EQUITY",
+    "trading_days": 62,
+    "start_date": "2026-09-24",
+    "end_date": "2026-12-24",
+    "first_tr_close": 1818,
+    "last_tr_close": 2566.5,
+    "last_raw_close": 2566.5,
+    "sma50": 2128.07,
+    "sma200": null,
+    "sma252": null,
+    "period_high": 2692.85,
+    "period_low": 1668.55,
+    "max_drawdown": -0.08220572057205722,
+    "annualized_vol": 0.26881943516060214,
+    "rsi14": 69.45,
+    "adv20_inr": 13681088769.36,
+    "found": true,
+    "source": "DUCKDB_YAHOO_CACHE",
+    "yearsRequested": 10,
+    "cagrPct": 306.12,
+    "annualizedVolPct": 26.88,
+    "maxDrawdownPct": -8.22,
+    "sharpeVsRf65": 11.15,
+    "drawdownRecovered": true,
+    "recentSeries": [
+      {
+        "trade_date": "2026-12-24",
+        "raw_close": 2566.5,
+        "raw_high": 2590,
+        "raw_low": 2553,
+        "split_adj_close": 2566.5,
+        "tr_adj_close": 2566.5,
+        "volume": 3141918
+      },
+      {
+        "trade_date": "2026-12-23",
+        "raw_close": 2581.9,
+        "raw_high": 2648,
+        "raw_low": 2570,
+        "split_adj_close": 2581.9,
+        "tr_adj_close": 2581.9,
+        "volume": 4930002
+      },
+      {
+        "trade_date": "2026-12-22",
+        "raw_close": 2624.8,
+        "raw_high": 2689,
+        "raw_low": 2615,
+        "split_adj_close": 2624.8,
+        "tr_adj_close": 2624.8,
+        "volume": 6329865
+      },
+      {
+        "trade_date": "2026-12-21",
+        "raw_close": 2621.8,
+        "raw_high": 2727,
+        "raw_low": 2546,
+        "split_adj_close": 2621.8,
+        "tr_adj_close": 2621.8,
+        "volume": 11002231
+      },
+      {
+        "trade_date": "2026-12-18",
+        "raw_close": 2692.85,
+        "raw_high": 2749,
+        "raw_low": 2645.1,
+        "split_adj_close": 2692.85,
+        "tr_adj_close": 2692.85,
+        "volume": 12694423
+      },
+      {
+        "trade_date": "2026-12-17",
+        "raw_close": 2613.7,
+        "raw_high": 2629.1,
+        "raw_low": 2534.15,
+        "split_adj_close": 2613.7,
+        "tr_adj_close": 2613.7,
+        "volume": 8499923
+      },
+      {
+        "trade_date": "2026-12-16",
+        "raw_close": 2531.6,
+        "raw_high": 2542.4,
+        "raw_low": 2482.8,
+        "split_adj_close": 2531.6,
+        "tr_adj_close": 2531.6,
+        "volume": 6501609
+      },
+      {
+        "trade_date": "2026-12-15",
+        "raw_close": 2510.45,
+        "raw_high": 2516,
+        "raw_low": 2420,
+        "split_adj_close": 2510.45,
+        "tr_adj_close": 2510.45,
+        "volume": 5931658
+      },
+      {
+        "trade_date": "2026-12-14",
+        "raw_close": 2473.7,
+        "raw_high": 2509,
+        "raw_low": 2457.2,
+        "split_adj_close": 2473.7,
+        "tr_adj_close": 2473.7,
+        "volume": 4874172
+      },
+      {
+        "trade_date": "2026-12-11",
+        "raw_close": 2456.2,
+        "raw_high": 2489,
+        "raw_low": 2412.3,
+        "split_adj_close": 2456.2,
+        "tr_adj_close": 2456.2,
+        "volume": 5025707
+      },
+      {
+        "trade_date": "2026-12-10",
+        "raw_close": 2444.35,
+        "raw_high": 2460,
+        "raw_low": 2396,
+        "split_adj_close": 2444.35,
+        "tr_adj_close": 2444.35,
+        "volume": 6075780
+      },
+      {
+        "trade_date": "2026-12-09",
+        "raw_close": 2394.8,
+        "raw_high": 2412.6,
+        "raw_low": 2366.2,
+        "split_adj_close": 2394.8,
+        "tr_adj_close": 2394.8,
+        "volume": 5009617
+      },
+      {
+        "trade_date": "2026-12-08",
+        "raw_close": 2355.3,
+        "raw_high": 2367.7,
+        "raw_low": 2316.05,
+        "split_adj_close": 2355.3,
+        "tr_adj_close": 2355.3,
+        "volume": 4397165
+      },
+      {
+        "trade_date": "2026-12-07",
+        "raw_close": 2316.05,
+        "raw_high": 2333,
+        "raw_low": 2306,
+        "split_adj_close": 2316.05,
+        "tr_adj_close": 2316.05,
+        "volume": 1939502
+      },
+      {
+        "trade_date": "2026-12-04",
+        "raw_close": 2322.85,
+        "raw_high": 2335,
+        "raw_low": 2311,
+        "split_adj_close": 2322.85,
+        "tr_adj_close": 2322.85,
+        "volume": 2471147
+      },
+      {
+        "trade_date": "2026-12-03",
+        "raw_close": 2320.75,
+        "raw_high": 2339,
+        "raw_low": 2308,
+        "split_adj_close": 2320.75,
+        "tr_adj_close": 2320.75,
+        "volume": 3014820
+      },
+      {
+        "trade_date": "2026-12-02",
+        "raw_close": 2304.85,
+        "raw_high": 2353.95,
+        "raw_low": 2290,
+        "split_adj_close": 2304.85,
+        "tr_adj_close": 2304.85,
+        "volume": 3359543
+      },
+      {
+        "trade_date": "2026-12-01",
+        "raw_close": 2342.4,
+        "raw_high": 2366,
+        "raw_low": 2321.2,
+        "split_adj_close": 2342.4,
+        "tr_adj_close": 2342.4,
+        "volume": 4150131
+      },
+      {
+        "trade_date": "2026-11-30",
+        "raw_close": 2309.7,
+        "raw_high": 2380,
+        "raw_low": 2280.1,
+        "split_adj_close": 2309.7,
+        "tr_adj_close": 2309.7,
+        "volume": 4688401
+      },
+      {
+        "trade_date": "2026-11-27",
+        "raw_close": 2347,
+        "raw_high": 2386,
+        "raw_low": 2335,
+        "split_adj_close": 2347,
+        "tr_adj_close": 2347,
+        "volume": 5321488
+      },
+      {
+        "trade_date": "2026-11-26",
+        "raw_close": 2348.6,
+        "raw_high": 2400,
+        "raw_low": 2317.65,
+        "split_adj_close": 2348.6,
+        "tr_adj_close": 2348.6,
+        "volume": 12406662
+      },
+      {
+        "trade_date": "2026-11-25",
+        "raw_close": 2317.65,
+        "raw_high": 2332,
+        "raw_low": 2226,
+        "split_adj_close": 2317.65,
+        "tr_adj_close": 2317.65,
+        "volume": 8281402
+      },
+      {
+        "trade_date": "2026-11-23",
+        "raw_close": 2209.2,
+        "raw_high": 2252.5,
+        "raw_low": 2135,
+        "split_adj_close": 2209.2,
+        "tr_adj_close": 2209.2,
+        "volume": 5032792
+      },
+      {
+        "trade_date": "2026-11-20",
+        "raw_close": 2220.3,
+        "raw_high": 2251,
+        "raw_low": 2212,
+        "split_adj_close": 2220.3,
+        "tr_adj_close": 2220.3,
+        "volume": 7750782
+      },
+      {
+        "trade_date": "2026-11-19",
+        "raw_close": 2188.3,
+        "raw_high": 2207,
+        "raw_low": 2100,
+        "split_adj_close": 2188.3,
+        "tr_adj_close": 2188.3,
+        "volume": 10703551
+      },
+      {
+        "trade_date": "2026-11-18",
+        "raw_close": 2096.2,
+        "raw_high": 2113.7,
+        "raw_low": 2063.1,
+        "split_adj_close": 2096.2,
+        "tr_adj_close": 2096.2,
+        "volume": 5513496
+      },
+      {
+        "trade_date": "2026-11-17",
+        "raw_close": 2061.85,
+        "raw_high": 2134,
+        "raw_low": 2043,
+        "split_adj_close": 2061.85,
+        "tr_adj_close": 2061.85,
+        "volume": 10524126
+      },
+      {
+        "trade_date": "2026-11-16",
+        "raw_close": 2070.05,
+        "raw_high": 2074,
+        "raw_low": 1996.1,
+        "split_adj_close": 2070.05,
+        "tr_adj_close": 2070.05,
+        "volume": 7222259
+      },
+      {
+        "trade_date": "2026-11-13",
+        "raw_close": 1990.05,
+        "raw_high": 1999.9,
+        "raw_low": 1971.2,
+        "split_adj_close": 1990.05,
+        "tr_adj_close": 1990.05,
+        "volume": 3928008
+      },
+      {
+        "trade_date": "2026-11-12",
+        "raw_close": 1989.7,
+        "raw_high": 1994.5,
+        "raw_low": 1947,
+        "split_adj_close": 1989.7,
+        "tr_adj_close": 1989.7,
+        "volume": 5152723
+      },
+      {
+        "trade_date": "2026-11-11",
+        "raw_close": 1945.9,
+        "raw_high": 1965,
+        "raw_low": 1938.95,
+        "split_adj_close": 1945.9,
+        "tr_adj_close": 1945.9,
+        "volume": 3737636
+      },
+      {
+        "trade_date": "2026-11-09",
+        "raw_close": 1928.15,
+        "raw_high": 1949,
+        "raw_low": 1915.25,
+        "split_adj_close": 1928.15,
+        "tr_adj_close": 1928.15,
+        "volume": 2199681
+      },
+      {
+        "trade_date": "2026-11-06",
+        "raw_close": 1908.35,
+        "raw_high": 1953.95,
+        "raw_low": 1862,
+        "split_adj_close": 1908.35,
+        "tr_adj_close": 1908.35,
+        "volume": 4937847
+      },
+      {
+        "trade_date": "2026-11-05",
+        "raw_close": 1894.35,
+        "raw_high": 1900,
+        "raw_low": 1819.3,
+        "split_adj_close": 1894.35,
+        "tr_adj_close": 1894.35,
+        "volume": 9249228
+      },
+      {
+        "trade_date": "2026-11-04",
+        "raw_close": 1809.4,
+        "raw_high": 1824.9,
+        "raw_low": 1786,
+        "split_adj_close": 1809.4,
+        "tr_adj_close": 1809.4,
+        "volume": 3983234
+      },
+      {
+        "trade_date": "2026-11-03",
+        "raw_close": 1803.8,
+        "raw_high": 1814.5,
+        "raw_low": 1782,
+        "split_adj_close": 1803.8,
+        "tr_adj_close": 1803.8,
+        "volume": 4449837
+      },
+      {
+        "trade_date": "2026-11-02",
+        "raw_close": 1782,
+        "raw_high": 1794.9,
+        "raw_low": 1773.3,
+        "split_adj_close": 1782,
+        "tr_adj_close": 1782,
+        "volume": 1415127
+      },
+      {
+        "trade_date": "2026-10-30",
+        "raw_close": 1782.1,
+        "raw_high": 1795.7,
+        "raw_low": 1775.2,
+        "split_adj_close": 1782.1,
+        "tr_adj_close": 1782.1,
+        "volume": 1595793
+      },
+      {
+        "trade_date": "2026-10-29",
+        "raw_close": 1788.95,
+        "raw_high": 1795,
+        "raw_low": 1772,
+        "split_adj_close": 1788.95,
+        "tr_adj_close": 1788.95,
+        "volume": 1507607
+      },
+      {
+        "trade_date": "2026-10-28",
+        "raw_close": 1777.05,
+        "raw_high": 1790,
+        "raw_low": 1766,
+        "split_adj_close": 1777.05,
+        "tr_adj_close": 1777.05,
+        "volume": 1893165
+      },
+      {
+        "trade_date": "2026-10-27",
+        "raw_close": 1786.95,
+        "raw_high": 1797,
+        "raw_low": 1740,
+        "split_adj_close": 1786.95,
+        "tr_adj_close": 1786.95,
+        "volume": 2417641
+      },
+      {
+        "trade_date": "2026-10-26",
+        "raw_close": 1737.65,
+        "raw_high": 1751,
+        "raw_low": 1652,
+        "split_adj_close": 1737.65,
+        "tr_adj_close": 1737.65,
+        "volume": 2064490
+      },
+      {
+        "trade_date": "2026-10-23",
+        "raw_close": 1668.55,
+        "raw_high": 1697.7,
+        "raw_low": 1640.25,
+        "split_adj_close": 1668.55,
+        "tr_adj_close": 1668.55,
+        "volume": 1397950
+      },
+      {
+        "trade_date": "2026-10-22",
+        "raw_close": 1695.6,
+        "raw_high": 1705.45,
+        "raw_low": 1683,
+        "split_adj_close": 1695.6,
+        "tr_adj_close": 1695.6,
+        "volume": 1719494
+      },
+      {
+        "trade_date": "2026-10-21",
+        "raw_close": 1706.55,
+        "raw_high": 1739.55,
+        "raw_low": 1705,
+        "split_adj_close": 1706.55,
+        "tr_adj_close": 1706.55,
+        "volume": 1093149
+      },
+      {
+        "trade_date": "2026-10-19",
+        "raw_close": 1726.55,
+        "raw_high": 1749.45,
+        "raw_low": 1725,
+        "split_adj_close": 1726.55,
+        "tr_adj_close": 1726.55,
+        "volume": 722031
+      },
+      {
+        "trade_date": "2026-10-16",
+        "raw_close": 1749.45,
+        "raw_high": 1785,
+        "raw_low": 1745.1,
+        "split_adj_close": 1749.45,
+        "tr_adj_close": 1749.45,
+        "volume": 1054132
+      },
+      {
+        "trade_date": "2026-10-15",
+        "raw_close": 1773.85,
+        "raw_high": 1777,
+        "raw_low": 1755,
+        "split_adj_close": 1773.85,
+        "tr_adj_close": 1773.85,
+        "volume": 1720742
+      },
+      {
+        "trade_date": "2026-10-14",
+        "raw_close": 1762.65,
+        "raw_high": 1780,
+        "raw_low": 1740,
+        "split_adj_close": 1762.65,
+        "tr_adj_close": 1762.65,
+        "volume": 1824985
+      },
+      {
+        "trade_date": "2026-10-13",
+        "raw_close": 1752,
+        "raw_high": 1768,
+        "raw_low": 1721.5,
+        "split_adj_close": 1752,
+        "tr_adj_close": 1752,
+        "volume": 1442423
+      },
+      {
+        "trade_date": "2026-10-12",
+        "raw_close": 1729.45,
+        "raw_high": 1740,
+        "raw_low": 1725.5,
+        "split_adj_close": 1729.45,
+        "tr_adj_close": 1729.45,
+        "volume": 884281
+      },
+      {
+        "trade_date": "2026-10-09",
+        "raw_close": 1730.9,
+        "raw_high": 1737.4,
+        "raw_low": 1718,
+        "split_adj_close": 1730.9,
+        "tr_adj_close": 1730.9,
+        "volume": 958929
+      },
+      {
+        "trade_date": "2026-10-08",
+        "raw_close": 1724.6,
+        "raw_high": 1746,
+        "raw_low": 1717,
+        "split_adj_close": 1724.6,
+        "tr_adj_close": 1724.6,
+        "volume": 1279236
+      },
+      {
+        "trade_date": "2026-10-07",
+        "raw_close": 1743.35,
+        "raw_high": 1752.95,
+        "raw_low": 1736.1,
+        "split_adj_close": 1743.35,
+        "tr_adj_close": 1743.35,
+        "volume": 1365975
+      },
+      {
+        "trade_date": "2026-10-06",
+        "raw_close": 1749.85,
+        "raw_high": 1760,
+        "raw_low": 1727.55,
+        "split_adj_close": 1749.85,
+        "tr_adj_close": 1749.85,
+        "volume": 2858358
+      },
+      {
+        "trade_date": "2026-10-05",
+        "raw_close": 1723.5,
+        "raw_high": 1750,
+        "raw_low": 1712,
+        "split_adj_close": 1723.5,
+        "tr_adj_close": 1723.5,
+        "volume": 2594213
+      },
+      {
+        "trade_date": "2026-10-01",
+        "raw_close": 1741.3,
+        "raw_high": 1765,
+        "raw_low": 1735.1,
+        "split_adj_close": 1741.3,
+        "tr_adj_close": 1741.3,
+        "volume": 3181906
+      },
+      {
+        "trade_date": "2026-09-30",
+        "raw_close": 1763.05,
+        "raw_high": 1779.9,
+        "raw_low": 1761,
+        "split_adj_close": 1763.05,
+        "tr_adj_close": 1763.05,
+        "volume": 2372303
+      },
+      {
+        "trade_date": "2026-09-29",
+        "raw_close": 1769.3,
+        "raw_high": 1793.7,
+        "raw_low": 1762.1,
+        "split_adj_close": 1769.3,
+        "tr_adj_close": 1769.3,
+        "volume": 3473304
+      },
+      {
+        "trade_date": "2026-09-28",
+        "raw_close": 1762.7,
+        "raw_high": 1787,
+        "raw_low": 1761,
+        "split_adj_close": 1762.7,
+        "tr_adj_close": 1762.7,
+        "volume": 4687406
+      },
+      {
+        "trade_date": "2026-09-25",
+        "raw_close": 1792.65,
+        "raw_high": 1830,
+        "raw_low": 1790,
+        "split_adj_close": 1792.65,
+        "tr_adj_close": 1792.65,
+        "volume": 9765165
+      },
+      {
+        "trade_date": "2026-09-24",
+        "raw_close": 1818,
+        "raw_high": 1878,
+        "raw_low": 1800,
+        "split_adj_close": 1818,
+        "tr_adj_close": 1818,
+        "volume": 51555414
+      }
+    ],
+    "fundamentals": {
+      "symbol": "NSE",
+      "company_name": "National Stock Exchange of Ind",
+      "sector": "Financial Services",
+      "industry": "Financial Data & Stock Exchanges",
+      "as_of_date": "2026-09-30",
+      "financial_currency": "INR",
+      "ttm_revenue_cr": 19541.1,
+      "revenue_yoy_pct": 9.5,
+      "roe_pct": 26.69,
+      "opm_pct": 86.22,
+      "debt_to_equity": 0.01,
+      "promoter_holding_pct": 17.75,
+      "dividend_yield_pct": 0,
+      "pe": 57.908394,
+      "pb": 14.837318,
+      "bookValue": 172.976,
+      "ev_ebitda": 33.437,
+      "eps_ttm": 44.32,
+      "roa_pct": 14.06,
+      "current_ratio": 1.846,
+      "quick_ratio": 1.794,
+      "operating_cashflow": 8331.4,
+      "free_cashflow": 7816.47,
+      "earnings_yoy_pct": 22.8,
+      "profit_margin_pct": 56.18,
+      "isFinancial": true,
+      "fundamentals_map_version": 4,
+      "source": "YAHOO_LIVE_FUNDAMENTALS",
+      "fetchedAt": "2026-12-26T07:19:05.307564Z",
+      "other_income": 3716.0499999999997,
+      "profit_before_tax": 14018.110000000004,
+      "net_income": 10302.060000000005,
+      "interest_coverage": 149.82,
+      "loss_years_5y": 0,
+      "working_capital_days": 34.88,
+      "working_capital_days_prior": 16.44,
+      "net_worth": 32113.54,
+      "cfo_to_pat": 2.31,
+      "promoter_holding_change_1y": 0
+    }
+  },
+  "brief": {
+    "target": "",
+    "consensus": "",
+    "name": "National Stock Exchange of India Ltd",
+    "stories": [
+      {
+        "title": "Morgan Stanley raises NSE target price by 20% to Rs 2,785; raises FY27-FY29 EPS estimates",
+        "url": "https://news.google.com/rss/articles/CBMi8gFBVV95cUxPWE9pbE5hWTlpYTBsbWFXQVRsZzRRblBsT1dHMFo2YlVDNG14YU1jVWJ4cDJFWFRiNmt5V0pmSFpnazlWbWdLYkhMNHlIRE8tRjF6czJLa1BtYlQtZ0V3QmhYNFBVNFBUb0pxUnlDQkJpZ3VHTmZYcGdOblB5RFZuclNYYjlZLUx1QTd6dVMyOF9pMDhQUFpUWjkwRWhkMWsxdkJhUFFfd19sMWZPbnY2R2VRWndqaElwYVBjOU8zLUp0aVZuZUNSZzlBNWJpXzVBamFWU1luMTIzWFBvWmwtT1FYLXJ5RmVhOXUxLUNXYTlGQdIB9wFBVV95cUxNS2c2WXh4SERfcjZTSWlteHRMTGVtVVNtVDNubWQyWFphT283dGVxOXlBbE1GVHd4YW14V1NudFZab1pIN051T0NCOXU1VnNyZWVjSDQyR3Ewck9XaW93RnFzd3F0UlVfTFlqOGkwekdnS19Uc2lPVjh3ekt3VzVQeHVpWVNPQjJtaWRvWUdYMV9OMk1oRXhOcE5BeWtyS3VyWU1fTE1Ha2RzeEFCZmdVdHpqRGM3aGR6UEdvSWE5VVA5Y3NycGNWa3hJMHlEd3BCVjZtN0JoZ0FpR1RfakJnc01hMERjYkFuZHB2ZTRHU2ZJRXNYUFJJ?oc=5",
+        "source": "The Economic Times",
+        "kind": "broker",
+        "broker": "Morgan Stanley",
+        "target": "2785",
+        "publishedAt": "2026-12-03T08:00:00Z"
+      },
+      {
+        "title": "NSE Highest Share Price Target: Morgan Stanley sees stock rising to ₹2,785; Here's why",
+        "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxPMEpIbjlmRlU2TVZ6V2VBWFJDS3pBZ0x1c2xIcUwzbXRHVTdhTmJVckVBbnRlS2tzNi10RkU1ZlhobzVUNjl1NHpPa1hkUERockpVZ1FPLVJPY1duX1RWazRPVUFlelFhQzBYMkhBSU43Q2VmaWhKOS1sUDhMaHh4X1d2MWh3VHQxX3BqQ2F3ZVpxME5STmlyVERRVFBxX1EtcEx3ZnFTdldCMTlqNWhGd1Q3X2Focl9jYXpxc3REZWdLRW1UVF9lZVRQT1NZeUxxeGNCOXdJODloY2ZodUFkUG9BUm93YmPSAewBQVVfeXFMTVhXMG1fRWV0ZzUzX1VxeGFoTWc4UnhIX0NlX0pyVUFhVEhIUWhaUFBLSWdIcnVDbXRiekVqZEtZako4a2dlMjVVY1pub2Q5eWRva3NlQ1Q2SEhJUldlVUVUS18wQXJaYkMyWVJoLV9qRkdRQjJjcjhCYkZDWVNMVWFvZUtQWVNCV1FvNWhSNnJVb1FDMldzOHRuNkxOaW1wMVFobGJjeldzc0g3dllRWGlqSjF5d2hwRWd1NWl4S2RIN0FKSkIwbUt1OURNcUhDTmx4NmhkM29vdF9NeUsxcE8zTnM3RmZ6ZVNQMnQ?oc=5",
+        "source": "CNBC TV18",
+        "kind": "broker",
+        "broker": "Morgan Stanley",
+        "target": "2785",
+        "publishedAt": "2026-12-09T08:00:00Z"
+      },
+      {
+        "title": "Stock Picks Today: NSE, SBI, BSE, Nykaa, IndusInd Bank And More On Brokerages' Radar",
+        "url": "https://news.google.com/rss/articles/CBMinwJBVV95cUxPR2JYSnZaN1hqVFhOS20xYjRiZ3hBcThOWG5PbmxfNDdvQW5RLTJOckVSSk5rRGw3LUswYThZeWkzUnI0ZXBBRXU1eXBaS3UtakwwRW1YbFllLS15dUF0NFFWS2tCcXVrWmNiR0xOYU9FTUk4V1U1MU5XRkxkaEU2LXR0Mm4zSnVjS2tTVXlFVVh2NDA2RlhUUHB2Z3JhYWstWDFyaEZZS3JLU293NzEwaVpOTjVabjFtTEdMNEVzNXk5a3BWTDhKZmxJN29LT3hXNlU2ODBtZnljNkllQlRNOGxGSDhKYU9uSmFEamphRW9KNURmcDE1UXdudnNRNTJRdHdXbjl1b2hvcjhkMEhnVnNlQ2I3YXBMT3BuVGNTONIBpwJBVV95cUxNaXc3RU9pTmxuM0VtdTJNbVphOU5acTZ1aHVHcmdWTk1salhuQ3BwYnF5RzR6aUJqeVFudlFOY0pTTGY3MElfN0l4M2ptUTU1V1h2RnphWUVFeEVZNTFyVUFONkp0M1BBRWdDeU5Ec3hUN1RwWkZQcmhxNmtlT09YLTl2UkNtVW53VGVOYUltSW5ISFNlRmtfZEVmVC1ZVFB6SFcxUC1iLXh1MXMzZXNxZC1JcU1zNjJhVVBOTzZSVkRaX2lLbXBXT1FScUk1THdodmJTa2IzUnl0el90QlpYdkVJeXFVV2YxTXBNSjlDMTlxYThULWJuMnJkWVJXU3A1c0FZR2ZIMVRSYVBoVU5wcEtDcUpNU0hfbnd5M1hQdVhsQjA1WGJZ?oc=5",
+        "source": "NDTV Profit",
+        "kind": "major",
+        "publishedAt": "2026-12-18T01:17:07Z"
+      }
+    ],
+    "low": "",
+    "high": "",
+    "symbol": "NSE",
+    "median": "",
+    "sector": "Stock Exchanges & Ratings",
+    "notes": [
+      {
+        "name": "Emkay Global Financial Services",
+        "heading": "Buy National Stock Exchange; target of Rs 2050: Emkay Global Financial",
+        "stance": "Buy",
+        "target": "2050",
+        "date": "2026-11-04",
+        "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104080409_National-Stock-Exchange-0411026-emkay.pdf"
+      },
+      {
+        "name": "Prabhudas Lilladher",
+        "heading": "Accumulate National Stock Exchange of India; target of Rs 1950: Prabhudas Lilladher",
+        "stance": "Buy",
+        "target": "1950",
+        "date": "2026-11-04",
+        "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104071831_National-Stock-Exchange-0411026-prabhu.pdf"
+      },
+      {
+        "name": "Emkay Global Financial Services",
+        "heading": "Buy National Stock Exchange; target of Rs 2050: Emkay Global Financial",
+        "stance": "Buy",
+        "target": "2050",
+        "date": "2026-09-24",
+        "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260924055757_National-Stock-Exchange-2409026-emkay.pdf"
+      }
+    ],
+    "calls": [
+      {
+        "name": "Emkay Global Financial Services",
+        "stance": "Buy",
+        "target": "2050",
+        "date": "2026-11-04"
+      },
+      {
+        "name": "Prabhudas Lilladher",
+        "stance": "Buy",
+        "target": "1950",
+        "date": "2026-11-04"
+      }
+    ],
+    "ratings": [],
+    "analysts": ""
+  },
+  "plan": {
+    "symbol": "NSE",
+    "sector": "Indian Stocks",
+    "yearsRequested": 0.2,
+    "historyLabel": "3 months",
+    "dataSourceLabel": "Saved NSE/BSE market history",
+    "isSampleData": false,
+    "asOfDate": "2026-12-24",
+    "verdict": {
+      "code": "good",
+      "label": "Good",
+      "score": 70,
+      "headline": "NSE looks healthy and steady right now",
+      "summary": "Strong long-term track record (+306.1%/yr). The overall score is Good. Price Direction still shows today’s price against its 1-year average."
+    },
+    "overallRating": {
+      "score": 70,
+      "label": "Good",
+      "tone": "good",
+      "summary": "Solid overall — the strengths outweigh the warning signs.",
+      "scoredChecksCount": 13,
+      "totalChecksCount": 14,
+      "basisNote": "Based on 13 of 14 checks."
+    },
+    "action": {
+      "code": "hold",
+      "badge": "Hold · Add Later",
+      "title": "Hold NSE for now — add more later",
+      "subtitle": "This stock looks healthy and your current holding (0.9%) still has room up to 8.4%, but there is not enough free money for one share right now. Hold steady for now.",
+      "tone": "good"
+    },
+    "position": {
+      "owned": true,
+      "shares": 23,
+      "avgBuyPrice": 1731.569565,
+      "currentPrice": 2566.5,
+      "currentValue": 59030,
+      "investedValue": 39826,
+      "profitLossInr": 19203,
+      "profitLossPct": 48.2,
+      "currentWeightPct": 0.9,
+      "targetWeightMinPct": 4.4,
+      "targetWeightMaxPct": 8.4,
+      "targetValueMinInr": 275000,
+      "targetValueMaxInr": 525000,
+      "hardCapInr": 750000,
+      "portfolioBaseInr": 6270304,
+      "cashAvailableInr": 557,
+      "riskLabel": "Balanced",
+      "maxSinglePct": 12
+    },
+    "amountRange": {
+      "kind": "hold",
+      "label": "What to do today",
+      "minInr": 0,
+      "maxInr": 0,
+      "minShares": 0,
+      "maxShares": 0,
+      "note": "Keep holding your current ₹59,030 stake. There is not enough free money for one share right now, so add up to ₹4,65,971 only once there is."
+    },
+    "priceZones": {
+      "currentPrice": 2566.5,
+      "strongBuyLow": 2310,
+      "strongBuyHigh": 2410,
+      "normalBuyLow": 2310,
+      "normalBuyHigh": 2515,
+      "trimReviewPrice": 2770,
+      "stretchSellPrice": 2990,
+      "safetyFloorPrice": 2195,
+      "high52w": 2749,
+      "low52w": 1640.25,
+      "avg50": 2128.07,
+      "avg200": null,
+      "recent1mPct": 10.7,
+      "recent3mPct": null,
+      "recent1yPct": null,
+      "buyRangeLow": 2310,
+      "buyRangeHigh": 2515
+    },
+    "staggeredStrategy": {
+      "defaultTab": "profit",
+      "profitLadder": {
+        "title": "Profit-Booking",
+        "tabLabel": "Hold",
+        "coreWhy": "Nothing to sell at the sell line, so this whole stake stays as your long-term core.",
+        "showCore": true,
+        "summary": "Keep holding NSE. No profit booking is needed while this stake stays inside the 8.4% safe size.",
+        "maxBookPct": 0,
+        "coreHoldPct": 100,
+        "coreShares": 23,
+        "coreEstInr": 59000,
+        "trailPrice": 2195,
+        "taxNudge": "",
+        "tranches": []
+      },
+      "buyLadder": {
+        "summary": "Buy only in ₹2,310–₹2,515, the range that still leaves at least 10% profit to the sell line. Split planned buys across 3 price-triggered tranches (30% / 35% / 35%) while staying under the 8.4% safe limit.",
+        "deployBudgetInr": 550,
+        "tranches": [
+          {
+            "id": "buy-1",
+            "label": "Buy 1 · Starter tranche",
+            "pct": 30,
+            "triggerPrice": 2515,
+            "triggerText": "At or under ₹2,515",
+            "purpose": "Waits for the buy range so a purchase still leaves at least 10% profit to the sell line.",
+            "pauseIf": "Pause if NSE breaks below ₹2,195 on weak results.",
+            "amountInr": 0,
+            "shares": 0
+          },
+          {
+            "id": "buy-2",
+            "label": "Buy 2 · Normal pullback",
+            "pct": 35,
+            "triggerPrice": 2410,
+            "triggerText": "At or under ₹2,410",
+            "purpose": "Lowers your average buy price during routine market pullbacks.",
+            "pauseIf": "Skip if total stake in NSE would cross the 8.4% safe size.",
+            "amountInr": 0,
+            "shares": 0
+          },
+          {
+            "id": "buy-3",
+            "label": "Buy 3 · Deeper value dip",
+            "pct": 35,
+            "triggerPrice": 2310,
+            "triggerText": "At or under ₹2,310",
+            "purpose": "Keeps cash ready to accumulate at a real discount during broad dips.",
+            "pauseIf": "Cancel if price closes below ₹2,195 for several days.",
+            "amountInr": 0,
+            "shares": 0
+          }
+        ]
+      }
+    },
+    "nextSteps": [
+      {
+        "stepNumber": 1,
+        "actionLabel": "Do nothing today — hold steady",
+        "timing": "Right now",
+        "triggerPrice": 2566.5,
+        "triggerText": "Between ₹2,310 and ₹2,770",
+        "amountMinInr": 0,
+        "amountMaxInr": 0,
+        "minShares": 0,
+        "maxShares": 0,
+        "reason": "Most investing mistakes come from over-trading. Your position size is already sensible.",
+        "cancelIf": "Review early only if major company news changes the business outlook."
+      },
+      {
+        "stepNumber": 2,
+        "actionLabel": "Optional buy only on a meaningful dip",
+        "timing": "Only if price pulls back",
+        "triggerPrice": 2515,
+        "triggerText": "Near ₹2,310–₹2,515",
+        "amountMinInr": 0,
+        "amountMaxInr": 0,
+        "minShares": 0,
+        "maxShares": 0,
+        "reason": "Lets you accumulate more shares only when the market hands you a real discount.",
+        "cancelIf": "Do not add if your total stake in NSE would cross the 8.4% safe size for this rating."
+      },
+      {
+        "stepNumber": 3,
+        "actionLabel": "No profit booking needed at the sell line",
+        "timing": "Only if price surges",
+        "triggerPrice": 2770,
+        "triggerText": "At or above ₹2,770",
+        "amountMinInr": 0,
+        "amountMaxInr": 0,
+        "minShares": 0,
+        "maxShares": 0,
+        "reason": "Even at the sell line this stake stays inside the 4.4%–8.4% safe size, so there is no extra slice to sell.",
+        "cancelIf": "Hold longer if you are within 60 days of crossing the 1-year lower-tax mark."
+      }
+    ],
+    "waitForAverageAvailable": false,
+    "healthChecks": [
+      {
+        "id": "growth",
+        "title": "Long-Term Growth Power",
+        "score": 98,
+        "tone": "good",
+        "statusLabel": "Strong long-term grower",
+        "headlineValue": "+306.1% per year",
+        "plainMeaning": "Over the last 3 months, this stock grew at an average of 306.1% a year (including dividends).",
+        "exampleSentence": "This uses the 3 months of price history available for this stock.",
+        "hasData": true
+      },
+      {
+        "id": "trend",
+        "title": "Price Direction Right Now",
+        "score": 52,
+        "tone": "mixed",
+        "statusLabel": "Early recovery attempt",
+        "headlineValue": "Below 1-year average",
+        "plainMeaning": "Price has climbed back above its 2.5-month average (₹2,128.07), but is still below its 1-year average (—). Wait for stronger proof before committing big money.",
+        "exampleSentence": ""
+      },
+      {
+        "id": "safety",
+        "title": "Price Calmness & Drop Risk",
+        "score": 76,
+        "tone": "good",
+        "statusLabel": "Calm & steady",
+        "headlineValue": "±27% typical yearly swing · -8% worst fall",
+        "plainMeaning": "In a normal year, the share price moves roughly ±27%. Its deepest peak-to-bottom fall was 8%.",
+        "exampleSentence": "In its worst historical slump, ₹1,00,000 temporarily dropped to about ₹91,780 before recovering.",
+        "hasData": true
+      },
+      {
+        "id": "reward",
+        "title": "Reward vs Safe Bank Deposit",
+        "score": 95,
+        "tone": "good",
+        "statusLabel": "Strong reward for the risk",
+        "headlineValue": "11.15 extra-return score",
+        "plainMeaning": "Historically, this stock has paid meaningfully more than a safe 6.5% fixed deposit even after accounting for price bumps.",
+        "hasData": true,
+        "exampleSentence": "About ₹1,368 crore of shares trade daily — very easy to buy or sell anytime."
+      },
+      {
+        "id": "timing",
+        "title": "Buying Heat Today",
+        "score": 62,
+        "tone": "mixed",
+        "statusLabel": "Warm — do not chase",
+        "headlineValue": "69.45 / 100 heat level",
+        "plainMeaning": "Recent buying has been brisk (69.45 out of 100). Good trend, so split any purchase into smaller steps rather than buying all at once.",
+        "hasData": true,
+        "exampleSentence": "Currently 7% below its 1-year high of ₹2,749."
+      },
+      {
+        "id": "recentGrowth",
+        "title": "Recent Business Growth",
+        "score": 55,
+        "tone": "mixed",
+        "statusLabel": "Steady recent sales growth",
+        "headlineValue": "+9.5% yearly sales growth",
+        "plainMeaning": "Sales are moving forward at a steady pace without major hiccups.",
+        "exampleSentence": "Total yearly sales stand at roughly ₹19,541 crore.",
+        "hasData": true
+      },
+      {
+        "id": "profitability",
+        "title": "Profit & Margins",
+        "score": 96,
+        "tone": "good",
+        "statusLabel": "Strong profit engine",
+        "headlineValue": "26.7% profit return · 86.2% margin",
+        "plainMeaning": "The business earns ₹27 in profit for every ₹100 of owners' money and keeps about ₹86 operating profit per ₹100 of sales.",
+        "exampleSentence": "High margins give the company a cushion when raw-material or wage costs rise.",
+        "hasData": true
+      },
+      {
+        "id": "orderBook",
+        "title": "Order Book & Demand Visibility",
+        "score": 95,
+        "tone": "good",
+        "statusLabel": "Strong demand & order pipeline",
+        "headlineValue": "Growing orders with pricing power",
+        "plainMeaning": "Strong sales growth (+9.5%) alongside solid operating margins (86.2%) signals healthy order inflows and customer demand.",
+        "exampleSentence": "Tip: For exact order-book backlog (in ₹ crore) and new contract wins, confirm the latest quarterly investor presentation.",
+        "hasData": true
+      },
+      {
+        "id": "financialHealth",
+        "title": "Financial Health & Debt",
+        "score": 86,
+        "tone": "good",
+        "statusLabel": "Very strong balance sheet",
+        "headlineValue": "0.01x debt vs own money · 18% founders' stake",
+        "plainMeaning": "The company carries very little debt compared to its own money, making it resilient during market downturns or high interest rates.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "valuation",
+        "title": "Price Versus Business Value",
+        "score": 27,
+        "tone": "caution",
+        "statusLabel": "Warning for a buy",
+        "headlineValue": "P/E 57.9 · P/B 14.84",
+        "plainMeaning": "The stock looks expensive versus earnings or book value, so a high growth story alone is not enough to buy.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "earningsQuality",
+        "title": "Earnings Quality",
+        "score": 79,
+        "tone": "good",
+        "statusLabel": "Supports a buy",
+        "headlineValue": "79 / 100 earnings quality",
+        "plainMeaning": "Profits look backed by cash, interest cover, and clean income rather than one-off items.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "balanceSheet",
+        "title": "Cash Cycle & Hidden Liabilities",
+        "score": null,
+        "tone": "mixed",
+        "statusLabel": "Cash-cycle ratios skipped",
+        "headlineValue": "Check hidden liabilities",
+        "plainMeaning": "Current ratio, quick ratio, and working-capital days are skipped for financial companies. Contingent-liability and capitalized-interest figures were not published for this stock.",
+        "exampleSentence": "",
+        "hasData": false
+      },
+      {
+        "id": "ownership",
+        "title": "Founders’ Pledge & Stake Change",
+        "score": 80,
+        "tone": "good",
+        "statusLabel": "Supports a buy",
+        "headlineValue": "80 / 100 ownership extras",
+        "plainMeaning": "The founders’ stake has not dropped sharply over the last year.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "buyability",
+        "title": "Ease of Buying Today",
+        "score": 73,
+        "tone": "good",
+        "statusLabel": "Supports a buy",
+        "headlineValue": "73 / 100 buyability",
+        "plainMeaning": "The shares trade freely enough, and the price is not stretched into a hot 1-year high.",
+        "exampleSentence": "",
+        "hasData": true
+      }
+    ],
+    "ratingSections": [
+      {
+        "id": "growth",
+        "label": "Growth",
+        "score": 83,
+        "hasData": true,
+        "tone": "good",
+        "checks": [
+          {
+            "id": "growth",
+            "title": "Long-Term Growth Power",
+            "score": 98,
+            "tone": "good",
+            "statusLabel": "Strong long-term grower",
+            "headlineValue": "+306.1% per year",
+            "plainMeaning": "Over the last 3 months, this stock grew at an average of 306.1% a year (including dividends).",
+            "exampleSentence": "This uses the 3 months of price history available for this stock.",
+            "hasData": true
+          },
+          {
+            "id": "recentGrowth",
+            "title": "Recent Business Growth",
+            "score": 55,
+            "tone": "mixed",
+            "statusLabel": "Steady recent sales growth",
+            "headlineValue": "+9.5% yearly sales growth",
+            "plainMeaning": "Sales are moving forward at a steady pace without major hiccups.",
+            "exampleSentence": "Total yearly sales stand at roughly ₹19,541 crore.",
+            "hasData": true
+          },
+          {
+            "id": "orderBook",
+            "title": "Order Book & Demand Visibility",
+            "score": 95,
+            "tone": "good",
+            "statusLabel": "Strong demand & order pipeline",
+            "headlineValue": "Growing orders with pricing power",
+            "plainMeaning": "Strong sales growth (+9.5%) alongside solid operating margins (86.2%) signals healthy order inflows and customer demand.",
+            "exampleSentence": "Tip: For exact order-book backlog (in ₹ crore) and new contract wins, confirm the latest quarterly investor presentation.",
+            "hasData": true
+          }
+        ]
+      },
+      {
+        "id": "finance",
+        "label": "Finance",
+        "score": 85,
+        "hasData": true,
+        "tone": "good",
+        "checks": [
+          {
+            "id": "profitability",
+            "title": "Profit & Margins",
+            "score": 96,
+            "tone": "good",
+            "statusLabel": "Strong profit engine",
+            "headlineValue": "26.7% profit return · 86.2% margin",
+            "plainMeaning": "The business earns ₹27 in profit for every ₹100 of owners' money and keeps about ₹86 operating profit per ₹100 of sales.",
+            "exampleSentence": "High margins give the company a cushion when raw-material or wage costs rise.",
+            "hasData": true
+          },
+          {
+            "id": "earningsQuality",
+            "title": "Earnings Quality",
+            "score": 79,
+            "tone": "good",
+            "statusLabel": "Supports a buy",
+            "headlineValue": "79 / 100 earnings quality",
+            "plainMeaning": "Profits look backed by cash, interest cover, and clean income rather than one-off items.",
+            "exampleSentence": "",
+            "hasData": true
+          },
+          {
+            "id": "financialHealth",
+            "title": "Financial Health & Debt",
+            "score": 86,
+            "tone": "good",
+            "statusLabel": "Very strong balance sheet",
+            "headlineValue": "0.01x debt vs own money · 18% founders' stake",
+            "plainMeaning": "The company carries very little debt compared to its own money, making it resilient during market downturns or high interest rates.",
+            "exampleSentence": "",
+            "hasData": true
+          },
+          {
+            "id": "balanceSheet",
+            "title": "Cash Cycle & Hidden Liabilities",
+            "score": null,
+            "tone": "mixed",
+            "statusLabel": "Cash-cycle ratios skipped",
+            "headlineValue": "Check hidden liabilities",
+            "plainMeaning": "Current ratio, quick ratio, and working-capital days are skipped for financial companies. Contingent-liability and capitalized-interest figures were not published for this stock.",
+            "exampleSentence": "",
+            "hasData": false
+          },
+          {
+            "id": "ownership",
+            "title": "Founders’ Pledge & Stake Change",
+            "score": 80,
+            "tone": "good",
+            "statusLabel": "Supports a buy",
+            "headlineValue": "80 / 100 ownership extras",
+            "plainMeaning": "The founders’ stake has not dropped sharply over the last year.",
+            "exampleSentence": "",
+            "hasData": true
+          }
+        ]
+      },
+      {
+        "id": "price",
+        "label": "Price & risk",
+        "score": 69,
+        "hasData": true,
+        "tone": "good",
+        "checks": [
+          {
+            "id": "trend",
+            "title": "Price Direction Right Now",
+            "score": 52,
+            "tone": "mixed",
+            "statusLabel": "Early recovery attempt",
+            "headlineValue": "Below 1-year average",
+            "plainMeaning": "Price has climbed back above its 2.5-month average (₹2,128.07), but is still below its 1-year average (—). Wait for stronger proof before committing big money.",
+            "exampleSentence": ""
+          },
+          {
+            "id": "safety",
+            "title": "Price Calmness & Drop Risk",
+            "score": 76,
+            "tone": "good",
+            "statusLabel": "Calm & steady",
+            "headlineValue": "±27% typical yearly swing · -8% worst fall",
+            "plainMeaning": "In a normal year, the share price moves roughly ±27%. Its deepest peak-to-bottom fall was 8%.",
+            "exampleSentence": "In its worst historical slump, ₹1,00,000 temporarily dropped to about ₹91,780 before recovering.",
+            "hasData": true
+          },
+          {
+            "id": "reward",
+            "title": "Reward vs Safe Bank Deposit",
+            "score": 95,
+            "tone": "good",
+            "statusLabel": "Strong reward for the risk",
+            "headlineValue": "11.15 extra-return score",
+            "plainMeaning": "Historically, this stock has paid meaningfully more than a safe 6.5% fixed deposit even after accounting for price bumps.",
+            "hasData": true,
+            "exampleSentence": "About ₹1,368 crore of shares trade daily — very easy to buy or sell anytime."
+          },
+          {
+            "id": "timing",
+            "title": "Buying Heat Today",
+            "score": 62,
+            "tone": "mixed",
+            "statusLabel": "Warm — do not chase",
+            "headlineValue": "69.45 / 100 heat level",
+            "plainMeaning": "Recent buying has been brisk (69.45 out of 100). Good trend, so split any purchase into smaller steps rather than buying all at once.",
+            "hasData": true,
+            "exampleSentence": "Currently 7% below its 1-year high of ₹2,749."
+          },
+          {
+            "id": "buyability",
+            "title": "Ease of Buying Today",
+            "score": 73,
+            "tone": "good",
+            "statusLabel": "Supports a buy",
+            "headlineValue": "73 / 100 buyability",
+            "plainMeaning": "The shares trade freely enough, and the price is not stretched into a hot 1-year high.",
+            "exampleSentence": "",
+            "hasData": true
+          }
+        ]
+      },
+      {
+        "id": "value",
+        "label": "Value",
+        "score": 27,
+        "hasData": true,
+        "tone": "caution",
+        "checks": [
+          {
+            "id": "valuation",
+            "title": "Price Versus Business Value",
+            "score": 27,
+            "tone": "caution",
+            "statusLabel": "Warning for a buy",
+            "headlineValue": "P/E 57.9 · P/B 14.84",
+            "plainMeaning": "The stock looks expensive versus earnings or book value, so a high growth story alone is not enough to buy.",
+            "exampleSentence": "",
+            "hasData": true
+          }
+        ]
+      }
+    ],
+    "guardrails": {
+      "taxNote": "Indian stock tax rule: Selling profitable shares within 12 months is taxed at 20%. Holding longer than 12 months drops the tax to 12.5%, with ₹1.25 lakh of yearly long-term gains tax-free.",
+      "taxBadge": "12.5% after 1 yr · 20% under 1 yr",
+      "concentrationNote": "Healthy size check: NSE is 0.9% of your stock portfolio today (safe size for this rating: 4.4%–8.4%; comfort limit: 12%).",
+      "marketMoodLabel": "Mixed / Sideways",
+      "marketMoodTone": "mixed",
+      "marketMoodNote": "Overall market mood is Mixed / Sideways (fear index at 12.7 — calm). The market is selective right now. Stick to strong companies and buy on mild dips.",
+      "liquidityNote": "Easy to trade: Roughly ₹1,368 crore trades daily, so your orders fill smoothly.",
+      "upgradeTriggers": [
+        "Latest yearly sales are up 9.5%, with debt at 0.01x owners' money."
+      ],
+      "downgradeTriggers": [
+        "Price drops below the safety alert line (₹2,195) and fails to recover within a week.",
+        "Single-stock share grows above the 8.4% safe size for this rating — time to trim some profit.",
+        "Major negative company news (founders pledging their shares as loan collateral, sharp profit drop, or heavy new debt)."
+      ]
+    }
+  },
+  "analystView": {
+    "status": "unavailable",
+    "symbol": "NSE",
+    "rank": null,
+    "buying": "",
+    "holding": "",
+    "selling": "",
+    "figures": [],
+    "consensus": "",
+    "analysts": "",
+    "priceLabel": "",
+    "message": "Analyst targets were not published for NSE."
+  },
+  "forecastView": {
+    "status": "unavailable",
+    "symbol": "NSE",
+    "heading": "1-year forecast for NSE",
+    "riseLabel": "",
+    "fallLabel": "",
+    "fallNote": "",
+    "note": "",
+    "message": "A 1-year forecast is unavailable for NSE because analyst targets were not published.",
+    "risePct": null,
+    "fallPct": null
+  },
+  "failures": [
+    {
+      "check": 7,
+      "detail": "order book shown for market_services"
+    },
+    {
+      "check": 9,
+      "detail": "order book scored without a published order-book input"
+    },
+    {
+      "check": 10,
+      "detail": "annual return shown with only 0.2y of price history"
+    },
+    {
+      "check": 10,
+      "detail": "1-year return or average shown with only 0.2y of price history"
+    }
+  ]
+}

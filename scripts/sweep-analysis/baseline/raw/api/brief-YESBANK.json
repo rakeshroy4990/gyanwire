@@ -1,0 +1,88 @@
+{
+  "holdings": [
+    {
+      "target": "18",
+      "consensus": "Underperform",
+      "name": "Yes Bank Limited",
+      "stories": [
+        {
+          "title": "Sumitomo Mitsui open to raising its stake in Yes Bank: Report",
+          "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxNd1JZRVo3dUJKRkd5eUc0Qk9TaGsyd0ZRMFdscTVSWi0tNDhNYi13LWZIdUp0anl6OXp2Ui13YXFydkxnQkFpVWJLVUlMMVBQVmoxMG15WGlLNG1qcHg3aDZLTlUxZHdpUzQzSkw5ZjlmZmVkdTM2NFhLcXZCT3hOU3ZuWkR6ODBINm5DMVdNTUYwSHh3LW50YjhCaXZMeVc4dGx4Z0V3Qm5PNE9zQlE?oc=5",
+          "source": "Business Upturn",
+          "kind": "investor",
+          "publishedAt": "2026-12-21T09:35:53Z"
+        }
+      ],
+      "low": "13",
+      "high": "23",
+      "symbol": "YESBANK",
+      "median": "17",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank: target of Rs 17: ICICI Securities",
+          "stance": "Hold",
+          "target": "17",
+          "date": "2026-10-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261021090257_Yes-Bank_21102026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank; target of Rs 24: ICICI Securities",
+          "stance": "Hold",
+          "target": "24",
+          "date": "2026-07-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720054941_YES-2007026-icici.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank; target of Rs 21: ICICI Securities",
+          "stance": "Hold",
+          "target": "21",
+          "date": "2026-04-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420051025_Yes-Bank-2004026-icici.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank: target of Rs 24: ICICI Securities",
+          "stance": "Hold",
+          "target": "24",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260121092845_Yes-Bank_20012026_ICICI-Securities.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "17",
+          "date": "2026-10-17"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "7"
+        },
+        {
+          "name": "Outperform",
+          "value": "7"
+        },
+        {
+          "name": "Hold",
+          "value": "14"
+        },
+        {
+          "name": "Underperform",
+          "value": "21"
+        },
+        {
+          "name": "Sell",
+          "value": "50"
+        }
+      ],
+      "analysts": "14"
+    }
+  ]
+}

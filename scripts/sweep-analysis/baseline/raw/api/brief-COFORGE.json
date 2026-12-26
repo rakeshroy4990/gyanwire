@@ -1,0 +1,304 @@
+{
+  "holdings": [
+    {
+      "target": "2264",
+      "consensus": "Outperform",
+      "name": "Coforge Limited",
+      "stories": [
+        {
+          "title": "IT Sector Outlook: HSBC Raises Target Prices For TCS, Infosys, HCL Tech, Wipro, Coforge, Others; Upgrades Cyient To Buy",
+          "url": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxORjNXS3ZYdGwzS3UwblNRYzBRbjVOTTloczlzbGVqN1JHQWR2MlpmLWM3WW5ZRjB0MDJXQ3BCSExMbDNuQTVwMTVaQk5Lc1BEeklNOXdlRlhvT084ZE5GUzFyS3A3d3NCc1ZwVDJqWl9iUTE3OW5LZUVCUzJ2NlhEYUhNaU1pNmVkMnpmSHVjUVE3aWxiRVpRTV9obGRvRWs4aDFaV3hJYVZlZkZJNGszdFpGdlZodmtYMk5rRFoyeDlCMklOcnBXWjJIYzR6QVBQZkVrUTY4aVdkTGlqdU1ycjlGVDBqeDFMajFlQdIB9AFBVV95cUxQMGlHZktmV2F2LWktanVyaWlnaTNiYmRtQXVVbXc3YXlzbjdmMmJUT3YtR1kwTFM3YThNS1VqQkhZODBkMERYNnd2U21YQlJ4QkFtZnZleW42bFZIVjZIWkkwUmNvbEIxZUl3OUJTcjZkSTQyc1BReTFzWEwzbGNPVWNCRnE2MG4tZF81elZCQzVNNi12U3JTdHlvby1nWmdIZUZQN1dkRG8xS09OTTVsWDRoc2oyMGJzeGMwMEJoWFpJclVOQ1FRVXpCaU9idjhxczRYbEZnZlZBNTk2a1VEZ0hTN3h0Z1BzN2RRamg3RUlVeksw?oc=5",
+          "source": "NDTV Profit",
+          "kind": "broker",
+          "broker": "HSBC",
+          "stance": "Buy",
+          "publishedAt": "2026-11-30T08:00:00Z"
+        },
+        {
+          "title": "Coforge-Cigniti Merger Turns Effective: $2.50B AI-Native Engineering Entity Formed",
+          "url": "https://news.google.com/rss/articles/CBMi-gFBVV95cUxQYXpFaUl5M09WY3pTcklST3FtaFZyczdtVjV1T2NqWDVpdmQ4S003YTJJTVhOMVVBMHFtN0dUM1FRTFRQdFhhcGdKNzI3aWh5Wm9YNC1NTWZKUHJ4cDlrQ1pnVmlTV180ZXZzb3dYS0ZCN0JtcVQzQWg2eTk5NlFnVzQ4R1B3OHZTcGdzN2F4VjU2SXBxZGFDa2NGOGlEaTB2X18yNnRFLW5nZUVtZUE1enBPVWZxMzUyVTdicDUtbjFsUjlHWFZyNXh1LXdFVnN1elNQdUFUaUwwV2IwSzNOUTFra28xVzNvVWFtOW1ROVF5Tnk0RkgyNTRn?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-25T01:17:41Z"
+        },
+        {
+          "title": "Coforge Share Price Falls Over 5% Amid Block Deal Concerns on NSE and BSE; Advent May Offload Up to 10% Stake",
+          "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxPZ2NNbDliSERXTkc5Q2VmTVZialN5dnl0ckc2NUxWM0pSdEJYNFhQSVplV05RQkNkazM3UDRhdFZEbFJQTHdYenZMREtzTUc0WHJlal9UcGQ0b1JtaUN6WGJHNnVVQ0p6ZF9Fd3pJSWwxZWdtMndqQVpPZlY2b0JUM1dpRm50NzJzWTVhOGtfUndMWXhlcEp4U2hGX2tZUTE2UGJQWGxJUmo?oc=5",
+          "source": "Kotak Neo",
+          "kind": "investor",
+          "publishedAt": "2026-11-26T08:00:00Z"
+        }
+      ],
+      "low": "1267",
+      "high": "2930",
+      "symbol": "COFORGE",
+      "median": "2290",
+      "sector": "IT Services & Consulting",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2860: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2860",
+          "date": "2026-12-09",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/12/20261210072844_Coforge-1012026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2370: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2370",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090110_Coforge_26102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge: target of Rs 2290: ICICI Securities",
+          "stance": "Buy",
+          "target": "2290",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026085948_Coforge-2610026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2300: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2300",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026070428_Coforge-2610026-prabhu.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Coforge; target of Rs 2100: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "2100",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026044552_Coforge-2610026-emkay.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2120: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2120",
+          "date": "2026-09-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260918045048_Coforge-1809026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-09-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260918044703_Coforge-1809026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-09-15",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260915062812_Coforge-1509026-moti.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Coforge; target of Rs 2000: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "2000",
+          "date": "2026-09-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260915042710_Coforge-1509026-emkay.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-09-09",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260910083849_Coforge-1009026-moti.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge; target of Rs 1950: ICICI Securities",
+          "stance": "Buy",
+          "target": "1950",
+          "date": "2026-07-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729093857_Coforge-2907026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729091538_Coforge_29072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2120: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2120",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729070443_Coforge-2907026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Coforge; target of Rs 2050: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "2050",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729044213_Coforge-2907026-choice.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2020: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2020",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260618055439_Coforge-1806026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge; target of Rs 1690: ICICI Securities",
+          "stance": "Buy",
+          "target": "1690",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260617070524_Coforge-1706026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 1900: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1900",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260617053615_Coforge-1706026-moti.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Coforge; target of Rs 1550: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1550",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260617040304_Coforge-1706026-emkay.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge; target of Rs 1660: ICICI Securities",
+          "stance": "Buy",
+          "target": "1660",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506083246_Coforge-0605026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2020: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2020",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506061839_Coforge-0605026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Coforge; target of Rs 1900: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "1900",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506044552_Coforge-0605026-choice.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 1800: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1800",
+          "date": "2026-05-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506085528_Coforge_06052026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 1880: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1880",
+          "date": "2026-03-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260323071545_Coforge-2303026-moti.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2150: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2150",
+          "date": "2026-01-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260128074040_Coforge-2801026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2500: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2500",
+          "date": "2026-01-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260127090155_Coforge_27012026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2140: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2140",
+          "date": "2026-01-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260106094429_Coforge-06012026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "2860",
+          "date": "2026-12-09"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "2100",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "2290",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2300",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "2050",
+          "date": "2026-07-28"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "59"
+        },
+        {
+          "name": "Outperform",
+          "value": "24"
+        },
+        {
+          "name": "Hold",
+          "value": "5"
+        },
+        {
+          "name": "Underperform",
+          "value": "3"
+        },
+        {
+          "name": "Sell",
+          "value": "8"
+        }
+      ],
+      "analysts": "37"
+    }
+  ]
+}

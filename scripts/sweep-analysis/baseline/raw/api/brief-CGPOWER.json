@@ -1,0 +1,88 @@
+{
+  "holdings": [
+    {
+      "target": "965",
+      "consensus": "Outperform",
+      "name": "CG Power and Industrial Solutions Limited",
+      "stories": [
+        {
+          "title": "CG Power & Industrial Solutions Share Price, Stock Price Today - NSE/BSE Live",
+          "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxOT295Nng2eTMyV29oRFg4bk9VS0J0QThTWktlLXh1ZE9lXzl5WUJFZzAxai1IaWdrUkF2NTRJVzdYb1ZqaTRfbUlKek9wMEpMUmd6d0hHdHR3ZnB3dl94TmswbGo4OUdqamVKTU1ZTWNnY3NrNm1JeUR6RUl5TmdKYW1ycHlHMmg3VUNOVXk5dWY?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "low": "720",
+      "high": "1140",
+      "symbol": "CGPOWER",
+      "median": "980",
+      "sector": "Heavy Electrical Equipments",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 1140: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1140",
+          "date": "2026-10-25",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090057_CG-Power-and-Industrial-Solutions_26102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 1020: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1020",
+          "date": "2026-09-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260904060316_CG-Power-and-Industrial-Solutions-0409026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 975: Motilal Oswal",
+          "stance": "Buy",
+          "target": "975",
+          "date": "2026-07-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260727091301_CG-Power-and-Industrial-Solutions_27072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 940: Motilal Oswal",
+          "stance": "Buy",
+          "target": "940",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260507091411_CG-Power-and-Industrial-Solutions_07052026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "1140",
+          "date": "2026-10-25"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "53"
+        },
+        {
+          "name": "Outperform",
+          "value": "21"
+        },
+        {
+          "name": "Hold",
+          "value": "11"
+        },
+        {
+          "name": "Underperform",
+          "value": "5"
+        },
+        {
+          "name": "Sell",
+          "value": "11"
+        }
+      ],
+      "analysts": "19"
+    }
+  ]
+}

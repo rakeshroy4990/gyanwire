@@ -1,0 +1,102 @@
+{
+  "holdings": [
+    {
+      "target": "1363",
+      "consensus": "Hold",
+      "name": "Central Depository Services (India) Ltd",
+      "stories": [
+        {
+          "title": "CDSL Q4 FY26 Results: ₹12.75 Dividend Recommended, Detailed Financials Released",
+          "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxQVEZObjhCdDR2SUJseEhvOE5QZkVseDZ5eW1HNjFwa2pKQnJYUUFkMmZuNEtlb0UxNDhYTXJKYXA0cVVuYTh5Q1pYcmNKdmZJWlpLSm9jVmxfRHdXaDl0U2xlc3dzX1FqeVg1OFZkYXBTSG1EWFRJYjVDM3hZRkhSWWdHZ3g3WXBYQUd1Q01RamdaNGQ4MHIzQlNTNWpVVU9jbFhzOVozYUxDZnBma2xzNjJ5bWxlOFdHdzY2WUhlZ2IyUUU?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-22T06:22:20Z"
+        }
+      ],
+      "low": "1140",
+      "high": "1570",
+      "symbol": "CDSL",
+      "median": "1365",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral CDSL; target of Rs 1300: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1300",
+          "date": "2026-11-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261103105242_CDSL_03112026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Reduce Central Depository Services; target of Rs 1140: ICICI Securities",
+          "stance": "Sell",
+          "target": "1140",
+          "date": "2026-08-11",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260811071137_Central-Depository-Services-1107026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral CDSL; target of Rs 1200: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1200",
+          "date": "2026-08-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260804151657_CDSL_04082026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Central Depository Services; target of Rs 1180: ICICI Direct",
+          "stance": "Buy",
+          "target": "1180",
+          "date": "2026-03-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260312045200_Central-Depository-Services-1203026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral CDSL of Rs 1410: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1410",
+          "date": "2026-02-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260204093727_CDSL_03022026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Hold",
+          "target": "1300",
+          "date": "2026-11-02"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Sell",
+          "target": "1140",
+          "date": "2026-08-11"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "13"
+        },
+        {
+          "name": "Outperform",
+          "value": "27"
+        },
+        {
+          "name": "Hold",
+          "value": "33"
+        },
+        {
+          "name": "Underperform",
+          "value": "20"
+        },
+        {
+          "name": "Sell",
+          "value": "7"
+        }
+      ],
+      "analysts": "15"
+    }
+  ]
+}

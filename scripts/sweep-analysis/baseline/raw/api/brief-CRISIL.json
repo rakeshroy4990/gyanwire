@@ -1,0 +1,62 @@
+{
+  "holdings": [
+    {
+      "target": "5150",
+      "consensus": "Buy",
+      "name": "CRISIL Ltd",
+      "stories": [
+        {
+          "title": "India's home textile capex to double to $700 mn over two years: Crisil",
+          "url": "https://news.google.com/rss/articles/CBMi1gFBVV95cUxNUmM4aGJTaG1HM1UyeWVJSzBnSkFWbHR0VHVCM0Vva0J5MXpDd1JkX2p0WEl5OHJUMk1PUC01QnJEN0lxMHB2ZXRxaVE4Zm5kZTNjcmFfNGlZekphSDMyb2J0b0R4cmVLQkNVUWVOMXZlZG9mWTZiVDR6Z1U4eExVMHl4dGJYdFo1N3pldW5ad1RQYmUySlB5RVE2cjFITzNBZUpoVDhseDBwVFYwb3d5ZmV4UDFtRHVNVlFwRkQxazNkOVdyakNibWhheGxtV2pHNnpyWVdB?oc=5",
+          "source": "Fibre2Fashion",
+          "kind": "project",
+          "publishedAt": "2026-12-23T13:19:10Z"
+        },
+        {
+          "title": "India's home textile industry to double capex to Rs 7,000 crore over next two fiscals: Crisil",
+          "url": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxOdzZPVWxYTk9IQWVMS0h5TG1CYkN0UU5aY2hIQjdEVWFnZHB1eXdCc09Ha09nYTd3SFkybFROd0M0Vy1vay1wNHo2dmFMMGJNcWd0YWpyck5VSzZnU0tBa1MzZU5qM050Ulk1MjlZVXpiUjlPN0Y2c1lwVlRoVmV6eFBBbndZNG1ESzlOUjE0YU1HUHJDQjhoX0F3UkdjMVJaVGJvTzVMZm9GOWJ6d0VpQUkyeGtVdFk2R0t5VjY3aFhqZFlZdHlMY045RkZBUUI0VDZwdFV4WGVNUFJZWUJ0ZGw5Q2FMTWpNS2l2aFcxNNIB9AFBVV95cUxNZmlRcGVUMGxieEdkdXE0N0lmN1BKaElDOGJuV0N0TE5jYjFPbndxNjZRNFlMOGJQMmhpYkhSVG55ZmVyaFZsblBJOEpsN0hkWkt2M05KdHBpei1WdXBEejRCUmN3SVYwdEN1U0hyeWp3aXp6Ymxxb2pJRDB4bkYwTFo0Y19UMUtnSW1rZ0J3cUlfMzlXMzBUS3M1X25BZHR3emViUXJibnZvR0tGUWNLV1RDOC1sWUVTTFlPbUJyYzFFc0hwQ2Y4Y0VKUDIxWnN3Sm1jeG1pVDhjQnJxV0dUU1ZSTVdSZ0RjTC1MVlhmdFRzbXpK?oc=5",
+          "source": "ET Retail",
+          "kind": "project",
+          "publishedAt": "2026-12-23T13:17:00Z"
+        },
+        {
+          "title": "Jindal Drilling JINDRILL CRISIL Rating Upgrade AA-",
+          "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxORU5rbGRhNEJ4a2FhVTZqRlM4bE1kbmNzazQyZVRabmZ1bldHRTlNUU9hVERPbjZ2VUJVZG9sR2o5TVhOS3lXcWhnN3NmeWJFZ3Bjbm9EWlA0NmxsZk5xLWNCZExnU2x6c1NFUXpBd3ExaUhuejVZMlRGNVpaYlM4alJLNk1fMTR0d3JwemFTS01BMnlrblZUdUZHekhPeU0yaTlGTVVSU3I1eWhhLVBsX1Jhcw?oc=5",
+          "source": "Kalkine India",
+          "kind": "major",
+          "publishedAt": "2026-12-24T06:08:00Z"
+        }
+      ],
+      "low": "5100",
+      "high": "5200",
+      "symbol": "CRISIL",
+      "median": "5150",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "50"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "2"
+    }
+  ]
+}

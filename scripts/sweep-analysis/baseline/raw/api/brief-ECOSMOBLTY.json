@@ -1,0 +1,48 @@
+{
+  "holdings": [
+    {
+      "target": "188",
+      "consensus": "Buy",
+      "name": "ECOS (India) Mobility & Hospitality Ltd",
+      "stories": [
+        {
+          "title": "Ecos (India) Mobility & Hospitality Ltd Q1 FY27 Concall: Transcript, Recording & Results",
+          "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxQdXVXTmMtYkRraGE5d0d3TEFuTTgzOWJwZ214VEQzOE85R09HaElfZVFUQjBDOWhVd2FQc21IaEhKeGlyRUlpTHZKYjRHNnM1TGJQY1YxRElfU0hFVDhkekVWNGFBWDBsMklZTktkWXd6NmhMNEk1WU9uSlozQlJDNnE2QmFKckFBbE9KSGt6U3FMQ1h0bHo1ejR0VkxvNHp0clhSaFRkVQ?oc=5",
+          "source": "Multibagg AI",
+          "kind": "major",
+          "publishedAt": "2026-12-15T07:14:24Z"
+        }
+      ],
+      "low": "188",
+      "high": "188",
+      "symbol": "ECOSMOBLTY",
+      "median": "",
+      "sector": "Tour & Travel Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "100"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "holding": {
+    "symbol": "SGBDE31III",
+    "name": "SGBDE31III",
+    "quantity": 4,
+    "price": 12895,
+    "averagePrice": 6149,
+    "value": 51580,
+    "investedValue": 24596,
+    "pnl": 26984,
+    "weightPct": 0.8,
+    "profitLossPct": 109.7
+  },
+  "stock": {
+    "found": false,
+    "symbol": "SGBDE31III",
+    "message": "No NSE/BSE price history found for SGBDE31III. Check the ticker symbol and try again."
+  },
+  "brief": {
+    "target": "",
+    "consensus": "",
+    "name": "",
+    "stories": [],
+    "low": "",
+    "high": "",
+    "symbol": "SGBDE31III",
+    "median": "",
+    "sector": "",
+    "notes": [],
+    "calls": [],
+    "ratings": [],
+    "analysts": ""
+  }
+}

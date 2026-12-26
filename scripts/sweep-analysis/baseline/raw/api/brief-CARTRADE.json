@@ -1,0 +1,48 @@
+{
+  "holdings": [
+    {
+      "target": "3092",
+      "consensus": "Outperform",
+      "name": "CarTrade Tech Limited",
+      "stories": [
+        {
+          "title": "CarTrade Tech Share Price Falling: Sales Up 10%, Profit Flat",
+          "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTFA4ZXBxWEZFcWFuMjNFeENPdXRSanhXemI1N1Q3UmFRNm14VEVxVW5nWmtRamYyb1Q5ZHpRa1FyUVhRZTNibXh6b195N2ZwbEVLYldfOWloTTA2a0s0b012THBabmVTY3EwSk1iUEl6S3RlWUE?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-11T08:00:00Z"
+        }
+      ],
+      "low": "2250",
+      "high": "3800",
+      "symbol": "CARTRADE",
+      "median": "3243",
+      "sector": "Online Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "60"
+        },
+        {
+          "name": "Outperform",
+          "value": "30"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "10"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "10"
+    }
+  ]
+}

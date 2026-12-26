@@ -1,0 +1,3322 @@
+{
+  "holdings": [
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Advani Hotels and Resorts (India) Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "ADVANIHOTR",
+      "median": "",
+      "sector": "Hotels, Resorts & Cruise Lines",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "275",
+      "consensus": "Outperform",
+      "name": "Afcons Infrastructure Limited",
+      "stories": [
+        {
+          "title": "Afcons Infrastructure Selected as Most Suitable Bidder for Croatia Railway Project Worth €677.07 Million",
+          "url": "https://news.google.com/rss/articles/CBMi8gFBVV95cUxOeDcwSGxhYnBxcUtwMGFZaTRBOUJMc0hIbEJQckpmSUZKeXBkdlVwWXZWdk5DeWFDTmllUmw4VXhZUTVaa2RZQi04RUJzQ1JNbHlRUzVyckR4XzNZcEFlakN3Vmh2Zk9jaDhYU0FNTGdRdGlGUkt0NEF3bS1uWkhvTTlNMURoUEpHQWtfSUF6ZFJ4U2FSbVlTSkxlTUYxZnFjQlJwS3JTelhvWTB1czktcWZXbWZfTXdvWWZJd2pJdGZaRkR6ZUVtbGV1cF9aYmRFQ283Q3hLYkxkbzl3UnEySEVaN1cyUG14NFdFSkQxMGxfdw?oc=5",
+          "source": "scanx.trade",
+          "kind": "project",
+          "publishedAt": "2026-12-25T00:47:51Z"
+        },
+        {
+          "title": "Afcons Q1FY27: Profit returns as order book hits ₹43,290 crore",
+          "url": "https://news.google.com/rss/articles/CBMivgFBVV95cUxQNVFwdmhfMzVvRWg1cUVxZnU2ZXNOV3V5OTNMYXRUd2ltWmNUbENQVTQ2Z0czWVVFeVBIY3ExOVBqMzRDb0NhMHRzZ29UaUZBTGthWkRacWpOY1lxcDJCYVlIeHh5bEg1N1B3RzNPcUhyNGtFTDB1REg5Yk82TVk0QmRBTGFyZW1TamRQZzlaQVlsSG5xcG9KYndWR3c0NVQ0ZkszcThDQVhOblRFVGljUlpYbkFSNk1jYld6bWxB?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-22T10:27:42Z"
+        }
+      ],
+      "low": "175",
+      "high": "361",
+      "symbol": "AFCONS",
+      "median": "272.5",
+      "sector": "Construction & Engineering",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Afcons Infrastructure: target of Rs 230: ICICI Securities",
+          "stance": "Hold",
+          "target": "230",
+          "date": "2026-11-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261107101639_Afcons-Infrastructure_06112026_ICICI-Seurities.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "230",
+          "date": "2026-11-06"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "40"
+        },
+        {
+          "name": "Outperform",
+          "value": "10"
+        },
+        {
+          "name": "Hold",
+          "value": "30"
+        },
+        {
+          "name": "Underperform",
+          "value": "10"
+        },
+        {
+          "name": "Sell",
+          "value": "10"
+        }
+      ],
+      "analysts": "10"
+    },
+    {
+      "target": "438",
+      "consensus": "Buy",
+      "name": "Awfis Space Solutions Ltd",
+      "stories": [],
+      "low": "286",
+      "high": "744",
+      "symbol": "AWFIS",
+      "median": "425",
+      "sector": "Business Support Services",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Awfis Space Solutions; target of Rs 384: ICICI Securities",
+          "stance": "Buy",
+          "target": "384",
+          "date": "2026-11-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261107101903_Awfis-Space-Solutions_06112026_ICICI-Secruties.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Awfis Space Solutions; target of Rs 590: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "590",
+          "date": "2026-02-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260203062403_Awfis-Space-Solutions-0302026-choice.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "384",
+          "date": "2026-11-05"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "590",
+          "date": "2026-02-03"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "88"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "13"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "8"
+    },
+    {
+      "target": "495",
+      "consensus": "Buy",
+      "name": "Bharat Electronics Ltd",
+      "stories": [
+        {
+          "title": "Nomura sees private capex revival in 2027, picks HAL, BEL and GE Vernova T&D; raises HAL target price...",
+          "url": "https://news.google.com/rss/articles/CBMihAJBVV95cUxONlZhaHA3QkREMXBqMjRBdTR1bWh4dTZkRGhVZGxuTjM1dExrQWpQQm85ZzVaX0VteWVBS3pfM2VNcmZ5WHdwQTFzVmZWME1QdUoxNGJ3RHFfckFQOUdFREQyU3h2UnNDbjJaR0hPU19leVc4MHF4RXhKQnVKWm1PUFVmamQzeW50R2Y1ai1zLVJaR2d5dGxBTVJTN2IyWVd2d0FBVmNoNnFoaGdjZVA0MTNPb01uM2g3eTV2VjVrTnJab29zTnlyQ1p4Zm9jcklFMmhBRnRRQm1RUjR2cER4TWluVGJaM2VMRmc5VXdGZENCR1Y0OUpmeWtOcVI1dXB6bEU3cNIBigJBVV95cUxPdmd6RU55UVZXVFBBMkJHTzdFR3Q5VWdMMHJtejBRcDV1MGttRzhLaEg0UkJ6bkpsZ2FGaXdWaE9ad09SaUk0dy01Xy1VYjR1b2x1QjFSc3NicVBibzhpQUNnU0ZvNDRrVHpkU1Bwd3JxVTFtQl9hS1dGN1hsMExQZjFETTJ3SndMYVdQbzI0dm1seDE1bXBVWlhxWm1BWEU1LWNfYlhiMkMydEpkRU1mZ0Nia0FwZjJueDRZRjV3UWVJVDZFVm0wb3VCMnlFb2s2ME0tbjZhaEVZdWNGNGc1ZnQ4djEzOXM1YW0zTHhuYkZubVZ6Z3htdWFZOGo0SFpUM0xWVU5GQzVhQQ?oc=5",
+          "source": "Moneycontrol.com",
+          "kind": "broker",
+          "broker": "Nomura",
+          "publishedAt": "2026-12-07T08:00:00Z"
+        },
+        {
+          "title": "JP Morgan downgrades Bel Fuse to Neutral from Overweight, lowers price target to $270 from $360",
+          "url": "https://news.google.com/rss/articles/CBMi6gFBVV95cUxOSmNNWVBYYm1ZLUZ2b1BsZVNDMXE0Zk5nTWJOcFdJZVNMQ2diOXRfOVV2Q2llVXYyMlhYVWNpclB1eG9XNlBjRzdrZ2FXbTYxUXRWeXpWSTdlXzY5dGZzYmdOR3hEQ0V3bjdCTEU2c0pIYzBQSmxpY3RXM29EQnJNWjdaV3FSRG93M3lwdXVQQUk2eGNXSTg5djFzamQxdzUxMVFGOGNnRkp0eHNfcTNqYVA1ajdiVjJ5RE56VTdoRXJ0QXRjcXo4WUs2XzFvOGZqQmp6YUhyODJEay1adENaQ0JySXl1eEh4YVE?oc=5",
+          "source": "TradingView",
+          "kind": "broker",
+          "broker": "JP Morgan",
+          "stance": "Hold",
+          "publishedAt": "2026-12-02T08:00:00Z"
+        },
+        {
+          "title": "BEL shares decline 3% as L&T-led consortium loses Rs 15,000-crore AMCA project",
+          "url": "https://news.google.com/rss/articles/CBMi2gFBVV95cUxQWGg1QlVXOVJiQzR5VG9ubWpGRFdKdTVMQmttamlsRi04T3lDTXh3SDJlc0JFMkE3V0JCRDh0UFRMYV80M0RVakVBekNmdEZncWdvcFhrSFQtZFBpclAteEhIaEt0bExrUmhOakdlZEdnYTR3TS03VzJhLTJlTVY4NDBfZlhTMkRjY25jbXVEOVhMZFNPMWdldXYtTnBmbTJiY2FQWVMxdWZybzFPRlJYaWdFYmdlT2lEYl8wWjNPeHJHRjljdWNFU0o0YWZpT2UzQTJPZHdoY05Vd9IB3wFBVV95cUxPT0g5ZW1CcEZQVjEwRmZ4b2VaUGp5UmlsYVg0VW1vUVV0VGFkWFZEVnBxZXdBbmhvSzQyZlFhWmZHUFBMdnROcVQxNUluS0o2NkhRZVFyd192SDdFbUp4UWpvY3AzaUQ1OWtXdnBYQW9wWGJ6eVVIYnRDNGhKNF9jWmY4ZTc4V00xX0FNMXBaTGhlN1hsRE5WUlV6bG9zZ2RJT1ZLcXVBTTdkcWpSNjA1MHJBcHZZOGVFX2RkWDE2VDQ2dTdFdEpMNmtEeVlSMWpNZVprZDJpanZMeGdzVjBj?oc=5",
+          "source": "Moneycontrol.com",
+          "kind": "project",
+          "publishedAt": "2026-12-08T08:00:00Z"
+        }
+      ],
+      "low": "347",
+      "high": "550",
+      "symbol": "BEL",
+      "median": "514",
+      "sector": "Electronic Equipments",
+      "notes": [
+        {
+          "name": "Geojit Financial Services",
+          "heading": "Buy Bharat Electronics; target of Rs 517: Geojit Financial Services",
+          "stance": "Buy",
+          "target": "517",
+          "date": "2026-12-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/12/20261214073858_Bharat-Electronics-1412026-geo.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Bharat Electronics; target of Rs 446: ICICI Securities",
+          "stance": "Buy",
+          "target": "446",
+          "date": "2026-11-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104150854_Bharat-Electronics_04112026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "Moneycontrol",
+          "heading": "Buy Bharat Electronics; target of Rs 490: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "490",
+          "date": "2026-11-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104062334_Bharat-Electronics-0411026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Bharat Electronics; target of Rs 540: Motilal Oswal",
+          "stance": "Buy",
+          "target": "540",
+          "date": "2026-11-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104092112_Bharat-Electronics_04112026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate Bharat Electronics; target of Rs 452: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "452",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728045903_Bharat-Electronics-2707026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Bharat Electronics; target of Rs 500: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "500",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728042749_Bharat-Electronics-2707026-choice.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Bharat Electronics; target of Rs 530: Motilal Oswal",
+          "stance": "Buy",
+          "target": "530",
+          "date": "2026-07-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728085432_Bharat-Electronics_28072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate Bharat Electronics; target of Rs 453: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "453",
+          "date": "2026-05-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260521090924_Bharat-Electronics-2005026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce Bharat Electronics; target of Rs 411: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "411",
+          "date": "2026-01-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260129062927_Bharat-Electronics-2901026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Bharat Electronics; target of Rs 550: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "550",
+          "date": "2026-01-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260129051240_Bharat-Electronics-2901026-choice.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Bharat Electronics; target of Rs 520: Motilal Oswal",
+          "stance": "Buy",
+          "target": "520",
+          "date": "2026-01-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260130042559_Bharat-Electronics_29012026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Geojit Financial Services",
+          "stance": "Buy",
+          "target": "517",
+          "date": "2026-12-14"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "446",
+          "date": "2026-11-04"
+        },
+        {
+          "name": "Moneycontrol",
+          "stance": "Buy",
+          "target": "490",
+          "date": "2026-11-04"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "540",
+          "date": "2026-11-03"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "500",
+          "date": "2026-07-28"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "452",
+          "date": "2026-07-28"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "76"
+        },
+        {
+          "name": "Outperform",
+          "value": "21"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "3"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "29"
+    },
+    {
+      "target": "4347",
+      "consensus": "Outperform",
+      "name": "BSE Ltd",
+      "stories": [
+        {
+          "title": "BSE derivatives launch a new opportunity as per Macquarie, check price target",
+          "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxQRXRiU1U1UU5OQ3AxclN3Z1YwWUI4ZFpOdTJneUM5Qy1sTXowS2lFMi1zbkg3QUJfaHk4NVZFRHdtMFBHdFAtV2NCT1dzX1FmNUoyWkxCaGt3VEh1ZzgtTDRWT1FEek9NU2lHZUVTeWhqd3ItXzhER2NoUTlCNjB1aWE0UlFreXUxSkNJTVFyTy1UMVJ2VmFWODYxWkVlQUdSUHQtVzU5RURGVVZVcy01MkpYWTZkUzloV19YVTgyeWhKQmZEU3I4c2FKbmpuUdIB0wFBVV95cUxQaEExcVJYcFhMLUJvdE90SnhOeTJuZmhINDF1OEEyanBOU3VMeW1RaXNxSmk2VWZQZDBodlZ2VjNYRWRPWFRVckE0V191NlZzLW04RmZBdWp4Z2Z5d2hUcURBT2thd1Z4SWNJTnNINGlRb2RoWGNrOEZPODJXbGpVYjNCTm9fNjluMU8wd1c0LU9uNEJUQ3RENUF1UFMyUGg1MzZwVmg0QlRGeEQ4dFBtaTc0VVlROGhwdGs2d2dkam9rMGRPTXVKalJSbkZMZlpFNzJV?oc=5",
+          "source": "CNBC TV18",
+          "kind": "broker",
+          "broker": "Macquarie",
+          "publishedAt": "2026-12-03T08:00:00Z"
+        },
+        {
+          "title": "NSE, BSE stock ratings: HSBC initiates coverage; sees strong growth prospects for BSE, limited upside for...",
+          "url": "https://news.google.com/rss/articles/CBMi_wFBVV95cUxOZ0ZaWFFlQlJQbXlMQXhUbDNzaHVGMWRlQWVVSmF2Wnh0aHpjUnlTOFJmLVZEOUFCVndtTGpORURKN0tBYmYtaXluZXA3dGRSTnpjQUZTelJVSE9Jd1Rjdy16YnFXTVdZdmw3RlhWZEFFcl91TzdIRTZkZDZJeEJDdmhRNEd5eExjZWtrdG9EdzNMY2t2RmR1UHRsUVotR25xbzZPYnRFOHhhdTQ4My1DZUNzVGEwcko1WlJCWHJZdGdsaXB1WnBDV2hGZVU5V25sbnQzbUdUVnpxRmNKRy1ZaHR0RGJRbWxpbUg3ajBoSmpldjhvM09NaS16QnBBbUXSAYQCQVVfeXFMTmtNNEJCZW16NldFWnpmanlYM3QxZW14c1NEZ1Bfb1lleTZFcTEwQ0xRYmM2dzV0d01zUktxQ0NyMUFGcGp0VktkVDBNM0RwdEhNN1oyMDVmTkJPcDZ1OGNLSmFNcEp3RWQ3UjJuakJrTWJwWUdyRUhFSFp4UFhfOFJ4NlV4X01QUDVrNVR2dWJlRWtvYnFaVjhYNk9Pb3FrRzVyQWtBaWhxTTk5ZE84Q1l0V2JPaThTNlJvZmVEejlIanVRb1hCS1NncXpMcVI5N1NlbXhNaFpQLUVRa2R3Nk9qMWtSenNJS2hlM1UwM0pOSXRPemdHNXhORE9zeUdFMzR3YUM?oc=5",
+          "source": "Moneycontrol.com",
+          "kind": "broker",
+          "broker": "HSBC",
+          "publishedAt": "2026-11-26T08:00:00Z"
+        },
+        {
+          "title": "Jefferies Raises Targets On NSE, BSE, MCX And Groww: Why It Still Prefers These 5 Market Stocks",
+          "url": "https://news.google.com/rss/articles/CBMimAJBVV95cUxQeDhtS0ZmMW10R3pfeGwzZlJudnhZNzBQOUMybzZzWHowYzBrY3FXQmJwYThnalBmX1Awd1pYN01MV2Z0Ml9YZHB4TG9xVGhVRGlGXzNOZEVoOWF3X1RXZkhvYThJbVZEazJJbDM3aWY3aHB5SVp0RFV4dllGZUdRSE9FY1VqdlQ3bWE1QjZiX2FWY2RvYWpDRU0xck4weVNIUkgtWW5TUi1zTGZ0S1RiS2tSSUExRW9WeFFHVTE2UzQwOVkwN1R4dDAzN1BEc0VMa3Y4R1pMSGk4UUkwS3lXTkdoZFFUMTBPWTVIMnlEbnN1M0N2R3IybWtrVTR0SDFCZHZjdW1HUGpDSmYtRzR6TTc3Q2o0SUN60gGgAkFVX3lxTFBTajcweGhab0d3VHdPWXpGc1Y1Rzg1QnVxLUNlajMtWEEteUVBQ0hnQ3hybHVudjBoWkNqUmtCR29FNnp2SkM4ejFoSHgwWHRoVjJ4dHdvYjBoUTJjMXFWUHcwR0t6dEo4NjlYcTVqZDMzeDBZczJrR1lvTDU3dWxLcEIyUXdKX19HX1l5RXJaUURWTFZRalF1MlVFVE5FNGpGZTlSdDNqOVBSVjVHZXVxczcwT2YxaERCOWtkTk9ZSlRVWFhtVzROeVEtT2k2Vm9kNThwSHE0UmlIQmwyNnRGZEY5MVMwVm5iYjA5UDBPbGRXaWpHbTJpWFpxSGNFTTZMa29UTWlzdGlpdlhNWEkxZktzcEttVGdYNGRVc3lTNQ?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-01T08:00:00Z"
+        }
+      ],
+      "low": "3000",
+      "high": "5150",
+      "symbol": "BSE",
+      "median": "4500",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate BSE; target of Rs 4850: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "4850",
+          "date": "2026-12-21",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/12/20261221041145_BSE-2112026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy BSE; target of Rs 5100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "5100",
+          "date": "2026-12-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/12/20261218063856_BSE-1812026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy BSE; target of Rs 4000: Motilal Oswal",
+          "stance": "Buy",
+          "target": "4000",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090042_BSE_26102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy BSE; target of Rs 4025: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "4025",
+          "date": "2026-08-21",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260824041126_BSE-2407026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold BSE; target of Rs 3530: ICICI Securities",
+          "stance": "Hold",
+          "target": "3530",
+          "date": "2026-08-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260806075014_BSE-0607026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy BSE; target of Rs 4850: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "4850",
+          "date": "2026-08-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260805055153_BSE-0507026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral BSE; target of Rs 3900: Motilal Oswal",
+          "stance": "Hold",
+          "target": "3900",
+          "date": "2026-08-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260805083411_BSE_05082026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy BSE; target of Rs 4850: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "4850",
+          "date": "2026-06-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260618071211_BSE-1806026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral BSE; target of Rs 4400: Motilal Oswal",
+          "stance": "Hold",
+          "target": "4400",
+          "date": "2026-05-07",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260508054440_BSE_08052026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "4850",
+          "date": "2026-12-21"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "5100",
+          "date": "2026-12-17"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "3530",
+          "date": "2026-08-06"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "52"
+        },
+        {
+          "name": "Outperform",
+          "value": "24"
+        },
+        {
+          "name": "Hold",
+          "value": "10"
+        },
+        {
+          "name": "Underperform",
+          "value": "5"
+        },
+        {
+          "name": "Sell",
+          "value": "10"
+        }
+      ],
+      "analysts": "21"
+    },
+    {
+      "target": "879",
+      "consensus": "Buy",
+      "name": "Computer Age Management Services Limited",
+      "stories": [
+        {
+          "title": "CAMS Q2FY27 results: Net profit up 14.4% YoY to ₹131.49 crore",
+          "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOSmN0QW1WbXBjWnY5OG1zNk90VU5wZVhkMy1SSWNCbHdlUXY0WmNiT2daU3J1bldyQkxvVTFqajZWTjAxZ20zQnFLQklkYklRMDZ3T3ljend2YlZaam1jeU9tUkdBblRuLTRuOVViNHNSYjRoR2N6VENITWxGMGRBOXJuSHBzNy1KT21wcXJ0OGlRUUlTeGZPODh6bGY4c0lTZkRqOVNTOA?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-24T21:08:39Z"
+        },
+        {
+          "title": "MCX vs CAMS Share: P/E, ROE, Growth and Q2 FY27 Results Compared",
+          "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1nemJWZmF3MVZUa21SeEowa0xqeEhhMU1TVDFtSGNqaUJINU1wbmlXYnVMZGVTRXlCRUtCd0YzWVk5UmRRNmpYZnBWV1hNWDBNb3h6S1VtYw?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-11T08:00:00Z"
+        }
+      ],
+      "low": "730",
+      "high": "1013",
+      "symbol": "CAMS",
+      "median": "880",
+      "sector": "Diversified Financials",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy CAMS; target of Rs 850: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "850",
+          "date": "2026-11-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261102074750_CAMS-0211026-emkay.pdf"
+        },
+        {
+          "name": "Geojit Financial Services",
+          "heading": "Buy Computer Age Management Services; target of Rs 910: Geojit Financial Services",
+          "stance": "Buy",
+          "target": "910",
+          "date": "2026-06-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260615084638_Computer-Age-Management-Services-1506026-geo.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CAMS; target of Rs 920: Motilal Oswal",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-05-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506085513_CAMS_06052026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "850",
+          "date": "2026-11-01"
+        },
+        {
+          "name": "Geojit Financial Services",
+          "stance": "Buy",
+          "target": "910",
+          "date": "2026-06-12"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-05-05"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "83"
+        },
+        {
+          "name": "Outperform",
+          "value": "17"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "18"
+    },
+    {
+      "target": "3092",
+      "consensus": "Outperform",
+      "name": "CarTrade Tech Limited",
+      "stories": [
+        {
+          "title": "CarTrade Tech Share Price Falling: Sales Up 10%, Profit Flat",
+          "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTFA4ZXBxWEZFcWFuMjNFeENPdXRSanhXemI1N1Q3UmFRNm14VEVxVW5nWmtRamYyb1Q5ZHpRa1FyUVhRZTNibXh6b195N2ZwbEVLYldfOWloTTA2a0s0b012THBabmVTY3EwSk1iUEl6S3RlWUE?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-11T08:00:00Z"
+        }
+      ],
+      "low": "2250",
+      "high": "3800",
+      "symbol": "CARTRADE",
+      "median": "3243",
+      "sector": "Online Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "60"
+        },
+        {
+          "name": "Outperform",
+          "value": "30"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "10"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "10"
+    },
+    {
+      "target": "1363",
+      "consensus": "Hold",
+      "name": "Central Depository Services (India) Ltd",
+      "stories": [
+        {
+          "title": "CDSL Q4 FY26 Results: ₹12.75 Dividend Recommended, Detailed Financials Released",
+          "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxQVEZObjhCdDR2SUJseEhvOE5QZkVseDZ5eW1HNjFwa2pKQnJYUUFkMmZuNEtlb0UxNDhYTXJKYXA0cVVuYTh5Q1pYcmNKdmZJWlpLSm9jVmxfRHdXaDl0U2xlc3dzX1FqeVg1OFZkYXBTSG1EWFRJYjVDM3hZRkhSWWdHZ3g3WXBYQUd1Q01RamdaNGQ4MHIzQlNTNWpVVU9jbFhzOVozYUxDZnBma2xzNjJ5bWxlOFdHdzY2WUhlZ2IyUUU?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-22T06:22:20Z"
+        }
+      ],
+      "low": "1140",
+      "high": "1570",
+      "symbol": "CDSL",
+      "median": "1365",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral CDSL; target of Rs 1300: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1300",
+          "date": "2026-11-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261103105242_CDSL_03112026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Reduce Central Depository Services; target of Rs 1140: ICICI Securities",
+          "stance": "Sell",
+          "target": "1140",
+          "date": "2026-08-11",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260811071137_Central-Depository-Services-1107026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral CDSL; target of Rs 1200: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1200",
+          "date": "2026-08-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260804151657_CDSL_04082026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Central Depository Services; target of Rs 1180: ICICI Direct",
+          "stance": "Buy",
+          "target": "1180",
+          "date": "2026-03-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260312045200_Central-Depository-Services-1203026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral CDSL of Rs 1410: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1410",
+          "date": "2026-02-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260204093727_CDSL_03022026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Hold",
+          "target": "1300",
+          "date": "2026-11-02"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Sell",
+          "target": "1140",
+          "date": "2026-08-11"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "13"
+        },
+        {
+          "name": "Outperform",
+          "value": "27"
+        },
+        {
+          "name": "Hold",
+          "value": "33"
+        },
+        {
+          "name": "Underperform",
+          "value": "20"
+        },
+        {
+          "name": "Sell",
+          "value": "7"
+        }
+      ],
+      "analysts": "15"
+    },
+    {
+      "target": "965",
+      "consensus": "Outperform",
+      "name": "CG Power and Industrial Solutions Limited",
+      "stories": [
+        {
+          "title": "CG Power & Industrial Solutions Share Price, Stock Price Today - NSE/BSE Live",
+          "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxOT295Nng2eTMyV29oRFg4bk9VS0J0QThTWktlLXh1ZE9lXzl5WUJFZzAxai1IaWdrUkF2NTRJVzdYb1ZqaTRfbUlKek9wMEpMUmd6d0hHdHR3ZnB3dl94TmswbGo4OUdqamVKTU1ZTWNnY3NrNm1JeUR6RUl5TmdKYW1ycHlHMmg3VUNOVXk5dWY?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-17T08:00:00Z"
+        }
+      ],
+      "low": "720",
+      "high": "1140",
+      "symbol": "CGPOWER",
+      "median": "980",
+      "sector": "Heavy Electrical Equipments",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 1140: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1140",
+          "date": "2026-10-25",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090057_CG-Power-and-Industrial-Solutions_26102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 1020: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1020",
+          "date": "2026-09-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260904060316_CG-Power-and-Industrial-Solutions-0409026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 975: Motilal Oswal",
+          "stance": "Buy",
+          "target": "975",
+          "date": "2026-07-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260727091301_CG-Power-and-Industrial-Solutions_27072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CG Power and Industrial Solutions; target of Rs 940: Motilal Oswal",
+          "stance": "Buy",
+          "target": "940",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260507091411_CG-Power-and-Industrial-Solutions_07052026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "1140",
+          "date": "2026-10-25"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "53"
+        },
+        {
+          "name": "Outperform",
+          "value": "21"
+        },
+        {
+          "name": "Hold",
+          "value": "11"
+        },
+        {
+          "name": "Underperform",
+          "value": "5"
+        },
+        {
+          "name": "Sell",
+          "value": "11"
+        }
+      ],
+      "analysts": "19"
+    },
+    {
+      "target": "2264",
+      "consensus": "Outperform",
+      "name": "Coforge Limited",
+      "stories": [
+        {
+          "title": "IT Sector Outlook: HSBC Raises Target Prices For TCS, Infosys, HCL Tech, Wipro, Coforge, Others; Upgrades Cyient To Buy",
+          "url": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxORjNXS3ZYdGwzS3UwblNRYzBRbjVOTTloczlzbGVqN1JHQWR2MlpmLWM3WW5ZRjB0MDJXQ3BCSExMbDNuQTVwMTVaQk5Lc1BEeklNOXdlRlhvT084ZE5GUzFyS3A3d3NCc1ZwVDJqWl9iUTE3OW5LZUVCUzJ2NlhEYUhNaU1pNmVkMnpmSHVjUVE3aWxiRVpRTV9obGRvRWs4aDFaV3hJYVZlZkZJNGszdFpGdlZodmtYMk5rRFoyeDlCMklOcnBXWjJIYzR6QVBQZkVrUTY4aVdkTGlqdU1ycjlGVDBqeDFMajFlQdIB9AFBVV95cUxQMGlHZktmV2F2LWktanVyaWlnaTNiYmRtQXVVbXc3YXlzbjdmMmJUT3YtR1kwTFM3YThNS1VqQkhZODBkMERYNnd2U21YQlJ4QkFtZnZleW42bFZIVjZIWkkwUmNvbEIxZUl3OUJTcjZkSTQyc1BReTFzWEwzbGNPVWNCRnE2MG4tZF81elZCQzVNNi12U3JTdHlvby1nWmdIZUZQN1dkRG8xS09OTTVsWDRoc2oyMGJzeGMwMEJoWFpJclVOQ1FRVXpCaU9idjhxczRYbEZnZlZBNTk2a1VEZ0hTN3h0Z1BzN2RRamg3RUlVeksw?oc=5",
+          "source": "NDTV Profit",
+          "kind": "broker",
+          "broker": "HSBC",
+          "stance": "Buy",
+          "publishedAt": "2026-11-30T08:00:00Z"
+        },
+        {
+          "title": "Coforge-Cigniti Merger Turns Effective: $2.50B AI-Native Engineering Entity Formed",
+          "url": "https://news.google.com/rss/articles/CBMi-gFBVV95cUxQYXpFaUl5M09WY3pTcklST3FtaFZyczdtVjV1T2NqWDVpdmQ4S003YTJJTVhOMVVBMHFtN0dUM1FRTFRQdFhhcGdKNzI3aWh5Wm9YNC1NTWZKUHJ4cDlrQ1pnVmlTV180ZXZzb3dYS0ZCN0JtcVQzQWg2eTk5NlFnVzQ4R1B3OHZTcGdzN2F4VjU2SXBxZGFDa2NGOGlEaTB2X18yNnRFLW5nZUVtZUE1enBPVWZxMzUyVTdicDUtbjFsUjlHWFZyNXh1LXdFVnN1elNQdUFUaUwwV2IwSzNOUTFra28xVzNvVWFtOW1ROVF5Tnk0RkgyNTRn?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-25T01:17:41Z"
+        },
+        {
+          "title": "Coforge Share Price Falls Over 5% Amid Block Deal Concerns on NSE and BSE; Advent May Offload Up to 10% Stake",
+          "url": "https://news.google.com/rss/articles/CBMiqAFBVV95cUxPZ2NNbDliSERXTkc5Q2VmTVZialN5dnl0ckc2NUxWM0pSdEJYNFhQSVplV05RQkNkazM3UDRhdFZEbFJQTHdYenZMREtzTUc0WHJlal9UcGQ0b1JtaUN6WGJHNnVVQ0p6ZF9Fd3pJSWwxZWdtMndqQVpPZlY2b0JUM1dpRm50NzJzWTVhOGtfUndMWXhlcEp4U2hGX2tZUTE2UGJQWGxJUmo?oc=5",
+          "source": "Kotak Neo",
+          "kind": "investor",
+          "publishedAt": "2026-11-26T08:00:00Z"
+        }
+      ],
+      "low": "1267",
+      "high": "2930",
+      "symbol": "COFORGE",
+      "median": "2290",
+      "sector": "IT Services & Consulting",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2860: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2860",
+          "date": "2026-12-09",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/12/20261210072844_Coforge-1012026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2370: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2370",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090110_Coforge_26102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge: target of Rs 2290: ICICI Securities",
+          "stance": "Buy",
+          "target": "2290",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026085948_Coforge-2610026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2300: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2300",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026070428_Coforge-2610026-prabhu.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Coforge; target of Rs 2100: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "2100",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026044552_Coforge-2610026-emkay.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2120: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2120",
+          "date": "2026-09-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260918045048_Coforge-1809026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-09-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260918044703_Coforge-1809026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-09-15",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260915062812_Coforge-1509026-moti.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Coforge; target of Rs 2000: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "2000",
+          "date": "2026-09-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260915042710_Coforge-1509026-emkay.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-09-09",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260910083849_Coforge-1009026-moti.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge; target of Rs 1950: ICICI Securities",
+          "stance": "Buy",
+          "target": "1950",
+          "date": "2026-07-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729093857_Coforge-2907026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2200: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2200",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729091538_Coforge_29072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2120: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2120",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729070443_Coforge-2907026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Coforge; target of Rs 2050: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "2050",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260729044213_Coforge-2907026-choice.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2020: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2020",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260618055439_Coforge-1806026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge; target of Rs 1690: ICICI Securities",
+          "stance": "Buy",
+          "target": "1690",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260617070524_Coforge-1706026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 1900: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1900",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260617053615_Coforge-1706026-moti.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Coforge; target of Rs 1550: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1550",
+          "date": "2026-06-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260617040304_Coforge-1706026-emkay.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Coforge; target of Rs 1660: ICICI Securities",
+          "stance": "Buy",
+          "target": "1660",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506083246_Coforge-0605026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2020: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2020",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506061839_Coforge-0605026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Coforge; target of Rs 1900: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "1900",
+          "date": "2026-05-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506044552_Coforge-0605026-choice.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 1800: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1800",
+          "date": "2026-05-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506085528_Coforge_06052026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 1880: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1880",
+          "date": "2026-03-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260323071545_Coforge-2303026-moti.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2150: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2150",
+          "date": "2026-01-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260128074040_Coforge-2801026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Coforge; target of Rs 2500: Motilal Oswal",
+          "stance": "Buy",
+          "target": "2500",
+          "date": "2026-01-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260127090155_Coforge_27012026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Coforge; target of Rs 2140: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2140",
+          "date": "2026-01-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260106094429_Coforge-06012026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "2860",
+          "date": "2026-12-09"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "2100",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "2290",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "2300",
+          "date": "2026-10-24"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "2050",
+          "date": "2026-07-28"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "59"
+        },
+        {
+          "name": "Outperform",
+          "value": "24"
+        },
+        {
+          "name": "Hold",
+          "value": "5"
+        },
+        {
+          "name": "Underperform",
+          "value": "3"
+        },
+        {
+          "name": "Sell",
+          "value": "8"
+        }
+      ],
+      "analysts": "37"
+    },
+    {
+      "target": "5150",
+      "consensus": "Buy",
+      "name": "CRISIL Ltd",
+      "stories": [
+        {
+          "title": "India's home textile capex to double to $700 mn over two years: Crisil",
+          "url": "https://news.google.com/rss/articles/CBMi1gFBVV95cUxNUmM4aGJTaG1HM1UyeWVJSzBnSkFWbHR0VHVCM0Vva0J5MXpDd1JkX2p0WEl5OHJUMk1PUC01QnJEN0lxMHB2ZXRxaVE4Zm5kZTNjcmFfNGlZekphSDMyb2J0b0R4cmVLQkNVUWVOMXZlZG9mWTZiVDR6Z1U4eExVMHl4dGJYdFo1N3pldW5ad1RQYmUySlB5RVE2cjFITzNBZUpoVDhseDBwVFYwb3d5ZmV4UDFtRHVNVlFwRkQxazNkOVdyakNibWhheGxtV2pHNnpyWVdB?oc=5",
+          "source": "Fibre2Fashion",
+          "kind": "project",
+          "publishedAt": "2026-12-23T13:19:10Z"
+        },
+        {
+          "title": "India's home textile industry to double capex to Rs 7,000 crore over next two fiscals: Crisil",
+          "url": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxOdzZPVWxYTk9IQWVMS0h5TG1CYkN0UU5aY2hIQjdEVWFnZHB1eXdCc09Ha09nYTd3SFkybFROd0M0Vy1vay1wNHo2dmFMMGJNcWd0YWpyck5VSzZnU0tBa1MzZU5qM050Ulk1MjlZVXpiUjlPN0Y2c1lwVlRoVmV6eFBBbndZNG1ESzlOUjE0YU1HUHJDQjhoX0F3UkdjMVJaVGJvTzVMZm9GOWJ6d0VpQUkyeGtVdFk2R0t5VjY3aFhqZFlZdHlMY045RkZBUUI0VDZwdFV4WGVNUFJZWUJ0ZGw5Q2FMTWpNS2l2aFcxNNIB9AFBVV95cUxNZmlRcGVUMGxieEdkdXE0N0lmN1BKaElDOGJuV0N0TE5jYjFPbndxNjZRNFlMOGJQMmhpYkhSVG55ZmVyaFZsblBJOEpsN0hkWkt2M05KdHBpei1WdXBEejRCUmN3SVYwdEN1U0hyeWp3aXp6Ymxxb2pJRDB4bkYwTFo0Y19UMUtnSW1rZ0J3cUlfMzlXMzBUS3M1X25BZHR3emViUXJibnZvR0tGUWNLV1RDOC1sWUVTTFlPbUJyYzFFc0hwQ2Y4Y0VKUDIxWnN3Sm1jeG1pVDhjQnJxV0dUU1ZSTVdSZ0RjTC1MVlhmdFRzbXpK?oc=5",
+          "source": "ET Retail",
+          "kind": "project",
+          "publishedAt": "2026-12-23T13:17:00Z"
+        },
+        {
+          "title": "Jindal Drilling JINDRILL CRISIL Rating Upgrade AA-",
+          "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxORU5rbGRhNEJ4a2FhVTZqRlM4bE1kbmNzazQyZVRabmZ1bldHRTlNUU9hVERPbjZ2VUJVZG9sR2o5TVhOS3lXcWhnN3NmeWJFZ3Bjbm9EWlA0NmxsZk5xLWNCZExnU2x6c1NFUXpBd3ExaUhuejVZMlRGNVpaYlM4alJLNk1fMTR0d3JwemFTS01BMnlrblZUdUZHekhPeU0yaTlGTVVSU3I1eWhhLVBsX1Jhcw?oc=5",
+          "source": "Kalkine India",
+          "kind": "major",
+          "publishedAt": "2026-12-24T06:08:00Z"
+        }
+      ],
+      "low": "5100",
+      "high": "5200",
+      "symbol": "CRISIL",
+      "median": "5150",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "50"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "2"
+    },
+    {
+      "target": "188",
+      "consensus": "Buy",
+      "name": "ECOS (India) Mobility & Hospitality Ltd",
+      "stories": [
+        {
+          "title": "Ecos (India) Mobility & Hospitality Ltd Q1 FY27 Concall: Transcript, Recording & Results",
+          "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxQdXVXTmMtYkRraGE5d0d3TEFuTTgzOWJwZ214VEQzOE85R09HaElfZVFUQjBDOWhVd2FQc21IaEhKeGlyRUlpTHZKYjRHNnM1TGJQY1YxRElfU0hFVDhkekVWNGFBWDBsMklZTktkWXd6NmhMNEk1WU9uSlozQlJDNnE2QmFKckFBbE9KSGt6U3FMQ1h0bHo1ejR0VkxvNHp0clhSaFRkVQ?oc=5",
+          "source": "Multibagg AI",
+          "kind": "major",
+          "publishedAt": "2026-12-15T07:14:24Z"
+        }
+      ],
+      "low": "188",
+      "high": "188",
+      "symbol": "ECOSMOBLTY",
+      "median": "",
+      "sector": "Tour & Travel Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "100"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    },
+    {
+      "target": "600",
+      "consensus": "Buy",
+      "name": "Elecon Engineering Company Ltd",
+      "stories": [
+        {
+          "title": "Elecon Engineering ELECON Analyst Plant Visit December 2026",
+          "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxQQ3BDMDNxR1dLVGdyX0J6anZ6Z1A1cFZEbzctUkd1Q2ItWHIxNFZFMTBxbXVHRlZGYmJteHVxS0ViUFhhZnZZaFJpWTJXTkFTVHZNX180SUVwTy1jRXRWWi1FeDFiNFBzLWtsczhUQnZJU0JyS3J3ZTZWOHpVN2p0RTBfZ3hseWh5S1h0eFVGbjRYT0F0aE81YnlmREpHSjVrRHNyUTg0TkpLcDlycDlCc3dYa0g5bGdQM0xreDRYSjJPZGo5Y2hrZQ?oc=5",
+          "source": "Kalkine India",
+          "kind": "project",
+          "publishedAt": "2026-11-30T08:00:00Z"
+        }
+      ],
+      "low": "600",
+      "high": "600",
+      "symbol": "ELECON",
+      "median": "",
+      "sector": "Heavy Electrical Equipments",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Elecon Engineering; target of Rs 600: ICICI Securities",
+          "stance": "Buy",
+          "target": "600",
+          "date": "2026-06-10",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260611080129_Elecon-Engineering-1106026-emkay.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "600",
+          "date": "2026-06-10"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "100"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    },
+    {
+      "target": "215",
+      "consensus": "Outperform",
+      "name": "Brainbees Solutions Limited",
+      "stories": [
+        {
+          "title": "Firstcry subsidiary extends Mush Textile stake sale deadline to Dec 31",
+          "url": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxOUzdoeXZQWTVuMkpzQUM1a0QyM1pQVC1SZmhJZHEydF9oRUxicFJOdk5wbEwtUVRabDM3Q3VRa25wNFVnYUZEMkNzallWeC1LYS03WEt3VjdiM0RuN3plbUNoWFpRWGxJUVFYZzhSTjRIU1RwdUZjcnJ1UE94OHViLVJuOV9rb0NoeDhXV2l0UklJRGcyeDFYck5MdjEtZ21DQzVLbG9jQ2Z5bDVSMm1tUzV3UUZNUmU4SUgxN292dmhVUQ?oc=5",
+          "source": "scanx.trade",
+          "kind": "investor",
+          "publishedAt": "2026-11-30T08:00:00Z"
+        },
+        {
+          "title": "FirstCry Halves Stake Sale To ₹150 Cr In Swara Baby IPO",
+          "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxQQmhRSVBGbUJZS0ptOEZmbGNuQ1hJTnRlNzFDalZmbnRhREVMWVpqT19tRlZnZW9RMFA5XzlHZUprRUNNQkpRSnVhM0dab0pVMFJmd3RjaUVPSGtnUDhGcGExZEU2dGNNQXA3b0l1WGJKbF9rR0xQVGVTTFpYUDZYc1pYVWxVMFUxTTRGd3dtN0o?oc=5",
+          "source": "Inc42",
+          "kind": "investor",
+          "publishedAt": "2026-11-27T08:00:00Z"
+        },
+        {
+          "title": "Firstcry sells subsidiary stake for ₹87.46 crore via IPO OFS",
+          "url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxOdFlRRmFXSFhjZE0zMXlFTWF3UjBPOEZDZnc0VDFlblJQSHJVZmVQTU1RSzR5Z0EwTzJuYXctOEI1SEg0ZFN4TE9xcF9ZNUhIeFhhb3FoMlJiY05LNU41OS1JLU9rWXN3b19YcGZUUWNBcFFlalJDUXBMdnBOemwwX2xiM0VQWGszNFhtbmFVa0R3alJWTllBZGpKM3ppNk9DS1lNNzM3WERtRkc4WWt5WERB?oc=5",
+          "source": "scanx.trade",
+          "kind": "investor",
+          "publishedAt": "2026-12-07T08:00:00Z"
+        }
+      ],
+      "low": "165",
+      "high": "245",
+      "symbol": "FIRSTCRY",
+      "median": "220",
+      "sector": "Retail - Apparel",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "17"
+        },
+        {
+          "name": "Hold",
+          "value": "17"
+        },
+        {
+          "name": "Underperform",
+          "value": "17"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "6"
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Forge Auto International Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "FORGEAUTO",
+      "median": "",
+      "sector": "Auto Parts",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Godavari Biorefineries Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "GODAVARIB",
+      "median": "",
+      "sector": "Diversified Chemicals",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "5836",
+      "consensus": "Outperform",
+      "name": "Hindustan Aeronautics Ltd",
+      "stories": [
+        {
+          "title": "Nomura sees private capex revival in 2027, picks HAL, BEL and GE Vernova T&D; raises HAL target price...",
+          "url": "https://news.google.com/rss/articles/CBMihAJBVV95cUxONlZhaHA3QkREMXBqMjRBdTR1bWh4dTZkRGhVZGxuTjM1dExrQWpQQm85ZzVaX0VteWVBS3pfM2VNcmZ5WHdwQTFzVmZWME1QdUoxNGJ3RHFfckFQOUdFREQyU3h2UnNDbjJaR0hPU19leVc4MHF4RXhKQnVKWm1PUFVmamQzeW50R2Y1ai1zLVJaR2d5dGxBTVJTN2IyWVd2d0FBVmNoNnFoaGdjZVA0MTNPb01uM2g3eTV2VjVrTnJab29zTnlyQ1p4Zm9jcklFMmhBRnRRQm1RUjR2cER4TWluVGJaM2VMRmc5VXdGZENCR1Y0OUpmeWtOcVI1dXB6bEU3cNIBigJBVV95cUxPdmd6RU55UVZXVFBBMkJHTzdFR3Q5VWdMMHJtejBRcDV1MGttRzhLaEg0UkJ6bkpsZ2FGaXdWaE9ad09SaUk0dy01Xy1VYjR1b2x1QjFSc3NicVBibzhpQUNnU0ZvNDRrVHpkU1Bwd3JxVTFtQl9hS1dGN1hsMExQZjFETTJ3SndMYVdQbzI0dm1seDE1bXBVWlhxWm1BWEU1LWNfYlhiMkMydEpkRU1mZ0Nia0FwZjJueDRZRjV3UWVJVDZFVm0wb3VCMnlFb2s2ME0tbjZhaEVZdWNGNGc1ZnQ4djEzOXM1YW0zTHhuYkZubVZ6Z3htdWFZOGo0SFpUM0xWVU5GQzVhQQ?oc=5",
+          "source": "Moneycontrol.com",
+          "kind": "broker",
+          "broker": "Nomura",
+          "publishedAt": "2026-12-07T08:00:00Z"
+        },
+        {
+          "title": "Defence Stock: JPMorgan Hikes HAL Share Price Target As Tejas Deliveries Drive Optimism, Says Valuation Attractive",
+          "url": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxPc1N5VERZX3NnV1ZPUFBWZlI4T0RPMi1lZjdac1dVNGJMeE9rOGl5QjdyTFFUajJ1R1NlanktaUloRk1yU0tWdzQwZklGSTB4ZC1LeUtvVmRYVWZjZnp5TThrZGpIQlluMF9ONjRRR3I5S2ZsU2lYT0NHTjV4Qlg5SzJ0b0RUbmIwb3g2bGZZb1F2OWxtOEQxNGVqcUNISGhMbFFRM3FvU01vQ1pnTm9iV3N5UnNiWHh1Q1BYMjF3cklySE1hYks0UkxQZE9OdUZETXlkTGUzTjlxdGJlTXdqdFdrWXhBYWFkckhBS9IB9AFBVV95cUxNdEJ2bjhfU25LdGstc1lheGZhOTAtcl8zV3g5Y1B1S2VHUnBMaVlDQjU4VVZmYnNfU0oycDVtcjhIb1N5dFR0ZVI5X0pLa24tNlBXNUtOM29oVklGMGlXZTBucWJ4Nkd6VWdwQ2g4aTgxdEtkUjk3Nnl4WWJORHI3ZHpULTNDUnRid1dlZDVDVVRTckd6YTBpR2M1TWx4XzFabDltWUZRd0tsN1BVVXJXWDRTQUVhWlVFLTZ4VTBXcWVZUFlaZUVBRHRjYjhreURxMDc2NlZUX0IzMVc0REQ2RUZvbWtLSzE5N0w2d3BJZTRSRTFX?oc=5",
+          "source": "NDTV Profit",
+          "kind": "broker",
+          "broker": "JP Morgan",
+          "publishedAt": "2026-12-02T08:00:00Z"
+        },
+        {
+          "title": "Defence Stock: HAL's Tejas Mk1A Deliveries, Rs 40,000 Crore Mk2 Pipeline May Trigger Re-Rating, Jefferies Says",
+          "url": "https://news.google.com/rss/articles/CBMi5AFBVV95cUxQeDFTWTRZUzdiRGtJUmNzZmVMYUtUOXRCRkR0Z1FkN1ROQ1dOWWFja2czQWVFRkJYUHBja2Z0dGhlTlRoSVdYWHpzbmtvYjVBNEhQMEFTc3YwYVBwZnRXQjFPeG1PM0R0NTloUndaOGNaRk9yUjZWNHpONnFnc29QUkI3R2w5SlZsekE1Yzd0UV9yaXVNSGppN1A3NUQycGcxdlpmTms0eVQ5TjNCMmZCOXlJM3RYQmdQVWRGbEdiYkdxUktNRHRDTXZIRkJpOGlhaFZMbjVlT2V3WFA3cjMzU2cxeXjSAewBQVVfeXFMTzQ0a1dSVmliaUc3bjZfOUQzZnBQcTU2SWVLdEtOZXZsYmR1d0pQUHdiMVpYanlDSHlDNEZCek5qcTN5MkMtV3loNmxYUGhwakpmeUtaRnp0Rzc3d08yN2dzZUczSkRxNzUxMktqYjNITnBWY2FpMWR2VTR4N3VmQTFrMHFTVXMwNHhrdm1TdklhdHhtSkNIc0ZaNzFOcVNKSTdPSDRReUdKYldlWWRoU2gyMzlOLWQtRXdsWDU5SFBQeHJ6cVRqSkRXVzlRR3Y1cFdKS1hDLVN4QTU1S05DWVlKM1AyM0ZoRnc1djU?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-24T01:48:14Z"
+        }
+      ],
+      "low": "3650",
+      "high": "6800",
+      "symbol": "HAL",
+      "median": "5897",
+      "sector": "Aerospace & Defense Equipments",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 6700: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "6700",
+          "date": "2026-12-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/12/20261221043758_Hindustan-Aeronautics-2112026-emkay.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Hindustan Aeronautics: target of Rs 5925: ICICI Securities",
+          "stance": "Buy",
+          "target": "5925",
+          "date": "2026-11-13",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261116074753_Hindustan-Aeronautics-1611026-icici.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5950: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "5950",
+          "date": "2026-11-13",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261116064923_Hindustan-Aeronautics-1611026-emkay.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5943: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "5943",
+          "date": "2026-11-13",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261113044524_Hindustan-Aeronautics-1311026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5900: Motilal Oswal",
+          "stance": "Buy",
+          "target": "5900",
+          "date": "2026-11-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261113050433_Hindustan-Aeronautics-1311026-moti.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5795: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "5795",
+          "date": "2026-08-13",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260813052029_Hindustan-Aeronautics-1307026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5800: Motilal Oswal",
+          "stance": "Buy",
+          "target": "5800",
+          "date": "2026-08-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260813094945_Hindustan-Aeronautics_13082026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5650: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "5650",
+          "date": "2026-08-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260813085526_Hindustan-Aeronautics-1307026-choice.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5431: Anand Rathi",
+          "stance": "Buy",
+          "target": "5431",
+          "date": "2026-07-22",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260723070344_Hindustan-Aeronautics-2307026-anand.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5423: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "5423",
+          "date": "2026-05-16",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260518065826_Hindustan-Aeronautics-1805026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5338: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "5338",
+          "date": "2026-02-13",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260213063714_Hindustan-Aeronautics-1302026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Hindustan Aeronautics; target of Rs 5500: Motilal Oswal",
+          "stance": "Buy",
+          "target": "5500",
+          "date": "2026-02-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260217092739_Hindustan-Aeronautics_16022026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "6700",
+          "date": "2026-12-20"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "5925",
+          "date": "2026-11-13"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "5943",
+          "date": "2026-11-13"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "5900",
+          "date": "2026-11-12"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "5650",
+          "date": "2026-08-12"
+        },
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "5431",
+          "date": "2026-07-22"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "58"
+        },
+        {
+          "name": "Outperform",
+          "value": "27"
+        },
+        {
+          "name": "Hold",
+          "value": "8"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "8"
+        }
+      ],
+      "analysts": "26"
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "HB Stockholdings Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "HBSL",
+      "median": "",
+      "sector": "Investment Banking & Brokerage",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "973",
+      "consensus": "Buy",
+      "name": "HDFC Bank Limited",
+      "stories": [
+        {
+          "title": "HDFC Bank shares: Macquarie keeps Outperform with ₹875 target, expects more exits",
+          "url": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxPc1dEWUlUMVBSemUtSFNjTUpLZnJId0lxajRMeHFpWDBJWXdUMHdNckRCN0VLWUY3eVcwQjZxS3lCeHI1OG1nemRBTklGTWJXLWt1YllmVVNwQUJfWGREUnBKU2lZelRhdVRDLXRaQkhrY2NrZEx5LTVVSkI5ekhzZU5XWHU2VFpvVmpMVFFKTzRIYzFXM0RkLVR6dVdRbUNZMWVQaDdZVnNJYkQzT1pzdm9Ia2pOeVJnNUJGRkRXemJ3NC1rdEFQcndneXB2SDQwNVE?oc=5",
+          "source": "Business Upturn",
+          "kind": "broker",
+          "broker": "Macquarie",
+          "stance": "Buy",
+          "target": "875",
+          "publishedAt": "2026-12-10T08:00:00Z"
+        },
+        {
+          "title": "HDFC Bank Limited Schedules Board Meeting for Financial Results and Announces Trading Window Closure",
+          "url": "https://news.google.com/rss/articles/CBMivAFBVV95cUxPX2JTak0tYk9wYXp0TVJpZ1RmYUx0cU5mSmhpb0sxYVVNNGNBWjZaQnNxS1p2Q1UwY0dhQ24xY0NMa0haSHhOaEh5ekFPbE1OVG5YaGR6ckZSTmVVbFRwdWx4NGRna21FMjQ1VXpTSEZUTExkMndKcDVmOFlBbnJ2bk1kVTYteU1mR1dxWWM4Slluc2hJSnk3ckdVQ0ItbU40bkdrdW1TbFAxMzFTbGphNkhvYlRJT09lbFMxLQ?oc=5",
+          "source": "Nasdaq",
+          "kind": "major",
+          "publishedAt": "2026-12-22T11:39:00Z"
+        }
+      ],
+      "low": "830",
+      "high": "1270",
+      "symbol": "HDFCBANK",
+      "median": "955",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy HDFC Bank; target of Rs 966: Anand Rathi",
+          "stance": "Buy",
+          "target": "966",
+          "date": "2026-10-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019053502_HDFC-Bank-1910026-anand.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 920: ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019101545_HDFC-Bank-1910026-icici.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy HDFC Bank; target of Rs 1050: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019081935_HDFC-Bank-1910026-emkay.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 925: Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019052047_HDFC-Bank-1910026-moti.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 950: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-10-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261019041229_HDFC-Bank-1910026-prabhu.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy HDFC Bank; target of Rs 1225: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1225",
+          "date": "2026-10-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005062940_HDFC-Bank-0510026-emkay.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 920: ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-10-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005084231_HDFC-Bank-0510026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 925: Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-10-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005052325_HDFC-Bank-0510026-moti.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 950: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-10-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261005041600_HDFC-Bank-0510026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 950: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-08-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260901053425_HDFC-Bank-0109026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 920: ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-08-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260901035444_HDFC-Bank-0109026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 925: Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-08-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260901062744_HDFC-Bank-0109026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1050: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720085823_HDFC-Bank_20072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy HDFC Bank; target of Rs 963: Anand Rathi",
+          "stance": "Buy",
+          "target": "963",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720071235_HDFC-Bank-2007026-anand.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 1020: ICICI Securities",
+          "stance": "Buy",
+          "target": "1020",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720053849_HDFC-Bank-2007026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 1040: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1040",
+          "date": "2026-07-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720042124_HDFC-Bank-2007026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-07-15",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260716070845_HDFC-Bank-1607026-moti.pdf"
+        },
+        {
+          "name": "Deven Choksey",
+          "heading": "Buy HDFC Bank; target of Rs 1011: Deven Choksey",
+          "stance": "Buy",
+          "target": "1011",
+          "date": "2026-04-22",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260422091700_HDFC-Bank-2204026-deven.pdf"
+        },
+        {
+          "name": "LKP Securities Limited",
+          "heading": "Buy HDFC Bank; target of Rs 1002: LKP Research",
+          "stance": "Buy",
+          "target": "1002",
+          "date": "2026-04-21",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260421043143_HDFC-Bank-2104026-lkp.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy HDFC Bank; target of Rs 967: Anand Rathi",
+          "stance": "Buy",
+          "target": "967",
+          "date": "2026-04-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420073348_HDFC-Bank-2004026-anand.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-04-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420042934_HDFC-Bank-2004026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 1080: ICICI Securities",
+          "stance": "Buy",
+          "target": "1080",
+          "date": "2026-04-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420055232_HDFC-Bank-2004026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-04-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420045604_HDFC-Bank-2004026-moti.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy HDFC Bank; target of Rs 1120: ICICI Securities",
+          "stance": "Buy",
+          "target": "1120",
+          "date": "2026-03-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260320063109_HDFC-Bank-2003026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-03-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260320040014_HDFC-Bank-2003026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy HDFC Bank; target of Rs 1175: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1175",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260121072251_HDFC-Bank_20012026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy HDFC Bank; target of Rs 1150: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1150",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260119084532_HDFC-Bank-1901026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "966",
+          "date": "2026-10-19"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "925",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "950",
+          "date": "2026-10-18"
+        },
+        {
+          "name": "Deven Choksey",
+          "stance": "Buy",
+          "target": "1011",
+          "date": "2026-04-22"
+        },
+        {
+          "name": "LKP Securities Limited",
+          "stance": "Buy",
+          "target": "1002",
+          "date": "2026-04-21"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "83"
+        },
+        {
+          "name": "Outperform",
+          "value": "13"
+        },
+        {
+          "name": "Hold",
+          "value": "5"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "40"
+    },
+    {
+      "target": "92",
+      "consensus": "Outperform",
+      "name": "IDFC First Bank Ltd",
+      "stories": [],
+      "low": "76",
+      "high": "115",
+      "symbol": "IDFCFIRSTB",
+      "median": "90",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy IDFC FIRST Bank: target of Rs 95: ICICI Securities",
+          "stance": "Buy",
+          "target": "95",
+          "date": "2026-10-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090143_IDFC-FIRST-Bank-2610026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy IDFC First Bank; target of Rs 100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "100",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090156_IDFC-First-Bank_26102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy IDFC First Bank; target of Rs 105: Motilal Oswal",
+          "stance": "Buy",
+          "target": "105",
+          "date": "2026-09-22",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260923070621_IDFC-First-Bank-2309026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 90: Motilal Oswal",
+          "stance": "Hold",
+          "target": "90",
+          "date": "2026-07-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260727091819_IDFC-First-Bank_27072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy IDFC FIRST Bank; target of Rs 100: ICICI Securities",
+          "stance": "Buy",
+          "target": "100",
+          "date": "2026-07-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260727091703_IDFC-FIRST-Bank-2707026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 75: Motilal Oswal",
+          "stance": "Hold",
+          "target": "75",
+          "date": "2026-04-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260428152753_IDFC-First-Bank_27042026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 80: Motilal Oswal",
+          "stance": "Hold",
+          "target": "80",
+          "date": "2026-02-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260224055823_IDFC-First-Bank-2402026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 90: Motilal Oswal",
+          "stance": "Hold",
+          "target": "90",
+          "date": "2026-01-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202093640_IDFC-First-Bank_01022026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "95",
+          "date": "2026-10-26"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "100",
+          "date": "2026-10-24"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "27"
+        },
+        {
+          "name": "Hold",
+          "value": "23"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "22"
+    },
+    {
+      "target": "653",
+      "consensus": "Outperform",
+      "name": "Indian Railway Catering and Tourism Corporation Ltd",
+      "stories": [
+        {
+          "title": "Stocks To Watch Today: IRCTC, Indian Oil, Coal India, Asian Paints, IDFC First Bank, Poonawalla Fincorp, JK Cement & More",
+          "url": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxQMzRiRzhWczFKdkdRUkhMV3ItY2dWTUF3cnAwR29VMEpwaEpLVGREelJENVl3ZHVZWFRJZzVHaHVkbFd6SlNTakxaVlJsajhfcDIwT3piRmk2bTdHSS1HWUdpcGhtN3RrdFA4eG9KVGNTUHZWT2tfdGZUcXpKMExnbW5CY1pKemlMbE1BVi1oYkFXNk1zTXJaTE9SaEs3T0NyMlhMZTZJU0NHT3BILXVHdEJwNERwUnpORmZ4eTkxcUFXNUdNdG9MdVFfZkVvZmpmRHR3bFd2Y1hnSFpMYUl5bF92N1pZRXRtOG5qTNIB9AFBVV95cUxQa0JXa0xPNWJrbFdWR050QnhZZEx3RG9SZnFBTHM3VkpwY3dEQ3dIZFRYbDBSaV80c052MGdYTlRjcF9GYlh4OHdsTDlOWVNEdE5mM3BnalIyakJPSXFOaGZWXzN1STVLaXVSY1E2YTcxS2szaWx1WWdQLWtwYmx4R3k2MnNSMU5qempPTFNEYV96czhVVHhSbXFLZ3lETFdWV3Q2b1JoWEFGMDROXzczMkk1RFZIQWRUblVvbGZIV21RQW5FOFlSR29RUUtnMFFQLUltYnc2dUlQb28xZWptZUNkN0oyMlUwV3k5cGprcXY1cmUw?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-07T08:00:00Z"
+        },
+        {
+          "title": "IRCTC Analyst Review 2027: ₹662 Target, Q2 Results and Risks",
+          "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1tT1Y3c0lMQjNqeHE2VUZNcG05M3FhdklyZXh5LTBycGtWX2lMVUVKX0NoOHdYQkNkaWIxTjJkVkZxZjdUTGVfbm9rWmVIbk5USEtySlExbmc?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-10T08:00:00Z"
+        }
+      ],
+      "low": "490",
+      "high": "850",
+      "symbol": "IRCTC",
+      "median": "612",
+      "sector": "Online Services",
+      "notes": [
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 662: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "662",
+          "date": "2026-11-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261119083046_IRCTC-1911026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 706: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "706",
+          "date": "2026-08-13",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260814054021_Petronet-LNG-1407026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 712: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "712",
+          "date": "2026-05-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260528025539_IRCTC-2805026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 850: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "850",
+          "date": "2026-02-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260216072059_IRCTC-1602026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "662",
+          "date": "2026-11-19"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "67"
+        },
+        {
+          "name": "Outperform",
+          "value": "11"
+        },
+        {
+          "name": "Hold",
+          "value": "11"
+        },
+        {
+          "name": "Underperform",
+          "value": "11"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "9"
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Jungle Camps India Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "JUNGLECAMP",
+      "median": "",
+      "sector": "Tour & Travel Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "1107",
+      "consensus": "Buy",
+      "name": "Kfin Technologies Ltd",
+      "stories": [],
+      "low": "897",
+      "high": "1350",
+      "symbol": "KFINTECH",
+      "median": "1105",
+      "sector": "Business Support Services",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy KFin Technologies; target of Rs 1100: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261028071429_KFin-Technologies-2810026-emkay.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KFin Technologies; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261028083610_KFin-Technologies_28102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KFin Technologies; target of Rs 1150: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1150",
+          "date": "2026-07-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728160837_KFin-Technologies_28072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral KFin Technologies; target of Rs 1000: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1000",
+          "date": "2026-04-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260504140421_KFin-Technologies_04052026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy KFin Technologies; target of Rs 1050: ICICI Securities",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-03-16",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260316055126_KFin-Technologies-1603026-icici.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy KFin Technologies; target of Rs 1400: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1400",
+          "date": "2026-02-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260218064902_KFin-Technologies-1802026-emkay.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-28"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-03-16"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "71"
+        },
+        {
+          "name": "Outperform",
+          "value": "18"
+        },
+        {
+          "name": "Hold",
+          "value": "12"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "17"
+    },
+    {
+      "target": "613",
+      "consensus": "Hold",
+      "name": "KPIT Technologies Ltd",
+      "stories": [],
+      "low": "470",
+      "high": "846",
+      "symbol": "KPITTECH",
+      "median": "580",
+      "sector": "IT Services & Consulting",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold KPIT Technologies: target of Rs 580: ICICI Securities",
+          "stance": "Hold",
+          "target": "580",
+          "date": "2026-10-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029161845_KPIT-Technologies_29102026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy KPIT; target of Rs 701: Anand Rathi",
+          "stance": "Buy",
+          "target": "701",
+          "date": "2026-10-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029063131_KPIT-2910026-anand.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce KPIT Technologies; target of Rs 520: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "520",
+          "date": "2026-10-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029045328_KPIT-Technologies-2910026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT Technologies; target of Rs 640: Motilal Oswal",
+          "stance": "Buy",
+          "target": "640",
+          "date": "2026-10-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029083600_KPIT-Technologies_29102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT Technologies; target of Rs 730: Motilal Oswal",
+          "stance": "Buy",
+          "target": "730",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260730085226_KPIT-Technologies_30072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy KPIT Technologies; target of Rs 880: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "880",
+          "date": "2026-05-08",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260508045318_KPIT-Technologies-0805026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT; target of Rs 970: Motilal Oswal",
+          "stance": "Buy",
+          "target": "970",
+          "date": "2026-05-07",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260508054338_KPIT_08052026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT; target of Rs 1350: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1350",
+          "date": "2026-01-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202124739_KPIT_01022026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Hold KPIT Technologies; target of Rs 1380: Prabhudas Lilladher",
+          "stance": "Hold",
+          "target": "1380",
+          "date": "2026-01-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202060525_KPIT-Technologies-0202026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "701",
+          "date": "2026-10-29"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "580",
+          "date": "2026-10-29"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "520",
+          "date": "2026-10-29"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "640",
+          "date": "2026-10-28"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "32"
+        },
+        {
+          "name": "Outperform",
+          "value": "16"
+        },
+        {
+          "name": "Hold",
+          "value": "32"
+        },
+        {
+          "name": "Underperform",
+          "value": "11"
+        },
+        {
+          "name": "Sell",
+          "value": "11"
+        }
+      ],
+      "analysts": "19"
+    },
+    {
+      "target": "359",
+      "consensus": "Buy",
+      "name": "The Karnataka Bank Limited",
+      "stories": [],
+      "low": "325",
+      "high": "393",
+      "symbol": "KTKBANK",
+      "median": "359",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Karnataka Bank; target of Rs 364: Anand Rathi",
+          "stance": "Buy",
+          "target": "364",
+          "date": "2026-07-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260731071541_Karnataka-Bank-3107026-anand.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Karnataka Bank; target of Rs 330: Anand Rathi",
+          "stance": "Buy",
+          "target": "330",
+          "date": "2026-05-21",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260522085731_Karnataka-Bank-2205026-anand.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "364",
+          "date": "2026-07-31"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "50"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "2"
+    },
+    {
+      "target": "522",
+      "consensus": "Buy",
+      "name": "Life Insurance Corporation Of India",
+      "stories": [],
+      "low": "388",
+      "high": "690",
+      "symbol": "LICI",
+      "median": "510",
+      "sector": "Insurance",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Life Insurance Corporation; target of Rs 480: Motilal Oswal",
+          "stance": "Buy",
+          "target": "480",
+          "date": "2026-08-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260807093422_Life-Insurance-Corporation_07082026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "480",
+          "date": "2026-08-06"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "78"
+        },
+        {
+          "name": "Outperform",
+          "value": "9"
+        },
+        {
+          "name": "Hold",
+          "value": "9"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "4"
+        }
+      ],
+      "analysts": "23"
+    },
+    {
+      "target": "790",
+      "consensus": "Buy",
+      "name": "Maharashtra Seamless Ltd",
+      "stories": [],
+      "low": "790",
+      "high": "790",
+      "symbol": "MAHSEAMLES",
+      "median": "",
+      "sector": "Building Products - Pipes",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "100"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    },
+    {
+      "target": "1002",
+      "consensus": "Outperform",
+      "name": "Natco Pharma Ltd",
+      "stories": [],
+      "low": "712",
+      "high": "1240",
+      "symbol": "NATCOPHARM",
+      "median": "1029",
+      "sector": "Pharmaceuticals",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Natco Pharma: target of Rs 1065: ICICI Securities",
+          "stance": "Buy",
+          "target": "1065",
+          "date": "2026-11-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261116072033_Natco-Pharma-1611026-icici.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Natco Pharma: target of Rs 1000: ICICI Securities",
+          "stance": "Hold",
+          "target": "1000",
+          "date": "2026-05-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260603082802_Natco-Pharma_03062026_ICICI-Securities.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "1065",
+          "date": "2026-11-14"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "42"
+        },
+        {
+          "name": "Outperform",
+          "value": "25"
+        },
+        {
+          "name": "Hold",
+          "value": "17"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "17"
+        }
+      ],
+      "analysts": "12"
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "National Securities Depository Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "NSDL",
+      "median": "",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral NSDL; target of Rs 800: Motilal Oswal",
+          "stance": "Hold",
+          "target": "800",
+          "date": "2026-11-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261103105318_NSDL_03112026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold National Securities Depository; target of Rs 840: ICICI Securities",
+          "stance": "Hold",
+          "target": "840",
+          "date": "2026-08-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260806074950_National-Securities-Depository-0607026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy NSDL; target of Rs 930: Motilal Oswal",
+          "stance": "Hold",
+          "target": "930",
+          "date": "2026-08-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260803094703_NSDL-0307026-moti.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold National Securities Depository; target of Rs 840: ICICI Securities",
+          "stance": "Hold",
+          "target": "840",
+          "date": "2026-05-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260505090551_National-Securities-Depository-0505026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral NSDL; target of Rs 1000: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1000",
+          "date": "2026-05-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260504091935_NSDL-0405026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral NSDL; target of Rs 1100: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1100",
+          "date": "2026-01-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202093906_NSDL_01022026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Hold",
+          "target": "800",
+          "date": "2026-11-02"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "840",
+          "date": "2026-08-05"
+        }
+      ],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "National Stock Exchange of India Ltd",
+      "stories": [
+        {
+          "title": "Morgan Stanley raises NSE target price by 20% to Rs 2,785; raises FY27-FY29 EPS estimates",
+          "url": "https://news.google.com/rss/articles/CBMi8gFBVV95cUxPWE9pbE5hWTlpYTBsbWFXQVRsZzRRblBsT1dHMFo2YlVDNG14YU1jVWJ4cDJFWFRiNmt5V0pmSFpnazlWbWdLYkhMNHlIRE8tRjF6czJLa1BtYlQtZ0V3QmhYNFBVNFBUb0pxUnlDQkJpZ3VHTmZYcGdOblB5RFZuclNYYjlZLUx1QTd6dVMyOF9pMDhQUFpUWjkwRWhkMWsxdkJhUFFfd19sMWZPbnY2R2VRWndqaElwYVBjOU8zLUp0aVZuZUNSZzlBNWJpXzVBamFWU1luMTIzWFBvWmwtT1FYLXJ5RmVhOXUxLUNXYTlGQdIB9wFBVV95cUxNS2c2WXh4SERfcjZTSWlteHRMTGVtVVNtVDNubWQyWFphT283dGVxOXlBbE1GVHd4YW14V1NudFZab1pIN051T0NCOXU1VnNyZWVjSDQyR3Ewck9XaW93RnFzd3F0UlVfTFlqOGkwekdnS19Uc2lPVjh3ekt3VzVQeHVpWVNPQjJtaWRvWUdYMV9OMk1oRXhOcE5BeWtyS3VyWU1fTE1Ha2RzeEFCZmdVdHpqRGM3aGR6UEdvSWE5VVA5Y3NycGNWa3hJMHlEd3BCVjZtN0JoZ0FpR1RfakJnc01hMERjYkFuZHB2ZTRHU2ZJRXNYUFJJ?oc=5",
+          "source": "The Economic Times",
+          "kind": "broker",
+          "broker": "Morgan Stanley",
+          "target": "2785",
+          "publishedAt": "2026-12-03T08:00:00Z"
+        },
+        {
+          "title": "NSE Highest Share Price Target: Morgan Stanley sees stock rising to ₹2,785; Here's why",
+          "url": "https://news.google.com/rss/articles/CBMi5wFBVV95cUxPMEpIbjlmRlU2TVZ6V2VBWFJDS3pBZ0x1c2xIcUwzbXRHVTdhTmJVckVBbnRlS2tzNi10RkU1ZlhobzVUNjl1NHpPa1hkUERockpVZ1FPLVJPY1duX1RWazRPVUFlelFhQzBYMkhBSU43Q2VmaWhKOS1sUDhMaHh4X1d2MWh3VHQxX3BqQ2F3ZVpxME5STmlyVERRVFBxX1EtcEx3ZnFTdldCMTlqNWhGd1Q3X2Focl9jYXpxc3REZWdLRW1UVF9lZVRQT1NZeUxxeGNCOXdJODloY2ZodUFkUG9BUm93YmPSAewBQVVfeXFMTVhXMG1fRWV0ZzUzX1VxeGFoTWc4UnhIX0NlX0pyVUFhVEhIUWhaUFBLSWdIcnVDbXRiekVqZEtZako4a2dlMjVVY1pub2Q5eWRva3NlQ1Q2SEhJUldlVUVUS18wQXJaYkMyWVJoLV9qRkdRQjJjcjhCYkZDWVNMVWFvZUtQWVNCV1FvNWhSNnJVb1FDMldzOHRuNkxOaW1wMVFobGJjeldzc0g3dllRWGlqSjF5d2hwRWd1NWl4S2RIN0FKSkIwbUt1OURNcUhDTmx4NmhkM29vdF9NeUsxcE8zTnM3RmZ6ZVNQMnQ?oc=5",
+          "source": "CNBC TV18",
+          "kind": "broker",
+          "broker": "Morgan Stanley",
+          "target": "2785",
+          "publishedAt": "2026-12-09T08:00:00Z"
+        },
+        {
+          "title": "Stock Picks Today: NSE, SBI, BSE, Nykaa, IndusInd Bank And More On Brokerages' Radar",
+          "url": "https://news.google.com/rss/articles/CBMinwJBVV95cUxPR2JYSnZaN1hqVFhOS20xYjRiZ3hBcThOWG5PbmxfNDdvQW5RLTJOckVSSk5rRGw3LUswYThZeWkzUnI0ZXBBRXU1eXBaS3UtakwwRW1YbFllLS15dUF0NFFWS2tCcXVrWmNiR0xOYU9FTUk4V1U1MU5XRkxkaEU2LXR0Mm4zSnVjS2tTVXlFVVh2NDA2RlhUUHB2Z3JhYWstWDFyaEZZS3JLU293NzEwaVpOTjVabjFtTEdMNEVzNXk5a3BWTDhKZmxJN29LT3hXNlU2ODBtZnljNkllQlRNOGxGSDhKYU9uSmFEamphRW9KNURmcDE1UXdudnNRNTJRdHdXbjl1b2hvcjhkMEhnVnNlQ2I3YXBMT3BuVGNTONIBpwJBVV95cUxNaXc3RU9pTmxuM0VtdTJNbVphOU5acTZ1aHVHcmdWTk1salhuQ3BwYnF5RzR6aUJqeVFudlFOY0pTTGY3MElfN0l4M2ptUTU1V1h2RnphWUVFeEVZNTFyVUFONkp0M1BBRWdDeU5Ec3hUN1RwWkZQcmhxNmtlT09YLTl2UkNtVW53VGVOYUltSW5ISFNlRmtfZEVmVC1ZVFB6SFcxUC1iLXh1MXMzZXNxZC1JcU1zNjJhVVBOTzZSVkRaX2lLbXBXT1FScUk1THdodmJTa2IzUnl0el90QlpYdkVJeXFVV2YxTXBNSjlDMTlxYThULWJuMnJkWVJXU3A1c0FZR2ZIMVRSYVBoVU5wcEtDcUpNU0hfbnd5M1hQdVhsQjA1WGJZ?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-18T01:17:07Z"
+        }
+      ],
+      "low": "",
+      "high": "",
+      "symbol": "NSE",
+      "median": "",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy National Stock Exchange; target of Rs 2050: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "2050",
+          "date": "2026-11-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104080409_National-Stock-Exchange-0411026-emkay.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate National Stock Exchange of India; target of Rs 1950: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1950",
+          "date": "2026-11-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104071831_National-Stock-Exchange-0411026-prabhu.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy National Stock Exchange; target of Rs 2050: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "2050",
+          "date": "2026-09-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260924055757_National-Stock-Exchange-2409026-emkay.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "2050",
+          "date": "2026-11-04"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "1950",
+          "date": "2026-11-04"
+        }
+      ],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "440",
+      "consensus": "Buy",
+      "name": "Nuvoco Vistas Corporation Ltd",
+      "stories": [
+        {
+          "title": "Nuvoco Vistas Q2FY27 Results: Net profit rises 79% YoY to ₹65.30 crore",
+          "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxOMGtrTFltNUd2RnNMb1o3TmxjOWloWmZvM3BQSDhYVlo2Y01iX0lrbzF4amIyUmxIdU9MZDNYS19uY3JiLTAwYXJ2QlljWUtwY2pxdEI1SHdjTjBtVDlKdm5Oa3k0UDR6WFVaaHA3XzB5Z01kZzhuc2tpTDVaV09xVDU5SF9lWWhSYjhjYmdaZWZqUktxeXJCT2E1TVVRUG0wMk0zd1FEbFR3VzczZnc?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-24T21:58:26Z"
+        }
+      ],
+      "low": "348",
+      "high": "560",
+      "symbol": "NUVOCO",
+      "median": "445",
+      "sector": "Cement",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Nuvoco Vistas Corporation: target of Rs 348: ICICI Securities",
+          "stance": "Hold",
+          "target": "348",
+          "date": "2026-10-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026072849_Nuvoco-Vistas-Corporation-2610026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 560: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "560",
+          "date": "2026-10-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026064418_Nuvoco-Vistas-Corporation-2610026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Nuvoco Vistas Corporation; target of Rs 358: ICICI Securities",
+          "stance": "Hold",
+          "target": "358",
+          "date": "2026-07-15",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260715055829_Nuvoco-Vistas-Corporation-1507026-icici.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 510: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "510",
+          "date": "2026-07-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260715050148_Nuvoco-Vistas-Corporation-1507026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 474: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "474",
+          "date": "2026-04-16",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260416065140_Nuvoco-Vistas-Corporation-1604026-prabhu.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Nuvoco Vistas Corporation: target of Rs 369: ICICI Securities",
+          "stance": "Hold",
+          "target": "369",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260121092738_Nuvoco-Vistas-Corporation_20012026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy Nuvoco Vistas Corporation; target of Rs 443: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "443",
+          "date": "2026-01-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260120073459_Nuvoco-Vistas-Corporation-2001026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "348",
+          "date": "2026-10-26"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "560",
+          "date": "2026-10-23"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "74"
+        },
+        {
+          "name": "Outperform",
+          "value": "5"
+        },
+        {
+          "name": "Hold",
+          "value": "21"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "19"
+    },
+    {
+      "target": "1732",
+      "consensus": "Outperform",
+      "name": "Olectra Greentech Ltd",
+      "stories": [],
+      "low": "1732",
+      "high": "1732",
+      "symbol": "OLECTRA",
+      "median": "",
+      "sector": "Electrical Components & Equipments",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "0"
+        },
+        {
+          "name": "Outperform",
+          "value": "100"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "SGBDE31III",
+      "median": "",
+      "sector": "",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "1039",
+      "consensus": "Buy",
+      "name": "Sharda Cropchem Ltd",
+      "stories": [
+        {
+          "title": "Sharda Cropchem Ltd Q1 FY27 Concall: Transcript, Recording & Results",
+          "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxPN2p3SzlJTzZha0stS2k1V2Z3OUtzTDF0Tl96X241R0o3MWRRWG41d2dxazR4elgyVDNDb0RoeE9STFh4MkF1djluWm5CYzdCY21FbjBPTnpJMV9hbW4teHBsbDFLNWtCR3B1bjlZQUJvUkF4UmE0NFc3dURTRGoxT0ZmWmlmYmtTcnlOb3d3SzZtdw?oc=5",
+          "source": "Multibagg AI",
+          "kind": "major",
+          "publishedAt": "2026-12-17T22:49:45Z"
+        }
+      ],
+      "low": "812",
+      "high": "1200",
+      "symbol": "SHARDACROP",
+      "median": "1080",
+      "sector": "Fertilizers & Agro Chemicals",
+      "notes": [
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Sharda Cropchem; target of Rs 1200: Anand Rathi",
+          "stance": "Buy",
+          "target": "1200",
+          "date": "2026-11-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104072747_Sharda-Cropchem-0411026-anand.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Sharda Cropchem; target of Rs 1350: Anand Rathi",
+          "stance": "Buy",
+          "target": "1350",
+          "date": "2026-07-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260731070930_Sharda-Cropchem-3107026-anand.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Sharda Cropchem; target of Rs 1330: Anand Rathi",
+          "stance": "Buy",
+          "target": "1330",
+          "date": "2026-01-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260201064933_Sharda-Cropchem-0102026-anand.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "1200",
+          "date": "2026-11-03"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "80"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "20"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "5"
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Shree Digvijay Cement Co Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "SHREDIGCEM",
+      "median": "",
+      "sector": "Cement",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Shyam Century Ferrous Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "SHYAMCENT",
+      "median": "",
+      "sector": "Iron & Steel",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Nippon India Silver ETF",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "SILVERBEES",
+      "median": "",
+      "sector": "Silver",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "619",
+      "consensus": "Hold",
+      "name": "Tanla Platforms Ltd",
+      "stories": [
+        {
+          "title": "Tanla Platforms Q2FY27 results: Net profit up 17% YoY to ₹146 crore",
+          "url": "https://news.google.com/rss/articles/CBMivgFBVV95cUxNT19LRmprR250RHFZZVFWYTg2Y2RTVGRjVWMwemtEcTV1UWxuRENtWmN3ZVlWaFh6RFFtcWFvZ3NabVJPa2pyWlBKWkFDeC05cTZ6MDNCcGcwOWVHbWh0dlJhWmN4UTlTNmJGTzFfREpkWlB0S05jOVRQVDJOWkI3cGpQaURBUE8yNjFTVWwwYWhVNXBDQ0NkRWpKM2pGY3Bxcmp1clFPS1ZRajItRTV5Y25yWndLUVFqQWJtQ2V3?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-24T23:06:59Z"
+        },
+        {
+          "title": "Tanla Platforms promoter reports no share encumbrance in FY26",
+          "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxQSlNwLWJRcDkyQlVpQVYyT2pzZEpWMG5ZVjFBdFFqQTNDSHY5eXZHSFRhTThNSTN6NTNXalotdC1JR0pfN0t6UGcyZG5UZVIwTDdnQnVVeG9Ncy1uN21sdURUNGp6SnQ5Vm5sSm1ydnBzNFI3bWFTV2Z0UXlLUV9FTzVMU1dicTBSNjhxdDhncnctQ1JibGFBSjd5Zkx5Y0NXSDJwOHZvdnc3WkdZUmxFZzdQZjJ2U2k5c2c?oc=5",
+          "source": "scanx.trade",
+          "kind": "investor",
+          "publishedAt": "2026-12-19T03:57:38Z"
+        }
+      ],
+      "low": "423",
+      "high": "815",
+      "symbol": "TANLA",
+      "median": "619",
+      "sector": "Software Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "50"
+        }
+      ],
+      "analysts": "2"
+    },
+    {
+      "target": "3548",
+      "consensus": "Outperform",
+      "name": "Thermax Limited",
+      "stories": [
+        {
+          "title": "Stock Picks Today: NSE, PhysicsWallah, Thermax, Adani Ports, And More On Brokerages' Radar",
+          "url": "https://news.google.com/rss/articles/CBMigwJBVV95cUxPUG05SnlxcE5UdXNDMUNmMmw0TDRRZUV6NjBlWHhGZnFiSVI4NVd1bnJ5M2NDRENyenlDdkhiQndtUFVVaTc4NWo2YmFiWmxZRGpqN1laMi13VjlybmlqTklzMmZpQ1lJcDA4LUlCRE5nT0w3Z3FDeGdVOTMtOHpCS0FMMFBkQ2pYaWxNakJVS1drYWd6YlI0Q1FBX3pmckVDZWE1ZnJaU0MxN0RwTTVNVjN6MkQyaFlyN2ZVNVhoWThvbzJYai1NdktCQmxQNFQwWnRmVjlGR3ROMUMxWjQ4X0l4Q01iYlFSbXhoa2RzQzAwcEN4cEh1Mm9UcGtnbWswSlU40gGLAkFVX3lxTE90c3o3R2IzbnF3RkF6N0NlYV8yeUhaXzJPcGprdG1IdEFXckxZYVR2ZW5XUUUzMlBfOG5iMHhfQWlFQ2pQTEhmcTY4RXRUUXg2R193V3JvVC0xU1JNRFFUMlNkLXRGNkpRbFlQZEVndndOZC1mUlo4Sm1xMWdDd21GNUtEREVURjZKU0RJWnQxb0Jud3Y3Q2JzaFlyVThKMEpTTTdVYi1uZ2pNRmx0WmJ5YkE5dE4zWDNiTW5oYzdOc1h1dXlPS3VqWTAtaTBNTTFyUVpRYThYVnA2aUcwSzBWLU9LcnFCR1dtQnNtTk5KRmpDaFA1c1VkSUdqalJJODdzemtVMklDLU9qaw?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-03T08:00:00Z"
+        },
+        {
+          "title": "Thermax Share Price Analysis 2027: Q2 Results, Levels and Risks",
+          "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9wTFY5S3ZMWDV3bGROVmR6Vkk3SEMwUDdtTWhxRUI2aUROUGhGSktwNmRScWxGdGx0LTJBS3N4S0xiVVRjLXFTdUhBd1V4amhVZkQ4NHU2Q1FzQzhtM04yNGt5cw?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-23T10:39:00Z"
+        }
+      ],
+      "low": "2650",
+      "high": "4965",
+      "symbol": "THERMAX",
+      "median": "3426",
+      "sector": "Industrial Machinery",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Sell Thermax; target of Rs 4000: Motilal Oswal",
+          "stance": "Sell",
+          "target": "4000",
+          "date": "2026-08-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260803151125_Thermax_03082026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce Thermax; target of Rs 3952: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "3952",
+          "date": "2026-08-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260803055156_Thermax-0307026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce Thermax; target of Rs 3969: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "3969",
+          "date": "2026-05-08",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260511051947_Thermax-1105026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate Thermax; target of Rs 3374: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "3374",
+          "date": "2026-02-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260206045845_Thermax-0602026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Sell",
+          "target": "4000",
+          "date": "2026-08-01"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "3952",
+          "date": "2026-08-01"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "35"
+        },
+        {
+          "name": "Outperform",
+          "value": "15"
+        },
+        {
+          "name": "Hold",
+          "value": "40"
+        },
+        {
+          "name": "Underperform",
+          "value": "10"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "20"
+    },
+    {
+      "target": "",
+      "consensus": "",
+      "name": "Vimta Labs Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "VIMTALABS",
+      "median": "",
+      "sector": "Labs & Life Sciences Services",
+      "notes": [],
+      "calls": [],
+      "ratings": [],
+      "analysts": ""
+    },
+    {
+      "target": "18",
+      "consensus": "Underperform",
+      "name": "Yes Bank Limited",
+      "stories": [
+        {
+          "title": "Sumitomo Mitsui open to raising its stake in Yes Bank: Report",
+          "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxNd1JZRVo3dUJKRkd5eUc0Qk9TaGsyd0ZRMFdscTVSWi0tNDhNYi13LWZIdUp0anl6OXp2Ui13YXFydkxnQkFpVWJLVUlMMVBQVmoxMG15WGlLNG1qcHg3aDZLTlUxZHdpUzQzSkw5ZjlmZmVkdTM2NFhLcXZCT3hOU3ZuWkR6ODBINm5DMVdNTUYwSHh3LW50YjhCaXZMeVc4dGx4Z0V3Qm5PNE9zQlE?oc=5",
+          "source": "Business Upturn",
+          "kind": "investor",
+          "publishedAt": "2026-12-21T09:35:53Z"
+        }
+      ],
+      "low": "13",
+      "high": "23",
+      "symbol": "YESBANK",
+      "median": "17",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank: target of Rs 17: ICICI Securities",
+          "stance": "Hold",
+          "target": "17",
+          "date": "2026-10-17",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261021090257_Yes-Bank_21102026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank; target of Rs 24: ICICI Securities",
+          "stance": "Hold",
+          "target": "24",
+          "date": "2026-07-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260720054941_YES-2007026-icici.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank; target of Rs 21: ICICI Securities",
+          "stance": "Hold",
+          "target": "21",
+          "date": "2026-04-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260420051025_Yes-Bank-2004026-icici.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Yes Bank: target of Rs 24: ICICI Securities",
+          "stance": "Hold",
+          "target": "24",
+          "date": "2026-01-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260121092845_Yes-Bank_20012026_ICICI-Securities.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "17",
+          "date": "2026-10-17"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "7"
+        },
+        {
+          "name": "Outperform",
+          "value": "7"
+        },
+        {
+          "name": "Hold",
+          "value": "14"
+        },
+        {
+          "name": "Underperform",
+          "value": "21"
+        },
+        {
+          "name": "Sell",
+          "value": "50"
+        }
+      ],
+      "analysts": "14"
+    },
+    {
+      "target": "2037",
+      "consensus": "Outperform",
+      "name": "Zen Technologies Ltd",
+      "stories": [
+        {
+          "title": "Zen Technologies Expands Defence Portfolio with Two Major Acquisitions and Subsidiary Stake Increases",
+          "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxOY1BUdVhaWjhsN1VfckNFd0dOYnJWQmpvWldoR0NJSkFQLWNyNS1rVjluRGtzbWVLZ1JvQ0pfSm94dHV6cDhzNG1JMHN1X1BfS21IU1E5NlRKT2QzaWN4R19hWnR4X0VqeTcwMlNLMGdiZndHNWFZazlMY3YwMXJCWEVQNlpUaVpBUW1ZbEhlVER2cGtUT2ZDZUhxd2VsY0wzVmJodUZ5NXZyS1RQRzJOdjR3MW5rZXhIaU1HUnJnRndvNm5oa2QzT2lwWFAwWFlmMlpoOUw4QVJkNXVpelFJR0dR?oc=5",
+          "source": "Kalkine Media",
+          "kind": "investor",
+          "publishedAt": "2026-12-20T02:38:00Z"
+        }
+      ],
+      "low": "1800",
+      "high": "2170",
+      "symbol": "ZENTEC",
+      "median": "2095",
+      "sector": "Electronic Equipments",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral Zen Technologies; target of Rs 1600: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1600",
+          "date": "2026-07-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728084245_Zen-Technologies_28072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Zen Tech; target of Rs 1850: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "1850",
+          "date": "2026-05-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260505063146_Zen-Tech-0505026-choice.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Zen Tech; target of Rs 2150: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "2150",
+          "date": "2026-02-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260203052706_Zen-Tech-0302026-choice.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Hold",
+          "target": "1600",
+          "date": "2026-07-27"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "1850",
+          "date": "2026-05-05"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "57"
+        },
+        {
+          "name": "Outperform",
+          "value": "14"
+        },
+        {
+          "name": "Hold",
+          "value": "29"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "7"
+    }
+  ]
+}

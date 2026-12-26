@@ -1,0 +1,108 @@
+{
+  "holdings": [
+    {
+      "target": "1107",
+      "consensus": "Buy",
+      "name": "Kfin Technologies Ltd",
+      "stories": [],
+      "low": "897",
+      "high": "1350",
+      "symbol": "KFINTECH",
+      "median": "1105",
+      "sector": "Business Support Services",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy KFin Technologies; target of Rs 1100: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261028071429_KFin-Technologies-2810026-emkay.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KFin Technologies; target of Rs 1100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261028083610_KFin-Technologies_28102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KFin Technologies; target of Rs 1150: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1150",
+          "date": "2026-07-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728160837_KFin-Technologies_28072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral KFin Technologies; target of Rs 1000: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1000",
+          "date": "2026-04-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260504140421_KFin-Technologies_04052026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy KFin Technologies; target of Rs 1050: ICICI Securities",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-03-16",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/03/20260316055126_KFin-Technologies-1603026-icici.pdf"
+        },
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy KFin Technologies; target of Rs 1400: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "1400",
+          "date": "2026-02-18",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260218064902_KFin-Technologies-1802026-emkay.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-28"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "1100",
+          "date": "2026-10-27"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "1050",
+          "date": "2026-03-16"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "71"
+        },
+        {
+          "name": "Outperform",
+          "value": "18"
+        },
+        {
+          "name": "Hold",
+          "value": "12"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "17"
+    }
+  ]
+}

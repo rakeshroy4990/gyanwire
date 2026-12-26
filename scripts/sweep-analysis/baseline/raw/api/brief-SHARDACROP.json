@@ -1,0 +1,80 @@
+{
+  "holdings": [
+    {
+      "target": "1039",
+      "consensus": "Buy",
+      "name": "Sharda Cropchem Ltd",
+      "stories": [
+        {
+          "title": "Sharda Cropchem Ltd Q1 FY27 Concall: Transcript, Recording & Results",
+          "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxPN2p3SzlJTzZha0stS2k1V2Z3OUtzTDF0Tl96X241R0o3MWRRWG41d2dxazR4elgyVDNDb0RoeE9STFh4MkF1djluWm5CYzdCY21FbjBPTnpJMV9hbW4teHBsbDFLNWtCR3B1bjlZQUJvUkF4UmE0NFc3dURTRGoxT0ZmWmlmYmtTcnlOb3d3SzZtdw?oc=5",
+          "source": "Multibagg AI",
+          "kind": "major",
+          "publishedAt": "2026-12-17T22:49:45Z"
+        }
+      ],
+      "low": "812",
+      "high": "1200",
+      "symbol": "SHARDACROP",
+      "median": "1080",
+      "sector": "Fertilizers & Agro Chemicals",
+      "notes": [
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Sharda Cropchem; target of Rs 1200: Anand Rathi",
+          "stance": "Buy",
+          "target": "1200",
+          "date": "2026-11-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104072747_Sharda-Cropchem-0411026-anand.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Sharda Cropchem; target of Rs 1350: Anand Rathi",
+          "stance": "Buy",
+          "target": "1350",
+          "date": "2026-07-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260731070930_Sharda-Cropchem-3107026-anand.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy Sharda Cropchem; target of Rs 1330: Anand Rathi",
+          "stance": "Buy",
+          "target": "1330",
+          "date": "2026-01-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260201064933_Sharda-Cropchem-0102026-anand.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "1200",
+          "date": "2026-11-03"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "80"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "20"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "5"
+    }
+  ]
+}

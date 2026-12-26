@@ -1,0 +1,218 @@
+{
+  "startedAt": "2026-12-26T07:18:22.542Z",
+  "holdings": [
+    {
+      "symbol": "ADVANIHOTR",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "AFCONS",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "AWFIS",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "BEL",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "BSE",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "CAMS",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "CARTRADE",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "CDSL",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "CGPOWER",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "COFORGE",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "CRISIL",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "ECOSMOBLTY",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "ELECON",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "FIRSTCRY",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "FORGEAUTO",
+      "stock": "not_found",
+      "brief": "ok"
+    },
+    {
+      "symbol": "GODAVARIB",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "HAL",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "HBSL",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "HDFCBANK",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "IDFCFIRSTB",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "IRCTC",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "JUNGLECAMP",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "KFINTECH",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "KPITTECH",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "KTKBANK",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "LICI",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "MAHSEAMLES",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "NATCOPHARM",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "NSDL",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "NSE",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "NUVOCO",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "OLECTRA",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "SGBDE31III",
+      "stock": "not_found",
+      "brief": "ok"
+    },
+    {
+      "symbol": "SHARDACROP",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "SHREDIGCEM",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "SHYAMCENT",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "SILVERBEES",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "TANLA",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "THERMAX",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "VIMTALABS",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "YESBANK",
+      "stock": "ok",
+      "brief": "ok"
+    },
+    {
+      "symbol": "ZENTEC",
+      "stock": "ok",
+      "brief": "ok"
+    }
+  ],
+  "errors": [],
+  "holdingCount": 42,
+  "finishedAt": "2026-12-26T07:19:29.303Z"
+}

@@ -1,0 +1,303 @@
+{
+  "savedAt": "2026-12-25T06:32:07.139089Z",
+  "kiteSource": "kite-live",
+  "holdingCount": 42,
+  "portfolioTotal": 6270304,
+  "cashAvailable": 556.8,
+  "holdings": [
+    {
+      "symbol": "ADVANIHOTR",
+      "quantity": 4100,
+      "price": 46,
+      "status": "ok",
+      "failures": 2
+    },
+    {
+      "symbol": "AFCONS",
+      "quantity": 323,
+      "price": 188.95,
+      "status": "ok",
+      "failures": 7
+    },
+    {
+      "symbol": "AWFIS",
+      "quantity": 746,
+      "price": 239.6,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "BEL",
+      "quantity": 330,
+      "price": 412.4,
+      "status": "ok",
+      "failures": 3
+    },
+    {
+      "symbol": "BSE",
+      "quantity": 10,
+      "price": 4251,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "CAMS",
+      "quantity": 840,
+      "price": 721,
+      "status": "ok",
+      "failures": 8
+    },
+    {
+      "symbol": "CARTRADE",
+      "quantity": 4,
+      "price": 2338.3,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "CDSL",
+      "quantity": 93,
+      "price": 1368,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "CGPOWER",
+      "quantity": 40,
+      "price": 780,
+      "status": "ok",
+      "failures": 5
+    },
+    {
+      "symbol": "COFORGE",
+      "quantity": 13,
+      "price": 2180,
+      "status": "ok",
+      "failures": 3
+    },
+    {
+      "symbol": "CRISIL",
+      "quantity": 30,
+      "price": 3875.75,
+      "status": "ok",
+      "failures": 6
+    },
+    {
+      "symbol": "ECOSMOBLTY",
+      "quantity": 2100,
+      "price": 109.94,
+      "status": "ok",
+      "failures": 8
+    },
+    {
+      "symbol": "ELECON",
+      "quantity": 171,
+      "price": 410.4,
+      "status": "ok",
+      "failures": 5
+    },
+    {
+      "symbol": "FIRSTCRY",
+      "quantity": 150,
+      "price": 171.86,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "FORGEAUTO",
+      "quantity": 1200,
+      "price": 90.45,
+      "status": "failed",
+      "reason": "No NSE/BSE price history found for FORGEAUTO. Check the ticker symbol and try again."
+    },
+    {
+      "symbol": "GODAVARIB",
+      "quantity": 42,
+      "price": 169.35,
+      "status": "ok",
+      "failures": 2
+    },
+    {
+      "symbol": "HAL",
+      "quantity": 49,
+      "price": 5678,
+      "status": "ok",
+      "failures": 3
+    },
+    {
+      "symbol": "HBSL",
+      "quantity": 195,
+      "price": 41.05,
+      "status": "ok",
+      "failures": 2
+    },
+    {
+      "symbol": "HDFCBANK",
+      "quantity": 812,
+      "price": 861.2,
+      "status": "ok",
+      "failures": 10
+    },
+    {
+      "symbol": "IDFCFIRSTB",
+      "quantity": 3101,
+      "price": 80.13,
+      "status": "ok",
+      "failures": 9
+    },
+    {
+      "symbol": "IRCTC",
+      "quantity": 117,
+      "price": 425.45,
+      "status": "ok",
+      "failures": 5
+    },
+    {
+      "symbol": "JUNGLECAMP",
+      "quantity": 3200,
+      "price": 39.99,
+      "status": "ok",
+      "failures": 3
+    },
+    {
+      "symbol": "KFINTECH",
+      "quantity": 140,
+      "price": 964,
+      "status": "ok",
+      "failures": 5
+    },
+    {
+      "symbol": "KPITTECH",
+      "quantity": 140,
+      "price": 548,
+      "status": "ok",
+      "failures": 3
+    },
+    {
+      "symbol": "KTKBANK",
+      "quantity": 77,
+      "price": 272.15,
+      "status": "ok",
+      "failures": 6
+    },
+    {
+      "symbol": "LICI",
+      "quantity": 760,
+      "price": 402,
+      "status": "ok",
+      "failures": 6
+    },
+    {
+      "symbol": "MAHSEAMLES",
+      "quantity": 390,
+      "price": 534.15,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "NATCOPHARM",
+      "quantity": 115,
+      "price": 863.25,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "NSDL",
+      "quantity": 363,
+      "price": 745.55,
+      "status": "ok",
+      "failures": 5
+    },
+    {
+      "symbol": "NSE",
+      "quantity": 23,
+      "price": 2566.5,
+      "status": "ok",
+      "failures": 4
+    },
+    {
+      "symbol": "NUVOCO",
+      "quantity": 26,
+      "price": 329.35,
+      "status": "ok",
+      "failures": 5
+    },
+    {
+      "symbol": "OLECTRA",
+      "quantity": 271,
+      "price": 969.35,
+      "status": "ok",
+      "failures": 7
+    },
+    {
+      "symbol": "SGBDE31III",
+      "quantity": 4,
+      "price": 12895,
+      "status": "failed",
+      "reason": "No NSE/BSE price history found for SGBDE31III. Check the ticker symbol and try again."
+    },
+    {
+      "symbol": "SHARDACROP",
+      "quantity": 423,
+      "price": 625.2,
+      "status": "ok",
+      "failures": 7
+    },
+    {
+      "symbol": "SHREDIGCEM",
+      "quantity": 1084,
+      "price": 52.49,
+      "status": "ok",
+      "failures": 2
+    },
+    {
+      "symbol": "SHYAMCENT",
+      "quantity": 526,
+      "price": 4.41,
+      "status": "ok",
+      "failures": 5
+    },
+    {
+      "symbol": "SILVERBEES",
+      "quantity": 1900,
+      "price": 141.05,
+      "status": "ok",
+      "failures": 3
+    },
+    {
+      "symbol": "TANLA",
+      "quantity": 371,
+      "price": 537.2,
+      "status": "ok",
+      "failures": 3
+    },
+    {
+      "symbol": "THERMAX",
+      "quantity": 130,
+      "price": 2677.7,
+      "status": "ok",
+      "failures": 7
+    },
+    {
+      "symbol": "VIMTALABS",
+      "quantity": 39,
+      "price": 438.05,
+      "status": "ok",
+      "failures": 2
+    },
+    {
+      "symbol": "YESBANK",
+      "quantity": 11050,
+      "price": 19.7,
+      "status": "ok",
+      "failures": 9
+    },
+    {
+      "symbol": "ZENTEC",
+      "quantity": 10,
+      "price": 1897.2,
+      "status": "ok",
+      "failures": 4
+    }
+  ]
+}

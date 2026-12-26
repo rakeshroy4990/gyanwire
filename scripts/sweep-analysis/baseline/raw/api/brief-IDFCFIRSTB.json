@@ -1,0 +1,118 @@
+{
+  "holdings": [
+    {
+      "target": "92",
+      "consensus": "Outperform",
+      "name": "IDFC First Bank Ltd",
+      "stories": [],
+      "low": "76",
+      "high": "115",
+      "symbol": "IDFCFIRSTB",
+      "median": "90",
+      "sector": "Private Banks",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy IDFC FIRST Bank: target of Rs 95: ICICI Securities",
+          "stance": "Buy",
+          "target": "95",
+          "date": "2026-10-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090143_IDFC-FIRST-Bank-2610026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy IDFC First Bank; target of Rs 100: Motilal Oswal",
+          "stance": "Buy",
+          "target": "100",
+          "date": "2026-10-24",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261026090156_IDFC-First-Bank_26102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy IDFC First Bank; target of Rs 105: Motilal Oswal",
+          "stance": "Buy",
+          "target": "105",
+          "date": "2026-09-22",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/09/20260923070621_IDFC-First-Bank-2309026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 90: Motilal Oswal",
+          "stance": "Hold",
+          "target": "90",
+          "date": "2026-07-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260727091819_IDFC-First-Bank_27072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy IDFC FIRST Bank; target of Rs 100: ICICI Securities",
+          "stance": "Buy",
+          "target": "100",
+          "date": "2026-07-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260727091703_IDFC-FIRST-Bank-2707026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 75: Motilal Oswal",
+          "stance": "Hold",
+          "target": "75",
+          "date": "2026-04-26",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/04/20260428152753_IDFC-First-Bank_27042026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 80: Motilal Oswal",
+          "stance": "Hold",
+          "target": "80",
+          "date": "2026-02-23",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260224055823_IDFC-First-Bank-2402026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral IDFC First Bank; target of Rs 90: Motilal Oswal",
+          "stance": "Hold",
+          "target": "90",
+          "date": "2026-01-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202093640_IDFC-First-Bank_01022026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "95",
+          "date": "2026-10-26"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "100",
+          "date": "2026-10-24"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "50"
+        },
+        {
+          "name": "Outperform",
+          "value": "27"
+        },
+        {
+          "name": "Hold",
+          "value": "23"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "22"
+    }
+  ]
+}

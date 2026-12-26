@@ -1,0 +1,138 @@
+{
+  "holdings": [
+    {
+      "target": "613",
+      "consensus": "Hold",
+      "name": "KPIT Technologies Ltd",
+      "stories": [],
+      "low": "470",
+      "high": "846",
+      "symbol": "KPITTECH",
+      "median": "580",
+      "sector": "IT Services & Consulting",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold KPIT Technologies: target of Rs 580: ICICI Securities",
+          "stance": "Hold",
+          "target": "580",
+          "date": "2026-10-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029161845_KPIT-Technologies_29102026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "Anand Rathi",
+          "heading": "Buy KPIT; target of Rs 701: Anand Rathi",
+          "stance": "Buy",
+          "target": "701",
+          "date": "2026-10-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029063131_KPIT-2910026-anand.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce KPIT Technologies; target of Rs 520: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "520",
+          "date": "2026-10-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029045328_KPIT-Technologies-2910026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT Technologies; target of Rs 640: Motilal Oswal",
+          "stance": "Buy",
+          "target": "640",
+          "date": "2026-10-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/10/20261029083600_KPIT-Technologies_29102026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT Technologies; target of Rs 730: Motilal Oswal",
+          "stance": "Buy",
+          "target": "730",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260730085226_KPIT-Technologies_30072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy KPIT Technologies; target of Rs 880: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "880",
+          "date": "2026-05-08",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260508045318_KPIT-Technologies-0805026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT; target of Rs 970: Motilal Oswal",
+          "stance": "Buy",
+          "target": "970",
+          "date": "2026-05-07",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260508054338_KPIT_08052026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy KPIT; target of Rs 1350: Motilal Oswal",
+          "stance": "Buy",
+          "target": "1350",
+          "date": "2026-01-31",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202124739_KPIT_01022026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Hold KPIT Technologies; target of Rs 1380: Prabhudas Lilladher",
+          "stance": "Hold",
+          "target": "1380",
+          "date": "2026-01-30",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202060525_KPIT-Technologies-0202026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Anand Rathi",
+          "stance": "Buy",
+          "target": "701",
+          "date": "2026-10-29"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "580",
+          "date": "2026-10-29"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "520",
+          "date": "2026-10-29"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "640",
+          "date": "2026-10-28"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "32"
+        },
+        {
+          "name": "Outperform",
+          "value": "16"
+        },
+        {
+          "name": "Hold",
+          "value": "32"
+        },
+        {
+          "name": "Underperform",
+          "value": "11"
+        },
+        {
+          "name": "Sell",
+          "value": "11"
+        }
+      ],
+      "analysts": "19"
+    }
+  ]
+}

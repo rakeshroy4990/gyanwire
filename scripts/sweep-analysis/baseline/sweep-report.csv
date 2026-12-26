@@ -1,0 +1,195 @@
+symbol,check,detail,status
+ADVANIHOTR,7,order book shown for asset_heavy_services,fail
+ADVANIHOTR,9,order book scored without a published order-book input,fail
+AFCONS,1,hero=116; nextSteps=87; ladder=87,fail
+AFCONS,2,"hero sold 116 leaves 207, ladder kept 236, held 323",fail
+AFCONS,4,holding=188.95; matchBar=188.95; plan.position=188.95; plan.zones=188.95; analyst=188.95; history=188.43,fail
+AFCONS,7,order book shown for general,fail
+AFCONS,8,analyst targets have no period or date,fail
+AFCONS,8,forecast uses analyst targets with no date,fail
+AFCONS,9,order book scored without a published order-book input,fail
+AWFIS,7,order book shown for asset_heavy_services,fail
+AWFIS,8,analyst targets have no period or date,fail
+AWFIS,8,forecast uses analyst targets with no date,fail
+AWFIS,9,order book scored without a published order-book input,fail
+BEL,8,analyst targets have no period or date,fail
+BEL,8,forecast uses analyst targets with no date,fail
+BEL,9,order book scored without a published order-book input,fail
+BSE,7,order book shown for market_services,fail
+BSE,8,analyst targets have no period or date,fail
+BSE,8,forecast uses analyst targets with no date,fail
+BSE,9,order book scored without a published order-book input,fail
+CAMS,1,hero=527; nextSteps=488; ladder=420,fail
+CAMS,2,"hero sold 527 leaves 313, ladder kept 420, held 840",fail
+CAMS,3,buy text while weight 9.7% cap 12%,fail
+CAMS,4,holding=721; matchBar=721; plan.position=721; plan.zones=721; analyst=721; history=720.5,fail
+CAMS,7,order book shown for market_services,fail
+CAMS,8,analyst targets have no period or date,fail
+CAMS,8,forecast uses analyst targets with no date,fail
+CAMS,9,order book scored without a published order-book input,fail
+CARTRADE,7,order book shown for general,fail
+CARTRADE,8,analyst targets have no period or date,fail
+CARTRADE,8,forecast uses analyst targets with no date,fail
+CARTRADE,9,order book scored without a published order-book input,fail
+CDSL,7,order book shown for market_services,fail
+CDSL,8,analyst targets have no period or date,fail
+CDSL,8,forecast uses analyst targets with no date,fail
+CDSL,9,order book scored without a published order-book input,fail
+CGPOWER,4,holding=780; matchBar=780; plan.position=780; plan.zones=780; analyst=780; history=777.9,fail
+CGPOWER,7,order book shown for general,fail
+CGPOWER,8,analyst targets have no period or date,fail
+CGPOWER,8,forecast uses analyst targets with no date,fail
+CGPOWER,9,order book scored without a published order-book input,fail
+COFORGE,8,analyst targets have no period or date,fail
+COFORGE,8,forecast uses analyst targets with no date,fail
+COFORGE,9,order book scored without a published order-book input,fail
+CRISIL,4,holding=3875.75; matchBar=3875.75; plan.position=3875.75; plan.zones=3875.75; analyst=3875.75; history=3858.7,fail
+CRISIL,7,order book shown for market_services,fail
+CRISIL,8,analyst targets have no period or date,fail
+CRISIL,8,forecast uses analyst targets with no date,fail
+CRISIL,9,profitability scored from a missing ROE or margin input,fail
+CRISIL,9,order book scored without a published order-book input,fail
+ECOSMOBLTY,1,hero=1596; nextSteps=1537; ladder=1050,fail
+ECOSMOBLTY,2,"hero sold 1596 leaves 504, ladder kept 1050, held 2100",fail
+ECOSMOBLTY,3,buy text while weight 3.7% cap 12%,fail
+ECOSMOBLTY,7,order book shown for asset_heavy_services,fail
+ECOSMOBLTY,8,analyst targets have no period or date,fail
+ECOSMOBLTY,8,forecast uses analyst targets with no date,fail
+ECOSMOBLTY,9,profitability scored from a missing ROE or margin input,fail
+ECOSMOBLTY,9,order book scored without a published order-book input,fail
+ELECON,4,holding=410.4; matchBar=410.4; plan.position=410.4; plan.zones=410.4; analyst=410.4; history=409.4,fail
+ELECON,7,order book shown for general,fail
+ELECON,8,analyst targets have no period or date,fail
+ELECON,8,forecast uses analyst targets with no date,fail
+ELECON,9,order book scored without a published order-book input,fail
+FIRSTCRY,7,order book shown for general,fail
+FIRSTCRY,8,analyst targets have no period or date,fail
+FIRSTCRY,8,forecast uses analyst targets with no date,fail
+FIRSTCRY,9,order book scored without a published order-book input,fail
+FORGEAUTO,load,No NSE/BSE price history found for FORGEAUTO. Check the ticker symbol and try again.,failed
+GODAVARIB,7,order book shown for general,fail
+GODAVARIB,9,order book scored without a published order-book input,fail
+HAL,8,analyst targets have no period or date,fail
+HAL,8,forecast uses analyst targets with no date,fail
+HAL,9,order book scored without a published order-book input,fail
+HBSL,7,order book shown for market_services,fail
+HBSL,9,order book scored without a published order-book input,fail
+HDFCBANK,1,hero=473; nextSteps=417; ladder=406,fail
+HDFCBANK,2,"hero sold 473 leaves 339, ladder kept 406, held 812",fail
+HDFCBANK,3,buy text while weight 11.2% cap 12%,fail
+HDFCBANK,4,holding=861.2; matchBar=861.2; plan.position=861.2; plan.zones=861.2; analyst=861.2; history=859.8,fail
+HDFCBANK,7,operating margin shown for bank,fail
+HDFCBANK,7,order book shown for bank,fail
+HDFCBANK,7,debt/equity shown for bank,fail
+HDFCBANK,8,analyst targets have no period or date,fail
+HDFCBANK,8,forecast uses analyst targets with no date,fail
+HDFCBANK,9,order book scored without a published order-book input,fail
+IDFCFIRSTB,1,hero=2076; nextSteps=1878; ladder=1550,fail
+IDFCFIRSTB,2,"hero sold 2076 leaves 1025, ladder kept 1551, held 3101",fail
+IDFCFIRSTB,3,buy text while weight 4% cap 12%,fail
+IDFCFIRSTB,7,operating margin shown for bank,fail
+IDFCFIRSTB,7,order book shown for bank,fail
+IDFCFIRSTB,7,debt/equity shown for bank,fail
+IDFCFIRSTB,8,analyst targets have no period or date,fail
+IDFCFIRSTB,8,forecast uses analyst targets with no date,fail
+IDFCFIRSTB,9,order book scored without a published order-book input,fail
+IRCTC,4,holding=425.45; matchBar=425.45; plan.position=425.45; plan.zones=425.45; analyst=425.45; history=425.35,fail
+IRCTC,7,order book shown for general,fail
+IRCTC,8,analyst targets have no period or date,fail
+IRCTC,8,forecast uses analyst targets with no date,fail
+IRCTC,9,order book scored without a published order-book input,fail
+JUNGLECAMP,7,order book shown for asset_heavy_services,fail
+JUNGLECAMP,9,profitability scored from a missing ROE or margin input,fail
+JUNGLECAMP,9,order book scored without a published order-book input,fail
+KFINTECH,4,holding=964; matchBar=964; plan.position=964; plan.zones=964; analyst=964; history=964.35,fail
+KFINTECH,7,raw-material text shown for it_software,fail
+KFINTECH,8,analyst targets have no period or date,fail
+KFINTECH,8,forecast uses analyst targets with no date,fail
+KFINTECH,9,order book scored without a published order-book input,fail
+KPITTECH,8,analyst targets have no period or date,fail
+KPITTECH,8,forecast uses analyst targets with no date,fail
+KPITTECH,9,order book scored without a published order-book input,fail
+KTKBANK,7,operating margin shown for bank,fail
+KTKBANK,7,order book shown for bank,fail
+KTKBANK,7,debt/equity shown for bank,fail
+KTKBANK,8,analyst targets have no period or date,fail
+KTKBANK,8,forecast uses analyst targets with no date,fail
+KTKBANK,9,order book scored without a published order-book input,fail
+LICI,4,holding=402; matchBar=402; plan.position=402; plan.zones=402; analyst=402; history=401.5,fail
+LICI,7,order book shown for insurer,fail
+LICI,7,debt/equity shown for insurer,fail
+LICI,8,analyst targets have no period or date,fail
+LICI,8,forecast uses analyst targets with no date,fail
+LICI,9,order book scored without a published order-book input,fail
+MAHSEAMLES,7,order book shown for general,fail
+MAHSEAMLES,8,analyst targets have no period or date,fail
+MAHSEAMLES,8,forecast uses analyst targets with no date,fail
+MAHSEAMLES,9,order book scored without a published order-book input,fail
+NATCOPHARM,7,order book shown for general,fail
+NATCOPHARM,8,analyst targets have no period or date,fail
+NATCOPHARM,8,forecast uses analyst targets with no date,fail
+NATCOPHARM,9,order book scored without a published order-book input,fail
+NSDL,1,hero=258; nextSteps=250; ladder=181,fail
+NSDL,2,"hero sold 258 leaves 105, ladder kept 182, held 363",fail
+NSDL,3,buy text while weight 4.3% cap 12%,fail
+NSDL,7,order book shown for market_services,fail
+NSDL,9,order book scored without a published order-book input,fail
+NSE,7,order book shown for market_services,fail
+NSE,9,order book scored without a published order-book input,fail
+NSE,10,annual return shown with only 0.2y of price history,fail
+NSE,10,1-year return or average shown with only 0.2y of price history,fail
+NUVOCO,4,holding=329.35; matchBar=329.35; plan.position=329.35; plan.zones=329.35; analyst=329.35; history=327.7,fail
+NUVOCO,7,order book shown for general,fail
+NUVOCO,8,analyst targets have no period or date,fail
+NUVOCO,8,forecast uses analyst targets with no date,fail
+NUVOCO,9,order book scored without a published order-book input,fail
+OLECTRA,1,hero=217; nextSteps=210; ladder=135,fail
+OLECTRA,2,"hero sold 217 leaves 54, ladder kept 136, held 271",fail
+OLECTRA,3,buy text while weight 4.2% cap 12%,fail
+OLECTRA,7,order book shown for general,fail
+OLECTRA,8,analyst targets have no period or date,fail
+OLECTRA,8,forecast uses analyst targets with no date,fail
+OLECTRA,9,order book scored without a published order-book input,fail
+SGBDE31III,load,No NSE/BSE price history found for SGBDE31III. Check the ticker symbol and try again.,failed
+SHARDACROP,1,hero=336; nextSteps=319; ladder=211,fail
+SHARDACROP,2,"hero sold 336 leaves 87, ladder kept 212, held 423",fail
+SHARDACROP,3,buy text while weight 4.2% cap 12%,fail
+SHARDACROP,7,order book shown for general,fail
+SHARDACROP,8,analyst targets have no period or date,fail
+SHARDACROP,8,forecast uses analyst targets with no date,fail
+SHARDACROP,9,order book scored without a published order-book input,fail
+SHREDIGCEM,7,order book shown for general,fail
+SHREDIGCEM,9,order book scored without a published order-book input,fail
+SHYAMCENT,1,hero=86; nextSteps=65; ladder=65,fail
+SHYAMCENT,2,"hero sold 86 leaves 440, ladder kept 461, held 526",fail
+SHYAMCENT,7,order book shown for general,fail
+SHYAMCENT,9,profitability scored from a missing ROE or margin input,fail
+SHYAMCENT,9,order book scored without a published order-book input,fail
+SILVERBEES,1,hero=1639; nextSteps=1577; ladder=950,fail
+SILVERBEES,2,"hero sold 1639 leaves 261, ladder kept 950, held 1900",fail
+SILVERBEES,3,buy text while weight 4.3% cap 12%,fail
+TANLA,8,analyst targets have no period or date,fail
+TANLA,8,forecast uses analyst targets with no date,fail
+TANLA,9,order book scored without a published order-book input,fail
+THERMAX,1,hero=98; nextSteps=84; ladder=65,fail
+THERMAX,2,"hero sold 98 leaves 32, ladder kept 65, held 130",fail
+THERMAX,3,buy text while weight 5.6% cap 12%,fail
+THERMAX,7,order book shown for general,fail
+THERMAX,8,analyst targets have no period or date,fail
+THERMAX,8,forecast uses analyst targets with no date,fail
+THERMAX,9,order book scored without a published order-book input,fail
+VIMTALABS,7,order book shown for general,fail
+VIMTALABS,9,order book scored without a published order-book input,fail
+YESBANK,1,hero=6278; nextSteps=5843; ladder=5525,fail
+YESBANK,2,"hero sold 6278 leaves 4772, ladder kept 5525, held 11050",fail
+YESBANK,3,buy text while weight 3.5% cap 12%,fail
+YESBANK,7,operating margin shown for bank,fail
+YESBANK,7,order book shown for bank,fail
+YESBANK,7,debt/equity shown for bank,fail
+YESBANK,8,analyst targets have no period or date,fail
+YESBANK,8,forecast uses analyst targets with no date,fail
+YESBANK,9,order book scored without a published order-book input,fail
+ZENTEC,4,holding=1897.2; matchBar=1897.2; plan.position=1897.2; plan.zones=1897.2; analyst=1897.2; history=1895.8,fail
+ZENTEC,8,analyst targets have no period or date,fail
+ZENTEC,8,forecast uses analyst targets with no date,fail
+ZENTEC,9,order book scored without a published order-book input,fail

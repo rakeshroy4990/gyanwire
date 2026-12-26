@@ -1,0 +1,191 @@
+{
+  "holdings": [
+    {
+      "target": "495",
+      "consensus": "Buy",
+      "name": "Bharat Electronics Ltd",
+      "stories": [
+        {
+          "title": "Nomura sees private capex revival in 2027, picks HAL, BEL and GE Vernova T&D; raises HAL target price...",
+          "url": "https://news.google.com/rss/articles/CBMihAJBVV95cUxONlZhaHA3QkREMXBqMjRBdTR1bWh4dTZkRGhVZGxuTjM1dExrQWpQQm85ZzVaX0VteWVBS3pfM2VNcmZ5WHdwQTFzVmZWME1QdUoxNGJ3RHFfckFQOUdFREQyU3h2UnNDbjJaR0hPU19leVc4MHF4RXhKQnVKWm1PUFVmamQzeW50R2Y1ai1zLVJaR2d5dGxBTVJTN2IyWVd2d0FBVmNoNnFoaGdjZVA0MTNPb01uM2g3eTV2VjVrTnJab29zTnlyQ1p4Zm9jcklFMmhBRnRRQm1RUjR2cER4TWluVGJaM2VMRmc5VXdGZENCR1Y0OUpmeWtOcVI1dXB6bEU3cNIBigJBVV95cUxPdmd6RU55UVZXVFBBMkJHTzdFR3Q5VWdMMHJtejBRcDV1MGttRzhLaEg0UkJ6bkpsZ2FGaXdWaE9ad09SaUk0dy01Xy1VYjR1b2x1QjFSc3NicVBibzhpQUNnU0ZvNDRrVHpkU1Bwd3JxVTFtQl9hS1dGN1hsMExQZjFETTJ3SndMYVdQbzI0dm1seDE1bXBVWlhxWm1BWEU1LWNfYlhiMkMydEpkRU1mZ0Nia0FwZjJueDRZRjV3UWVJVDZFVm0wb3VCMnlFb2s2ME0tbjZhaEVZdWNGNGc1ZnQ4djEzOXM1YW0zTHhuYkZubVZ6Z3htdWFZOGo0SFpUM0xWVU5GQzVhQQ?oc=5",
+          "source": "Moneycontrol.com",
+          "kind": "broker",
+          "broker": "Nomura",
+          "publishedAt": "2026-12-07T08:00:00Z"
+        },
+        {
+          "title": "JP Morgan downgrades Bel Fuse to Neutral from Overweight, lowers price target to $270 from $360",
+          "url": "https://news.google.com/rss/articles/CBMi6gFBVV95cUxOSmNNWVBYYm1ZLUZ2b1BsZVNDMXE0Zk5nTWJOcFdJZVNMQ2diOXRfOVV2Q2llVXYyMlhYVWNpclB1eG9XNlBjRzdrZ2FXbTYxUXRWeXpWSTdlXzY5dGZzYmdOR3hEQ0V3bjdCTEU2c0pIYzBQSmxpY3RXM29EQnJNWjdaV3FSRG93M3lwdXVQQUk2eGNXSTg5djFzamQxdzUxMVFGOGNnRkp0eHNfcTNqYVA1ajdiVjJ5RE56VTdoRXJ0QXRjcXo4WUs2XzFvOGZqQmp6YUhyODJEay1adENaQ0JySXl1eEh4YVE?oc=5",
+          "source": "TradingView",
+          "kind": "broker",
+          "broker": "JP Morgan",
+          "stance": "Hold",
+          "publishedAt": "2026-12-02T08:00:00Z"
+        },
+        {
+          "title": "BEL shares decline 3% as L&T-led consortium loses Rs 15,000-crore AMCA project",
+          "url": "https://news.google.com/rss/articles/CBMi2gFBVV95cUxQWGg1QlVXOVJiQzR5VG9ubWpGRFdKdTVMQmttamlsRi04T3lDTXh3SDJlc0JFMkE3V0JCRDh0UFRMYV80M0RVakVBekNmdEZncWdvcFhrSFQtZFBpclAteEhIaEt0bExrUmhOakdlZEdnYTR3TS03VzJhLTJlTVY4NDBfZlhTMkRjY25jbXVEOVhMZFNPMWdldXYtTnBmbTJiY2FQWVMxdWZybzFPRlJYaWdFYmdlT2lEYl8wWjNPeHJHRjljdWNFU0o0YWZpT2UzQTJPZHdoY05Vd9IB3wFBVV95cUxPT0g5ZW1CcEZQVjEwRmZ4b2VaUGp5UmlsYVg0VW1vUVV0VGFkWFZEVnBxZXdBbmhvSzQyZlFhWmZHUFBMdnROcVQxNUluS0o2NkhRZVFyd192SDdFbUp4UWpvY3AzaUQ1OWtXdnBYQW9wWGJ6eVVIYnRDNGhKNF9jWmY4ZTc4V00xX0FNMXBaTGhlN1hsRE5WUlV6bG9zZ2RJT1ZLcXVBTTdkcWpSNjA1MHJBcHZZOGVFX2RkWDE2VDQ2dTdFdEpMNmtEeVlSMWpNZVprZDJpanZMeGdzVjBj?oc=5",
+          "source": "Moneycontrol.com",
+          "kind": "project",
+          "publishedAt": "2026-12-08T08:00:00Z"
+        }
+      ],
+      "low": "347",
+      "high": "550",
+      "symbol": "BEL",
+      "median": "514",
+      "sector": "Electronic Equipments",
+      "notes": [
+        {
+          "name": "Geojit Financial Services",
+          "heading": "Buy Bharat Electronics; target of Rs 517: Geojit Financial Services",
+          "stance": "Buy",
+          "target": "517",
+          "date": "2026-12-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/12/20261214073858_Bharat-Electronics-1412026-geo.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Buy Bharat Electronics; target of Rs 446: ICICI Securities",
+          "stance": "Buy",
+          "target": "446",
+          "date": "2026-11-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104150854_Bharat-Electronics_04112026_ICICI-Securities.pdf"
+        },
+        {
+          "name": "Moneycontrol",
+          "heading": "Buy Bharat Electronics; target of Rs 490: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "490",
+          "date": "2026-11-04",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104062334_Bharat-Electronics-0411026-prabhu.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Bharat Electronics; target of Rs 540: Motilal Oswal",
+          "stance": "Buy",
+          "target": "540",
+          "date": "2026-11-03",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261104092112_Bharat-Electronics_04112026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate Bharat Electronics; target of Rs 452: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "452",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728045903_Bharat-Electronics-2707026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Bharat Electronics; target of Rs 500: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "500",
+          "date": "2026-07-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728042749_Bharat-Electronics-2707026-choice.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Bharat Electronics; target of Rs 530: Motilal Oswal",
+          "stance": "Buy",
+          "target": "530",
+          "date": "2026-07-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728085432_Bharat-Electronics_28072026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate Bharat Electronics; target of Rs 453: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "453",
+          "date": "2026-05-20",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260521090924_Bharat-Electronics-2005026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce Bharat Electronics; target of Rs 411: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "411",
+          "date": "2026-01-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260129062927_Bharat-Electronics-2901026-prabhu.pdf"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "heading": "Buy Bharat Electronics; target of Rs 550: Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "550",
+          "date": "2026-01-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260129051240_Bharat-Electronics-2901026-choice.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy Bharat Electronics; target of Rs 520: Motilal Oswal",
+          "stance": "Buy",
+          "target": "520",
+          "date": "2026-01-28",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/01/20260130042559_Bharat-Electronics_29012026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Geojit Financial Services",
+          "stance": "Buy",
+          "target": "517",
+          "date": "2026-12-14"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Buy",
+          "target": "446",
+          "date": "2026-11-04"
+        },
+        {
+          "name": "Moneycontrol",
+          "stance": "Buy",
+          "target": "490",
+          "date": "2026-11-04"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "540",
+          "date": "2026-11-03"
+        },
+        {
+          "name": "Choice Institutional Equities",
+          "stance": "Buy",
+          "target": "500",
+          "date": "2026-07-28"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "452",
+          "date": "2026-07-28"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "76"
+        },
+        {
+          "name": "Outperform",
+          "value": "21"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "3"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "29"
+    }
+  ]
+}

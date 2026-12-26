@@ -1,0 +1,99 @@
+{
+  "holdings": [
+    {
+      "target": "879",
+      "consensus": "Buy",
+      "name": "Computer Age Management Services Limited",
+      "stories": [
+        {
+          "title": "CAMS Q2FY27 results: Net profit up 14.4% YoY to ₹131.49 crore",
+          "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOSmN0QW1WbXBjWnY5OG1zNk90VU5wZVhkMy1SSWNCbHdlUXY0WmNiT2daU3J1bldyQkxvVTFqajZWTjAxZ20zQnFLQklkYklRMDZ3T3ljend2YlZaam1jeU9tUkdBblRuLTRuOVViNHNSYjRoR2N6VENITWxGMGRBOXJuSHBzNy1KT21wcXJ0OGlRUUlTeGZPODh6bGY4c0lTZkRqOVNTOA?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-24T21:08:39Z"
+        },
+        {
+          "title": "MCX vs CAMS Share: P/E, ROE, Growth and Q2 FY27 Results Compared",
+          "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE1nemJWZmF3MVZUa21SeEowa0xqeEhhMU1TVDFtSGNqaUJINU1wbmlXYnVMZGVTRXlCRUtCd0YzWVk5UmRRNmpYZnBWV1hNWDBNb3h6S1VtYw?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-11T08:00:00Z"
+        }
+      ],
+      "low": "730",
+      "high": "1013",
+      "symbol": "CAMS",
+      "median": "880",
+      "sector": "Diversified Financials",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy CAMS; target of Rs 850: Emkay Global Financial",
+          "stance": "Buy",
+          "target": "850",
+          "date": "2026-11-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261102074750_CAMS-0211026-emkay.pdf"
+        },
+        {
+          "name": "Geojit Financial Services",
+          "heading": "Buy Computer Age Management Services; target of Rs 910: Geojit Financial Services",
+          "stance": "Buy",
+          "target": "910",
+          "date": "2026-06-12",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260615084638_Computer-Age-Management-Services-1506026-geo.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy CAMS; target of Rs 920: Motilal Oswal",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-05-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260506085513_CAMS_06052026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "850",
+          "date": "2026-11-01"
+        },
+        {
+          "name": "Geojit Financial Services",
+          "stance": "Buy",
+          "target": "910",
+          "date": "2026-06-12"
+        },
+        {
+          "name": "Motilal Oswal",
+          "stance": "Buy",
+          "target": "920",
+          "date": "2026-05-05"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "83"
+        },
+        {
+          "name": "Outperform",
+          "value": "17"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "18"
+    }
+  ]
+}

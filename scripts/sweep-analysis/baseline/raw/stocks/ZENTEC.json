@@ -1,0 +1,3112 @@
+{
+  "holding": {
+    "symbol": "ZENTEC",
+    "name": "ZENTEC",
+    "quantity": 10,
+    "price": 1897.2,
+    "averagePrice": 1250.36,
+    "value": 18972,
+    "investedValue": 12503.599999999999,
+    "pnl": 6468.4000000000015,
+    "weightPct": 0.3,
+    "profitLossPct": 51.7
+  },
+  "stock": {
+    "symbol": "ZENTEC",
+    "sector": "NSE/BSE",
+    "cap_tier": "EQUITY",
+    "trading_days": 2471,
+    "start_date": "2016-12-26",
+    "end_date": "2026-12-24",
+    "first_tr_close": 59.84,
+    "last_tr_close": 1895.8,
+    "last_raw_close": 1895.8,
+    "sma50": 1769.3,
+    "sma200": 1696.36,
+    "sma252": 1621.96,
+    "period_high": 2572.03,
+    "period_low": 22.52,
+    "max_drawdown": -0.8509694924227384,
+    "annualized_vol": 0.5325492387140758,
+    "rsi14": 52.93,
+    "adv20_inr": 1931933084.41,
+    "found": true,
+    "source": "DUCKDB_YAHOO_CACHE",
+    "yearsRequested": 10,
+    "cagrPct": 42.25,
+    "annualizedVolPct": 53.25,
+    "maxDrawdownPct": -85.1,
+    "sharpeVsRf65": 0.67,
+    "drawdownRecovered": true,
+    "recentSeries": [
+      {
+        "trade_date": "2026-12-24",
+        "raw_close": 1895.8,
+        "raw_high": 1987.6,
+        "raw_low": 1890,
+        "split_adj_close": 1895.8,
+        "tr_adj_close": 1895.8,
+        "volume": 286335
+      },
+      {
+        "trade_date": "2026-12-23",
+        "raw_close": 1975.1,
+        "raw_high": 1979.8,
+        "raw_low": 1922.6,
+        "split_adj_close": 1975.1,
+        "tr_adj_close": 1975.1,
+        "volume": 445113
+      },
+      {
+        "trade_date": "2026-12-22",
+        "raw_close": 1947.9,
+        "raw_high": 1967,
+        "raw_low": 1892.2,
+        "split_adj_close": 1947.9,
+        "tr_adj_close": 1947.9,
+        "volume": 766824
+      },
+      {
+        "trade_date": "2026-12-21",
+        "raw_close": 1916.7,
+        "raw_high": 1955,
+        "raw_low": 1880,
+        "split_adj_close": 1916.7,
+        "tr_adj_close": 1916.7,
+        "volume": 1185591
+      },
+      {
+        "trade_date": "2026-12-18",
+        "raw_close": 1860.1,
+        "raw_high": 1872.5,
+        "raw_low": 1832.5,
+        "split_adj_close": 1860.1,
+        "tr_adj_close": 1860.1,
+        "volume": 218418
+      },
+      {
+        "trade_date": "2026-12-17",
+        "raw_close": 1857.7,
+        "raw_high": 1893.9,
+        "raw_low": 1830.4,
+        "split_adj_close": 1857.7,
+        "tr_adj_close": 1857.7,
+        "volume": 286381
+      },
+      {
+        "trade_date": "2026-12-16",
+        "raw_close": 1859.4,
+        "raw_high": 1901.5,
+        "raw_low": 1850,
+        "split_adj_close": 1859.4,
+        "tr_adj_close": 1859.4,
+        "volume": 431418
+      },
+      {
+        "trade_date": "2026-12-15",
+        "raw_close": 1851.6,
+        "raw_high": 1928.5,
+        "raw_low": 1842,
+        "split_adj_close": 1851.6,
+        "tr_adj_close": 1851.6,
+        "volume": 479600
+      },
+      {
+        "trade_date": "2026-12-14",
+        "raw_close": 1914.6,
+        "raw_high": 1987,
+        "raw_low": 1906.7,
+        "split_adj_close": 1914.6,
+        "tr_adj_close": 1914.6,
+        "volume": 462045
+      },
+      {
+        "trade_date": "2026-12-11",
+        "raw_close": 1993.9,
+        "raw_high": 2033,
+        "raw_low": 1985,
+        "split_adj_close": 1993.9,
+        "tr_adj_close": 1993.9,
+        "volume": 445885
+      },
+      {
+        "trade_date": "2026-12-10",
+        "raw_close": 2040.2,
+        "raw_high": 2097,
+        "raw_low": 2020,
+        "split_adj_close": 2040.2,
+        "tr_adj_close": 2040.2,
+        "volume": 1779119
+      },
+      {
+        "trade_date": "2026-12-09",
+        "raw_close": 2016.6,
+        "raw_high": 2124,
+        "raw_low": 1905,
+        "split_adj_close": 2016.6,
+        "tr_adj_close": 2016.6,
+        "volume": 7300445
+      },
+      {
+        "trade_date": "2026-12-08",
+        "raw_close": 1896.2,
+        "raw_high": 1947.3,
+        "raw_low": 1878.7,
+        "split_adj_close": 1896.2,
+        "tr_adj_close": 1896.2,
+        "volume": 301823
+      },
+      {
+        "trade_date": "2026-12-07",
+        "raw_close": 1929.1,
+        "raw_high": 1965,
+        "raw_low": 1917.8,
+        "split_adj_close": 1929.1,
+        "tr_adj_close": 1929.1,
+        "volume": 261202
+      },
+      {
+        "trade_date": "2026-12-04",
+        "raw_close": 1934.4,
+        "raw_high": 2007,
+        "raw_low": 1925,
+        "split_adj_close": 1934.4,
+        "tr_adj_close": 1934.4,
+        "volume": 616734
+      },
+      {
+        "trade_date": "2026-12-03",
+        "raw_close": 1982.8,
+        "raw_high": 1988.9,
+        "raw_low": 1931.2,
+        "split_adj_close": 1982.8,
+        "tr_adj_close": 1982.8,
+        "volume": 713007
+      },
+      {
+        "trade_date": "2026-12-02",
+        "raw_close": 1935.3,
+        "raw_high": 2010,
+        "raw_low": 1908,
+        "split_adj_close": 1935.3,
+        "tr_adj_close": 1935.3,
+        "volume": 1388239
+      },
+      {
+        "trade_date": "2026-12-01",
+        "raw_close": 1909.3,
+        "raw_high": 1929.8,
+        "raw_low": 1802,
+        "split_adj_close": 1909.3,
+        "tr_adj_close": 1909.3,
+        "volume": 1472588
+      },
+      {
+        "trade_date": "2026-11-30",
+        "raw_close": 1801.1,
+        "raw_high": 1829.9,
+        "raw_low": 1794.2,
+        "split_adj_close": 1801.1,
+        "tr_adj_close": 1801.1,
+        "volume": 376824
+      },
+      {
+        "trade_date": "2026-11-27",
+        "raw_close": 1793.2,
+        "raw_high": 1812,
+        "raw_low": 1770,
+        "split_adj_close": 1793.2,
+        "tr_adj_close": 1793.2,
+        "volume": 466553
+      },
+      {
+        "trade_date": "2026-11-26",
+        "raw_close": 1768.1,
+        "raw_high": 1782.9,
+        "raw_low": 1703.9,
+        "split_adj_close": 1768.1,
+        "tr_adj_close": 1768.1,
+        "volume": 465563
+      },
+      {
+        "trade_date": "2026-11-25",
+        "raw_close": 1715,
+        "raw_high": 1720.9,
+        "raw_low": 1670,
+        "split_adj_close": 1715,
+        "tr_adj_close": 1715,
+        "volume": 262950
+      },
+      {
+        "trade_date": "2026-11-23",
+        "raw_close": 1694.6,
+        "raw_high": 1715,
+        "raw_low": 1671.8,
+        "split_adj_close": 1694.6,
+        "tr_adj_close": 1694.6,
+        "volume": 272971
+      },
+      {
+        "trade_date": "2026-11-20",
+        "raw_close": 1680.9,
+        "raw_high": 1703.3,
+        "raw_low": 1661.3,
+        "split_adj_close": 1680.9,
+        "tr_adj_close": 1680.9,
+        "volume": 242265
+      },
+      {
+        "trade_date": "2026-11-19",
+        "raw_close": 1706,
+        "raw_high": 1736.8,
+        "raw_low": 1701,
+        "split_adj_close": 1706,
+        "tr_adj_close": 1706,
+        "volume": 152144
+      },
+      {
+        "trade_date": "2026-11-18",
+        "raw_close": 1724,
+        "raw_high": 1726.8,
+        "raw_low": 1695.7,
+        "split_adj_close": 1724,
+        "tr_adj_close": 1724,
+        "volume": 170474
+      },
+      {
+        "trade_date": "2026-11-17",
+        "raw_close": 1719.6,
+        "raw_high": 1758,
+        "raw_low": 1712,
+        "split_adj_close": 1719.6,
+        "tr_adj_close": 1719.6,
+        "volume": 138653
+      },
+      {
+        "trade_date": "2026-11-16",
+        "raw_close": 1732.3,
+        "raw_high": 1749.8,
+        "raw_low": 1695,
+        "split_adj_close": 1732.3,
+        "tr_adj_close": 1732.3,
+        "volume": 305757
+      },
+      {
+        "trade_date": "2026-11-13",
+        "raw_close": 1743.7,
+        "raw_high": 1784.2,
+        "raw_low": 1733,
+        "split_adj_close": 1743.7,
+        "tr_adj_close": 1743.7,
+        "volume": 240053
+      },
+      {
+        "trade_date": "2026-11-12",
+        "raw_close": 1754.8,
+        "raw_high": 1794.9,
+        "raw_low": 1750,
+        "split_adj_close": 1754.8,
+        "tr_adj_close": 1754.8,
+        "volume": 201339
+      },
+      {
+        "trade_date": "2026-11-11",
+        "raw_close": 1761.2,
+        "raw_high": 1771.3,
+        "raw_low": 1721.1,
+        "split_adj_close": 1761.2,
+        "tr_adj_close": 1761.2,
+        "volume": 357853
+      },
+      {
+        "trade_date": "2026-11-09",
+        "raw_close": 1712.6,
+        "raw_high": 1735,
+        "raw_low": 1701,
+        "split_adj_close": 1712.6,
+        "tr_adj_close": 1712.6,
+        "volume": 182143
+      },
+      {
+        "trade_date": "2026-11-06",
+        "raw_close": 1720.8,
+        "raw_high": 1728.4,
+        "raw_low": 1670,
+        "split_adj_close": 1720.8,
+        "tr_adj_close": 1720.8,
+        "volume": 256860
+      },
+      {
+        "trade_date": "2026-11-05",
+        "raw_close": 1724.5,
+        "raw_high": 1762.7,
+        "raw_low": 1709,
+        "split_adj_close": 1724.5,
+        "tr_adj_close": 1724.5,
+        "volume": 380674
+      },
+      {
+        "trade_date": "2026-11-04",
+        "raw_close": 1729.1,
+        "raw_high": 1750,
+        "raw_low": 1687.8,
+        "split_adj_close": 1729.1,
+        "tr_adj_close": 1729.1,
+        "volume": 441456
+      },
+      {
+        "trade_date": "2026-11-03",
+        "raw_close": 1710.6,
+        "raw_high": 1740,
+        "raw_low": 1628,
+        "split_adj_close": 1710.6,
+        "tr_adj_close": 1710.6,
+        "volume": 1235432
+      },
+      {
+        "trade_date": "2026-11-02",
+        "raw_close": 1720.6,
+        "raw_high": 1805.7,
+        "raw_low": 1635,
+        "split_adj_close": 1720.6,
+        "tr_adj_close": 1720.6,
+        "volume": 4520260
+      },
+      {
+        "trade_date": "2026-10-30",
+        "raw_close": 1588.4,
+        "raw_high": 1634.9,
+        "raw_low": 1576.7,
+        "split_adj_close": 1588.4,
+        "tr_adj_close": 1588.4,
+        "volume": 244941
+      },
+      {
+        "trade_date": "2026-10-29",
+        "raw_close": 1621.6,
+        "raw_high": 1627,
+        "raw_low": 1569,
+        "split_adj_close": 1621.6,
+        "tr_adj_close": 1621.6,
+        "volume": 221143
+      },
+      {
+        "trade_date": "2026-10-28",
+        "raw_close": 1568.8,
+        "raw_high": 1600,
+        "raw_low": 1545.5,
+        "split_adj_close": 1568.8,
+        "tr_adj_close": 1568.8,
+        "volume": 145865
+      },
+      {
+        "trade_date": "2026-10-27",
+        "raw_close": 1562.4,
+        "raw_high": 1614,
+        "raw_low": 1546.9,
+        "split_adj_close": 1562.4,
+        "tr_adj_close": 1562.4,
+        "volume": 236405
+      },
+      {
+        "trade_date": "2026-10-26",
+        "raw_close": 1544.7,
+        "raw_high": 1560,
+        "raw_low": 1475,
+        "split_adj_close": 1544.7,
+        "tr_adj_close": 1544.7,
+        "volume": 211864
+      },
+      {
+        "trade_date": "2026-10-23",
+        "raw_close": 1493.8,
+        "raw_high": 1562.2,
+        "raw_low": 1463,
+        "split_adj_close": 1493.8,
+        "tr_adj_close": 1493.8,
+        "volume": 422703
+      },
+      {
+        "trade_date": "2026-10-22",
+        "raw_close": 1562.2,
+        "raw_high": 1596.4,
+        "raw_low": 1551.6,
+        "split_adj_close": 1562.2,
+        "tr_adj_close": 1562.2,
+        "volume": 153161
+      },
+      {
+        "trade_date": "2026-10-21",
+        "raw_close": 1613.5,
+        "raw_high": 1625,
+        "raw_low": 1561.1,
+        "split_adj_close": 1613.5,
+        "tr_adj_close": 1613.5,
+        "volume": 224083
+      },
+      {
+        "trade_date": "2026-10-19",
+        "raw_close": 1627.4,
+        "raw_high": 1668.1,
+        "raw_low": 1618.3,
+        "split_adj_close": 1627.4,
+        "tr_adj_close": 1627.4,
+        "volume": 153731
+      },
+      {
+        "trade_date": "2026-10-16",
+        "raw_close": 1655.6,
+        "raw_high": 1698,
+        "raw_low": 1641.5,
+        "split_adj_close": 1655.6,
+        "tr_adj_close": 1655.6,
+        "volume": 192102
+      },
+      {
+        "trade_date": "2026-10-15",
+        "raw_close": 1695,
+        "raw_high": 1708.4,
+        "raw_low": 1620,
+        "split_adj_close": 1695,
+        "tr_adj_close": 1695,
+        "volume": 268638
+      },
+      {
+        "trade_date": "2026-10-14",
+        "raw_close": 1649.3,
+        "raw_high": 1683.9,
+        "raw_low": 1626.9,
+        "split_adj_close": 1649.3,
+        "tr_adj_close": 1649.3,
+        "volume": 239189
+      },
+      {
+        "trade_date": "2026-10-13",
+        "raw_close": 1652.7,
+        "raw_high": 1655,
+        "raw_low": 1585.9,
+        "split_adj_close": 1652.7,
+        "tr_adj_close": 1652.7,
+        "volume": 286865
+      },
+      {
+        "trade_date": "2026-10-12",
+        "raw_close": 1610,
+        "raw_high": 1615,
+        "raw_low": 1539.3,
+        "split_adj_close": 1610,
+        "tr_adj_close": 1610,
+        "volume": 452056
+      },
+      {
+        "trade_date": "2026-10-09",
+        "raw_close": 1528.8,
+        "raw_high": 1534.7,
+        "raw_low": 1485,
+        "split_adj_close": 1528.8,
+        "tr_adj_close": 1528.8,
+        "volume": 238886
+      },
+      {
+        "trade_date": "2026-10-08",
+        "raw_close": 1514.2,
+        "raw_high": 1619,
+        "raw_low": 1479.2,
+        "split_adj_close": 1514.2,
+        "tr_adj_close": 1514.2,
+        "volume": 587778
+      },
+      {
+        "trade_date": "2026-10-07",
+        "raw_close": 1580.2,
+        "raw_high": 1608,
+        "raw_low": 1572,
+        "split_adj_close": 1580.2,
+        "tr_adj_close": 1580.2,
+        "volume": 157459
+      },
+      {
+        "trade_date": "2026-10-06",
+        "raw_close": 1614.3,
+        "raw_high": 1622,
+        "raw_low": 1598.8,
+        "split_adj_close": 1614.3,
+        "tr_adj_close": 1614.3,
+        "volume": 177507
+      },
+      {
+        "trade_date": "2026-10-05",
+        "raw_close": 1599.5,
+        "raw_high": 1606,
+        "raw_low": 1571.6,
+        "split_adj_close": 1599.5,
+        "tr_adj_close": 1599.5,
+        "volume": 212581
+      },
+      {
+        "trade_date": "2026-10-01",
+        "raw_close": 1576.1,
+        "raw_high": 1610,
+        "raw_low": 1550,
+        "split_adj_close": 1576.1,
+        "tr_adj_close": 1576.1,
+        "volume": 251378
+      },
+      {
+        "trade_date": "2026-09-30",
+        "raw_close": 1605.2,
+        "raw_high": 1647.2,
+        "raw_low": 1601,
+        "split_adj_close": 1605.2,
+        "tr_adj_close": 1605.2,
+        "volume": 185419
+      },
+      {
+        "trade_date": "2026-09-29",
+        "raw_close": 1619.8,
+        "raw_high": 1649.2,
+        "raw_low": 1606,
+        "split_adj_close": 1619.8,
+        "tr_adj_close": 1619.8,
+        "volume": 305781
+      },
+      {
+        "trade_date": "2026-09-28",
+        "raw_close": 1642.8,
+        "raw_high": 1678.4,
+        "raw_low": 1638.2,
+        "split_adj_close": 1642.8,
+        "tr_adj_close": 1642.8,
+        "volume": 181301
+      },
+      {
+        "trade_date": "2026-09-25",
+        "raw_close": 1682.4,
+        "raw_high": 1695,
+        "raw_low": 1613.7,
+        "split_adj_close": 1682.4,
+        "tr_adj_close": 1682.4,
+        "volume": 318892
+      },
+      {
+        "trade_date": "2026-09-24",
+        "raw_close": 1645.7,
+        "raw_high": 1681.6,
+        "raw_low": 1640.7,
+        "split_adj_close": 1645.7,
+        "tr_adj_close": 1645.7,
+        "volume": 168806
+      },
+      {
+        "trade_date": "2026-09-23",
+        "raw_close": 1672.3,
+        "raw_high": 1685,
+        "raw_low": 1661.1,
+        "split_adj_close": 1672.3,
+        "tr_adj_close": 1672.3,
+        "volume": 136927
+      },
+      {
+        "trade_date": "2026-09-22",
+        "raw_close": 1673.8,
+        "raw_high": 1729.9,
+        "raw_low": 1666,
+        "split_adj_close": 1673.8,
+        "tr_adj_close": 1673.8,
+        "volume": 252218
+      },
+      {
+        "trade_date": "2026-09-21",
+        "raw_close": 1687.2,
+        "raw_high": 1701,
+        "raw_low": 1657.7,
+        "split_adj_close": 1687.2,
+        "tr_adj_close": 1687.2,
+        "volume": 166893
+      },
+      {
+        "trade_date": "2026-09-18",
+        "raw_close": 1687.4,
+        "raw_high": 1706,
+        "raw_low": 1680,
+        "split_adj_close": 1687.4,
+        "tr_adj_close": 1687.4,
+        "volume": 196201
+      },
+      {
+        "trade_date": "2026-09-17",
+        "raw_close": 1681.7,
+        "raw_high": 1695.8,
+        "raw_low": 1656.9,
+        "split_adj_close": 1681.7,
+        "tr_adj_close": 1681.7,
+        "volume": 212129
+      },
+      {
+        "trade_date": "2026-09-16",
+        "raw_close": 1662.8,
+        "raw_high": 1670,
+        "raw_low": 1585.6,
+        "split_adj_close": 1662.8,
+        "tr_adj_close": 1662.8,
+        "volume": 424705
+      },
+      {
+        "trade_date": "2026-09-15",
+        "raw_close": 1638.9,
+        "raw_high": 1732.8,
+        "raw_low": 1630,
+        "split_adj_close": 1638.9,
+        "tr_adj_close": 1638.9,
+        "volume": 529917
+      },
+      {
+        "trade_date": "2026-09-11",
+        "raw_close": 1722.6,
+        "raw_high": 1741.2,
+        "raw_low": 1707.1,
+        "split_adj_close": 1722.6,
+        "tr_adj_close": 1722.6,
+        "volume": 273823
+      },
+      {
+        "trade_date": "2026-09-10",
+        "raw_close": 1749.9,
+        "raw_high": 1771.9,
+        "raw_low": 1745.6,
+        "split_adj_close": 1749.9,
+        "tr_adj_close": 1749.9,
+        "volume": 238930
+      },
+      {
+        "trade_date": "2026-09-09",
+        "raw_close": 1762.3,
+        "raw_high": 1853.9,
+        "raw_low": 1756.5,
+        "split_adj_close": 1762.3,
+        "tr_adj_close": 1762.3,
+        "volume": 447868
+      },
+      {
+        "trade_date": "2026-09-08",
+        "raw_close": 1825,
+        "raw_high": 1864.8,
+        "raw_low": 1804.1,
+        "split_adj_close": 1825,
+        "tr_adj_close": 1825,
+        "volume": 581636
+      },
+      {
+        "trade_date": "2026-09-07",
+        "raw_close": 1794.6,
+        "raw_high": 1842,
+        "raw_low": 1780,
+        "split_adj_close": 1794.6,
+        "tr_adj_close": 1794.6,
+        "volume": 344083
+      },
+      {
+        "trade_date": "2026-09-04",
+        "raw_close": 1801.4,
+        "raw_high": 1838.2,
+        "raw_low": 1795.2,
+        "split_adj_close": 1801.4,
+        "tr_adj_close": 1801.4,
+        "volume": 169326
+      },
+      {
+        "trade_date": "2026-09-03",
+        "raw_close": 1810.3,
+        "raw_high": 1866.4,
+        "raw_low": 1795,
+        "split_adj_close": 1810.3,
+        "tr_adj_close": 1810.3,
+        "volume": 226133
+      },
+      {
+        "trade_date": "2026-09-02",
+        "raw_close": 1829.1,
+        "raw_high": 1842.4,
+        "raw_low": 1749.1,
+        "split_adj_close": 1829.1,
+        "tr_adj_close": 1829.1,
+        "volume": 433929
+      },
+      {
+        "trade_date": "2026-09-01",
+        "raw_close": 1780.7,
+        "raw_high": 1789.1,
+        "raw_low": 1736.5,
+        "split_adj_close": 1780.7,
+        "tr_adj_close": 1780.7,
+        "volume": 334400
+      },
+      {
+        "trade_date": "2026-08-31",
+        "raw_close": 1779.1,
+        "raw_high": 1815.8,
+        "raw_low": 1759.8,
+        "split_adj_close": 1779.1,
+        "tr_adj_close": 1779.1,
+        "volume": 500169
+      },
+      {
+        "trade_date": "2026-08-28",
+        "raw_close": 1820.1,
+        "raw_high": 1837,
+        "raw_low": 1805.3,
+        "split_adj_close": 1820.1,
+        "tr_adj_close": 1820.1,
+        "volume": 221628
+      },
+      {
+        "trade_date": "2026-08-27",
+        "raw_close": 1825.6,
+        "raw_high": 1873.6,
+        "raw_low": 1816.3,
+        "split_adj_close": 1825.6,
+        "tr_adj_close": 1825.6,
+        "volume": 281461
+      },
+      {
+        "trade_date": "2026-08-26",
+        "raw_close": 1873.4,
+        "raw_high": 1906.5,
+        "raw_low": 1860.1,
+        "split_adj_close": 1873.4,
+        "tr_adj_close": 1873.4,
+        "volume": 256943
+      },
+      {
+        "trade_date": "2026-08-25",
+        "raw_close": 1877.7,
+        "raw_high": 1906.6,
+        "raw_low": 1858,
+        "split_adj_close": 1877.7,
+        "tr_adj_close": 1877.7,
+        "volume": 278812
+      },
+      {
+        "trade_date": "2026-08-24",
+        "raw_close": 1903.3,
+        "raw_high": 1932.8,
+        "raw_low": 1895,
+        "split_adj_close": 1903.3,
+        "tr_adj_close": 1903.3,
+        "volume": 280194
+      },
+      {
+        "trade_date": "2026-08-21",
+        "raw_close": 1926.3,
+        "raw_high": 1960.6,
+        "raw_low": 1885.6,
+        "split_adj_close": 1926.3,
+        "tr_adj_close": 1926.3,
+        "volume": 579988
+      },
+      {
+        "trade_date": "2026-08-20",
+        "raw_close": 1909.1,
+        "raw_high": 1945,
+        "raw_low": 1882.5,
+        "split_adj_close": 1908.1,
+        "tr_adj_close": 1908.1,
+        "volume": 488261
+      },
+      {
+        "trade_date": "2026-08-19",
+        "raw_close": 1932.6,
+        "raw_high": 2043.7,
+        "raw_low": 1921.9,
+        "split_adj_close": 1931.59,
+        "tr_adj_close": 1931.59,
+        "volume": 997323
+      },
+      {
+        "trade_date": "2026-08-18",
+        "raw_close": 1982.4,
+        "raw_high": 2012.4,
+        "raw_low": 1855.2,
+        "split_adj_close": 1981.36,
+        "tr_adj_close": 1981.36,
+        "volume": 2742695
+      },
+      {
+        "trade_date": "2026-08-17",
+        "raw_close": 1864.5,
+        "raw_high": 1896.6,
+        "raw_low": 1852.4,
+        "split_adj_close": 1863.52,
+        "tr_adj_close": 1863.52,
+        "volume": 388352
+      },
+      {
+        "trade_date": "2026-08-14",
+        "raw_close": 1857.2,
+        "raw_high": 1878.5,
+        "raw_low": 1831.8,
+        "split_adj_close": 1856.23,
+        "tr_adj_close": 1856.23,
+        "volume": 410906
+      },
+      {
+        "trade_date": "2026-08-13",
+        "raw_close": 1831.8,
+        "raw_high": 1863.7,
+        "raw_low": 1822,
+        "split_adj_close": 1830.84,
+        "tr_adj_close": 1830.84,
+        "volume": 288202
+      },
+      {
+        "trade_date": "2026-08-12",
+        "raw_close": 1824.3,
+        "raw_high": 1853,
+        "raw_low": 1810.1,
+        "split_adj_close": 1823.34,
+        "tr_adj_close": 1823.34,
+        "volume": 502987
+      },
+      {
+        "trade_date": "2026-08-11",
+        "raw_close": 1819.8,
+        "raw_high": 1827.4,
+        "raw_low": 1748.9,
+        "split_adj_close": 1818.85,
+        "tr_adj_close": 1818.85,
+        "volume": 859519
+      },
+      {
+        "trade_date": "2026-08-10",
+        "raw_close": 1720,
+        "raw_high": 1731,
+        "raw_low": 1701,
+        "split_adj_close": 1719.1,
+        "tr_adj_close": 1719.1,
+        "volume": 176875
+      },
+      {
+        "trade_date": "2026-08-07",
+        "raw_close": 1721.1,
+        "raw_high": 1759,
+        "raw_low": 1713,
+        "split_adj_close": 1720.2,
+        "tr_adj_close": 1720.2,
+        "volume": 194337
+      },
+      {
+        "trade_date": "2026-08-06",
+        "raw_close": 1734.6,
+        "raw_high": 1748,
+        "raw_low": 1660,
+        "split_adj_close": 1733.69,
+        "tr_adj_close": 1733.69,
+        "volume": 733298
+      },
+      {
+        "trade_date": "2026-08-05",
+        "raw_close": 1674.7,
+        "raw_high": 1699.6,
+        "raw_low": 1669,
+        "split_adj_close": 1673.82,
+        "tr_adj_close": 1673.82,
+        "volume": 174016
+      },
+      {
+        "trade_date": "2026-08-04",
+        "raw_close": 1683.4,
+        "raw_high": 1724.4,
+        "raw_low": 1656,
+        "split_adj_close": 1682.52,
+        "tr_adj_close": 1682.52,
+        "volume": 470480
+      },
+      {
+        "trade_date": "2026-08-03",
+        "raw_close": 1656.4,
+        "raw_high": 1673.5,
+        "raw_low": 1624,
+        "split_adj_close": 1655.53,
+        "tr_adj_close": 1655.53,
+        "volume": 298507
+      },
+      {
+        "trade_date": "2026-07-31",
+        "raw_close": 1624.2,
+        "raw_high": 1668.4,
+        "raw_low": 1609.7,
+        "split_adj_close": 1623.35,
+        "tr_adj_close": 1623.35,
+        "volume": 357485
+      },
+      {
+        "trade_date": "2026-07-30",
+        "raw_close": 1615.4,
+        "raw_high": 1660,
+        "raw_low": 1600,
+        "split_adj_close": 1614.55,
+        "tr_adj_close": 1614.55,
+        "volume": 338635
+      },
+      {
+        "trade_date": "2026-07-29",
+        "raw_close": 1646.1,
+        "raw_high": 1658.4,
+        "raw_low": 1636.2,
+        "split_adj_close": 1645.24,
+        "tr_adj_close": 1645.24,
+        "volume": 219811
+      },
+      {
+        "trade_date": "2026-07-28",
+        "raw_close": 1640.6,
+        "raw_high": 1688.1,
+        "raw_low": 1625.5,
+        "split_adj_close": 1639.74,
+        "tr_adj_close": 1639.74,
+        "volume": 600117
+      },
+      {
+        "trade_date": "2026-07-27",
+        "raw_close": 1688.2,
+        "raw_high": 1717.5,
+        "raw_low": 1613.6,
+        "split_adj_close": 1687.32,
+        "tr_adj_close": 1687.32,
+        "volume": 1617808
+      },
+      {
+        "trade_date": "2026-07-24",
+        "raw_close": 1768.7,
+        "raw_high": 1792,
+        "raw_low": 1746,
+        "split_adj_close": 1767.77,
+        "tr_adj_close": 1767.77,
+        "volume": 228777
+      },
+      {
+        "trade_date": "2026-07-23",
+        "raw_close": 1800.7,
+        "raw_high": 1824.7,
+        "raw_low": 1772,
+        "split_adj_close": 1799.76,
+        "tr_adj_close": 1799.76,
+        "volume": 264857
+      },
+      {
+        "trade_date": "2026-07-22",
+        "raw_close": 1814.7,
+        "raw_high": 1844.2,
+        "raw_low": 1795.4,
+        "split_adj_close": 1813.75,
+        "tr_adj_close": 1813.75,
+        "volume": 243520
+      },
+      {
+        "trade_date": "2026-07-21",
+        "raw_close": 1818.7,
+        "raw_high": 1830,
+        "raw_low": 1742.3,
+        "split_adj_close": 1817.75,
+        "tr_adj_close": 1817.75,
+        "volume": 534467
+      },
+      {
+        "trade_date": "2026-07-20",
+        "raw_close": 1749.8,
+        "raw_high": 1784,
+        "raw_low": 1730,
+        "split_adj_close": 1748.88,
+        "tr_adj_close": 1748.88,
+        "volume": 244697
+      },
+      {
+        "trade_date": "2026-07-17",
+        "raw_close": 1769.7,
+        "raw_high": 1807.1,
+        "raw_low": 1763,
+        "split_adj_close": 1768.77,
+        "tr_adj_close": 1768.77,
+        "volume": 271287
+      },
+      {
+        "trade_date": "2026-07-16",
+        "raw_close": 1809.6,
+        "raw_high": 1841.3,
+        "raw_low": 1791.3,
+        "split_adj_close": 1808.65,
+        "tr_adj_close": 1808.65,
+        "volume": 233570
+      },
+      {
+        "trade_date": "2026-07-15",
+        "raw_close": 1823.1,
+        "raw_high": 1843,
+        "raw_low": 1806,
+        "split_adj_close": 1822.15,
+        "tr_adj_close": 1822.15,
+        "volume": 234329
+      },
+      {
+        "trade_date": "2026-07-14",
+        "raw_close": 1802.7,
+        "raw_high": 1827.5,
+        "raw_low": 1788,
+        "split_adj_close": 1801.76,
+        "tr_adj_close": 1801.76,
+        "volume": 274592
+      },
+      {
+        "trade_date": "2026-07-13",
+        "raw_close": 1831.1,
+        "raw_high": 1870.9,
+        "raw_low": 1820,
+        "split_adj_close": 1830.14,
+        "tr_adj_close": 1830.14,
+        "volume": 431920
+      },
+      {
+        "trade_date": "2026-07-10",
+        "raw_close": 1880.4,
+        "raw_high": 1895,
+        "raw_low": 1813.4,
+        "split_adj_close": 1879.42,
+        "tr_adj_close": 1879.42,
+        "volume": 598290
+      },
+      {
+        "trade_date": "2026-07-09",
+        "raw_close": 1813,
+        "raw_high": 1838.9,
+        "raw_low": 1785,
+        "split_adj_close": 1812.05,
+        "tr_adj_close": 1812.05,
+        "volume": 510602
+      },
+      {
+        "trade_date": "2026-07-08",
+        "raw_close": 1818.6,
+        "raw_high": 1904,
+        "raw_low": 1800.1,
+        "split_adj_close": 1817.65,
+        "tr_adj_close": 1817.65,
+        "volume": 1031022
+      },
+      {
+        "trade_date": "2026-07-07",
+        "raw_close": 1863.4,
+        "raw_high": 1898,
+        "raw_low": 1832,
+        "split_adj_close": 1862.42,
+        "tr_adj_close": 1862.42,
+        "volume": 1051485
+      },
+      {
+        "trade_date": "2026-07-06",
+        "raw_close": 1852.8,
+        "raw_high": 1872.2,
+        "raw_low": 1758.3,
+        "split_adj_close": 1851.83,
+        "tr_adj_close": 1851.83,
+        "volume": 2443033
+      },
+      {
+        "trade_date": "2026-07-03",
+        "raw_close": 1746.7,
+        "raw_high": 1806.6,
+        "raw_low": 1740.1,
+        "split_adj_close": 1745.79,
+        "tr_adj_close": 1745.79,
+        "volume": 494145
+      },
+      {
+        "trade_date": "2026-07-02",
+        "raw_close": 1773.2,
+        "raw_high": 1815,
+        "raw_low": 1760.2,
+        "split_adj_close": 1772.27,
+        "tr_adj_close": 1772.27,
+        "volume": 590077
+      },
+      {
+        "trade_date": "2026-07-01",
+        "raw_close": 1763.1,
+        "raw_high": 1796,
+        "raw_low": 1752,
+        "split_adj_close": 1762.18,
+        "tr_adj_close": 1762.18,
+        "volume": 343258
+      },
+      {
+        "trade_date": "2026-06-30",
+        "raw_close": 1773.4,
+        "raw_high": 1789.4,
+        "raw_low": 1720.8,
+        "split_adj_close": 1772.47,
+        "tr_adj_close": 1772.47,
+        "volume": 699921
+      },
+      {
+        "trade_date": "2026-06-29",
+        "raw_close": 1742.6,
+        "raw_high": 1808,
+        "raw_low": 1724,
+        "split_adj_close": 1741.69,
+        "tr_adj_close": 1741.69,
+        "volume": 622946
+      },
+      {
+        "trade_date": "2026-06-25",
+        "raw_close": 1771.2,
+        "raw_high": 1861.1,
+        "raw_low": 1765.2,
+        "split_adj_close": 1770.27,
+        "tr_adj_close": 1770.27,
+        "volume": 766248
+      },
+      {
+        "trade_date": "2026-06-24",
+        "raw_close": 1842.8,
+        "raw_high": 1926.6,
+        "raw_low": 1791.6,
+        "split_adj_close": 1841.83,
+        "tr_adj_close": 1841.83,
+        "volume": 626104
+      },
+      {
+        "trade_date": "2026-06-23",
+        "raw_close": 1922.6,
+        "raw_high": 1989.9,
+        "raw_low": 1910,
+        "split_adj_close": 1921.59,
+        "tr_adj_close": 1921.59,
+        "volume": 641439
+      },
+      {
+        "trade_date": "2026-06-22",
+        "raw_close": 1962.1,
+        "raw_high": 2024,
+        "raw_low": 1944.2,
+        "split_adj_close": 1961.07,
+        "tr_adj_close": 1961.07,
+        "volume": 733976
+      },
+      {
+        "trade_date": "2026-06-19",
+        "raw_close": 1997,
+        "raw_high": 2013.5,
+        "raw_low": 1926,
+        "split_adj_close": 1995.95,
+        "tr_adj_close": 1995.95,
+        "volume": 1662568
+      },
+      {
+        "trade_date": "2026-06-18",
+        "raw_close": 1929.4,
+        "raw_high": 1983,
+        "raw_low": 1891.3,
+        "split_adj_close": 1928.39,
+        "tr_adj_close": 1928.39,
+        "volume": 2038962
+      },
+      {
+        "trade_date": "2026-06-17",
+        "raw_close": 1887.4,
+        "raw_high": 1897,
+        "raw_low": 1835,
+        "split_adj_close": 1886.41,
+        "tr_adj_close": 1886.41,
+        "volume": 1436389
+      },
+      {
+        "trade_date": "2026-06-16",
+        "raw_close": 1854.7,
+        "raw_high": 1865.2,
+        "raw_low": 1780,
+        "split_adj_close": 1853.73,
+        "tr_adj_close": 1853.73,
+        "volume": 1094995
+      },
+      {
+        "trade_date": "2026-06-15",
+        "raw_close": 1789.1,
+        "raw_high": 1844,
+        "raw_low": 1766.1,
+        "split_adj_close": 1788.16,
+        "tr_adj_close": 1788.16,
+        "volume": 908641
+      },
+      {
+        "trade_date": "2026-06-12",
+        "raw_close": 1793.8,
+        "raw_high": 1817,
+        "raw_low": 1737.3,
+        "split_adj_close": 1792.86,
+        "tr_adj_close": 1792.86,
+        "volume": 900956
+      },
+      {
+        "trade_date": "2026-06-11",
+        "raw_close": 1715.1,
+        "raw_high": 1789,
+        "raw_low": 1706.7,
+        "split_adj_close": 1714.2,
+        "tr_adj_close": 1714.2,
+        "volume": 618341
+      },
+      {
+        "trade_date": "2026-06-10",
+        "raw_close": 1761.8,
+        "raw_high": 1810,
+        "raw_low": 1754,
+        "split_adj_close": 1760.88,
+        "tr_adj_close": 1760.88,
+        "volume": 603771
+      },
+      {
+        "trade_date": "2026-06-09",
+        "raw_close": 1782.5,
+        "raw_high": 1816,
+        "raw_low": 1746.5,
+        "split_adj_close": 1781.57,
+        "tr_adj_close": 1781.57,
+        "volume": 819642
+      },
+      {
+        "trade_date": "2026-06-08",
+        "raw_close": 1753.1,
+        "raw_high": 1840.9,
+        "raw_low": 1732.6,
+        "split_adj_close": 1752.18,
+        "tr_adj_close": 1752.18,
+        "volume": 1053441
+      },
+      {
+        "trade_date": "2026-06-05",
+        "raw_close": 1815.3,
+        "raw_high": 1868.9,
+        "raw_low": 1797.3,
+        "split_adj_close": 1814.35,
+        "tr_adj_close": 1814.35,
+        "volume": 1598541
+      },
+      {
+        "trade_date": "2026-06-04",
+        "raw_close": 1809.8,
+        "raw_high": 1885,
+        "raw_low": 1691,
+        "split_adj_close": 1808.85,
+        "tr_adj_close": 1808.85,
+        "volume": 5928324
+      },
+      {
+        "trade_date": "2026-06-03",
+        "raw_close": 1688.1,
+        "raw_high": 1710,
+        "raw_low": 1669.9,
+        "split_adj_close": 1687.22,
+        "tr_adj_close": 1687.22,
+        "volume": 613409
+      },
+      {
+        "trade_date": "2026-06-02",
+        "raw_close": 1672.4,
+        "raw_high": 1679,
+        "raw_low": 1582.3,
+        "split_adj_close": 1671.52,
+        "tr_adj_close": 1671.52,
+        "volume": 396944
+      },
+      {
+        "trade_date": "2026-06-01",
+        "raw_close": 1618.8,
+        "raw_high": 1676.9,
+        "raw_low": 1607.1,
+        "split_adj_close": 1617.95,
+        "tr_adj_close": 1617.95,
+        "volume": 397315
+      },
+      {
+        "trade_date": "2026-05-29",
+        "raw_close": 1664.7,
+        "raw_high": 1714.4,
+        "raw_low": 1651,
+        "split_adj_close": 1663.83,
+        "tr_adj_close": 1663.83,
+        "volume": 689532
+      },
+      {
+        "trade_date": "2026-05-27",
+        "raw_close": 1695.5,
+        "raw_high": 1721.7,
+        "raw_low": 1605.2,
+        "split_adj_close": 1694.61,
+        "tr_adj_close": 1694.61,
+        "volume": 1971137
+      },
+      {
+        "trade_date": "2026-05-26",
+        "raw_close": 1602.8,
+        "raw_high": 1635.2,
+        "raw_low": 1600.1,
+        "split_adj_close": 1601.96,
+        "tr_adj_close": 1601.96,
+        "volume": 267780
+      },
+      {
+        "trade_date": "2026-05-25",
+        "raw_close": 1608,
+        "raw_high": 1624,
+        "raw_low": 1593.2,
+        "split_adj_close": 1607.16,
+        "tr_adj_close": 1607.16,
+        "volume": 265204
+      },
+      {
+        "trade_date": "2026-05-22",
+        "raw_close": 1593.1,
+        "raw_high": 1620,
+        "raw_low": 1581,
+        "split_adj_close": 1592.27,
+        "tr_adj_close": 1592.27,
+        "volume": 354822
+      },
+      {
+        "trade_date": "2026-05-21",
+        "raw_close": 1603.8,
+        "raw_high": 1639.4,
+        "raw_low": 1590,
+        "split_adj_close": 1602.96,
+        "tr_adj_close": 1602.96,
+        "volume": 407853
+      },
+      {
+        "trade_date": "2026-05-20",
+        "raw_close": 1604.2,
+        "raw_high": 1614,
+        "raw_low": 1552.5,
+        "split_adj_close": 1603.36,
+        "tr_adj_close": 1603.36,
+        "volume": 538013
+      },
+      {
+        "trade_date": "2026-05-19",
+        "raw_close": 1564.5,
+        "raw_high": 1582.9,
+        "raw_low": 1545.6,
+        "split_adj_close": 1563.68,
+        "tr_adj_close": 1563.68,
+        "volume": 305974
+      },
+      {
+        "trade_date": "2026-05-18",
+        "raw_close": 1557,
+        "raw_high": 1580,
+        "raw_low": 1477,
+        "split_adj_close": 1556.18,
+        "tr_adj_close": 1556.18,
+        "volume": 673065
+      },
+      {
+        "trade_date": "2026-05-15",
+        "raw_close": 1554.9,
+        "raw_high": 1585.1,
+        "raw_low": 1537.1,
+        "split_adj_close": 1554.09,
+        "tr_adj_close": 1554.09,
+        "volume": 297130
+      },
+      {
+        "trade_date": "2026-05-14",
+        "raw_close": 1559,
+        "raw_high": 1598,
+        "raw_low": 1541.4,
+        "split_adj_close": 1558.18,
+        "tr_adj_close": 1558.18,
+        "volume": 417321
+      },
+      {
+        "trade_date": "2026-05-13",
+        "raw_close": 1584.2,
+        "raw_high": 1608.9,
+        "raw_low": 1566.1,
+        "split_adj_close": 1583.37,
+        "tr_adj_close": 1583.37,
+        "volume": 385072
+      },
+      {
+        "trade_date": "2026-05-12",
+        "raw_close": 1587,
+        "raw_high": 1654,
+        "raw_low": 1547.7,
+        "split_adj_close": 1586.17,
+        "tr_adj_close": 1586.17,
+        "volume": 738042
+      },
+      {
+        "trade_date": "2026-05-11",
+        "raw_close": 1636.8,
+        "raw_high": 1676,
+        "raw_low": 1564.7,
+        "split_adj_close": 1635.94,
+        "tr_adj_close": 1635.94,
+        "volume": 718620
+      },
+      {
+        "trade_date": "2026-05-08",
+        "raw_close": 1625.1,
+        "raw_high": 1672.2,
+        "raw_low": 1605.5,
+        "split_adj_close": 1624.25,
+        "tr_adj_close": 1624.25,
+        "volume": 834640
+      },
+      {
+        "trade_date": "2026-05-07",
+        "raw_close": 1621.6,
+        "raw_high": 1656.8,
+        "raw_low": 1575.6,
+        "split_adj_close": 1620.75,
+        "tr_adj_close": 1620.75,
+        "volume": 804758
+      },
+      {
+        "trade_date": "2026-05-06",
+        "raw_close": 1567.2,
+        "raw_high": 1582.9,
+        "raw_low": 1546.5,
+        "split_adj_close": 1566.38,
+        "tr_adj_close": 1566.38,
+        "volume": 679911
+      },
+      {
+        "trade_date": "2026-05-05",
+        "raw_close": 1523.4,
+        "raw_high": 1543.9,
+        "raw_low": 1490.1,
+        "split_adj_close": 1522.6,
+        "tr_adj_close": 1522.6,
+        "volume": 1073213
+      },
+      {
+        "trade_date": "2026-05-04",
+        "raw_close": 1527.8,
+        "raw_high": 1537,
+        "raw_low": 1466.1,
+        "split_adj_close": 1527,
+        "tr_adj_close": 1527,
+        "volume": 2685529
+      },
+      {
+        "trade_date": "2026-04-30",
+        "raw_close": 1671.1,
+        "raw_high": 1691.7,
+        "raw_low": 1626.4,
+        "split_adj_close": 1670.22,
+        "tr_adj_close": 1670.22,
+        "volume": 510134
+      },
+      {
+        "trade_date": "2026-04-29",
+        "raw_close": 1686,
+        "raw_high": 1724.8,
+        "raw_low": 1671,
+        "split_adj_close": 1685.12,
+        "tr_adj_close": 1685.12,
+        "volume": 527908
+      },
+      {
+        "trade_date": "2026-04-28",
+        "raw_close": 1687.7,
+        "raw_high": 1735,
+        "raw_low": 1680,
+        "split_adj_close": 1686.82,
+        "tr_adj_close": 1686.82,
+        "volume": 452720
+      },
+      {
+        "trade_date": "2026-04-27",
+        "raw_close": 1719.7,
+        "raw_high": 1736.3,
+        "raw_low": 1676.6,
+        "split_adj_close": 1718.8,
+        "tr_adj_close": 1718.8,
+        "volume": 614118
+      },
+      {
+        "trade_date": "2026-04-24",
+        "raw_close": 1674.4,
+        "raw_high": 1751,
+        "raw_low": 1647.3,
+        "split_adj_close": 1673.52,
+        "tr_adj_close": 1673.52,
+        "volume": 746904
+      },
+      {
+        "trade_date": "2026-04-23",
+        "raw_close": 1721.2,
+        "raw_high": 1776,
+        "raw_low": 1707,
+        "split_adj_close": 1720.3,
+        "tr_adj_close": 1720.3,
+        "volume": 794303
+      },
+      {
+        "trade_date": "2026-04-22",
+        "raw_close": 1762.4,
+        "raw_high": 1788.8,
+        "raw_low": 1747,
+        "split_adj_close": 1761.48,
+        "tr_adj_close": 1761.48,
+        "volume": 1222293
+      },
+      {
+        "trade_date": "2026-04-21",
+        "raw_close": 1742.7,
+        "raw_high": 1825,
+        "raw_low": 1648.8,
+        "split_adj_close": 1741.79,
+        "tr_adj_close": 1741.79,
+        "volume": 5160388
+      },
+      {
+        "trade_date": "2026-04-20",
+        "raw_close": 1643.9,
+        "raw_high": 1690,
+        "raw_low": 1612.5,
+        "split_adj_close": 1643.04,
+        "tr_adj_close": 1643.04,
+        "volume": 2474125
+      },
+      {
+        "trade_date": "2026-04-17",
+        "raw_close": 1616.5,
+        "raw_high": 1642.8,
+        "raw_low": 1521,
+        "split_adj_close": 1615.65,
+        "tr_adj_close": 1615.65,
+        "volume": 1250244
+      },
+      {
+        "trade_date": "2026-04-16",
+        "raw_close": 1524.3,
+        "raw_high": 1538.2,
+        "raw_low": 1503,
+        "split_adj_close": 1523.5,
+        "tr_adj_close": 1523.5,
+        "volume": 348227
+      },
+      {
+        "trade_date": "2026-04-15",
+        "raw_close": 1517.5,
+        "raw_high": 1562.9,
+        "raw_low": 1501.9,
+        "split_adj_close": 1516.71,
+        "tr_adj_close": 1516.71,
+        "volume": 431601
+      },
+      {
+        "trade_date": "2026-04-13",
+        "raw_close": 1524.5,
+        "raw_high": 1531,
+        "raw_low": 1486.1,
+        "split_adj_close": 1523.7,
+        "tr_adj_close": 1523.7,
+        "volume": 553738
+      },
+      {
+        "trade_date": "2026-04-10",
+        "raw_close": 1541.4,
+        "raw_high": 1573,
+        "raw_low": 1533.2,
+        "split_adj_close": 1540.59,
+        "tr_adj_close": 1540.59,
+        "volume": 570532
+      },
+      {
+        "trade_date": "2026-04-09",
+        "raw_close": 1533.2,
+        "raw_high": 1582,
+        "raw_low": 1441,
+        "split_adj_close": 1532.4,
+        "tr_adj_close": 1532.4,
+        "volume": 2859129
+      },
+      {
+        "trade_date": "2026-04-08",
+        "raw_close": 1450.4,
+        "raw_high": 1473,
+        "raw_low": 1437.3,
+        "split_adj_close": 1449.64,
+        "tr_adj_close": 1449.64,
+        "volume": 340691
+      },
+      {
+        "trade_date": "2026-04-07",
+        "raw_close": 1424.3,
+        "raw_high": 1430,
+        "raw_low": 1365.4,
+        "split_adj_close": 1423.55,
+        "tr_adj_close": 1423.55,
+        "volume": 448137
+      },
+      {
+        "trade_date": "2026-04-06",
+        "raw_close": 1379.3,
+        "raw_high": 1385.6,
+        "raw_low": 1346.2,
+        "split_adj_close": 1378.58,
+        "tr_adj_close": 1378.58,
+        "volume": 274390
+      },
+      {
+        "trade_date": "2026-04-02",
+        "raw_close": 1367.2,
+        "raw_high": 1370.2,
+        "raw_low": 1295,
+        "split_adj_close": 1366.48,
+        "tr_adj_close": 1366.48,
+        "volume": 329822
+      },
+      {
+        "trade_date": "2026-04-01",
+        "raw_close": 1345.4,
+        "raw_high": 1386,
+        "raw_low": 1296.8,
+        "split_adj_close": 1344.7,
+        "tr_adj_close": 1344.7,
+        "volume": 543139
+      },
+      {
+        "trade_date": "2026-03-30",
+        "raw_close": 1279,
+        "raw_high": 1348.2,
+        "raw_low": 1265,
+        "split_adj_close": 1278.33,
+        "tr_adj_close": 1278.33,
+        "volume": 678234
+      },
+      {
+        "trade_date": "2026-03-27",
+        "raw_close": 1356.2,
+        "raw_high": 1387.9,
+        "raw_low": 1341.6,
+        "split_adj_close": 1355.49,
+        "tr_adj_close": 1355.49,
+        "volume": 630624
+      },
+      {
+        "trade_date": "2026-03-25",
+        "raw_close": 1394.8,
+        "raw_high": 1400,
+        "raw_low": 1365,
+        "split_adj_close": 1394.07,
+        "tr_adj_close": 1394.07,
+        "volume": 421029
+      },
+      {
+        "trade_date": "2026-03-24",
+        "raw_close": 1364.1,
+        "raw_high": 1398,
+        "raw_low": 1356.1,
+        "split_adj_close": 1363.39,
+        "tr_adj_close": 1363.39,
+        "volume": 322386
+      },
+      {
+        "trade_date": "2026-03-23",
+        "raw_close": 1357.8,
+        "raw_high": 1400,
+        "raw_low": 1339.2,
+        "split_adj_close": 1357.09,
+        "tr_adj_close": 1357.09,
+        "volume": 505113
+      },
+      {
+        "trade_date": "2026-03-20",
+        "raw_close": 1413.9,
+        "raw_high": 1443.4,
+        "raw_low": 1397.9,
+        "split_adj_close": 1413.16,
+        "tr_adj_close": 1413.16,
+        "volume": 370075
+      },
+      {
+        "trade_date": "2026-03-19",
+        "raw_close": 1417.1,
+        "raw_high": 1464,
+        "raw_low": 1407.5,
+        "split_adj_close": 1416.36,
+        "tr_adj_close": 1416.36,
+        "volume": 539896
+      },
+      {
+        "trade_date": "2026-03-18",
+        "raw_close": 1447.3,
+        "raw_high": 1450.9,
+        "raw_low": 1420.3,
+        "split_adj_close": 1446.54,
+        "tr_adj_close": 1446.54,
+        "volume": 457282
+      },
+      {
+        "trade_date": "2026-03-17",
+        "raw_close": 1424.6,
+        "raw_high": 1434,
+        "raw_low": 1403.6,
+        "split_adj_close": 1423.85,
+        "tr_adj_close": 1423.85,
+        "volume": 454319
+      },
+      {
+        "trade_date": "2026-03-16",
+        "raw_close": 1416.5,
+        "raw_high": 1431.5,
+        "raw_low": 1330,
+        "split_adj_close": 1415.76,
+        "tr_adj_close": 1415.76,
+        "volume": 541007
+      },
+      {
+        "trade_date": "2026-03-13",
+        "raw_close": 1364.7,
+        "raw_high": 1423.7,
+        "raw_low": 1340,
+        "split_adj_close": 1363.99,
+        "tr_adj_close": 1363.99,
+        "volume": 416511
+      },
+      {
+        "trade_date": "2026-03-12",
+        "raw_close": 1418.6,
+        "raw_high": 1421.1,
+        "raw_low": 1380.6,
+        "split_adj_close": 1417.86,
+        "tr_adj_close": 1417.86,
+        "volume": 358598
+      },
+      {
+        "trade_date": "2026-03-11",
+        "raw_close": 1408.6,
+        "raw_high": 1469.6,
+        "raw_low": 1400,
+        "split_adj_close": 1407.86,
+        "tr_adj_close": 1407.86,
+        "volume": 538375
+      },
+      {
+        "trade_date": "2026-03-10",
+        "raw_close": 1437.3,
+        "raw_high": 1459,
+        "raw_low": 1408.6,
+        "split_adj_close": 1436.55,
+        "tr_adj_close": 1436.55,
+        "volume": 647138
+      },
+      {
+        "trade_date": "2026-03-09",
+        "raw_close": 1440.7,
+        "raw_high": 1452.7,
+        "raw_low": 1380,
+        "split_adj_close": 1439.95,
+        "tr_adj_close": 1439.95,
+        "volume": 710293
+      },
+      {
+        "trade_date": "2026-03-06",
+        "raw_close": 1426.8,
+        "raw_high": 1439.8,
+        "raw_low": 1405.2,
+        "split_adj_close": 1426.05,
+        "tr_adj_close": 1426.05,
+        "volume": 544612
+      },
+      {
+        "trade_date": "2026-03-05",
+        "raw_close": 1405.1,
+        "raw_high": 1453.5,
+        "raw_low": 1400,
+        "split_adj_close": 1404.36,
+        "tr_adj_close": 1404.36,
+        "volume": 1081657
+      },
+      {
+        "trade_date": "2026-03-04",
+        "raw_close": 1406.4,
+        "raw_high": 1427,
+        "raw_low": 1344,
+        "split_adj_close": 1405.66,
+        "tr_adj_close": 1405.66,
+        "volume": 3354343
+      },
+      {
+        "trade_date": "2026-03-02",
+        "raw_close": 1345.4,
+        "raw_high": 1409.6,
+        "raw_low": 1296.8,
+        "split_adj_close": 1344.7,
+        "tr_adj_close": 1344.7,
+        "volume": 999557
+      },
+      {
+        "trade_date": "2026-02-27",
+        "raw_close": 1359.9,
+        "raw_high": 1369.8,
+        "raw_low": 1340,
+        "split_adj_close": 1359.19,
+        "tr_adj_close": 1359.19,
+        "volume": 249950
+      },
+      {
+        "trade_date": "2026-02-26",
+        "raw_close": 1357.4,
+        "raw_high": 1366.6,
+        "raw_low": 1337,
+        "split_adj_close": 1356.69,
+        "tr_adj_close": 1356.69,
+        "volume": 302469
+      },
+      {
+        "trade_date": "2026-02-25",
+        "raw_close": 1340.4,
+        "raw_high": 1344,
+        "raw_low": 1315.9,
+        "split_adj_close": 1339.7,
+        "tr_adj_close": 1339.7,
+        "volume": 276290
+      },
+      {
+        "trade_date": "2026-02-24",
+        "raw_close": 1325,
+        "raw_high": 1328.9,
+        "raw_low": 1305.7,
+        "split_adj_close": 1324.31,
+        "tr_adj_close": 1324.31,
+        "volume": 268450
+      },
+      {
+        "trade_date": "2026-02-23",
+        "raw_close": 1323.7,
+        "raw_high": 1333.4,
+        "raw_low": 1304,
+        "split_adj_close": 1323.01,
+        "tr_adj_close": 1323.01,
+        "volume": 326937
+      },
+      {
+        "trade_date": "2026-02-20",
+        "raw_close": 1322.2,
+        "raw_high": 1369,
+        "raw_low": 1315,
+        "split_adj_close": 1321.51,
+        "tr_adj_close": 1321.51,
+        "volume": 348448
+      },
+      {
+        "trade_date": "2026-02-19",
+        "raw_close": 1327.1,
+        "raw_high": 1347,
+        "raw_low": 1316.7,
+        "split_adj_close": 1326.4,
+        "tr_adj_close": 1326.4,
+        "volume": 223314
+      },
+      {
+        "trade_date": "2026-02-18",
+        "raw_close": 1333.4,
+        "raw_high": 1346,
+        "raw_low": 1326.1,
+        "split_adj_close": 1332.7,
+        "tr_adj_close": 1332.7,
+        "volume": 165933
+      },
+      {
+        "trade_date": "2026-02-17",
+        "raw_close": 1335.6,
+        "raw_high": 1358.5,
+        "raw_low": 1322.6,
+        "split_adj_close": 1334.9,
+        "tr_adj_close": 1334.9,
+        "volume": 236660
+      },
+      {
+        "trade_date": "2026-02-16",
+        "raw_close": 1330.4,
+        "raw_high": 1338.5,
+        "raw_low": 1288.8,
+        "split_adj_close": 1329.7,
+        "tr_adj_close": 1329.7,
+        "volume": 299422
+      },
+      {
+        "trade_date": "2026-02-13",
+        "raw_close": 1314.3,
+        "raw_high": 1340,
+        "raw_low": 1302.9,
+        "split_adj_close": 1313.61,
+        "tr_adj_close": 1313.61,
+        "volume": 392007
+      },
+      {
+        "trade_date": "2026-02-12",
+        "raw_close": 1347,
+        "raw_high": 1365,
+        "raw_low": 1319.2,
+        "split_adj_close": 1346.29,
+        "tr_adj_close": 1346.29,
+        "volume": 321891
+      },
+      {
+        "trade_date": "2026-02-11",
+        "raw_close": 1343,
+        "raw_high": 1349,
+        "raw_low": 1317,
+        "split_adj_close": 1342.3,
+        "tr_adj_close": 1342.3,
+        "volume": 324191
+      },
+      {
+        "trade_date": "2026-02-10",
+        "raw_close": 1331.3,
+        "raw_high": 1351.6,
+        "raw_low": 1319.1,
+        "split_adj_close": 1330.6,
+        "tr_adj_close": 1330.6,
+        "volume": 356588
+      },
+      {
+        "trade_date": "2026-02-09",
+        "raw_close": 1339.6,
+        "raw_high": 1344.9,
+        "raw_low": 1325,
+        "split_adj_close": 1338.9,
+        "tr_adj_close": 1338.9,
+        "volume": 319860
+      },
+      {
+        "trade_date": "2026-02-06",
+        "raw_close": 1326.1,
+        "raw_high": 1335.9,
+        "raw_low": 1312,
+        "split_adj_close": 1325.41,
+        "tr_adj_close": 1325.41,
+        "volume": 204084
+      },
+      {
+        "trade_date": "2026-02-05",
+        "raw_close": 1332.2,
+        "raw_high": 1349,
+        "raw_low": 1309.1,
+        "split_adj_close": 1331.5,
+        "tr_adj_close": 1331.5,
+        "volume": 337991
+      },
+      {
+        "trade_date": "2026-02-04",
+        "raw_close": 1345,
+        "raw_high": 1359.2,
+        "raw_low": 1322.5,
+        "split_adj_close": 1344.3,
+        "tr_adj_close": 1344.3,
+        "volume": 378569
+      },
+      {
+        "trade_date": "2026-02-03",
+        "raw_close": 1349,
+        "raw_high": 1419.5,
+        "raw_low": 1334.7,
+        "split_adj_close": 1348.29,
+        "tr_adj_close": 1348.29,
+        "volume": 472114
+      },
+      {
+        "trade_date": "2026-02-02",
+        "raw_close": 1345.5,
+        "raw_high": 1365,
+        "raw_low": 1305.2,
+        "split_adj_close": 1344.8,
+        "tr_adj_close": 1344.8,
+        "volume": 405489
+      },
+      {
+        "trade_date": "2026-01-30",
+        "raw_close": 1415.6,
+        "raw_high": 1420,
+        "raw_low": 1355,
+        "split_adj_close": 1414.86,
+        "tr_adj_close": 1414.86,
+        "volume": 561620
+      },
+      {
+        "trade_date": "2026-01-29",
+        "raw_close": 1384.1,
+        "raw_high": 1388,
+        "raw_low": 1341,
+        "split_adj_close": 1383.38,
+        "tr_adj_close": 1383.38,
+        "volume": 412441
+      },
+      {
+        "trade_date": "2026-01-28",
+        "raw_close": 1362.8,
+        "raw_high": 1374,
+        "raw_low": 1280.1,
+        "split_adj_close": 1362.09,
+        "tr_adj_close": 1362.09,
+        "volume": 616051
+      },
+      {
+        "trade_date": "2026-01-27",
+        "raw_close": 1279.9,
+        "raw_high": 1298.7,
+        "raw_low": 1260,
+        "split_adj_close": 1279.23,
+        "tr_adj_close": 1279.23,
+        "volume": 283338
+      },
+      {
+        "trade_date": "2026-01-23",
+        "raw_close": 1287.6,
+        "raw_high": 1317.5,
+        "raw_low": 1270.8,
+        "split_adj_close": 1286.93,
+        "tr_adj_close": 1286.93,
+        "volume": 260916
+      },
+      {
+        "trade_date": "2026-01-22",
+        "raw_close": 1301.7,
+        "raw_high": 1332.5,
+        "raw_low": 1295.1,
+        "split_adj_close": 1301.02,
+        "tr_adj_close": 1301.02,
+        "volume": 253107
+      },
+      {
+        "trade_date": "2026-01-21",
+        "raw_close": 1311,
+        "raw_high": 1319.7,
+        "raw_low": 1262.1,
+        "split_adj_close": 1310.31,
+        "tr_adj_close": 1310.31,
+        "volume": 607673
+      },
+      {
+        "trade_date": "2026-01-20",
+        "raw_close": 1304.3,
+        "raw_high": 1331.1,
+        "raw_low": 1273.3,
+        "split_adj_close": 1303.62,
+        "tr_adj_close": 1303.62,
+        "volume": 438240
+      },
+      {
+        "trade_date": "2026-01-19",
+        "raw_close": 1331,
+        "raw_high": 1344.3,
+        "raw_low": 1290.2,
+        "split_adj_close": 1330.3,
+        "tr_adj_close": 1330.3,
+        "volume": 530528
+      },
+      {
+        "trade_date": "2026-01-16",
+        "raw_close": 1328.4,
+        "raw_high": 1346.9,
+        "raw_low": 1277.5,
+        "split_adj_close": 1327.7,
+        "tr_adj_close": 1327.7,
+        "volume": 4568394
+      },
+      {
+        "trade_date": "2026-01-15",
+        "raw_close": 1228.1,
+        "raw_high": 1228.1,
+        "raw_low": 1228.1,
+        "split_adj_close": 1227.46,
+        "tr_adj_close": 1227.46,
+        "volume": 0
+      },
+      {
+        "trade_date": "2026-01-14",
+        "raw_close": 1228.1,
+        "raw_high": 1255.9,
+        "raw_low": 1223,
+        "split_adj_close": 1227.46,
+        "tr_adj_close": 1227.46,
+        "volume": 233515
+      },
+      {
+        "trade_date": "2026-01-13",
+        "raw_close": 1236.4,
+        "raw_high": 1280.8,
+        "raw_low": 1231.5,
+        "split_adj_close": 1235.75,
+        "tr_adj_close": 1235.75,
+        "volume": 350718
+      },
+      {
+        "trade_date": "2026-01-12",
+        "raw_close": 1266.6,
+        "raw_high": 1292,
+        "raw_low": 1228.2,
+        "split_adj_close": 1265.94,
+        "tr_adj_close": 1265.94,
+        "volume": 469216
+      },
+      {
+        "trade_date": "2026-01-09",
+        "raw_close": 1293,
+        "raw_high": 1342.7,
+        "raw_low": 1285,
+        "split_adj_close": 1292.32,
+        "tr_adj_close": 1292.32,
+        "volume": 361913
+      },
+      {
+        "trade_date": "2026-01-08",
+        "raw_close": 1330,
+        "raw_high": 1340,
+        "raw_low": 1312.1,
+        "split_adj_close": 1329.3,
+        "tr_adj_close": 1329.3,
+        "volume": 268554
+      },
+      {
+        "trade_date": "2026-01-07",
+        "raw_close": 1320,
+        "raw_high": 1348,
+        "raw_low": 1311,
+        "split_adj_close": 1319.31,
+        "tr_adj_close": 1319.31,
+        "volume": 408502
+      },
+      {
+        "trade_date": "2026-01-06",
+        "raw_close": 1350.2,
+        "raw_high": 1375.9,
+        "raw_low": 1345,
+        "split_adj_close": 1349.49,
+        "tr_adj_close": 1349.49,
+        "volume": 156428
+      },
+      {
+        "trade_date": "2026-01-05",
+        "raw_close": 1369.7,
+        "raw_high": 1394.9,
+        "raw_low": 1363,
+        "split_adj_close": 1368.98,
+        "tr_adj_close": 1368.98,
+        "volume": 345056
+      },
+      {
+        "trade_date": "2026-01-02",
+        "raw_close": 1362.4,
+        "raw_high": 1365.9,
+        "raw_low": 1355.5,
+        "split_adj_close": 1361.69,
+        "tr_adj_close": 1361.69,
+        "volume": 110491
+      },
+      {
+        "trade_date": "2026-01-01",
+        "raw_close": 1356.6,
+        "raw_high": 1374,
+        "raw_low": 1353,
+        "split_adj_close": 1355.89,
+        "tr_adj_close": 1355.89,
+        "volume": 133238
+      },
+      {
+        "trade_date": "2025-12-31",
+        "raw_close": 1368.4,
+        "raw_high": 1373,
+        "raw_low": 1347.3,
+        "split_adj_close": 1367.68,
+        "tr_adj_close": 1367.68,
+        "volume": 329694
+      },
+      {
+        "trade_date": "2025-12-30",
+        "raw_close": 1352.9,
+        "raw_high": 1399,
+        "raw_low": 1342.7,
+        "split_adj_close": 1352.19,
+        "tr_adj_close": 1352.19,
+        "volume": 628501
+      },
+      {
+        "trade_date": "2025-12-29",
+        "raw_close": 1389.4,
+        "raw_high": 1413.7,
+        "raw_low": 1360.4,
+        "split_adj_close": 1388.67,
+        "tr_adj_close": 1388.67,
+        "volume": 353452
+      },
+      {
+        "trade_date": "2025-12-26",
+        "raw_close": 1374.8,
+        "raw_high": 1407.8,
+        "raw_low": 1367.2,
+        "split_adj_close": 1374.08,
+        "tr_adj_close": 1374.08,
+        "volume": 307201
+      },
+      {
+        "trade_date": "2025-12-24",
+        "raw_close": 1391.6,
+        "raw_high": 1414.4,
+        "raw_low": 1386,
+        "split_adj_close": 1390.87,
+        "tr_adj_close": 1390.87,
+        "volume": 261657
+      },
+      {
+        "trade_date": "2025-12-23",
+        "raw_close": 1395,
+        "raw_high": 1421.1,
+        "raw_low": 1388.2,
+        "split_adj_close": 1394.27,
+        "tr_adj_close": 1394.27,
+        "volume": 343809
+      },
+      {
+        "trade_date": "2025-12-22",
+        "raw_close": 1394.6,
+        "raw_high": 1419,
+        "raw_low": 1369.1,
+        "split_adj_close": 1393.87,
+        "tr_adj_close": 1393.87,
+        "volume": 494259
+      },
+      {
+        "trade_date": "2025-12-19",
+        "raw_close": 1366.1,
+        "raw_high": 1369.8,
+        "raw_low": 1340,
+        "split_adj_close": 1365.38,
+        "tr_adj_close": 1365.38,
+        "volume": 181841
+      },
+      {
+        "trade_date": "2025-12-18",
+        "raw_close": 1344.2,
+        "raw_high": 1355.3,
+        "raw_low": 1332.1,
+        "split_adj_close": 1343.5,
+        "tr_adj_close": 1343.5,
+        "volume": 187006
+      },
+      {
+        "trade_date": "2025-12-17",
+        "raw_close": 1363.5,
+        "raw_high": 1376.5,
+        "raw_low": 1343.5,
+        "split_adj_close": 1362.79,
+        "tr_adj_close": 1362.79,
+        "volume": 223675
+      },
+      {
+        "trade_date": "2025-12-16",
+        "raw_close": 1364.1,
+        "raw_high": 1376.8,
+        "raw_low": 1352,
+        "split_adj_close": 1363.39,
+        "tr_adj_close": 1363.39,
+        "volume": 165453
+      },
+      {
+        "trade_date": "2025-12-15",
+        "raw_close": 1368.6,
+        "raw_high": 1383.6,
+        "raw_low": 1365,
+        "split_adj_close": 1367.88,
+        "tr_adj_close": 1367.88,
+        "volume": 136866
+      },
+      {
+        "trade_date": "2025-12-12",
+        "raw_close": 1389.1,
+        "raw_high": 1394,
+        "raw_low": 1355,
+        "split_adj_close": 1388.37,
+        "tr_adj_close": 1388.37,
+        "volume": 260764
+      },
+      {
+        "trade_date": "2025-12-11",
+        "raw_close": 1373.6,
+        "raw_high": 1385.8,
+        "raw_low": 1341.2,
+        "split_adj_close": 1372.88,
+        "tr_adj_close": 1372.88,
+        "volume": 230530
+      },
+      {
+        "trade_date": "2025-12-10",
+        "raw_close": 1368.2,
+        "raw_high": 1374.2,
+        "raw_low": 1329.5,
+        "split_adj_close": 1367.48,
+        "tr_adj_close": 1367.48,
+        "volume": 268362
+      },
+      {
+        "trade_date": "2025-12-09",
+        "raw_close": 1345.1,
+        "raw_high": 1355.1,
+        "raw_low": 1318,
+        "split_adj_close": 1344.4,
+        "tr_adj_close": 1344.4,
+        "volume": 284530
+      },
+      {
+        "trade_date": "2025-12-08",
+        "raw_close": 1362.2,
+        "raw_high": 1397.5,
+        "raw_low": 1341.1,
+        "split_adj_close": 1361.49,
+        "tr_adj_close": 1361.49,
+        "volume": 341506
+      },
+      {
+        "trade_date": "2025-12-05",
+        "raw_close": 1388.7,
+        "raw_high": 1425,
+        "raw_low": 1376.5,
+        "split_adj_close": 1387.97,
+        "tr_adj_close": 1387.97,
+        "volume": 1309629
+      }
+    ],
+    "fundamentals": {
+      "symbol": "ZENTEC",
+      "company_name": "Zen Technologies Limited",
+      "sector": "Industrials",
+      "industry": "Aerospace & Defense",
+      "as_of_date": "2026-09-30",
+      "financial_currency": "INR",
+      "ttm_revenue_cr": 842.67,
+      "revenue_yoy_pct": 98.8,
+      "roe_pct": 12.15,
+      "opm_pct": 30.81,
+      "debt_to_equity": 0.01,
+      "promoter_holding_pct": 49.98,
+      "dividend_yield_pct": 0.05,
+      "pe": 81.0171,
+      "pb": 8.566032,
+      "bookValue": 221.316,
+      "peg": 0.6,
+      "ev_ebitda": 57.824,
+      "eps_ttm": 23.4,
+      "roa_pct": 7.43,
+      "current_ratio": 8.341,
+      "quick_ratio": 6.272,
+      "operating_cashflow": -173.48,
+      "free_cashflow": -229.59,
+      "earnings_yoy_pct": 50.9,
+      "profit_margin_pct": 24.96,
+      "isFinancial": false,
+      "net_income": 193.45,
+      "loss_years_5y": 0,
+      "fundamentals_map_version": 4,
+      "source": "YAHOO_LIVE_FUNDAMENTALS",
+      "fetchedAt": "2026-12-26T07:19:28.840354Z",
+      "other_income": 103.19,
+      "profit_before_tax": 296.64000000000004,
+      "interest_coverage": 139.8,
+      "working_capital_days": 171.11,
+      "working_capital_days_prior": 178.33,
+      "net_worth": 1949.08,
+      "cfo_to_pat": 1.26,
+      "promoter_pledge_pct": 0,
+      "promoter_holding_change_1y": 0.05
+    }
+  },
+  "brief": {
+    "target": "2037",
+    "consensus": "Outperform",
+    "name": "Zen Technologies Ltd",
+    "stories": [
+      {
+        "title": "Zen Technologies Expands Defence Portfolio with Two Major Acquisitions and Subsidiary Stake Increases",
+        "url": "https://news.google.com/rss/articles/CBMi4gFBVV95cUxOY1BUdVhaWjhsN1VfckNFd0dOYnJWQmpvWldoR0NJSkFQLWNyNS1rVjluRGtzbWVLZ1JvQ0pfSm94dHV6cDhzNG1JMHN1X1BfS21IU1E5NlRKT2QzaWN4R19hWnR4X0VqeTcwMlNLMGdiZndHNWFZazlMY3YwMXJCWEVQNlpUaVpBUW1ZbEhlVER2cGtUT2ZDZUhxd2VsY0wzVmJodUZ5NXZyS1RQRzJOdjR3MW5rZXhIaU1HUnJnRndvNm5oa2QzT2lwWFAwWFlmMlpoOUw4QVJkNXVpelFJR0dR?oc=5",
+        "source": "Kalkine Media",
+        "kind": "investor",
+        "publishedAt": "2026-12-20T02:38:00Z"
+      }
+    ],
+    "low": "1800",
+    "high": "2170",
+    "symbol": "ZENTEC",
+    "median": "2095",
+    "sector": "Electronic Equipments",
+    "notes": [
+      {
+        "name": "Motilal Oswal",
+        "heading": "Neutral Zen Technologies; target of Rs 1600: Motilal Oswal",
+        "stance": "Hold",
+        "target": "1600",
+        "date": "2026-07-27",
+        "url": "https://images.moneycontrol.com/static-mcnews/2026/07/20260728084245_Zen-Technologies_28072026_Motilal-Oswal.pdf"
+      },
+      {
+        "name": "Choice Institutional Equities",
+        "heading": "Buy Zen Tech; target of Rs 1850: Choice Institutional Equities",
+        "stance": "Buy",
+        "target": "1850",
+        "date": "2026-05-05",
+        "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260505063146_Zen-Tech-0505026-choice.pdf"
+      },
+      {
+        "name": "Choice Institutional Equities",
+        "heading": "Buy Zen Tech; target of Rs 2150: Choice Institutional Equities",
+        "stance": "Buy",
+        "target": "2150",
+        "date": "2026-02-03",
+        "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260203052706_Zen-Tech-0302026-choice.pdf"
+      }
+    ],
+    "calls": [
+      {
+        "name": "Motilal Oswal",
+        "stance": "Hold",
+        "target": "1600",
+        "date": "2026-07-27"
+      },
+      {
+        "name": "Choice Institutional Equities",
+        "stance": "Buy",
+        "target": "1850",
+        "date": "2026-05-05"
+      }
+    ],
+    "ratings": [
+      {
+        "name": "Buy",
+        "value": "57"
+      },
+      {
+        "name": "Outperform",
+        "value": "14"
+      },
+      {
+        "name": "Hold",
+        "value": "29"
+      },
+      {
+        "name": "Underperform",
+        "value": "0"
+      },
+      {
+        "name": "Sell",
+        "value": "0"
+      }
+    ],
+    "analysts": "7"
+  },
+  "plan": {
+    "symbol": "ZENTEC",
+    "sector": "Indian Stocks",
+    "yearsRequested": 9.8,
+    "historyLabel": "9.8 years",
+    "dataSourceLabel": "Saved NSE/BSE market history",
+    "isSampleData": false,
+    "asOfDate": "2026-12-24",
+    "verdict": {
+      "code": "good",
+      "label": "Good",
+      "score": 70,
+      "headline": "ZENTEC looks healthy and steady right now",
+      "summary": "Strong long-term track record (+42.3%/yr) with buyers supporting the price above its 1-year average."
+    },
+    "overallRating": {
+      "score": 70,
+      "label": "Good",
+      "tone": "good",
+      "summary": "Solid overall — the strengths outweigh the warning signs.",
+      "scoredChecksCount": 14,
+      "totalChecksCount": 14,
+      "basisNote": "Based on all 14 checks (price history + company filings)."
+    },
+    "action": {
+      "code": "hold",
+      "badge": "Hold · Add Later",
+      "title": "Hold ZENTEC for now — add more later",
+      "subtitle": "This stock looks healthy and your current holding (0.3%) still has room up to 6.8%, but there is not enough free money for one share right now. Hold steady for now.",
+      "tone": "good"
+    },
+    "position": {
+      "owned": true,
+      "shares": 10,
+      "avgBuyPrice": 1250.36,
+      "currentPrice": 1897.2,
+      "currentValue": 18972,
+      "investedValue": 12504,
+      "profitLossInr": 6468,
+      "profitLossPct": 51.7,
+      "currentWeightPct": 0.3,
+      "targetWeightMinPct": 3.6,
+      "targetWeightMaxPct": 6.8,
+      "targetValueMinInr": 225000,
+      "targetValueMaxInr": 425000,
+      "hardCapInr": 750000,
+      "portfolioBaseInr": 6270304,
+      "cashAvailableInr": 557,
+      "riskLabel": "Balanced",
+      "maxSinglePct": 12
+    },
+    "amountRange": {
+      "kind": "hold",
+      "label": "What to do today",
+      "minInr": 0,
+      "maxInr": 0,
+      "minShares": 0,
+      "maxShares": 0,
+      "note": "Keep holding your current ₹18,972 stake. There is not enough free money for one share right now, so add up to ₹4,06,028 only once there is."
+    },
+    "priceZones": {
+      "currentPrice": 1897.2,
+      "strongBuyLow": 1800,
+      "strongBuyHigh": 1850,
+      "normalBuyLow": 1800,
+      "normalBuyHigh": 1900,
+      "trimReviewPrice": 2095,
+      "stretchSellPrice": 2170,
+      "safetyFloorPrice": 1540,
+      "high52w": 2124,
+      "low52w": 1223,
+      "avg50": 1769.3,
+      "avg200": 1621.96,
+      "recent1mPct": 10.5,
+      "recent3mPct": 13.3,
+      "recent1yPct": 39,
+      "buyRangeLow": 1800,
+      "buyRangeHigh": 1900
+    },
+    "staggeredStrategy": {
+      "defaultTab": "profit",
+      "profitLadder": {
+        "title": "Profit-Booking",
+        "tabLabel": "Hold",
+        "coreWhy": "Nothing to sell at the sell line, so this whole stake stays as your long-term core.",
+        "showCore": true,
+        "summary": "Keep holding ZENTEC. No profit booking is needed while this stake stays inside the 6.8% safe size.",
+        "maxBookPct": 0,
+        "coreHoldPct": 100,
+        "coreShares": 10,
+        "coreEstInr": 19000,
+        "trailPrice": 1540,
+        "taxNudge": "",
+        "tranches": []
+      },
+      "buyLadder": {
+        "summary": "Buy only in ₹1,800–₹1,900, the range that still leaves at least 10% profit to the sell line. Split planned buys across 3 price-triggered tranches (30% / 35% / 35%) while staying under the 6.8% safe limit.",
+        "deployBudgetInr": 550,
+        "tranches": [
+          {
+            "id": "buy-1",
+            "label": "Buy 1 · Starter tranche",
+            "pct": 30,
+            "triggerPrice": 1897.2,
+            "triggerText": "Near ₹1,897.20 (set a fixed max price)",
+            "purpose": "Opens or adds a calm starter position so you do not miss a steady rally.",
+            "pauseIf": "Pause if ZENTEC breaks below ₹1,540 on weak results.",
+            "amountInr": 0,
+            "shares": 0
+          },
+          {
+            "id": "buy-2",
+            "label": "Buy 2 · Normal pullback",
+            "pct": 35,
+            "triggerPrice": 1850,
+            "triggerText": "At or under ₹1,850",
+            "purpose": "Lowers your average buy price during routine market pullbacks.",
+            "pauseIf": "Skip if total stake in ZENTEC would cross the 6.8% safe size.",
+            "amountInr": 0,
+            "shares": 0
+          },
+          {
+            "id": "buy-3",
+            "label": "Buy 3 · Deeper value dip",
+            "pct": 35,
+            "triggerPrice": 1800,
+            "triggerText": "At or under ₹1,800",
+            "purpose": "Keeps cash ready to accumulate at a real discount during broad dips.",
+            "pauseIf": "Cancel if price closes below ₹1,540 for several days.",
+            "amountInr": 0,
+            "shares": 0
+          }
+        ]
+      }
+    },
+    "nextSteps": [
+      {
+        "stepNumber": 1,
+        "actionLabel": "Do nothing today — hold steady",
+        "timing": "Right now",
+        "triggerPrice": 1897.2,
+        "triggerText": "Between ₹1,800 and ₹2,095",
+        "amountMinInr": 0,
+        "amountMaxInr": 0,
+        "minShares": 0,
+        "maxShares": 0,
+        "reason": "Most investing mistakes come from over-trading. Your position size is already sensible.",
+        "cancelIf": "Review early only if major company news changes the business outlook."
+      },
+      {
+        "stepNumber": 2,
+        "actionLabel": "Optional buy only on a meaningful dip",
+        "timing": "Only if price pulls back",
+        "triggerPrice": 1900,
+        "triggerText": "Near ₹1,800–₹1,900",
+        "amountMinInr": 0,
+        "amountMaxInr": 0,
+        "minShares": 0,
+        "maxShares": 0,
+        "reason": "Lets you accumulate more shares only when the market hands you a real discount.",
+        "cancelIf": "Do not add if your total stake in ZENTEC would cross the 6.8% safe size for this rating."
+      },
+      {
+        "stepNumber": 3,
+        "actionLabel": "No profit booking needed at the sell line",
+        "timing": "Only if price surges",
+        "triggerPrice": 2095,
+        "triggerText": "At or above ₹2,095",
+        "amountMinInr": 0,
+        "amountMaxInr": 0,
+        "minShares": 0,
+        "maxShares": 0,
+        "reason": "Even at the sell line this stake stays inside the 3.6%–6.8% safe size, so there is no extra slice to sell.",
+        "cancelIf": "Hold longer if you are within 60 days of crossing the 1-year lower-tax mark."
+      }
+    ],
+    "waitForAverageAvailable": false,
+    "healthChecks": [
+      {
+        "id": "growth",
+        "title": "Long-Term Growth Power",
+        "score": 98,
+        "tone": "good",
+        "statusLabel": "Strong long-term grower",
+        "headlineValue": "+42.3% per year",
+        "plainMeaning": "Over the last 9.8 years, this stock grew at an average of 42.3% a year (including dividends).",
+        "exampleSentence": "At this pace, ₹1,00,000 put in 5 years ago would be around ₹5,82,454 today.",
+        "hasData": true
+      },
+      {
+        "id": "trend",
+        "title": "Price Direction Right Now",
+        "score": 88,
+        "tone": "good",
+        "statusLabel": "Clear upward trend",
+        "headlineValue": "Above 1-year average",
+        "plainMeaning": "Today’s price (₹1,895.80) sits above both its 2.5-month average (₹1,769.30) and 1-year average (₹1,621.96). Buyers are clearly in control.",
+        "exampleSentence": "Over the last 3 months, the price has moved +13.3%."
+      },
+      {
+        "id": "safety",
+        "title": "Price Calmness & Drop Risk",
+        "score": 15,
+        "tone": "caution",
+        "statusLabel": "Bumpy / high swings",
+        "headlineValue": "±53% typical yearly swing · -85% worst fall",
+        "plainMeaning": "In a normal year, the share price moves roughly ±53%. Its deepest peak-to-bottom fall was 85%.",
+        "exampleSentence": "In its worst historical slump, ₹1,00,000 temporarily dropped to about ₹14,900 before recovering.",
+        "hasData": true
+      },
+      {
+        "id": "reward",
+        "title": "Reward vs Safe Bank Deposit",
+        "score": 73,
+        "tone": "good",
+        "statusLabel": "Decent reward vs safe deposit",
+        "headlineValue": "0.67 extra-return score",
+        "plainMeaning": "Historically, this stock has paid meaningfully more than a safe 6.5% fixed deposit even after accounting for price bumps.",
+        "hasData": true,
+        "exampleSentence": "About ₹193 crore of shares trade daily — very easy to buy or sell anytime."
+      },
+      {
+        "id": "timing",
+        "title": "Buying Heat Today",
+        "score": 84,
+        "tone": "good",
+        "statusLabel": "Balanced — not overheated",
+        "headlineValue": "52.93 / 100 heat level",
+        "plainMeaning": "Buying pressure is right in the calm middle (52.93 out of 100). Neither overheated nor panicking, which makes phased buying comfortable.",
+        "hasData": true,
+        "exampleSentence": "Currently 11% below its 1-year high of ₹2,124."
+      },
+      {
+        "id": "recentGrowth",
+        "title": "Recent Business Growth",
+        "score": 96,
+        "tone": "good",
+        "statusLabel": "Fast recent sales growth",
+        "headlineValue": "+98.8% yearly sales growth",
+        "plainMeaning": "The company is adding new business briskly, which usually supports share price growth over time.",
+        "exampleSentence": "Total yearly sales stand at roughly ₹843 crore.",
+        "hasData": true
+      },
+      {
+        "id": "profitability",
+        "title": "Profit & Margins",
+        "score": 73,
+        "tone": "good",
+        "statusLabel": "Healthy profitability",
+        "headlineValue": "12.2% profit return · 30.8% margin",
+        "plainMeaning": "The business earns ₹12 per ₹100 of owners' money with ₹31 operating profit per ₹100 of sales — modest compared to top compounders.",
+        "exampleSentence": "High margins give the company a cushion when raw-material or wage costs rise.",
+        "hasData": true
+      },
+      {
+        "id": "orderBook",
+        "title": "Order Book & Demand Visibility",
+        "score": 95,
+        "tone": "good",
+        "statusLabel": "Strong demand & order pipeline",
+        "headlineValue": "Growing orders with pricing power",
+        "plainMeaning": "Strong sales growth (+98.8%) alongside solid operating margins (30.8%) signals healthy order inflows and customer demand.",
+        "exampleSentence": "Tip: For exact order-book backlog (in ₹ crore) and new contract wins, confirm the latest quarterly investor presentation.",
+        "hasData": true
+      },
+      {
+        "id": "financialHealth",
+        "title": "Financial Health & Debt",
+        "score": 92,
+        "tone": "good",
+        "statusLabel": "Very strong balance sheet",
+        "headlineValue": "0.01x debt vs own money · 50% founders' stake",
+        "plainMeaning": "The company carries very little debt compared to its own money, making it resilient during market downturns or high interest rates.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "valuation",
+        "title": "Price Versus Business Value",
+        "score": 41,
+        "tone": "caution",
+        "statusLabel": "Warning for a buy",
+        "headlineValue": "P/E 81.0 · P/B 8.57",
+        "plainMeaning": "The stock looks expensive versus earnings or book value, so a high growth story alone is not enough to buy.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "earningsQuality",
+        "title": "Earnings Quality",
+        "score": 64,
+        "tone": "mixed",
+        "statusLabel": "Needs a closer look",
+        "headlineValue": "64 / 100 earnings quality",
+        "plainMeaning": "Some earnings-quality signs need a closer look, such as interest cover, cash conversion, and other income.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "balanceSheet",
+        "title": "Cash Cycle & Hidden Liabilities",
+        "score": 81,
+        "tone": "good",
+        "statusLabel": "Supports a buy",
+        "headlineValue": "81 / 100 balance-sheet extras",
+        "plainMeaning": "Short-term cash cover looks comfortable. Contingent liabilities were not published for this stock.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "ownership",
+        "title": "Founders’ Pledge & Stake Change",
+        "score": 82,
+        "tone": "good",
+        "statusLabel": "Supports a buy",
+        "headlineValue": "82 / 100 ownership extras",
+        "plainMeaning": "Founders have not pledged a large slice of shares, and their stake has not dropped sharply.",
+        "exampleSentence": "",
+        "hasData": true
+      },
+      {
+        "id": "buyability",
+        "title": "Ease of Buying Today",
+        "score": 76,
+        "tone": "good",
+        "statusLabel": "Supports a buy",
+        "headlineValue": "76 / 100 buyability",
+        "plainMeaning": "The shares trade freely enough, and the price is not stretched into a hot 1-year high.",
+        "exampleSentence": "",
+        "hasData": true
+      }
+    ],
+    "ratingSections": [
+      {
+        "id": "growth",
+        "label": "Growth",
+        "score": 97,
+        "hasData": true,
+        "tone": "good",
+        "checks": [
+          {
+            "id": "growth",
+            "title": "Long-Term Growth Power",
+            "score": 98,
+            "tone": "good",
+            "statusLabel": "Strong long-term grower",
+            "headlineValue": "+42.3% per year",
+            "plainMeaning": "Over the last 9.8 years, this stock grew at an average of 42.3% a year (including dividends).",
+            "exampleSentence": "At this pace, ₹1,00,000 put in 5 years ago would be around ₹5,82,454 today.",
+            "hasData": true
+          },
+          {
+            "id": "recentGrowth",
+            "title": "Recent Business Growth",
+            "score": 96,
+            "tone": "good",
+            "statusLabel": "Fast recent sales growth",
+            "headlineValue": "+98.8% yearly sales growth",
+            "plainMeaning": "The company is adding new business briskly, which usually supports share price growth over time.",
+            "exampleSentence": "Total yearly sales stand at roughly ₹843 crore.",
+            "hasData": true
+          },
+          {
+            "id": "orderBook",
+            "title": "Order Book & Demand Visibility",
+            "score": 95,
+            "tone": "good",
+            "statusLabel": "Strong demand & order pipeline",
+            "headlineValue": "Growing orders with pricing power",
+            "plainMeaning": "Strong sales growth (+98.8%) alongside solid operating margins (30.8%) signals healthy order inflows and customer demand.",
+            "exampleSentence": "Tip: For exact order-book backlog (in ₹ crore) and new contract wins, confirm the latest quarterly investor presentation.",
+            "hasData": true
+          }
+        ]
+      },
+      {
+        "id": "finance",
+        "label": "Finance",
+        "score": 77,
+        "hasData": true,
+        "tone": "good",
+        "checks": [
+          {
+            "id": "profitability",
+            "title": "Profit & Margins",
+            "score": 73,
+            "tone": "good",
+            "statusLabel": "Healthy profitability",
+            "headlineValue": "12.2% profit return · 30.8% margin",
+            "plainMeaning": "The business earns ₹12 per ₹100 of owners' money with ₹31 operating profit per ₹100 of sales — modest compared to top compounders.",
+            "exampleSentence": "High margins give the company a cushion when raw-material or wage costs rise.",
+            "hasData": true
+          },
+          {
+            "id": "earningsQuality",
+            "title": "Earnings Quality",
+            "score": 64,
+            "tone": "mixed",
+            "statusLabel": "Needs a closer look",
+            "headlineValue": "64 / 100 earnings quality",
+            "plainMeaning": "Some earnings-quality signs need a closer look, such as interest cover, cash conversion, and other income.",
+            "exampleSentence": "",
+            "hasData": true
+          },
+          {
+            "id": "financialHealth",
+            "title": "Financial Health & Debt",
+            "score": 92,
+            "tone": "good",
+            "statusLabel": "Very strong balance sheet",
+            "headlineValue": "0.01x debt vs own money · 50% founders' stake",
+            "plainMeaning": "The company carries very little debt compared to its own money, making it resilient during market downturns or high interest rates.",
+            "exampleSentence": "",
+            "hasData": true
+          },
+          {
+            "id": "balanceSheet",
+            "title": "Cash Cycle & Hidden Liabilities",
+            "score": 81,
+            "tone": "good",
+            "statusLabel": "Supports a buy",
+            "headlineValue": "81 / 100 balance-sheet extras",
+            "plainMeaning": "Short-term cash cover looks comfortable. Contingent liabilities were not published for this stock.",
+            "exampleSentence": "",
+            "hasData": true
+          },
+          {
+            "id": "ownership",
+            "title": "Founders’ Pledge & Stake Change",
+            "score": 82,
+            "tone": "good",
+            "statusLabel": "Supports a buy",
+            "headlineValue": "82 / 100 ownership extras",
+            "plainMeaning": "Founders have not pledged a large slice of shares, and their stake has not dropped sharply.",
+            "exampleSentence": "",
+            "hasData": true
+          }
+        ]
+      },
+      {
+        "id": "price",
+        "label": "Price & risk",
+        "score": 67,
+        "hasData": true,
+        "tone": "mixed",
+        "checks": [
+          {
+            "id": "trend",
+            "title": "Price Direction Right Now",
+            "score": 88,
+            "tone": "good",
+            "statusLabel": "Clear upward trend",
+            "headlineValue": "Above 1-year average",
+            "plainMeaning": "Today’s price (₹1,895.80) sits above both its 2.5-month average (₹1,769.30) and 1-year average (₹1,621.96). Buyers are clearly in control.",
+            "exampleSentence": "Over the last 3 months, the price has moved +13.3%."
+          },
+          {
+            "id": "safety",
+            "title": "Price Calmness & Drop Risk",
+            "score": 15,
+            "tone": "caution",
+            "statusLabel": "Bumpy / high swings",
+            "headlineValue": "±53% typical yearly swing · -85% worst fall",
+            "plainMeaning": "In a normal year, the share price moves roughly ±53%. Its deepest peak-to-bottom fall was 85%.",
+            "exampleSentence": "In its worst historical slump, ₹1,00,000 temporarily dropped to about ₹14,900 before recovering.",
+            "hasData": true
+          },
+          {
+            "id": "reward",
+            "title": "Reward vs Safe Bank Deposit",
+            "score": 73,
+            "tone": "good",
+            "statusLabel": "Decent reward vs safe deposit",
+            "headlineValue": "0.67 extra-return score",
+            "plainMeaning": "Historically, this stock has paid meaningfully more than a safe 6.5% fixed deposit even after accounting for price bumps.",
+            "hasData": true,
+            "exampleSentence": "About ₹193 crore of shares trade daily — very easy to buy or sell anytime."
+          },
+          {
+            "id": "timing",
+            "title": "Buying Heat Today",
+            "score": 84,
+            "tone": "good",
+            "statusLabel": "Balanced — not overheated",
+            "headlineValue": "52.93 / 100 heat level",
+            "plainMeaning": "Buying pressure is right in the calm middle (52.93 out of 100). Neither overheated nor panicking, which makes phased buying comfortable.",
+            "hasData": true,
+            "exampleSentence": "Currently 11% below its 1-year high of ₹2,124."
+          },
+          {
+            "id": "buyability",
+            "title": "Ease of Buying Today",
+            "score": 76,
+            "tone": "good",
+            "statusLabel": "Supports a buy",
+            "headlineValue": "76 / 100 buyability",
+            "plainMeaning": "The shares trade freely enough, and the price is not stretched into a hot 1-year high.",
+            "exampleSentence": "",
+            "hasData": true
+          }
+        ]
+      },
+      {
+        "id": "value",
+        "label": "Value",
+        "score": 41,
+        "hasData": true,
+        "tone": "caution",
+        "checks": [
+          {
+            "id": "valuation",
+            "title": "Price Versus Business Value",
+            "score": 41,
+            "tone": "caution",
+            "statusLabel": "Warning for a buy",
+            "headlineValue": "P/E 81.0 · P/B 8.57",
+            "plainMeaning": "The stock looks expensive versus earnings or book value, so a high growth story alone is not enough to buy.",
+            "exampleSentence": "",
+            "hasData": true
+          }
+        ]
+      }
+    ],
+    "guardrails": {
+      "taxNote": "Indian stock tax rule: Selling profitable shares within 12 months is taxed at 20%. Holding longer than 12 months drops the tax to 12.5%, with ₹1.25 lakh of yearly long-term gains tax-free.",
+      "taxBadge": "12.5% after 1 yr · 20% under 1 yr",
+      "concentrationNote": "Healthy size check: ZENTEC is 0.3% of your stock portfolio today (safe size for this rating: 3.6%–6.8%; comfort limit: 12%).",
+      "marketMoodLabel": "Mixed / Sideways",
+      "marketMoodTone": "mixed",
+      "marketMoodNote": "Overall market mood is Mixed / Sideways (fear index at 12.7 — calm). The market is selective right now. Stick to strong companies and buy on mild dips.",
+      "liquidityNote": "Easy to trade: Roughly ₹193 crore trades daily, so your orders fill smoothly.",
+      "upgradeTriggers": [
+        "Price is above its 1-year average (₹1,621.96).",
+        "Buying heat is in the healthy 40–65 zone (currently 52.93/100).",
+        "Latest yearly sales are up 98.8%, with debt at 0.01x owners' money."
+      ],
+      "downgradeTriggers": [
+        "Price drops below the safety alert line (₹1,540) and fails to recover within a week.",
+        "Single-stock share grows above the 6.8% safe size for this rating — time to trim some profit.",
+        "Major negative company news (founders pledging their shares as loan collateral, sharp profit drop, or heavy new debt)."
+      ]
+    }
+  },
+  "analystView": {
+    "status": "ready",
+    "symbol": "ZENTEC",
+    "rank": "Buying",
+    "buying": "₹1,800–₹1,900",
+    "holding": "₹1,900–₹2,095",
+    "selling": "₹2,095 and above",
+    "figures": [
+      {
+        "label": "Low",
+        "value": "₹1,800"
+      },
+      {
+        "label": "Mean",
+        "value": "₹2,037"
+      },
+      {
+        "label": "Median",
+        "value": "₹2,095"
+      },
+      {
+        "label": "High",
+        "value": "₹2,170"
+      }
+    ],
+    "consensus": "Outperform",
+    "analysts": "7",
+    "priceLabel": "₹1,897.20",
+    "message": ""
+  },
+  "forecastView": {
+    "status": "ready",
+    "symbol": "ZENTEC",
+    "heading": "1-year forecast for ZENTEC",
+    "riseLabel": "+13.1%",
+    "fallLabel": "",
+    "fallNote": "",
+    "note": "Based on analyst 1-year targets, lightly adjusted for growth & ranking. Informational only. Not investment advice.",
+    "message": "",
+    "risePct": 13.145890786422099,
+    "fallPct": null
+  },
+  "failures": [
+    {
+      "check": 4,
+      "detail": "holding=1897.2; matchBar=1897.2; plan.position=1897.2; plan.zones=1897.2; analyst=1897.2; history=1895.8"
+    },
+    {
+      "check": 8,
+      "detail": "analyst targets have no period or date"
+    },
+    {
+      "check": 8,
+      "detail": "forecast uses analyst targets with no date"
+    },
+    {
+      "check": 9,
+      "detail": "order book scored without a published order-book input"
+    }
+  ]
+}

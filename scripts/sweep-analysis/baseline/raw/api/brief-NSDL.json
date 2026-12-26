@@ -1,0 +1,81 @@
+{
+  "holdings": [
+    {
+      "target": "",
+      "consensus": "",
+      "name": "National Securities Depository Ltd",
+      "stories": [],
+      "low": "",
+      "high": "",
+      "symbol": "NSDL",
+      "median": "",
+      "sector": "Stock Exchanges & Ratings",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral NSDL; target of Rs 800: Motilal Oswal",
+          "stance": "Hold",
+          "target": "800",
+          "date": "2026-11-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261103105318_NSDL_03112026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold National Securities Depository; target of Rs 840: ICICI Securities",
+          "stance": "Hold",
+          "target": "840",
+          "date": "2026-08-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260806074950_National-Securities-Depository-0607026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Buy NSDL; target of Rs 930: Motilal Oswal",
+          "stance": "Hold",
+          "target": "930",
+          "date": "2026-08-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260803094703_NSDL-0307026-moti.pdf"
+        },
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold National Securities Depository; target of Rs 840: ICICI Securities",
+          "stance": "Hold",
+          "target": "840",
+          "date": "2026-05-05",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260505090551_National-Securities-Depository-0505026-icici.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral NSDL; target of Rs 1000: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1000",
+          "date": "2026-05-02",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260504091935_NSDL-0405026-moti.pdf"
+        },
+        {
+          "name": "Motilal Oswal",
+          "heading": "Neutral NSDL; target of Rs 1100: Motilal Oswal",
+          "stance": "Hold",
+          "target": "1100",
+          "date": "2026-01-29",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260202093906_NSDL_01022026_Motilal-Oswal.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Hold",
+          "target": "800",
+          "date": "2026-11-02"
+        },
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "840",
+          "date": "2026-08-05"
+        }
+      ],
+      "ratings": [],
+      "analysts": ""
+    }
+  ]
+}

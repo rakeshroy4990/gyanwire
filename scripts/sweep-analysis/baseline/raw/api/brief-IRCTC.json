@@ -1,0 +1,95 @@
+{
+  "holdings": [
+    {
+      "target": "653",
+      "consensus": "Outperform",
+      "name": "Indian Railway Catering and Tourism Corporation Ltd",
+      "stories": [
+        {
+          "title": "Stocks To Watch Today: IRCTC, Indian Oil, Coal India, Asian Paints, IDFC First Bank, Poonawalla Fincorp, JK Cement & More",
+          "url": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxQMzRiRzhWczFKdkdRUkhMV3ItY2dWTUF3cnAwR29VMEpwaEpLVGREelJENVl3ZHVZWFRJZzVHaHVkbFd6SlNTakxaVlJsajhfcDIwT3piRmk2bTdHSS1HWUdpcGhtN3RrdFA4eG9KVGNTUHZWT2tfdGZUcXpKMExnbW5CY1pKemlMbE1BVi1oYkFXNk1zTXJaTE9SaEs3T0NyMlhMZTZJU0NHT3BILXVHdEJwNERwUnpORmZ4eTkxcUFXNUdNdG9MdVFfZkVvZmpmRHR3bFd2Y1hnSFpMYUl5bF92N1pZRXRtOG5qTNIB9AFBVV95cUxQa0JXa0xPNWJrbFdWR050QnhZZEx3RG9SZnFBTHM3VkpwY3dEQ3dIZFRYbDBSaV80c052MGdYTlRjcF9GYlh4OHdsTDlOWVNEdE5mM3BnalIyakJPSXFOaGZWXzN1STVLaXVSY1E2YTcxS2szaWx1WWdQLWtwYmx4R3k2MnNSMU5qempPTFNEYV96czhVVHhSbXFLZ3lETFdWV3Q2b1JoWEFGMDROXzczMkk1RFZIQWRUblVvbGZIV21RQW5FOFlSR29RUUtnMFFQLUltYnc2dUlQb28xZWptZUNkN0oyMlUwV3k5cGprcXY1cmUw?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-07T08:00:00Z"
+        },
+        {
+          "title": "IRCTC Analyst Review 2027: ₹662 Target, Q2 Results and Risks",
+          "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1tT1Y3c0lMQjNqeHE2VUZNcG05M3FhdklyZXh5LTBycGtWX2lMVUVKX0NoOHdYQkNkaWIxTjJkVkZxZjdUTGVfbm9rWmVIbk5USEtySlExbmc?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-10T08:00:00Z"
+        }
+      ],
+      "low": "490",
+      "high": "850",
+      "symbol": "IRCTC",
+      "median": "612",
+      "sector": "Online Services",
+      "notes": [
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 662: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "662",
+          "date": "2026-11-19",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261119083046_IRCTC-1911026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 706: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "706",
+          "date": "2026-08-13",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260814054021_Petronet-LNG-1407026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 712: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "712",
+          "date": "2026-05-27",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260528025539_IRCTC-2805026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Buy IRCTC; target of Rs 850: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "850",
+          "date": "2026-02-14",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260216072059_IRCTC-1602026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "662",
+          "date": "2026-11-19"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "67"
+        },
+        {
+          "name": "Outperform",
+          "value": "11"
+        },
+        {
+          "name": "Hold",
+          "value": "11"
+        },
+        {
+          "name": "Underperform",
+          "value": "11"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "9"
+    }
+  ]
+}

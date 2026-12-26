@@ -1,0 +1,64 @@
+{
+  "holdings": [
+    {
+      "target": "600",
+      "consensus": "Buy",
+      "name": "Elecon Engineering Company Ltd",
+      "stories": [
+        {
+          "title": "Elecon Engineering ELECON Analyst Plant Visit December 2026",
+          "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxQQ3BDMDNxR1dLVGdyX0J6anZ6Z1A1cFZEbzctUkd1Q2ItWHIxNFZFMTBxbXVHRlZGYmJteHVxS0ViUFhhZnZZaFJpWTJXTkFTVHZNX180SUVwTy1jRXRWWi1FeDFiNFBzLWtsczhUQnZJU0JyS3J3ZTZWOHpVN2p0RTBfZ3hseWh5S1h0eFVGbjRYT0F0aE81YnlmREpHSjVrRHNyUTg0TkpLcDlycDlCc3dYa0g5bGdQM0xreDRYSjJPZGo5Y2hrZQ?oc=5",
+          "source": "Kalkine India",
+          "kind": "project",
+          "publishedAt": "2026-11-30T08:00:00Z"
+        }
+      ],
+      "low": "600",
+      "high": "600",
+      "symbol": "ELECON",
+      "median": "",
+      "sector": "Heavy Electrical Equipments",
+      "notes": [
+        {
+          "name": "Emkay Global Financial Services",
+          "heading": "Buy Elecon Engineering; target of Rs 600: ICICI Securities",
+          "stance": "Buy",
+          "target": "600",
+          "date": "2026-06-10",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/06/20260611080129_Elecon-Engineering-1106026-emkay.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Emkay Global Financial Services",
+          "stance": "Buy",
+          "target": "600",
+          "date": "2026-06-10"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "100"
+        },
+        {
+          "name": "Outperform",
+          "value": "0"
+        },
+        {
+          "name": "Hold",
+          "value": "0"
+        },
+        {
+          "name": "Underperform",
+          "value": "0"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "1"
+    }
+  ]
+}

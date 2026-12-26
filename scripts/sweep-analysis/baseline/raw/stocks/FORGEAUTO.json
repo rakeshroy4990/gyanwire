@@ -1,0 +1,34 @@
+{
+  "holding": {
+    "symbol": "FORGEAUTO",
+    "name": "FORGEAUTO",
+    "quantity": 1200,
+    "price": 90.45,
+    "averagePrice": 82.5,
+    "value": 108540,
+    "investedValue": 99000,
+    "pnl": 9540.000000000004,
+    "weightPct": 1.7,
+    "profitLossPct": 9.6
+  },
+  "stock": {
+    "found": false,
+    "symbol": "FORGEAUTO",
+    "message": "No NSE/BSE price history found for FORGEAUTO. Check the ticker symbol and try again."
+  },
+  "brief": {
+    "target": "",
+    "consensus": "",
+    "name": "Forge Auto International Ltd",
+    "stories": [],
+    "low": "",
+    "high": "",
+    "symbol": "FORGEAUTO",
+    "median": "",
+    "sector": "Auto Parts",
+    "notes": [],
+    "calls": [],
+    "ratings": [],
+    "analysts": ""
+  }
+}

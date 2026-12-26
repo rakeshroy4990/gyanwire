@@ -1,0 +1,101 @@
+{
+  "holdings": [
+    {
+      "target": "3548",
+      "consensus": "Outperform",
+      "name": "Thermax Limited",
+      "stories": [
+        {
+          "title": "Stock Picks Today: NSE, PhysicsWallah, Thermax, Adani Ports, And More On Brokerages' Radar",
+          "url": "https://news.google.com/rss/articles/CBMigwJBVV95cUxPUG05SnlxcE5UdXNDMUNmMmw0TDRRZUV6NjBlWHhGZnFiSVI4NVd1bnJ5M2NDRENyenlDdkhiQndtUFVVaTc4NWo2YmFiWmxZRGpqN1laMi13VjlybmlqTklzMmZpQ1lJcDA4LUlCRE5nT0w3Z3FDeGdVOTMtOHpCS0FMMFBkQ2pYaWxNakJVS1drYWd6YlI0Q1FBX3pmckVDZWE1ZnJaU0MxN0RwTTVNVjN6MkQyaFlyN2ZVNVhoWThvbzJYai1NdktCQmxQNFQwWnRmVjlGR3ROMUMxWjQ4X0l4Q01iYlFSbXhoa2RzQzAwcEN4cEh1Mm9UcGtnbWswSlU40gGLAkFVX3lxTE90c3o3R2IzbnF3RkF6N0NlYV8yeUhaXzJPcGprdG1IdEFXckxZYVR2ZW5XUUUzMlBfOG5iMHhfQWlFQ2pQTEhmcTY4RXRUUXg2R193V3JvVC0xU1JNRFFUMlNkLXRGNkpRbFlQZEVndndOZC1mUlo4Sm1xMWdDd21GNUtEREVURjZKU0RJWnQxb0Jud3Y3Q2JzaFlyVThKMEpTTTdVYi1uZ2pNRmx0WmJ5YkE5dE4zWDNiTW5oYzdOc1h1dXlPS3VqWTAtaTBNTTFyUVpRYThYVnA2aUcwSzBWLU9LcnFCR1dtQnNtTk5KRmpDaFA1c1VkSUdqalJJODdzemtVMklDLU9qaw?oc=5",
+          "source": "NDTV Profit",
+          "kind": "major",
+          "publishedAt": "2026-12-03T08:00:00Z"
+        },
+        {
+          "title": "Thermax Share Price Analysis 2027: Q2 Results, Levels and Risks",
+          "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9wTFY5S3ZMWDV3bGROVmR6Vkk3SEMwUDdtTWhxRUI2aUROUGhGSktwNmRScWxGdGx0LTJBS3N4S0xiVVRjLXFTdUhBd1V4amhVZkQ4NHU2Q1FzQzhtM04yNGt5cw?oc=5",
+          "source": "Univest",
+          "kind": "major",
+          "publishedAt": "2026-12-23T10:39:00Z"
+        }
+      ],
+      "low": "2650",
+      "high": "4965",
+      "symbol": "THERMAX",
+      "median": "3426",
+      "sector": "Industrial Machinery",
+      "notes": [
+        {
+          "name": "Motilal Oswal",
+          "heading": "Sell Thermax; target of Rs 4000: Motilal Oswal",
+          "stance": "Sell",
+          "target": "4000",
+          "date": "2026-08-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260803151125_Thermax_03082026_Motilal-Oswal.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce Thermax; target of Rs 3952: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "3952",
+          "date": "2026-08-01",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/08/20260803055156_Thermax-0307026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Reduce Thermax; target of Rs 3969: Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "3969",
+          "date": "2026-05-08",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/05/20260511051947_Thermax-1105026-prabhu.pdf"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "heading": "Accumulate Thermax; target of Rs 3374: Prabhudas Lilladher",
+          "stance": "Buy",
+          "target": "3374",
+          "date": "2026-02-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/02/20260206045845_Thermax-0602026-prabhu.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "Motilal Oswal",
+          "stance": "Sell",
+          "target": "4000",
+          "date": "2026-08-01"
+        },
+        {
+          "name": "Prabhudas Lilladher",
+          "stance": "Sell",
+          "target": "3952",
+          "date": "2026-08-01"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "35"
+        },
+        {
+          "name": "Outperform",
+          "value": "15"
+        },
+        {
+          "name": "Hold",
+          "value": "40"
+        },
+        {
+          "name": "Underperform",
+          "value": "10"
+        },
+        {
+          "name": "Sell",
+          "value": "0"
+        }
+      ],
+      "analysts": "20"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "holdings": [
+    {
+      "target": "275",
+      "consensus": "Outperform",
+      "name": "Afcons Infrastructure Limited",
+      "stories": [
+        {
+          "title": "Afcons Infrastructure Selected as Most Suitable Bidder for Croatia Railway Project Worth €677.07 Million",
+          "url": "https://news.google.com/rss/articles/CBMi8gFBVV95cUxOeDcwSGxhYnBxcUtwMGFZaTRBOUJMc0hIbEJQckpmSUZKeXBkdlVwWXZWdk5DeWFDTmllUmw4VXhZUTVaa2RZQi04RUJzQ1JNbHlRUzVyckR4XzNZcEFlakN3Vmh2Zk9jaDhYU0FNTGdRdGlGUkt0NEF3bS1uWkhvTTlNMURoUEpHQWtfSUF6ZFJ4U2FSbVlTSkxlTUYxZnFjQlJwS3JTelhvWTB1czktcWZXbWZfTXdvWWZJd2pJdGZaRkR6ZUVtbGV1cF9aYmRFQ283Q3hLYkxkbzl3UnEySEVaN1cyUG14NFdFSkQxMGxfdw?oc=5",
+          "source": "scanx.trade",
+          "kind": "project",
+          "publishedAt": "2026-12-25T00:47:51Z"
+        },
+        {
+          "title": "Afcons Q1FY27: Profit returns as order book hits ₹43,290 crore",
+          "url": "https://news.google.com/rss/articles/CBMivgFBVV95cUxQNVFwdmhfMzVvRWg1cUVxZnU2ZXNOV3V5OTNMYXRUd2ltWmNUbENQVTQ2Z0czWVVFeVBIY3ExOVBqMzRDb0NhMHRzZ29UaUZBTGthWkRacWpOY1lxcDJCYVlIeHh5bEg1N1B3RzNPcUhyNGtFTDB1REg5Yk82TVk0QmRBTGFyZW1TamRQZzlaQVlsSG5xcG9KYndWR3c0NVQ0ZkszcThDQVhOblRFVGljUlpYbkFSNk1jYld6bWxB?oc=5",
+          "source": "scanx.trade",
+          "kind": "major",
+          "publishedAt": "2026-12-22T10:27:42Z"
+        }
+      ],
+      "low": "175",
+      "high": "361",
+      "symbol": "AFCONS",
+      "median": "272.5",
+      "sector": "Construction & Engineering",
+      "notes": [
+        {
+          "name": "ICICI Securities",
+          "heading": "Hold Afcons Infrastructure: target of Rs 230: ICICI Securities",
+          "stance": "Hold",
+          "target": "230",
+          "date": "2026-11-06",
+          "url": "https://images.moneycontrol.com/static-mcnews/2026/11/20261107101639_Afcons-Infrastructure_06112026_ICICI-Seurities.pdf"
+        }
+      ],
+      "calls": [
+        {
+          "name": "ICICI Securities",
+          "stance": "Hold",
+          "target": "230",
+          "date": "2026-11-06"
+        }
+      ],
+      "ratings": [
+        {
+          "name": "Buy",
+          "value": "40"
+        },
+        {
+          "name": "Outperform",
+          "value": "10"
+        },
+        {
+          "name": "Hold",
+          "value": "30"
+        },
+        {
+          "name": "Underperform",
+          "value": "10"
+        },
+        {
+          "name": "Sell",
+          "value": "10"
+        }
+      ],
+      "analysts": "10"
+    }
+  ]
+}
