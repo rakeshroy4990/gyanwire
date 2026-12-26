@@ -167,7 +167,7 @@ class Phase4RagLedgerAndFullWiringSpringContextTest {
         assertThatThrownBy(() -> controller.resolveSymbol("CUMMINSINDIA"))
                 .isInstanceOf(ResearchException.class)
                 .satisfies(ex -> assertThat(((ResearchException) ex).getStatus()).isEqualTo(401));
-        assertThatThrownBy(() -> controller.recommendations())
+        assertThatThrownBy(() -> controller.recommendations(null))
                 .isInstanceOf(ResearchException.class)
                 .satisfies(ex -> assertThat(((ResearchException) ex).getStatus()).isEqualTo(401));
         assertThatThrownBy(() -> controller.deepMemo(new QuantAnalyticsController.DeepMemoRequest("RELIANCE", "thesis")))

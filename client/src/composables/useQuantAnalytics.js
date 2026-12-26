@@ -36,17 +36,29 @@ export function useQuantAnalytics() {
   const consent = ref(null);
   const loading = ref(false);
   const error = ref('');
+  let guardedInflight = 0;
+  let stockLoadSeq = 0;
 
-  async function runGuarded(fn) {
+  function beginGuarded() {
+    guardedInflight += 1;
     loading.value = true;
     error.value = '';
+  }
+
+  function endGuarded() {
+    guardedInflight = Math.max(0, guardedInflight - 1);
+    if (guardedInflight === 0) loading.value = false;
+  }
+
+  async function runGuarded(fn) {
+    beginGuarded();
     try {
       return await fn();
     } catch (err) {
       error.value = err?.message || 'Unable to load Deep Analysis right now. Please try again.';
       return null;
     } finally {
-      loading.value = false;
+      endGuarded();
     }
   }
 
@@ -67,18 +79,28 @@ export function useQuantAnalytics() {
   }
 
   async function loadStock10Y(symbol, years = 10) {
-    return runGuarded(async () => {
+    const seq = ++stockLoadSeq;
+    beginGuarded();
+    try {
       const needsSectorAgg = !sectorAgg.value;
       const [s, agg] = await Promise.all([
         fetchStock10YAnalytics(symbol, years),
         needsSectorAgg ? fetchSectorAggregation().catch(() => null) : Promise.resolve(sectorAgg.value),
       ]);
+      if (seq !== stockLoadSeq) return stock10Y.value;
       stock10Y.value = s;
       if (needsSectorAgg && agg) {
         sectorAgg.value = agg;
       }
       return s;
-    });
+    } catch (err) {
+      if (seq === stockLoadSeq) {
+        error.value = err?.message || 'Unable to load Deep Analysis right now. Please try again.';
+      }
+      return null;
+    } finally {
+      endGuarded();
+    }
   }
 
   async function loadStrategyContext() {
@@ -103,11 +125,11 @@ export function useQuantAnalytics() {
     });
   }
 
-  async function loadGyanwireRecommendations() {
+  async function loadGyanwireRecommendations(riskStyle = 'balanced') {
     return runGuarded(async () => {
       recommendationsResult.value = null;
       const [payload, board] = await Promise.all([
-        fetchGyanwireRecommendations(),
+        fetchGyanwireRecommendations(riskStyle),
         Promise.resolve()
           .then(() => fetchMultiFactorScoreboard(''))
           .catch(() => null),
@@ -193,6 +215,8 @@ export function useQuantAnalytics() {
     consent.value = null;
     error.value = '';
     loading.value = false;
+    stockLoadSeq += 1;
+    guardedInflight = 0;
   }
 
   return {

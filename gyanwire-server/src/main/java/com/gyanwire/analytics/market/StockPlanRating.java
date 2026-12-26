@@ -12,6 +12,10 @@ public final class StockPlanRating {
     private StockPlanRating() {}
 
     public static Integer score(Map<String, Object> stock, Map<String, Object> scoreRow) {
+        return score(stock, scoreRow, "balanced");
+    }
+
+    public static Integer score(Map<String, Object> stock, Map<String, Object> scoreRow, String riskStyle) {
         if (stock == null || !Boolean.TRUE.equals(asBoolean(stock.get("found")))) {
             return null;
         }
@@ -56,8 +60,9 @@ public final class StockPlanRating {
         Double safetyScore = null;
         if (hasSafetyData) {
             double absDd = Math.abs(maxDd);
-            double volPenalty = Math.max(0, (vol - 16) * 1.45);
-            double ddPenalty = Math.max(0, (absDd - 20) * 0.85);
+            SafetyTaste taste = safetyTaste(riskStyle);
+            double volPenalty = Math.max(0, (vol - taste.volStart) * taste.volMult);
+            double ddPenalty = Math.max(0, (absDd - taste.ddStart) * taste.ddMult);
             safetyScore = (double) clamp(Math.round(92 - volPenalty - ddPenalty), 15, 95);
         }
         checks.add(new Check("safety", safetyScore, hasSafetyData));
@@ -227,5 +232,22 @@ public final class StockPlanRating {
         return Math.min(high, Math.max(low, value));
     }
 
+    static String normalizeRiskStyle(String riskStyle) {
+        if (riskStyle == null) return "balanced";
+        String value = riskStyle.trim().toLowerCase();
+        if ("careful".equals(value) || "growth".equals(value) || "balanced".equals(value)) return value;
+        return "balanced";
+    }
+
+    private static SafetyTaste safetyTaste(String riskStyle) {
+        return switch (normalizeRiskStyle(riskStyle)) {
+            case "careful" -> new SafetyTaste(12, 1.8, 15, 1.1);
+            case "growth" -> new SafetyTaste(22, 1.1, 28, 0.6);
+            default -> new SafetyTaste(16, 1.45, 20, 0.85);
+        };
+    }
+
     private record Check(String id, Double score, boolean hasData) {}
+
+    private record SafetyTaste(double volStart, double volMult, double ddStart, double ddMult) {}
 }

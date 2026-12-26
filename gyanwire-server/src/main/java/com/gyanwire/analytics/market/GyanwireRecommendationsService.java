@@ -35,6 +35,11 @@ public class GyanwireRecommendationsService {
     }
 
     public Map<String, Object> recommend() {
+        return recommend("balanced");
+    }
+
+    public Map<String, Object> recommend(String riskStyle) {
+        String taste = StockPlanRating.normalizeRiskStyle(riskStyle);
         Map<String, Map<String, Object>> scoreRows = indexScoreboard();
         Set<String> priced = upperSymbols(marketAnalytics.listLocallyPricedSymbols());
         Set<String> universe = new TreeSet<>(priced);
@@ -45,7 +50,7 @@ public class GyanwireRecommendationsService {
             if (!priced.contains(symbol)) continue;
             try {
                 Map<String, Object> stock = marketAnalytics.analyze10YStock(symbol, YEARS);
-                Integer rating = StockPlanRating.score(stock, scoreRows.get(symbol));
+                Integer rating = StockPlanRating.score(stock, scoreRows.get(symbol), taste);
                 if (rating == null || rating <= MIN_RATING_EXCLUSIVE) continue;
                 rated.add(resultRow(symbol, stock, rating));
             } catch (RuntimeException ignored) {
@@ -65,6 +70,7 @@ public class GyanwireRecommendationsService {
         out.put("minRatingExclusive", MIN_RATING_EXCLUSIVE);
         out.put("limit", LIMIT);
         out.put("years", YEARS);
+        out.put("riskStyle", taste);
         out.put("count", rated.size());
         out.put("results", rated);
         return out;

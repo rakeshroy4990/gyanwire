@@ -55,7 +55,7 @@ async function mockPlan(page) {
   await page.route('**/api/analytics/**', (route) => route.fulfill(ok({})));
   await page.route('**/api/analytics/symbols', (route) => route.fulfill(ok(['INFY'])));
   await page.route('**/api/analytics/stocks/**/10y**', (route) => route.fulfill(ok(INFY_10Y)));
-  await page.route('**/api/analytics/recommendations', (route) => route.fulfill(ok({
+  await page.route('**/api/analytics/recommendations**', (route) => route.fulfill(ok({
     minRatingExclusive: 70,
     limit: 10,
     years: 10,
@@ -78,6 +78,7 @@ async function openInfyPlan(page, path) {
   await expect(table.getByText('79')).toBeVisible();
   await table.getByRole('row', { name: /INFY/ }).getByRole('button', { name: 'Open Plan' }).click();
   await expect(page.getByRole('tab', { name: 'Stock Plan & Next Steps' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Why this verdict' }).click();
 }
 
 for (const path of ['/share-market/kite/deep-analysis', '/share-market/mcp/deep-analysis']) {
@@ -150,6 +151,7 @@ async function openSearchedPlan(page, path, symbol, payload) {
   await page.goto(path);
   await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill(symbol);
   await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  await page.getByRole('button', { name: 'Why this verdict' }).click();
   await expect(page.getByText('Cash Cycle & Hidden Liabilities', { exact: true })).toBeVisible();
 }
 

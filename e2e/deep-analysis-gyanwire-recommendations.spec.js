@@ -66,7 +66,7 @@ async function mockDeepAnalysis(page) {
       promoter_holding_pct: 50,
     }],
   })));
-  await page.route('**/api/analytics/recommendations', (route) => route.fulfill(ok({
+  await page.route('**/api/analytics/recommendations**', (route) => route.fulfill(ok({
     minRatingExclusive: 70,
     limit: 10,
     years: 10,
@@ -89,7 +89,9 @@ test('Find Strong Stocks shows Gyanwire Recommendations above 70 and Open Plan',
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await expect(page.getByRole('button', { name: 'Gyanwire Recommendations' })).toBeVisible();
 
+  const balancedRecs = page.waitForRequest((req) => req.url().includes('/api/analytics/recommendations') && req.url().includes('riskStyle=balanced'));
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
+  await balancedRecs;
   await expect(page.getByText('Gyanwire Overall rating above 70')).toBeVisible();
   const table = page.getByRole('table').filter({ hasText: 'Overall rating' });
   await expect(table.getByText('INFY')).toBeVisible();
@@ -102,12 +104,25 @@ test('Find Strong Stocks shows Gyanwire Recommendations above 70 and Open Plan',
   await expect(page.getByText('INFY').first()).toBeVisible();
 });
 
+test('changing taste on the Stock Plan makes the next recommendations load use that taste', async ({ page }) => {
+  await mockSignedIn(page);
+  await mockDeepAnalysis(page);
+  await page.goto('/share-market/kite/deep-analysis');
+
+  await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: 'Careful & Steady' }).click();
+  await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
+  const carefulRecs = page.waitForRequest((req) => req.url().includes('/api/analytics/recommendations') && req.url().includes('riskStyle=careful'));
+  await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
+  await carefulRecs;
+  await expect(page.getByText('Gyanwire Overall rating above 70')).toBeVisible();
+});
+
 test('Open Plan from recommendations uses the 10-year Stock Plan window', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
   await page.goto('/share-market/kite/deep-analysis');
 
-  await page.getByLabel('Judge this stock using').selectOption('5');
+  await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '5 years' }).click();
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
   const table = page.getByRole('table').filter({ hasText: 'Overall rating' });
@@ -116,13 +131,13 @@ test('Open Plan from recommendations uses the 10-year Stock Plan window', async 
   const tenYear = page.waitForRequest((req) => req.url().includes('/api/analytics/stocks/INFY/10y') && req.url().includes('years=10'));
   await table.getByRole('row', { name: /INFY/ }).getByRole('button', { name: 'Open Plan' }).click();
   await tenYear;
-  await expect(page.getByLabel('Judge this stock using')).toHaveValue('10');
+  await expect(page.getByRole('button', { name: '10 years' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('recommendations table hides a 70 rating and never shows more than 10 rows', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
-  await page.route('**/api/analytics/recommendations', (route) => route.fulfill(ok({
+  await page.route('**/api/analytics/recommendations**', (route) => route.fulfill(ok({
     minRatingExclusive: 70,
     limit: 10,
     years: 10,
@@ -162,7 +177,7 @@ test('an existing Find Strong Stocks preset still runs the fundamental screener'
 test('Gyanwire Recommendations empty state says no company is above 70', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
-  await page.route('**/api/analytics/recommendations', (route) => route.fulfill(ok({
+  await page.route('**/api/analytics/recommendations**', (route) => route.fulfill(ok({
     minRatingExclusive: 70,
     limit: 10,
     years: 10,
@@ -179,7 +194,7 @@ test('Gyanwire Recommendations empty state says no company is above 70', async (
 test('a failed Gyanwire Recommendations load does not keep the fundamental screener table', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
-  await page.route('**/api/analytics/recommendations', (route) => route.fulfill({
+  await page.route('**/api/analytics/recommendations**', (route) => route.fulfill({
     status: 500,
     contentType: 'application/json',
     body: JSON.stringify({ success: false, message: 'Unable to score recommendations right now.' }),
@@ -201,7 +216,7 @@ test('a failed recommendations reload does not keep the previous recommendations
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
   await expect(page.getByRole('table').filter({ hasText: 'Overall rating' }).getByText('INFY')).toBeVisible();
 
-  await page.route('**/api/analytics/recommendations', (route) => route.fulfill({
+  await page.route('**/api/analytics/recommendations**', (route) => route.fulfill({
     status: 500,
     contentType: 'application/json',
     body: JSON.stringify({ success: false, message: 'Unable to score recommendations right now.' }),

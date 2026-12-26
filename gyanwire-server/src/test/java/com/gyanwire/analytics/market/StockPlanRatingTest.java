@@ -51,6 +51,43 @@ class StockPlanRatingTest {
     }
 
     @Test
+    void carefulTasteScoresABumpyStockBelowGrowthFocused() {
+        Map<String, Object> stock = new LinkedHashMap<>();
+        stock.put("found", true);
+        stock.put("source", "DUCKDB_YAHOO_CACHE");
+        stock.put("last_raw_close", 1600);
+        stock.put("cagrPct", 16.5);
+        stock.put("annualizedVolPct", 30.0);
+        stock.put("maxDrawdownPct", -35.0);
+        stock.put("rsi14", 54);
+        stock.put("sma50", 1540);
+        stock.put("sma200", 1460);
+        stock.put("sma252", 1460);
+        stock.put("sharpeVsRf65", 0.78);
+        Map<String, Object> fundamentals = new LinkedHashMap<>();
+        fundamentals.put("sector", "IT");
+        fundamentals.put("pe", 22.0);
+        fundamentals.put("pb", 4.1);
+        fundamentals.put("revenue_yoy_pct", 24.5);
+        fundamentals.put("ttm_revenue_cr", 18500);
+        fundamentals.put("roe_pct", 24.0);
+        fundamentals.put("opm_pct", 22.0);
+        fundamentals.put("debt_to_equity", 0.12);
+        fundamentals.put("promoter_holding_pct", 58.0);
+        stock.put("fundamentals", fundamentals);
+
+        Integer careful = StockPlanRating.score(stock, null, "careful");
+        Integer growth = StockPlanRating.score(stock, null, "growth");
+        assertThat(careful).isNotNull();
+        assertThat(growth).isNotNull();
+        assertThat(careful).isLessThan(growth);
+        assertThat(careful).isEqualTo(76);
+        assertThat(StockPlanRating.score(stock, null, "balanced")).isEqualTo(78);
+        assertThat(growth).isEqualTo(79);
+        assertThat(StockPlanRating.score(stock, null, "unknown")).isEqualTo(StockPlanRating.score(stock, null));
+    }
+
+    @Test
     void cashConversionAndCapitalizedInterestMatchJavascriptStockPlan() {
         Map<String, Object> missingPat = new LinkedHashMap<>();
         missingPat.put("sector", "IT");

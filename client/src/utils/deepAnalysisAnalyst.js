@@ -24,7 +24,8 @@ function consensusTargets(target, median) {
   const mean = numberOf(target);
   const middle = numberOf(median);
   if (nearlySameTarget(mean, middle)) {
-    return { target: mean ?? middle, median: null };
+    const sellAt = mean != null && middle != null ? Math.max(mean, middle) : (mean ?? middle);
+    return { target: sellAt, median: null };
   }
   return { target, median };
 }

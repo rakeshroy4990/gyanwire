@@ -5,10 +5,12 @@ import DeepAnalysisGuide from '../../components/deep-analysis/DeepAnalysisGuide.
 import StockActionPlan from '../../components/deep-analysis/StockActionPlan.vue';
 import { useAuth } from '../../composables/useAuth.js';
 import { useHoldingBrief } from '../../composables/useHoldingBrief.js';
+import { usePortfolioForecast } from '../../composables/usePortfolioForecast.js';
 import { useQuantAnalytics } from '../../composables/useQuantAnalytics.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
 import { analystTargetView, planSharePrice } from '../../utils/deepAnalysisAnalyst.js';
+import { stockForecastView } from '../../utils/deepAnalysisStockForecast.js';
 import {
   matchPortfolioHolding,
   normalizeSearchSymbol,
@@ -36,6 +38,11 @@ const {
   error: analystBriefError,
   load: loadAnalystBrief,
 } = useHoldingBrief();
+const {
+  forecast: portfolioForecast,
+  loading: portfolioForecastLoading,
+  load: loadPortfolioForecast,
+} = usePortfolioForecast();
 const {
   symbols,
   stock10Y,
@@ -79,8 +86,6 @@ const years = ref(10);
 const showGuide = ref(false);
 
 const riskStyle = ref('balanced');
-const customBudgetInr = ref(null);
-const customCashInr = ref(50000);
 const allowSellBelowAverage = ref(false);
 
 const screenerForm = ref({
@@ -137,14 +142,15 @@ const subTabs = [
 
 const topHoldings = computed(() => rankTopHoldings(model.value?.holdings || [], 5));
 const portfolioSummary = computed(() => summarizePortfolioHoldings(model.value?.holdings || []));
-const hasConnectedPortfolio = computed(() => portfolioSummary.value.totalValue > 0);
-const budgetFromAccount = computed(
-  () => hasConnectedPortfolio.value && !(customBudgetInr.value != null && customBudgetInr.value > 0),
-);
+const effectiveBudgetInr = computed(() => (
+  portfolioSummary.value.totalValue > 0 ? portfolioSummary.value.totalValue : 500000
+));
 
-const effectiveBudgetInr = computed(() => {
-  if (customBudgetInr.value != null && customBudgetInr.value > 0) return customBudgetInr.value;
-  return portfolioSummary.value.totalValue > 0 ? portfolioSummary.value.totalValue : 500000;
+const equityCash = computed(() => {
+  const margins = model.value?.margins || [];
+  const equity = margins.find((row) => row.book === 'equity');
+  if (!equity || equity.available == null) return null;
+  return equity.available;
 });
 
 const activeHolding = computed(
@@ -169,7 +175,7 @@ const stockPlan = computed(() => buildDeepAnalysisPlan({
   stock: stock10Y.value,
   holding: activeHolding.value,
   totalPortfolioInr: effectiveBudgetInr.value,
-  cashAvailableInr: customCashInr.value,
+  cashAvailableInr: equityCash.value,
   riskStyle: riskStyle.value,
   scoreRow: matchedScoreRow.value,
   regime: scoreboard.value?.regime || null,
@@ -177,6 +183,7 @@ const stockPlan = computed(() => buildDeepAnalysisPlan({
   dailyBreadth: dailyReport.value?.macro ? { vix: dailyReport.value.macro.INDIA_VIX } : null,
   hidePersonalAmounts: valuesHidden.value,
   allowSellBelowAverage: allowSellBelowAverage.value,
+  analystBrief: analystBrief.value,
 }));
 
 const planMatchesSelection = computed(() => {
@@ -188,6 +195,16 @@ const analystTargets = computed(() => analystTargetView({
   symbol: selectedSymbol.value,
   brief: analystBrief.value,
   price: planSharePrice(stockPlan.value, selectedSymbol.value),
+  loading: analystBriefLoading.value,
+  error: analystBriefError.value,
+}));
+
+const stockForecast = computed(() => stockForecastView({
+  symbol: selectedSymbol.value,
+  brief: analystBrief.value,
+  price: planSharePrice(stockPlan.value, selectedSymbol.value),
+  plan: stockPlan.value,
+  rsi: stock10Y.value?.rsi14,
   loading: analystBriefLoading.value,
   error: analystBriefError.value,
 }));
@@ -327,6 +344,11 @@ async function onYearsChange(nextYears) {
   await loadStock10Y(selectedSymbol.value, years.value);
 }
 
+async function onRiskStyleChange(nextStyle) {
+  riskStyle.value = nextStyle;
+  recommendationsResult.value = null;
+}
+
 async function applyScreenerPreset(preset) {
   showGyanwireRecommendations.value = false;
   screenerForm.value = { ...screenerForm.value, ...preset.criteria };
@@ -347,7 +369,7 @@ const recommendationRows = computed(() => {
 
 async function onGyanwireRecommendations() {
   showGyanwireRecommendations.value = true;
-  await loadGyanwireRecommendations();
+  await loadGyanwireRecommendations(riskStyle.value);
 }
 
 async function openRecommendedPlan(symbol) {
@@ -430,6 +452,14 @@ watch(selectedSymbol, () => {
 });
 
 watch(
+  [isAuthenticated, () => model.value?.holdings],
+  ([signedIn, holdings]) => {
+    if (signedIn) loadPortfolioForecast(holdings || []);
+  },
+  { immediate: true },
+);
+
+watch(
   topHoldings,
   (list) => {
     if (
@@ -455,6 +485,31 @@ watch(
           exact rupee ranges for your next move, and step-by-step price zones — with zero confusing jargon.
         </p>
       </div>
+      <aside
+        v-if="isAuthenticated && (portfolioForecastLoading || portfolioForecast.ready)"
+        class="deep-analysis__forecast"
+        aria-label="Portfolio 1Y forecast"
+      >
+        <p class="deep-analysis__forecast-label">Portfolio 1Y forecast</p>
+        <p v-if="portfolioForecastLoading && !portfolioForecast.ready" class="deep-analysis__forecast-wait" role="status">
+          Reading published targets for your holdings…
+        </p>
+        <template v-else-if="portfolioForecast.ready">
+          <strong
+            class="deep-analysis__forecast-pct"
+            :class="{ 'deep-analysis__forecast-pct--down': portfolioForecast.changePct < 0 }"
+          >{{ fmtPct(portfolioForecast.changePct, 2) }}</strong>
+          <p class="deep-analysis__forecast-values">
+            {{ fmtMaskInr(portfolioForecast.currentValue) }}
+            <span aria-hidden="true">→</span>
+            {{ fmtMaskInr(portfolioForecast.forecastValue) }}
+          </p>
+          <p class="deep-analysis__forecast-note">
+            Based on {{ portfolioForecast.coveredCount }} of {{ portfolioForecast.totalCount }} stocks
+            that make up {{ portfolioForecast.coveredWeightPct.toFixed(2) }}% of your portfolio.
+          </p>
+        </template>
+      </aside>
     </header>
 
     <EmptyState
@@ -626,17 +681,14 @@ watch(
           :loading="loading"
           :years="years"
           :risk-style="riskStyle"
-          :budget-inr="effectiveBudgetInr"
-          :cash-inr="customCashInr"
-          :budget-from-account="budgetFromAccount"
           :values-hidden="valuesHidden"
           :analyst-targets="analystTargets"
+          :stock-forecast="stockForecast"
           :allow-sell-below-average="allowSellBelowAverage"
+          :portfolio-connected="portfolioSummary.totalValue > 0"
           @update:years="onYearsChange"
           @update:allow-sell-below-average="allowSellBelowAverage = $event"
-          @update:risk-style="riskStyle = $event"
-          @update:budget-inr="customBudgetInr = $event"
-          @update:cash-inr="customCashInr = $event"
+          @update:risk-style="onRiskStyleChange"
           @refresh="loadStock10Y(selectedSymbol, years)"
           @toggle-values="toggleValues"
           @open-screener="onTabSelect('screener')"
@@ -1151,7 +1203,7 @@ watch(
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 1rem;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 .deep-analysis__eyebrow {
@@ -1173,6 +1225,47 @@ watch(
   margin: 0.35rem 0 0;
   color: var(--ink-soft);
   max-width: 72ch;
+}
+
+.deep-analysis__forecast {
+  min-width: min(100%, 16.5rem);
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.deep-analysis__forecast-label,
+.deep-analysis__forecast-note,
+.deep-analysis__forecast-wait {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.deep-analysis__forecast-label {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+
+.deep-analysis__forecast-pct {
+  font-size: 1.45rem;
+  color: var(--good);
+  letter-spacing: -0.02em;
+}
+
+.deep-analysis__forecast-pct--down {
+  color: var(--danger);
+}
+
+.deep-analysis__forecast-values {
+  margin: 0;
+  font-weight: 650;
 }
 
 .deep-card {

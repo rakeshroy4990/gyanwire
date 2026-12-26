@@ -45,8 +45,9 @@ export function runStockScreener(criteria = {}) {
   });
 }
 
-export function fetchGyanwireRecommendations() {
-  return send('/api/analytics/recommendations');
+export function fetchGyanwireRecommendations(riskStyle = 'balanced') {
+  const style = encodeURIComponent(riskStyle || 'balanced');
+  return send(`/api/analytics/recommendations?riskStyle=${style}`);
 }
 
 export function fetchDailyQuantReport(date = '') {

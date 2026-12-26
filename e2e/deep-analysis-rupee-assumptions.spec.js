@@ -18,8 +18,8 @@ function healthyStock(years = 10) {
     last_raw_close: 1400,
     drawdownRecovered: true,
     cagrPct: 14.2,
-    annualizedVolPct: 22.0,
-    maxDrawdownPct: -28.0,
+    annualizedVolPct: 30.0,
+    maxDrawdownPct: -35.0,
     rsi14: 52,
     sma50: 1360,
     sma200: 1280,
@@ -36,13 +36,31 @@ function healthyStock(years = 10) {
         raw_low: close - 8,
       };
     }),
+    fundamentals: {
+      sector: 'Energy',
+      pe: 22,
+      pb: 2.1,
+      ttm_revenue_cr: 18500,
+      revenue_yoy_pct: 12,
+      roe_pct: 14,
+      opm_pct: 16,
+      debt_to_equity: 0.4,
+      promoter_holding_pct: 50,
+    },
   };
 }
 
 async function mockPlanApis(page) {
   await page.route('**/api/analytics/**', (route) => route.fulfill(ok({})));
   await page.route('**/api/analytics/config', (route) => route.fulfill(ok({})));
-  await page.route('**/api/analytics/symbols', (route) => route.fulfill(ok(['RELIANCE'])));
+  await page.route('**/api/analytics/symbols', (route) => route.fulfill(ok(['RELIANCE', 'INFY'])));
+  await page.route('**/api/analytics/symbols/resolve**', (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q')
+      || new URL(route.request().url()).searchParams.get('query')
+      || 'RELIANCE';
+    const symbol = String(query).toUpperCase().includes('INFY') ? 'INFY' : 'RELIANCE';
+    return route.fulfill(ok({ unique: true, matches: [{ symbol, companyName: symbol }] }));
+  });
   await page.route('**/api/analytics/aggregations/sectors', (route) => route.fulfill(ok({ buckets: [] })));
   await page.route('**/api/analytics/stocks/**/10y**', (route) => {
     const years = Number(new URL(route.request().url()).searchParams.get('years') || 10);
@@ -53,103 +71,130 @@ async function mockPlanApis(page) {
   await page.route('**/api/integrations/tickertape/brief', (route) => route.fulfill(ok({ holdings: [] })));
 }
 
-async function openPlan(page, { hideValues = false } = {}) {
-  await mockSignedIn(page);
-  await page.addInitScript((hidden) => {
-    localStorage.setItem('gyanwire.hideRupees', hidden ? '1' : '0');
-  }, hideValues);
-  await mockPlanApis(page);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
-  await expect(page.getByRole('heading', { name: 'These rupee amounts use your money' })).toBeVisible();
-}
-
-test('closed rupee section shows the live budget, cash, and comfort style', async ({ page }) => {
-  await openPlan(page);
-
-  const section = page.getByRole('region', { name: 'These rupee amounts use your money' });
-  await expect(section.getByText('Sized to ₹5,00,000 stock budget, ₹50,000 cash, Balanced. Change these if they are not your numbers.')).toBeVisible();
-  await expect(section.getByRole('button', { name: 'Change my amounts' })).toBeVisible();
-  await expect(section.getByLabel('How much money is in your stock portfolio?')).toHaveCount(0);
-  await expect(page.getByText('Customize your rupee amounts')).toHaveCount(0);
-});
-
-test('opening the rupee section shows money fields and no history dropdown', async ({ page }) => {
-  await openPlan(page);
-
-  const section = page.getByRole('region', { name: 'These rupee amounts use your money' });
-  await section.getByRole('button', { name: 'Change my amounts' }).click();
-
-  await expect(section.getByText('The buy, hold, and sell ranges above are shares of these numbers. Change a field and the plan updates immediately.')).toBeVisible();
-  await expect(section.getByLabel('How much money is in your stock portfolio?')).toBeVisible();
-  await expect(section.getByText('Used to decide a safe rupee size for this one company.')).toBeVisible();
-  await expect(section.getByLabel('How much cash can you invest right now?')).toBeVisible();
-  await expect(section.getByText('A buy plan will not suggest more than this.')).toBeVisible();
-  await expect(section.getByText('How much of one company feels safe?')).toBeVisible();
-  await expect(section.getByText('Keep any one company under 12% of your stock budget.')).toBeVisible();
-  await expect(section.getByLabel('History checked')).toHaveCount(0);
-  await expect(section.getByRole('button', { name: 'Refresh prices' })).toBeVisible();
-  await expect(section.getByRole('button', { name: /Apply|Update plan/i })).toHaveCount(0);
-});
-
-test('changing budget updates the plan and shows Plan updated', async ({ page }) => {
-  await openPlan(page);
-
-  const section = page.getByRole('region', { name: 'These rupee amounts use your money' });
-  await section.getByRole('button', { name: 'Change my amounts' }).click();
-  await section.getByLabel('How much money is in your stock portfolio?').fill('800000');
-
-  await expect(section.getByText('Plan updated.')).toBeVisible();
-  await expect(section.getByText('Sized to ₹8,00,000 stock budget, ₹50,000 cash, Balanced. Change these if they are not your numbers.')).toBeVisible();
-});
-
-test('history window lives with the verdict and reloads the selected years', async ({ page }) => {
-  await openPlan(page);
-
-  const verdict = page.getByRole('region', { name: 'Plain-English stock health breakdown' });
-  await expect(verdict.getByLabel('Judge this stock using')).toBeVisible();
-  await expect(verdict.getByText('Longer history includes more crashes, so growth and worst-fall scores can change.')).toBeVisible();
-
-  const reload = page.waitForRequest((req) => req.url().includes('/api/analytics/stocks/RELIANCE/10y') && req.url().includes('years=1'));
-  await verdict.getByLabel('Judge this stock using').selectOption('1');
-  await reload;
-});
-
-test('hide values masks the closed rupee helper', async ({ page }) => {
-  await openPlan(page, { hideValues: true });
-
-  const section = page.getByRole('region', { name: 'These rupee amounts use your money' });
-  await expect(section.getByText('Sized to your hidden stock budget, hidden cash, Balanced. Change these if they are not your numbers.')).toBeVisible();
-  await expect(section.getByText('₹5,00,000')).toHaveCount(0);
-  const hero = page.getByRole('region', { name: 'Stock verdict and next step summary' });
-  await expect(hero.getByText('₹••••').first()).toBeVisible();
-  await expect(hero.getByText('₹5,00,000')).toHaveCount(0);
-  await expect(hero.getByText('₹50,000')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Plain-English stock health breakdown' }).getByLabel('Judge this stock using')).toBeVisible();
-});
-
-test('closed helper uses the same budget the plan sized with', async ({ page }) => {
-  await openPlan(page);
-
-  const section = page.getByRole('region', { name: 'These rupee amounts use your money' });
-  await section.getByRole('button', { name: 'Change my amounts' }).click();
-  await section.getByLabel('How much money is in your stock portfolio?').fill('1000');
-
-  await expect(section.getByText('Sized to ₹50,000 stock budget, ₹50,000 cash, Balanced. Change these if they are not your numbers.')).toBeVisible();
-  await expect(page.getByText('Rupee ranges are sized to your ₹50,000 stock budget and ₹50,000 ready cash.')).toBeVisible();
-  await expect(section.getByText('₹1,000 stock budget')).toHaveCount(0);
-});
-
-test('Tickertape Deep Analysis shows the same rupee helper and history window', async ({ page }) => {
+async function openPlan(page, path = '/share-market/kite/deep-analysis') {
   await mockSignedIn(page);
   await page.addInitScript(() => {
     localStorage.setItem('gyanwire.hideRupees', '0');
   });
   await mockPlanApis(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/mcp/deep-analysis');
+  await page.goto(path);
+  await expect(page.getByRole('group', { name: 'Stock Plan filters' })).toBeVisible();
+}
 
-  const section = page.getByRole('region', { name: 'These rupee amounts use your money' });
-  await expect(section.getByText('Sized to ₹5,00,000 stock budget, ₹50,000 cash, Balanced. Change these if they are not your numbers.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Plain-English stock health breakdown' }).getByLabel('Judge this stock using')).toBeVisible();
+async function expectPageWidthToken(page) {
+  const width = await page.locator('.account-page').evaluate((el) => {
+    const used = getComputedStyle(el).width;
+    const probe = document.createElement('div');
+    probe.style.width = 'var(--page)';
+    document.body.appendChild(probe);
+    const token = getComputedStyle(probe).width;
+    probe.remove();
+    return { used, token };
+  });
+  expect(width.used).toBe(width.token);
+}
+
+test('old rupee and verdict sections are gone and filters sit above the plan', async ({ page }) => {
+  await openPlan(page);
+
+  await expect(page.getByRole('heading', { name: 'These rupee amounts use your money' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Why We Gave This Verdict (Every Number Explained Simply)' })).toHaveCount(0);
+  await expect(page.getByLabel('How much money is in your stock portfolio?')).toHaveCount(0);
+  await expect(page.getByLabel('How much cash can you invest right now?')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Change my amounts' })).toHaveCount(0);
+  await expect(page.getByText(/stock budget|ready cash|available cash/i)).toHaveCount(0);
+
+  const filters = page.getByRole('group', { name: 'Stock Plan filters' });
+  await expect(filters.getByRole('button', { name: '10 years' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(filters.getByRole('button', { name: '5 years' })).toBeVisible();
+  await expect(filters.getByRole('button', { name: '3 years' })).toBeVisible();
+  await expect(filters.getByRole('button', { name: '1 year' })).toBeVisible();
+  await expect(filters.getByRole('button', { name: 'Careful & Steady' })).toBeVisible();
+  await expect(filters.getByRole('button', { name: 'Balanced' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(filters.getByRole('button', { name: 'Growth-Focused' })).toBeVisible();
+  await expect(filters.getByText('Keep any one company under 12% of your portfolio.')).toBeVisible();
+  await expect(page.getByText('Rupee ranges follow the taste you picked above.')).toBeVisible();
+  await expect(page.getByText('Rupee ranges follow your connected portfolio')).toHaveCount(0);
+});
+
+test('the verdict info button opens health-check details', async ({ page }) => {
+  await openPlan(page);
+
+  await expect(page.getByText('Long-Term Growth Power')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Why this verdict' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Why this verdict' });
+  await expect(drawer.getByLabel(/Overall rating: \d+ out of 100/)).toBeVisible();
+  await expect(drawer.getByText('Long-Term Growth Power')).toBeVisible();
+  await expect(drawer.getByText('Price Calmness & Drop Risk')).toBeVisible();
+});
+
+test('changing the year window reloads history', async ({ page }) => {
+  await openPlan(page);
+
+  const reload = page.waitForRequest((req) => req.url().includes('/api/analytics/stocks/RELIANCE/10y') && req.url().includes('years=1'));
+  await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '1 year' }).click();
+  await reload;
+  await expect(page.getByRole('button', { name: '1 year' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('changing taste updates the comfort cap and can change the verdict score', async ({ page }) => {
+  await openPlan(page);
+
+  const pill = page.locator('.status-pill').filter({ hasText: /\/100/ }).first();
+  const balancedScore = await pill.textContent();
+
+  await page.getByRole('button', { name: 'Careful & Steady' }).click();
+  await expect(page.getByText('Keep any one company under 8% of your portfolio.')).toBeVisible();
+  const carefulScore = await pill.textContent();
+
+  await page.getByRole('button', { name: 'Growth-Focused' }).click();
+  await expect(page.getByText('Keep any one company under 16% of your portfolio.')).toBeVisible();
+  const growthScore = await pill.textContent();
+
+  expect(carefulScore).not.toBe(growthScore);
+  expect(balancedScore).toBeTruthy();
+});
+
+test('Kite cash of zero keeps the buy plan from suggesting a purchase', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('gyanwire.hideRupees', '0');
+  });
+  await mockPlanApis(page);
+  await page.route('**/api/integrations/kite/status', (route) => route.fulfill(ok({ connected: true })));
+  await page.route('**/api/integrations/kite/data', (route) => route.fulfill(ok({
+    saved: true,
+    results: [
+      {
+        name: 'get_holdings',
+        ok: true,
+        data: [{ tradingsymbol: 'INFY', quantity: 10, average_price: 1400, last_price: 1600, pnl: 2000 }],
+      },
+      {
+        name: 'get_margins',
+        ok: true,
+        data: { equity: { available: { cash: 0 }, utilised: { cash: 0 } } },
+      },
+    ],
+  })));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/share-market/kite/deep-analysis');
+  await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('RELIANCE');
+  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  await expect(page.getByRole('group', { name: 'Stock Plan filters' })).toBeVisible();
+  await expect(page.getByText(/no buy amount is suggested/)).toBeVisible();
+});
+
+test('Tickertape Deep Analysis shows the same filters and verdict details', async ({ page }) => {
+  await openPlan(page, '/share-market/mcp/deep-analysis');
+  await expect(page.getByRole('button', { name: 'Why this verdict' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'These rupee amounts use your money' })).toHaveCount(0);
+});
+
+test('Deep Analysis keeps the page width token on desktop and mobile', async ({ page }) => {
+  await openPlan(page);
+  await expectPageWidthToken(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectPageWidthToken(page);
 });

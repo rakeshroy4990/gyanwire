@@ -48,6 +48,22 @@ const RISK_PROFILES = {
 
 export const RISK_STYLE_OPTIONS = Object.values(RISK_PROFILES);
 
+const SAFETY_TASTE = {
+  careful: { volStart: 12, volMult: 1.8, ddStart: 15, ddMult: 1.1 },
+  balanced: { volStart: 16, volMult: 1.45, ddStart: 20, ddMult: 0.85 },
+  growth: { volStart: 22, volMult: 1.1, ddStart: 28, ddMult: 0.6 },
+};
+
+const VERDICT_TASTE = {
+  careful: { goodMin: 70, cautionBelow: 50, safetyMin: 50 },
+  balanced: { goodMin: 64, cautionBelow: 45, safetyMin: null },
+  growth: { goodMin: 58, cautionBelow: 40, safetyMin: null },
+};
+
+function tasteId(riskStyle) {
+  return RISK_PROFILES[riskStyle] ? riskStyle : 'balanced';
+}
+
 function num(value, fallback = null) {
   if (value == null || value === '') return fallback;
   const parsed = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
@@ -367,6 +383,7 @@ function buildHealthChecks({
   history,
   recent,
   scoreRow,
+  riskStyle = 'balanced',
 }) {
   const cagr = num(stock?.cagrPct);
   const vol = num(stock?.annualizedVolPct);
@@ -444,8 +461,9 @@ function buildHealthChecks({
   // 3. Price calmness & safety
   const hasSafetyData = vol != null && maxDd != null;
   const absDd = hasSafetyData ? Math.abs(maxDd) : null;
-  const volPenalty = hasSafetyData ? Math.max(0, (vol - 16) * 1.45) : 0;
-  const ddPenalty = hasSafetyData ? Math.max(0, (absDd - 20) * 0.85) : 0;
+  const safetyTaste = SAFETY_TASTE[tasteId(riskStyle)];
+  const volPenalty = hasSafetyData ? Math.max(0, (vol - safetyTaste.volStart) * safetyTaste.volMult) : 0;
+  const ddPenalty = hasSafetyData ? Math.max(0, (absDd - safetyTaste.ddStart) * safetyTaste.ddMult) : 0;
   const safetyScore = hasSafetyData ? clamp(Math.round(92 - volPenalty - ddPenalty), 15, 95) : null;
   const safetyTone = !hasSafetyData ? 'mixed' : (safetyScore >= 65 ? 'good' : (safetyScore >= 42 ? 'mixed' : 'caution'));
   const safetyStatus = !hasSafetyData
@@ -819,6 +837,7 @@ function scoreHealthAndOverall({
   history,
   recent,
   scoreRow,
+  riskStyle = 'balanced',
 }) {
   const { checks, raw } = buildHealthChecks({
     stock,
@@ -826,6 +845,7 @@ function scoreHealthAndOverall({
     history,
     recent,
     scoreRow,
+    riskStyle,
   });
   let weightedSum = 0;
   let weightTotal = 0;
@@ -854,7 +874,7 @@ function historyClosePrice(stock) {
  * Uses the history close as today's price. Unadjusted lake history is ineligible
  * unless a later caller supplies a broker price through buildDeepAnalysisPlan.
  */
-export function overallRatingFromStock(stock, scoreRow = null) {
+export function overallRatingFromStock(stock, scoreRow = null, riskStyle = 'balanced') {
   if (!stock || !stock.found) return { eligible: false, score: null };
   if (String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE') {
     return { eligible: false, score: null };
@@ -869,8 +889,41 @@ export function overallRatingFromStock(stock, scoreRow = null) {
     history,
     recent,
     scoreRow,
+    riskStyle,
   });
   return { eligible: true, score: overallScore };
+}
+
+function analystSellLine(brief, symbol) {
+  if (!brief) return null;
+  const briefSymbol = String(brief.symbol || '').trim().toUpperCase();
+  const planSymbol = String(symbol || '').trim().toUpperCase();
+  if (briefSymbol && planSymbol && briefSymbol !== planSymbol) return null;
+  const mean = num(brief.target);
+  const median = num(brief.median);
+  if (mean != null && median != null) return Math.max(mean, median);
+  return mean ?? median;
+}
+
+function applyAnalystSellZones(priceZones, brief, symbol) {
+  const sellAt = analystSellLine(brief, symbol);
+  if (!(sellAt > 0) || !priceZones) return priceZones;
+  const current = priceZones.currentPrice;
+  const minTick = current >= 5000 ? 10 : (current >= 500 ? 5 : (current >= 50 ? 1 : 0.5));
+  // Keep the published analyst line even when NSE rounding lifts today's quote above it.
+  const trimReviewPrice = sellAt;
+  const publishedHigh = num(brief?.high);
+  let stretchSellPrice = publishedHigh != null && publishedHigh > trimReviewPrice
+    ? publishedHigh
+    : Math.max(roundPrice(trimReviewPrice * 1.08) || trimReviewPrice + minTick, trimReviewPrice + minTick);
+  if (current > stretchSellPrice) {
+    stretchSellPrice = Math.max(roundPrice(current * 1.08) || current + minTick, current + minTick);
+  }
+  return {
+    ...priceZones,
+    trimReviewPrice,
+    stretchSellPrice,
+  };
 }
 
 function buildPriceZones(currentPrice, sma50, sma200, recent) {
@@ -947,6 +1000,293 @@ function sharesRange(minInr, maxInr, price) {
   return { minShares, maxShares };
 }
 
+function roundedTrimAmount(rawInr, capInr) {
+  const raw = Math.max(0, rawInr);
+  const cap = Math.max(0, capInr);
+  if (raw <= 0 || cap <= 0) return 0;
+  const rounded = roundRupees(raw) || Math.round(raw) || 1;
+  return Math.min(cap, Math.max(1, rounded));
+}
+
+function trimBandAmounts(ownedValue, targetValueMinInr, targetValueMaxInr) {
+  const rawLow = Math.max(1, ownedValue - targetValueMaxInr);
+  const rawHigh = Math.max(rawLow, ownedValue - Math.max(0, targetValueMinInr));
+  const trimLow = roundedTrimAmount(rawLow, rawHigh);
+  const trimHigh = Math.max(trimLow, roundedTrimAmount(rawHigh, rawHigh));
+  return { trimLow, trimHigh };
+}
+
+function sellTriggerPrice(currentPrice, trimReviewPrice) {
+  if (!(trimReviewPrice > 0)) return currentPrice;
+  if (!(currentPrice > 0)) return trimReviewPrice;
+  return currentPrice >= trimReviewPrice ? currentPrice : trimReviewPrice;
+}
+
+function buildStaggeredStrategy({
+  symbol,
+  owned,
+  ownedShares,
+  ownedValue,
+  avgBuyPrice,
+  currentPrice,
+  priceZones,
+  verdictCode,
+  isOverheated,
+  effectiveCashInr,
+  targetValueMaxInr,
+  targetMaxPct,
+  marketMood,
+  taxInfo,
+  sellSteps = [],
+  sellCapShares = 0,
+}) {
+  const minTick = currentPrice >= 500 ? 5 : 1;
+  const isCaution = verdictCode === 'caution';
+
+  // --- 1. Staggered Profit-Booking Ladder (never 100% exit) ---
+  // Owned ladders only restage the main plan's sell steps: same first price, no more shares.
+  const coreFloorPct = isCaution ? 25 : 50;
+  const sellSplits = isCaution ? [40, 35] : [15, 20, 15];
+  const basePrice = Math.max(currentPrice || 0, avgBuyPrice || 0) || currentPrice || 1;
+  const trimTarget = priceZones.trimReviewPrice || roundPrice(basePrice * 1.15);
+  const stretchTarget = priceZones.stretchSellPrice || roundPrice(trimTarget * 1.1);
+  const planSteps = (sellSteps || []).filter((step) => step?.triggerPrice > 0);
+
+  let book1Price;
+  let book2Price;
+  let book3Price;
+
+  if (isCaution) {
+    // A caution reduce ladder stays on the main plan's two sell prices; the profit-booking zone is not a sell trigger.
+    book1Price = planSteps[0]?.triggerPrice ?? (roundPrice(basePrice) || basePrice);
+    book2Price = Math.max(planSteps[1]?.triggerPrice ?? book1Price + minTick, book1Price);
+  } else {
+    book1Price = planSteps[0]?.triggerPrice ?? trimTarget;
+    book3Price = Math.max(stretchTarget, book1Price + 2 * minTick);
+    const namedSecond = planSteps[1]?.triggerPrice;
+    book2Price = namedSecond > book1Price
+      ? namedSecond
+      : clamp(
+        roundPrice((book1Price + book3Price) / 2) || book1Price + minTick,
+        book1Price + minTick,
+        book3Price - minTick,
+      );
+    if (book2Price > book3Price) book3Price = book2Price;
+  }
+  const sellsBelowCost = (price) => owned && avgBuyPrice > 0 && price < avgBuyPrice;
+  // A trim that starts below the average buy price books a loss, so it reads as a reduce plan.
+  const reduceCopy = isCaution || sellsBelowCost(book1Price);
+
+  const totalShares = owned ? Math.max(0, Math.round(ownedShares || 0)) : 0;
+  const coreFloorShares = totalShares >= 2
+    ? Math.max(1, Math.round(totalShares * (coreFloorPct / 100)))
+    : totalShares;
+  const bookCapShares = owned
+    ? Math.max(0, Math.min(totalShares - coreFloorShares, Math.round(sellCapShares || 0)))
+    : 0;
+  const allowedSharesAt = (price) => {
+    const reached = planSteps.filter((step) => step.triggerPrice <= price);
+    const stepShares = reached.reduce((sum, step) => sum + Math.max(0, Math.round(step.maxShares || 0)), 0);
+    return Math.min(bookCapShares, stepShares);
+  };
+
+  const belowCostPurpose = `Shrinks the oversized stake toward the safe size. This price is below your average buy price (${formatPricePlain(avgBuyPrice)}), so this slice sells at a loss.`;
+  const book2BelowCost = !isCaution && sellsBelowCost(book2Price);
+  const book3BelowCost = !isCaution && sellsBelowCost(book3Price);
+  const profitSpecs = [
+    {
+      id: 'book-1',
+      labelPrefix: reduceCopy ? 'Reduce' : 'Book',
+      labelSuffix: reduceCopy ? 'First slice' : 'Early lock-in',
+      pct: sellSplits[0],
+      triggerPrice: book1Price,
+      purpose: isCaution
+        ? 'Trims initial risk on strength without panic-selling the whole position.'
+        : (reduceCopy ? belowCostPurpose : 'Locks in first gains early so a sudden reversal does not erase your profit.'),
+      pauseIf: `Pause if ${symbol} drops below ${formatPricePlain(priceZones.safetyFloorPrice)} — review fundamentals first.`,
+    },
+    {
+      id: 'book-2',
+      labelPrefix: isCaution || book2BelowCost ? 'Reduce' : 'Book',
+      labelSuffix: isCaution ? 'On bounce' : (book2BelowCost ? 'Next slice' : 'Main target'),
+      pct: sellSplits[1],
+      triggerPrice: book2Price,
+      purpose: isCaution
+        ? 'Uses a rebound toward fair value to free up more capital calmly.'
+        : (book2BelowCost ? belowCostPurpose : 'Books the core planned profit around the main target zone.'),
+      pauseIf: 'Skip if quarterly earnings accelerate sharply and justify holding more.',
+    },
+    ...(isCaution ? [] : [{
+      id: 'book-3',
+      labelPrefix: book3BelowCost ? 'Reduce' : 'Book',
+      labelSuffix: book3BelowCost ? 'Last slice' : 'Stretch rally',
+      pct: sellSplits[2],
+      triggerPrice: book3Price,
+      purpose: book3BelowCost
+        ? belowCostPurpose
+        : 'Captures euphoria on a strong rally without trying to time the exact top.',
+      pauseIf: `Cancel if price cools back to ${formatPricePlain(priceZones.normalBuyLow)} before reaching this level.`,
+    }]),
+  ];
+
+  const splitTotal = sellSplits.reduce((a, b) => a + b, 0);
+  let splitSoFar = 0;
+  let bookedShares = 0;
+  const sizedTranches = profitSpecs.map((spec, idx) => {
+    splitSoFar += spec.pct;
+    let shares = 0;
+    if (bookCapShares > 0) {
+      const cumulativeTarget = idx === profitSpecs.length - 1
+        ? bookCapShares
+        : Math.round((bookCapShares * splitSoFar) / splitTotal);
+      const cumulative = Math.min(cumulativeTarget, allowedSharesAt(spec.triggerPrice));
+      shares = Math.max(0, cumulative - bookedShares);
+      bookedShares += shares;
+    }
+    return { ...spec, shares };
+  });
+  const profitTranches = (owned ? sizedTranches.filter((t) => t.shares > 0) : sizedTranches)
+    .map(({ labelPrefix, labelSuffix, ...spec }, idx) => ({
+      ...spec,
+      label: `${labelPrefix} ${idx + 1} · ${labelSuffix}`,
+      pct: owned && totalShares > 0 ? Math.round((spec.shares / totalShares) * 100) : spec.pct,
+      triggerText: `At or above ${formatPricePlain(spec.triggerPrice)}`,
+      estInr: spec.shares > 0 ? roundRupees(spec.shares * spec.triggerPrice) : 0,
+    }));
+
+  const maxBookPct = owned
+    ? (totalShares > 0 ? Math.round((bookedShares / totalShares) * 100) : 0)
+    : 100 - coreFloorPct;
+  const coreHoldPct = 100 - maxBookPct;
+  const coreShares = owned ? totalShares - bookedShares : 0;
+  const trancheCount = profitTranches.length;
+  const trancheWord = trancheCount === 1 ? 'tranche' : 'tranches';
+
+  const firstStepName = profitTranches[0]?.label.split(' · ')[0] || '';
+  const taxNudge = firstStepName && taxInfo && !taxInfo.isLongTerm && taxInfo.daysToLowerTax <= 60
+    ? `Within ${taxInfo.daysToLowerTax} days of 1-year lower tax (12.5% vs 20%) — consider waiting before ${firstStepName} unless price breaks ${formatPricePlain(priceZones.safetyFloorPrice)}.`
+    : '';
+
+  let profitSummary;
+  if (owned && bookedShares === 0) {
+    profitSummary = isCaution
+      ? `Follow Your Exact Next Steps to reduce ${symbol}. This small holding has no extra slice for a staged ladder.`
+      : `Keep holding ${symbol}. No profit booking is needed while this stake stays inside the ${targetMaxPct}% safe size.`;
+  } else if (isCaution) {
+    profitSummary = `Reduce up to ${maxBookPct}% in ${trancheCount} calm ${trancheWord} starting at ${formatPricePlain(book1Price)} — never dump 100% in one shot, and keep a ${coreHoldPct}% tracker stake.`;
+  } else if (reduceCopy) {
+    profitSummary = `Reduce up to ${maxBookPct}% in ${trancheCount} staged ${trancheWord} as ${symbol} rises, starting at ${formatPricePlain(book1Price)} — below your average buy price (${formatPricePlain(avgBuyPrice)}), so the first slice sells at a loss. Keep ${coreHoldPct}% as a long-term core stake.`;
+  } else {
+    profitSummary = `Book up to ${maxBookPct}% in ${trancheCount} staged ${trancheWord} as ${symbol} rises, starting at ${formatPricePlain(book1Price)}, and keep ${coreHoldPct}% as a long-term core stake.`;
+  }
+
+  let coreWhy;
+  if (isCaution) {
+    coreWhy = 'Keeps a small tracker stake so you can watch for a recovery without holding a large weak position.';
+  } else if (owned && bookedShares === 0) {
+    coreWhy = 'Nothing to sell at the sell line, so this whole stake stays as your long-term core.';
+  } else if (reduceCopy) {
+    coreWhy = 'Keeps a right-sized long-term stake after shrinking the oversized part.';
+  } else {
+    coreWhy = 'Keeps you participating in long-term compounding after booking partial profits along the way.';
+  }
+
+  const profitLadder = {
+    title: reduceCopy ? 'Reduce' : 'Profit-Booking',
+    tabLabel: owned && bookedShares === 0
+      ? 'Hold'
+      : `${reduceCopy ? 'Reduce' : 'Profit-Booking'} (${maxBookPct}% max)`,
+    coreWhy,
+    showCore: !(isCaution && owned && bookedShares === 0),
+    summary: profitSummary,
+    maxBookPct,
+    coreHoldPct,
+    coreShares,
+    coreEstInr: owned && coreShares > 0 ? roundRupees(coreShares * (currentPrice || 0)) : 0,
+    trailPrice: priceZones.safetyFloorPrice,
+    taxNudge,
+    tranches: profitTranches,
+  };
+
+  // --- 2. Staggered Buying Ladder (3 price-triggered tranches) ---
+  const roomInr = owned ? Math.max(0, targetValueMaxInr - ownedValue) : targetValueMaxInr;
+  const scaledBudget = roundRupees(roomInr * (marketMood?.buyMultiplier || 1));
+  const deployBudgetInr = effectiveCashInr > 0
+    ? roundRupees(Math.min(effectiveCashInr, scaledBudget))
+    : 0;
+
+  const buy1Price = isOverheated
+    ? (priceZones.normalBuyLow || currentPrice)
+    : (priceZones.currentPrice || currentPrice);
+  const rawBuy2 = isOverheated
+    ? roundPrice(((priceZones.normalBuyLow || buy1Price) + (priceZones.strongBuyHigh || buy1Price * 0.92)) / 2)
+    : (priceZones.normalBuyLow || roundPrice(buy1Price * 0.95));
+  const buy2Price = Math.min(rawBuy2 || buy1Price - minTick, Math.max(minTick, buy1Price - minTick));
+  const rawBuy3 = priceZones.strongBuyHigh || roundPrice(buy2Price * 0.93);
+  const buy3Price = Math.min(rawBuy3 || buy2Price - minTick, Math.max(minTick, buy2Price - minTick));
+
+  const buySplits = [30, 35, 35];
+  const buySpecs = [
+    {
+      id: 'buy-1',
+      label: isOverheated ? 'Buy 1 · Starter on mild dip' : 'Buy 1 · Starter tranche',
+      pct: buySplits[0],
+      triggerPrice: buy1Price,
+      triggerText: isOverheated
+        ? `At or below ${formatPricePlain(buy1Price)}`
+        : `Near ${formatPricePlain(buy1Price)} (limit order)`,
+      purpose: isOverheated
+        ? 'Avoids chasing overheated prices while still getting a starter seat.'
+        : 'Opens or adds a calm starter position so you do not miss a steady rally.',
+      pauseIf: `Pause if ${symbol} breaks below ${formatPricePlain(priceZones.safetyFloorPrice)} on weak results.`,
+    },
+    {
+      id: 'buy-2',
+      label: 'Buy 2 · Normal pullback',
+      pct: buySplits[1],
+      triggerPrice: buy2Price,
+      triggerText: `At or below ${formatPricePlain(buy2Price)}`,
+      purpose: 'Lowers your average buy price during routine market pullbacks.',
+      pauseIf: `Skip if total stake in ${symbol} would cross the ${targetMaxPct}% safe size.`,
+    },
+    {
+      id: 'buy-3',
+      label: 'Buy 3 · Deeper value dip',
+      pct: buySplits[2],
+      triggerPrice: buy3Price,
+      triggerText: priceZones.strongBuyLow && priceZones.strongBuyLow < buy3Price
+        ? `Between ${formatPricePlain(priceZones.strongBuyLow)} and ${formatPricePlain(buy3Price)}`
+        : `At or below ${formatPricePlain(buy3Price)}`,
+      purpose: 'Keeps cash ready to accumulate at a real discount during broad dips.',
+      pauseIf: `Cancel if price closes below ${formatPricePlain(priceZones.safetyFloorPrice)} for several days.`,
+    },
+  ];
+
+  const buyTranches = buySpecs.map((spec) => {
+    const amountInr = deployBudgetInr > 0 ? roundRupees(deployBudgetInr * (spec.pct / 100)) : 0;
+    const shares = amountInr > 0 && spec.triggerPrice > 0
+      ? Math.max(0, Math.round(amountInr / spec.triggerPrice))
+      : 0;
+    return {
+      ...spec,
+      amountInr,
+      shares,
+    };
+  });
+
+  const buyLadder = {
+    summary: `Never deploy 100% in one day. Split planned buys across 3 price-triggered tranches (30% / 35% / 35%) while staying under the ${targetMaxPct}% safe limit.`,
+    deployBudgetInr,
+    tranches: buyTranches,
+  };
+
+  return {
+    defaultTab: owned ? 'profit' : 'buy',
+    profitLadder,
+    buyLadder,
+  };
+}
+
 /**
  * Main entry point: builds the full Deep Analysis strategy plan for one stock.
  */
@@ -962,6 +1302,7 @@ export function buildDeepAnalysisPlan({
   dailyBreadth = null,
   hidePersonalAmounts = false,
   allowSellBelowAverage = false,
+  analystBrief = null,
 } = {}) {
   if (!stock || !stock.found) return null;
 
@@ -1024,13 +1365,19 @@ export function buildDeepAnalysisPlan({
     history,
     recent: ratingRecent,
     scoreRow,
+    riskStyle,
   });
 
   // Determine overall Good / Mixed / Be Careful verdict
+  const verdictTaste = VERDICT_TASTE[tasteId(riskStyle)];
+  const safetyScore = checks.find((check) => check.id === 'safety')?.score;
+  const carefulSafetyOk = verdictTaste.safetyMin == null
+    || safetyScore == null
+    || safetyScore >= verdictTaste.safetyMin;
   let verdictCode = 'mixed';
-  if (overallScore >= 64 && raw.above200 && raw.cagr >= 8) {
+  if (overallScore >= verdictTaste.goodMin && raw.above200 && raw.cagr >= 8 && carefulSafetyOk) {
     verdictCode = 'good';
-  } else if (overallScore < 45 || (!raw.above200 && !raw.above50 && raw.cagr < 7)) {
+  } else if (overallScore < verdictTaste.cautionBelow || (!raw.above200 && !raw.above50 && raw.cagr < 7)) {
     verdictCode = 'caution';
   } else {
     verdictCode = 'mixed';
@@ -1119,7 +1466,7 @@ export function buildDeepAnalysisPlan({
     Math.round(
       cashAvailableInr != null && num(cashAvailableInr) != null
         ? num(cashAvailableInr)
-        : Math.max(25000, portfolioBaseInr * profile.defaultCashShare),
+        : portfolioBaseInr * profile.defaultCashShare,
     ),
   );
   const currentWeightPct = owned && portfolioBaseInr > 0
@@ -1146,7 +1493,11 @@ export function buildDeepAnalysisPlan({
   const hardCapInr = roundRupees((portfolioBaseInr * profile.maxSinglePct) / 100);
 
   // 3. Price zones
-  const priceZones = buildPriceZones(currentPrice, raw.sma50, raw.sma200, recent);
+  const priceZones = applyAnalystSellZones(
+    buildPriceZones(currentPrice, raw.sma50, raw.sma200, recent),
+    analystBrief,
+    symbol,
+  );
   const taxInfo = translateTaxBucket(taxLot);
 
   // 4. Concrete Action Decision + Amount Range + Next Steps
@@ -1157,10 +1508,11 @@ export function buildDeepAnalysisPlan({
 
   if (owned) {
     if (verdictCode === 'caution') {
-      // Owned & weak/risky -> Sell down or exit
-      const sellLow = roundRupees(ownedValue * 0.5);
-      const sellHigh = Math.round(ownedValue);
-      const sh = sharesRange(sellLow, sellHigh, currentPrice);
+      // Owned & weak/risky -> Staggered reduction (never 100% panic exit)
+      const sellLow = roundRupees(ownedValue * 0.4);
+      const sellHigh = Math.max(sellLow, roundRupees(ownedValue * 0.75));
+      const cautionSharePrice = waitingForAverage ? avgBuyPrice : currentPrice;
+      const sh = sharesRange(sellLow, sellHigh, cautionSharePrice);
       const tranches = splitIntoTranches(sellLow, sellHigh, [0.4, 0.35, 0.25]);
       action = waitingForAverage
         ? {
@@ -1184,6 +1536,7 @@ export function buildDeepAnalysisPlan({
         maxInr: sellHigh,
         minShares: sh.minShares,
         maxShares: Math.min(Math.round(ownedShares), sh.maxShares || Math.round(ownedShares)),
+        sharePrice: cautionSharePrice,
         note: taxInfo && !taxInfo.isLongTerm && taxInfo.daysToLowerTax <= 60
           ? `Only ${taxInfo.daysToLowerTax} days left for lower long-term tax — if you are in profit, consider waiting for the 1-year mark unless price breaks ${formatPricePlain(priceZones.safetyFloorPrice)}.`
           : 'Sell in 2–3 calm pieces on green days rather than dumping everything in panic.',
@@ -1239,20 +1592,25 @@ export function buildDeepAnalysisPlan({
           cancelIf: 'Keep the cash in your account if the overall market mood turns sharply fearful.',
         },
       ];
-    } else if (ownedValue > hardCapInr || (verdictCode === 'mixed' && ownedValue > targetValueMaxInr * 1.25)) {
-      // Owned & overweight -> Trim some to lock gains & balance portfolio
-      const excessMin = Math.max(roundRupees(ownedValue - hardCapInr), roundRupees(ownedValue * 0.15));
-      const excessMax = Math.max(excessMin, roundRupees(ownedValue - targetValueMaxInr));
-      const trimLow = Math.max(1, Math.min(Math.round(ownedValue * 0.6) || 1, excessMin || Math.round(ownedValue * 0.15) || 1));
-      const trimHigh = Math.max(trimLow, Math.min(Math.round(ownedValue * 0.75) || trimLow, Math.max(trimLow, excessMax)));
-      const sh = sharesRange(trimLow, trimHigh, currentPrice);
+    } else if (ownedValue > targetValueMaxInr) {
+      // Owned & above the printed safe size for this rating -> trim back into the band
+      const trimTrigger = sellTriggerPrice(currentPrice, priceZones.trimReviewPrice);
+      const waitingForSellLine = currentPrice < priceZones.trimReviewPrice;
+      const valueAtTrim = currentPrice > 0 ? ownedValue * (trimTrigger / currentPrice) : ownedValue;
+      const { trimLow, trimHigh } = trimBandAmounts(valueAtTrim, targetValueMinInr, targetValueMaxInr);
+      const sh = sharesRange(trimLow, trimHigh, trimTrigger);
+      const sellLineName = analystSellLine(analystBrief, symbol) > 0 ? 'analyst sell line' : 'sell line';
       const tranches = splitIntoTranches(trimLow, trimHigh, [0.5, 0.5]);
+      const overHardCap = ownedValue > hardCapInr;
 
+      const trimBelowCost = avgBuyPrice > 0 && trimTrigger < avgBuyPrice;
       action = {
         code: 'trim',
-        badge: 'Trim Some (Book Partial Profit)',
+        badge: trimBelowCost ? 'Trim Some (Reduce Size)' : 'Trim Some (Book Partial Profit)',
         title: `Keep ${symbol}, but trim the oversized portion`,
-        subtitle: `This stock is ${currentWeightPct.toFixed(1)}% of your stock budget — above your ${profile.maxSinglePct}% safe limit. Selling a slice protects your gains while keeping your core stake.`,
+        subtitle: `${overHardCap
+          ? `This stock is ${currentWeightPct.toFixed(1)}% of your portfolio — above the ${targetMaxPct}% safe size for this rating and above your ${profile.maxSinglePct}% comfort limit. Selling a slice brings it back toward ${targetMinPct}%–${targetMaxPct}%.`
+          : `This stock is ${currentWeightPct.toFixed(1)}% of your portfolio — above the ${targetMaxPct}% safe size for this rating. Selling a slice brings it back toward ${targetMinPct}%–${targetMaxPct}%.`}${waitingForSellLine ? ` Wait for the ${sellLineName} (${formatPricePlain(priceZones.trimReviewPrice)}) before selling.` : ''}`,
         tone: 'mixed',
       };
       amountRange = {
@@ -1262,32 +1620,35 @@ export function buildDeepAnalysisPlan({
         maxInr: trimHigh,
         minShares: sh.minShares,
         maxShares: Math.min(Math.round(ownedShares), sh.maxShares),
-        note: `After trimming, you will still hold roughly ${fmtPersonalInr(Math.max(0, ownedValue - trimHigh))}–${fmtPersonalInr(Math.max(0, ownedValue - trimLow))} (${targetMinPct}%–${targetMaxPct}% safe core size).`,
+        sharePrice: trimTrigger,
+        note: `After trimming, you will still hold roughly ${fmtPersonalInr(Math.max(0, valueAtTrim - trimHigh))}–${fmtPersonalInr(Math.max(0, valueAtTrim - trimLow))} (${targetMinPct}%–${targetMaxPct}% safe core size). Share counts above assume the first sell-line price. The second half is counted at ${formatPricePlain(Math.max(priceZones.stretchSellPrice, trimTrigger))} in Your Exact Next Steps.`,
       };
       nextSteps = [
         {
           stepNumber: 1,
-          actionLabel: 'Trim first half into strength',
-          timing: 'On any strong up-day',
-          triggerPrice: priceZones.currentPrice,
-          triggerText: `At or above ${formatPricePlain(priceZones.currentPrice)}`,
+          actionLabel: waitingForSellLine ? `Wait for the ${sellLineName}, then trim the first half` : 'Trim first half into strength',
+          timing: waitingForSellLine ? 'Only if price reaches the sell line' : 'On any strong up-day',
+          triggerPrice: trimTrigger,
+          triggerText: `At or above ${formatPricePlain(trimTrigger)}`,
           amountMinInr: tranches[0].minInr,
           amountMaxInr: tranches[0].maxInr,
-          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, currentPrice),
-          reason: 'Brings single-stock risk down without giving up your long-term winning seat.',
+          ...sharesRange(tranches[0].minInr, tranches[0].maxInr, trimTrigger),
+          reason: waitingForSellLine
+            ? `Today’s price is still below the ${sellLineName} (${formatPricePlain(priceZones.trimReviewPrice)}). Wait for that line before selling the extra slice.`
+            : 'Brings single-stock risk down without giving up your long-term winning seat.',
           cancelIf: 'Skip this step if you already raised your single-stock comfort limit to Growth-Focused.',
         },
         {
           stepNumber: 2,
           actionLabel: 'Trim second half at higher target',
           timing: 'Over next 1–2 months',
-          triggerPrice: priceZones.trimReviewPrice,
-          triggerText: `Near ${formatPricePlain(priceZones.trimReviewPrice)}`,
+          triggerPrice: Math.max(priceZones.stretchSellPrice, trimTrigger),
+          triggerText: `At or above ${formatPricePlain(Math.max(priceZones.stretchSellPrice, trimTrigger))}`,
           amountMinInr: tranches[1].minInr,
           amountMaxInr: tranches[1].maxInr,
-          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, currentPrice),
+          ...sharesRange(tranches[1].minInr, tranches[1].maxInr, Math.max(priceZones.stretchSellPrice, trimTrigger)),
           reason: 'Rewards patience by selling the rest of the extra slice only if the stock rallies further.',
-          cancelIf: `Cancel if the stock drops back to ${formatPricePlain(priceZones.normalBuyLow)} and its portfolio share falls under ${profile.maxSinglePct}%.`,
+          cancelIf: `Cancel if the stock drops back to ${formatPricePlain(priceZones.normalBuyLow)} and its portfolio share falls back inside ${targetMinPct}%–${targetMaxPct}%.`,
         },
         {
           stepNumber: 3,
@@ -1295,9 +1656,9 @@ export function buildDeepAnalysisPlan({
           timing: 'Long term',
           triggerPrice: priceZones.safetyFloorPrice,
           triggerText: `Hold while above ${formatPricePlain(priceZones.safetyFloorPrice)}`,
-          amountMinInr: Math.max(0, roundRupees(ownedValue - trimHigh)),
-          amountMaxInr: Math.max(0, roundRupees(ownedValue - trimLow)),
-          ...sharesRange(Math.max(0, ownedValue - trimHigh), Math.max(0, ownedValue - trimLow), currentPrice),
+          amountMinInr: Math.max(0, roundRupees(valueAtTrim - trimHigh)),
+          amountMaxInr: Math.max(0, roundRupees(valueAtTrim - trimLow)),
+          ...sharesRange(Math.max(0, valueAtTrim - trimHigh), Math.max(0, valueAtTrim - trimLow), trimTrigger),
           reason: 'Lets a quality business keep compounding for you while your portfolio stays balanced.',
           cancelIf: `Re-check company results if price falls below ${formatPricePlain(priceZones.safetyFloorPrice)}.`,
         },
@@ -1333,7 +1694,7 @@ export function buildDeepAnalysisPlan({
         maxInr: scaledHigh,
         minShares: sh.minShares,
         maxShares: sh.maxShares,
-        note: `Keeps your total stake inside the safe ${fmtPersonalInr(targetValueMinInr)}–${fmtPersonalInr(targetValueMaxInr)} band and within your ${fmtPersonalInr(effectiveCashInr)} cash budget.`,
+        note: `Keeps your total stake inside the safe ${fmtPersonalInr(targetValueMinInr)}–${fmtPersonalInr(targetValueMaxInr)} band.`,
       };
       nextSteps = [
         {
@@ -1380,34 +1741,50 @@ export function buildDeepAnalysisPlan({
     } else {
       // Owned & right-sized (Good or Mixed), OR underweight good stock with no ready cash -> Hold & Wait
       const isUnderweightNoCash = verdictCode === 'good' && ownedValue < targetValueMinInr * 0.92 && effectiveCashInr < Math.max(2000, currentPrice);
-      const dipAddLow = roundRupees(Math.min(effectiveCashInr, Math.max(5000, portfolioBaseInr * 0.015)));
-      const dipAddHigh = roundRupees(Math.min(effectiveCashInr, Math.max(dipAddLow, portfolioBaseInr * 0.03)));
-      const trimSliceLow = roundRupees(ownedValue * 0.2);
-      const trimSliceHigh = roundRupees(ownedValue * 0.35);
+      const roomToMaxInr = Math.max(0, targetValueMaxInr - ownedValue);
+      const dipAddLow = roomToMaxInr > 0
+        ? Math.min(roomToMaxInr, roundRupees(Math.min(effectiveCashInr, roomToMaxInr, Math.max(5000, portfolioBaseInr * 0.015))) || 0)
+        : 0;
+      const dipAddHigh = roomToMaxInr > 0
+        ? Math.min(roomToMaxInr, roundRupees(Math.min(effectiveCashInr, roomToMaxInr, Math.max(dipAddLow, portfolioBaseInr * 0.03))) || dipAddLow)
+        : 0;
+      const projectedAtSellLine = currentPrice > 0 && priceZones.trimReviewPrice > 0
+        ? ownedValue * (priceZones.trimReviewPrice / currentPrice)
+        : ownedValue;
+      const projectedExcess = Math.max(0, projectedAtSellLine - targetValueMaxInr);
+      const trimSliceHigh = roundedTrimAmount(projectedExcess, projectedAtSellLine);
+      const trimSliceLow = trimSliceHigh > 0
+        ? Math.min(trimSliceHigh, roundedTrimAmount(projectedExcess * 0.5, trimSliceHigh) || trimSliceHigh)
+        : 0;
+      const holdFollowUp = dipAddHigh > 0 && trimSliceHigh > 0
+        ? `Only add ${fmtPersonalInr(dipAddLow)}–${fmtPersonalInr(dipAddHigh)} on a clear dip, or trim ${fmtPersonalInr(trimSliceLow)}–${fmtPersonalInr(trimSliceHigh)} if a rally would push this stake above the ${targetMaxPct}% safe size.`
+        : dipAddHigh > 0
+          ? `Only add ${fmtPersonalInr(dipAddLow)}–${fmtPersonalInr(dipAddHigh)} on a clear dip.`
+          : trimSliceHigh > 0
+            ? `Only trim ${fmtPersonalInr(trimSliceLow)}–${fmtPersonalInr(trimSliceHigh)} if a rally would push this stake above the ${targetMaxPct}% safe size.`
+            : 'No add or trim is needed while the stake stays inside that safe size.';
 
       action = {
         code: 'hold',
-        badge: isUnderweightNoCash ? 'Hold · Add When Cash Ready' : 'Hold & Let It Work',
+        badge: isUnderweightNoCash ? 'Hold · Add Later' : 'Hold & Let It Work',
         title: isUnderweightNoCash
-          ? `Hold ${symbol} for now — add more once you have fresh cash`
+          ? `Hold ${symbol} for now — add more later`
           : `No urgent buy or sell needed for ${symbol} today`,
         subtitle: isUnderweightNoCash
-          ? `This stock looks healthy and your current holding (${currentWeightPct.toFixed(1)}%) still has room up to ${targetMaxPct}%, but your ready cash is currently ${fmtPersonalInr(effectiveCashInr)}. Hold steady until you set aside fresh cash.`
-          : `Your position (${currentWeightPct.toFixed(1)}% of your portfolio) sits comfortably in the safe zone. Stay patient and act only if price reaches the trigger levels below.`,
+          ? `This stock looks healthy and your current holding (${currentWeightPct.toFixed(1)}%) still has room up to ${targetMaxPct}%, but there is not enough free money for one share right now. Hold steady for now.`
+          : `Your position (${currentWeightPct.toFixed(1)}% of your portfolio) is inside the ${targetMinPct}%–${targetMaxPct}% safe size for this rating. Stay patient and act only if price reaches the trigger levels below.`,
         tone: verdictCode === 'good' ? 'good' : 'mixed',
       };
       amountRange = {
         kind: 'hold',
-        label: 'Action today',
+        label: 'What to do today',
         minInr: 0,
         maxInr: 0,
         minShares: 0,
         maxShares: 0,
         note: isUnderweightNoCash
-          ? `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. Enter available cash above whenever you are ready to add up to ${fmtPersonalInr(Math.max(0, targetValueMaxInr - ownedValue))}.`
-          : (dipAddHigh > 0
-            ? `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. Only add ${fmtPersonalInr(dipAddLow)}–${fmtPersonalInr(dipAddHigh)} on a clear dip, or trim ${fmtPersonalInr(trimSliceLow)}–${fmtPersonalInr(trimSliceHigh)} on a big rally.`
-            : `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. Only trim ${fmtPersonalInr(trimSliceLow)}–${fmtPersonalInr(trimSliceHigh)} on a big rally.`),
+          ? `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. There is not enough free money for one share right now, so add up to ${fmtPersonalInr(Math.max(0, targetValueMaxInr - ownedValue))} only once there is.`
+          : `Keep holding your current ${fmtPersonalInr(ownedValue)} stake. ${holdFollowUp}`,
       };
       nextSteps = [
         {
@@ -1415,7 +1792,7 @@ export function buildDeepAnalysisPlan({
           actionLabel: 'Do nothing today — hold steady',
           timing: 'Right now',
           triggerPrice: priceZones.currentPrice,
-          triggerText: `Between ${formatPricePlain(priceZones.normalBuyLow)} and ${formatPricePlain(priceZones.trimReviewPrice)}`,
+          triggerText: `Between ${formatPricePlain(priceZones.normalBuyLow)} and ${formatPricePlain(Math.max(priceZones.trimReviewPrice, currentPrice))}`,
           amountMinInr: 0,
           amountMaxInr: 0,
           minShares: 0,
@@ -1433,18 +1810,22 @@ export function buildDeepAnalysisPlan({
           amountMaxInr: dipAddHigh,
           ...sharesRange(dipAddLow, dipAddHigh, priceZones.strongBuyHigh),
           reason: 'Lets you accumulate more shares only when the market hands you a real discount.',
-          cancelIf: `Do not add if your total stake in ${symbol} would cross ${profile.maxSinglePct}% of your portfolio.`,
+          cancelIf: `Do not add if your total stake in ${symbol} would cross the ${targetMaxPct}% safe size for this rating.`,
         },
         {
           stepNumber: 3,
-          actionLabel: 'Optional partial profit booking on a strong rally',
+          actionLabel: trimSliceHigh > 0
+            ? 'Optional partial profit booking on a strong rally'
+            : 'No profit booking needed at the sell line',
           timing: 'Only if price surges',
           triggerPrice: priceZones.trimReviewPrice,
           triggerText: `At or above ${formatPricePlain(priceZones.trimReviewPrice)}`,
           amountMinInr: trimSliceLow,
           amountMaxInr: trimSliceHigh,
           ...sharesRange(trimSliceLow, trimSliceHigh, priceZones.trimReviewPrice),
-          reason: 'Locks in gains gradually so one stock does not become too heavy in your account.',
+          reason: trimSliceHigh > 0
+            ? `A rally to the sell line would push this stake above the ${targetMaxPct}% safe size, so trim only that extra slice.`
+            : `Even at the sell line this stake stays inside the ${targetMinPct}%–${targetMaxPct}% safe size, so there is no extra slice to sell.`,
           cancelIf: 'Hold longer if you are within 60 days of crossing the 1-year lower-tax mark.',
         },
       ];
@@ -1517,7 +1898,7 @@ export function buildDeepAnalysisPlan({
         maxInr: smallHigh,
         minShares: sh.minShares,
         maxShares: sh.maxShares,
-        note: `Capped at ${targetMinPct}%–${targetMaxPct}% of your budget until price trend and buying heat both turn clearly green.`,
+        note: `Capped at ${targetMinPct}%–${targetMaxPct}% of your portfolio until price trend and buying heat both turn clearly green.`,
       };
       nextSteps = [
         {
@@ -1577,8 +1958,8 @@ export function buildDeepAnalysisPlan({
         minShares: sh.minShares,
         maxShares: sh.maxShares,
         note: effectiveCashInr <= 0
-          ? `Safe full position size for this stock is ${fmtPersonalInr(targetValueMinInr)}–${fmtPersonalInr(targetValueMaxInr)}. Enter your available cash above to see step-by-step rupee amounts.`
-          : `Fits safely inside ${targetMinPct}%–${targetMaxPct}% of your ${fmtPersonalInr(portfolioBaseInr)} stock budget and within your ${fmtPersonalInr(effectiveCashInr)} available cash.`,
+          ? `Safe full position size for this stock is ${fmtPersonalInr(targetValueMinInr)}–${fmtPersonalInr(targetValueMaxInr)}. There is not enough free money for one share right now, so no buy amount is suggested yet.`
+          : `Fits safely inside ${targetMinPct}%–${targetMaxPct}% of your portfolio.`,
       };
       nextSteps = [
         {
@@ -1592,7 +1973,7 @@ export function buildDeepAnalysisPlan({
           ...sharesRange(tranches[0].minInr, tranches[0].maxInr, priceZones.currentPrice),
           reason: isOverheated
             ? 'Gets you started with minimal risk if the rally keeps going, while holding back most cash.'
-            : 'Gets you invested at a reasonable price without risking your entire budget on one day.',
+            : 'Gets you invested at a reasonable price without putting all your money in on one day.',
           cancelIf: `Pause if the price jumps more than 5% in a single day — wait for it to cool.`,
         },
         {
@@ -1627,7 +2008,9 @@ export function buildDeepAnalysisPlan({
   const concentrationNote = owned
     ? (currentWeightPct > profile.maxSinglePct
       ? `Warning: ${symbol} is already ${currentWeightPct.toFixed(1)}% of your stock portfolio (above your ${profile.maxSinglePct}% comfort limit). Avoid adding more.`
-      : `Healthy size check: ${symbol} is ${currentWeightPct.toFixed(1)}% of your stock portfolio today (safe limit: ${profile.maxSinglePct}%).`)
+      : ownedValue > targetValueMaxInr
+        ? `Warning: ${symbol} is ${currentWeightPct.toFixed(1)}% of your stock portfolio today, above the ${targetMaxPct}% safe size for this rating. Avoid adding more.`
+        : `Healthy size check: ${symbol} is ${currentWeightPct.toFixed(1)}% of your stock portfolio today (safe size for this rating: ${targetMinPct}%–${targetMaxPct}%; comfort limit: ${profile.maxSinglePct}%).`)
     : `Safe cap rule: Never put more than ${profile.maxSinglePct}% (${fmtPersonalInr(hardCapInr)}) of your stock portfolio into any single company.`;
 
   const taxNote = taxInfo
@@ -1671,9 +2054,40 @@ export function buildDeepAnalysisPlan({
 
   const downgradeTriggers = [
     `Price drops below the safety alert line (${formatPricePlain(priceZones.safetyFloorPrice)}) and fails to recover within a week.`,
-    `Single-stock share grows above ${profile.maxSinglePct}% of your portfolio — time to trim some profit.`,
+    verdictCode === 'caution' && owned
+      ? `Follow Your Exact Next Steps to reduce ${symbol}. This is a sell plan for a weak rating, not a profit trim.`
+      : `Single-stock share grows above the ${targetMaxPct}% safe size for this rating — time to trim some profit.`,
     'Major negative company news (founders pledging their shares as loan collateral, sharp profit drop, or heavy new debt).',
   ];
+
+  let ladderSellSteps = [];
+  let ladderSellCapShares = 0;
+  if (owned && (action.code === 'sell' || action.code === 'trim')) {
+    ladderSellSteps = nextSteps.slice(0, 2);
+    ladderSellCapShares = amountRange.maxShares;
+  } else if (owned && action.code === 'hold') {
+    ladderSellSteps = [nextSteps[2]];
+    ladderSellCapShares = nextSteps[2]?.maxShares || 0;
+  }
+
+  const staggeredStrategy = buildStaggeredStrategy({
+    symbol,
+    owned,
+    ownedShares,
+    ownedValue,
+    avgBuyPrice,
+    currentPrice,
+    priceZones,
+    verdictCode,
+    isOverheated,
+    effectiveCashInr,
+    targetValueMaxInr,
+    targetMaxPct,
+    marketMood,
+    taxInfo,
+    sellSteps: ladderSellSteps,
+    sellCapShares: ladderSellCapShares,
+  });
 
   return {
     symbol,
@@ -1714,6 +2128,7 @@ export function buildDeepAnalysisPlan({
     },
     amountRange,
     priceZones,
+    staggeredStrategy,
     nextSteps,
     waitForAverageAvailable,
     healthChecks: checks,

@@ -185,4 +185,16 @@ describe('analystTargetView', () => {
     expect(view.selling).toBe('Above ₹880');
     expect(view.rank).toBe('Buying');
   });
+
+  it('starts the selling range at the higher of mean and median when those targets nearly match', () => {
+    const view = analystTargetView({
+      symbol: 'CAMS',
+      brief: { target: 879, low: 730, high: 1013, median: 880 },
+      price: 721,
+    });
+    expect(view.holding).toBe('');
+    expect(view.buying).toBe('₹730–₹880');
+    expect(view.selling).toBe('Above ₹880');
+    expect(view.selling).not.toContain('879');
+  });
 });

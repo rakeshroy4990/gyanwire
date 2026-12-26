@@ -46,17 +46,15 @@ describe('Deep Analysis analyst targets card', () => {
   it('opens every plan section by default and lets the heading collapse it', () => {
     const guide = readFileSync(new URL('../DeepAnalysisGuide.vue', import.meta.url), 'utf8');
     expect(plan).toContain('hero: true');
-    expect(plan).toContain('planner: false');
     expect(plan).toContain('zones: true');
     expect(plan).toContain('steps: true');
-    expect(plan).toContain('verdict: true');
     expect(plan).toContain('guardrails: true');
     expect(plan).toContain('sectors: true');
     expect(plan).toContain("toggleSection('hero')");
     expect(plan).toMatch(/hero-card__headline[\s\S]*toggleSection\('hero'\)|toggleSection\('hero'\)[\s\S]*hero-card__headline/);
     expect(card).toContain('section-head__trigger');
     expect(card).toContain('@click="open = !open"');
-    expect(page).toContain('const showGuide = ref(true)');
+    expect(page).toContain('const showGuide = ref(false)');
     expect(guide).toContain('guide-box__title');
     expect(guide).toMatch(/guide-box__title[\s\S]*@click="emit\('toggle'\)"|@click="emit\('toggle'\)"[\s\S]*guide-box__title/);
     expect(guide).toContain('guide-box__trigger');

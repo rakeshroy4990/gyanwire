@@ -60,6 +60,7 @@ describe('useQuantAnalytics sector aggregation deduplication', () => {
     await qa.loadGyanwireRecommendations();
 
     expect(fetchGyanwireRecommendations).toHaveBeenCalledTimes(1);
+    expect(fetchGyanwireRecommendations).toHaveBeenCalledWith('balanced');
     expect(qa.recommendationsResult.value.results[0].symbol).toBe('INFY');
 
     qa.reset();
@@ -83,6 +84,28 @@ describe('useQuantAnalytics sector aggregation deduplication', () => {
 
     expect(fetchMultiFactorScoreboard).toHaveBeenCalled();
     expect(qa.scoreboard.value.scores[0].compositeScore).toBe(88);
+  });
+
+  it('keeps the latest year window when an older history request finishes last', async () => {
+    let resolveOneYear;
+    fetchStock10YAnalytics.mockImplementation((symbol, years) => {
+      if (years === 1) {
+        return new Promise((resolve) => {
+          resolveOneYear = () => resolve({ symbol, found: true, yearsRequested: 1 });
+        });
+      }
+      return Promise.resolve({ symbol, found: true, yearsRequested: years });
+    });
+    fetchSectorAggregation.mockResolvedValue({ buckets: [] });
+
+    const qa = useQuantAnalytics();
+    const first = qa.loadStock10Y('RELIANCE', 1);
+    await qa.loadStock10Y('RELIANCE', 10);
+    resolveOneYear();
+    await first;
+
+    expect(qa.stock10Y.value.yearsRequested).toBe(10);
+    expect(qa.loading.value).toBe(false);
   });
 
   it('clears a previous recommendations list when a later load fails', async () => {

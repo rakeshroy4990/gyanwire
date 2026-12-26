@@ -176,9 +176,10 @@ public class QuantAnalyticsController {
     }
 
     @GetMapping("/recommendations")
-    public ResponseEntity<StandardApiResponse<Map<String, Object>>> recommendations() {
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> recommendations(
+            @RequestParam(required = false) String riskStyle) {
         requireAuthenticatedUser();
-        return ResponseEntity.ok(StandardApiResponse.success("OK", recommendations.recommend()));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", recommendations.recommend(riskStyle)));
     }
 
     @GetMapping("/reports/daily")

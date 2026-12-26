@@ -1,6 +1,9 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
+import { Info } from '@lucide/vue';
+import AppDrawer from '../ui/AppDrawer.vue';
 import AnalystTargetsCard from './AnalystTargetsCard.vue';
+import StockForecastCard from './StockForecastCard.vue';
 import {
   RISK_STYLE_OPTIONS,
   formatInrPlain,
@@ -8,25 +11,24 @@ import {
   formatSharesLabel,
 } from '../../utils/deepAnalysisPlan.js';
 
+const YEAR_OPTIONS = [10, 5, 3, 1];
+
 const props = defineProps({
   plan: { type: Object, default: null },
   sectorAgg: { type: Object, default: null },
   loading: { type: Boolean, default: false },
   years: { type: Number, default: 10 },
   riskStyle: { type: String, default: 'balanced' },
-  budgetInr: { type: Number, default: 500000 },
-  cashInr: { type: Number, default: 50000 },
-  budgetFromAccount: { type: Boolean, default: false },
   valuesHidden: { type: Boolean, default: false },
   analystTargets: { type: Object, default: null },
+  stockForecast: { type: Object, default: null },
   allowSellBelowAverage: { type: Boolean, default: false },
+  portfolioConnected: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
   'update:years',
   'update:riskStyle',
-  'update:budgetInr',
-  'update:cashInr',
   'refresh',
   'toggle-values',
   'open-screener',
@@ -36,19 +38,21 @@ const emit = defineEmits([
 
 const openSections = ref({
   hero: true,
-  planner: false,
   zones: true,
+  staggered: true,
   steps: true,
-  verdict: true,
   guardrails: true,
   sectors: true,
 });
+const staggeredTabChoice = ref(null);
+const activeStaggeredTab = computed(
+  () => staggeredTabChoice.value || props.plan?.staggeredStrategy?.defaultTab || 'profit',
+);
 const selectedSectorKey = ref(null);
-const planUpdated = ref(false);
+const verdictDetailsOpen = ref(false);
 
 function toggleSection(key) {
   openSections.value[key] = !openSections.value[key];
-  if (key === 'planner' && !openSections.value.planner) planUpdated.value = false;
 }
 
 const comfortProfile = computed(
@@ -56,26 +60,7 @@ const comfortProfile = computed(
 );
 
 const comfortCapNote = computed(
-  () => `Keep any one company under ${comfortProfile.value.maxSinglePct}% of your stock budget.`,
-);
-
-const assumptionSummary = computed(() => {
-  const style = comfortProfile.value.label;
-  const budget = props.plan?.position?.portfolioBaseInr ?? props.budgetInr;
-  const cash = props.plan?.position?.cashAvailableInr ?? props.cashInr;
-  const sized = props.valuesHidden
-    ? `Sized to your hidden stock budget, hidden cash, ${style}. Change these if they are not your numbers.`
-    : `Sized to ${formatInrPlain(budget)} stock budget, ${formatInrPlain(cash)} cash, ${style}. Change these if they are not your numbers.`;
-  return props.budgetFromAccount ? `${sized} Budget is from your connected account.` : sized;
-});
-
-watch(
-  () => [props.budgetInr, props.cashInr, props.riskStyle],
-  (next, prev) => {
-    if (!prev) return;
-    if (next[0] === prev[0] && next[1] === prev[1] && next[2] === prev[2]) return;
-    if (openSections.value.planner) planUpdated.value = true;
-  },
+  () => `Keep any one company under ${comfortProfile.value.maxSinglePct}% of your portfolio.`,
 );
 
 function bucketKey(b) {
@@ -119,56 +104,95 @@ function formatCapTier(raw) {
   return raw || 'All sizes';
 }
 
-function onBudgetInput(event) {
-  const raw = String(event.target.value ?? '').trim();
-  if (raw === '') {
-    emit('update:budgetInr', null);
-    return;
-  }
-  const val = Number(raw);
-  if (Number.isFinite(val)) emit('update:budgetInr', Math.max(0, val));
-}
-
-function onCashInput(event) {
-  const raw = String(event.target.value ?? '').trim();
-  if (raw === '') {
-    emit('update:cashInr', 0);
-    return;
-  }
-  const val = Number(raw);
-  if (Number.isFinite(val)) emit('update:cashInr', Math.max(0, val));
-}
 </script>
 
 <template>
   <div v-if="plan" class="plan-wrap">
+    <div class="filter-bar" role="group" aria-label="Stock Plan filters">
+      <div class="filter-bar__group">
+        <span id="history-filter-label" class="filter-bar__label">Judge this stock using</span>
+        <div class="seg-group" role="group" aria-labelledby="history-filter-label">
+          <button
+            v-for="option in YEAR_OPTIONS"
+            :key="option"
+            type="button"
+            class="seg-btn"
+            :class="{ 'seg-btn--active': years === option }"
+            :aria-pressed="years === option"
+            :disabled="loading"
+            @click="emit('update:years', option)"
+          >
+            {{ option }} {{ option === 1 ? 'year' : 'years' }}
+          </button>
+        </div>
+        <small>Longer history includes more crashes, so growth and worst-fall scores can change.</small>
+      </div>
+
+      <div class="filter-bar__group">
+        <span id="taste-filter-label" class="filter-bar__label">How much of one company feels safe?</span>
+        <div class="seg-group" role="group" aria-labelledby="taste-filter-label">
+          <button
+            v-for="opt in RISK_STYLE_OPTIONS"
+            :key="opt.id"
+            type="button"
+            class="seg-btn"
+            :class="{ 'seg-btn--active': riskStyle === opt.id }"
+            :aria-pressed="riskStyle === opt.id"
+            @click="emit('update:riskStyle', opt.id)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+        <small>{{ comfortCapNote }}</small>
+      </div>
+
+      <button type="button" class="btn btn--ghost filter-bar__refresh" :disabled="loading" @click="emit('refresh')">
+        {{ loading ? 'Updating…' : 'Refresh prices' }}
+      </button>
+    </div>
+
     <!-- 1. Decision Hero: Verdict + Action + Rupee Ranges -->
     <section class="hero-card" :class="toneClass" aria-label="Stock verdict and next step summary">
       <div class="hero-card__top">
-        <div class="pill-row">
-          <span class="status-pill" :class="`status-pill--${plan.verdict.code}`">
-            {{ plan.verdict.label }} · {{ plan.verdict.score }}/100
-          </span>
-          <span class="status-pill status-pill--action" :class="`status-pill--${plan.action.tone}`">
-            {{ plan.action.badge }}
-          </span>
-          <span class="status-pill status-pill--neutral">
-            Market mood: {{ plan.guardrails.marketMoodLabel }}
-          </span>
+        <div class="hero-card__bar">
+          <div class="pill-row">
+            <span class="status-pill" :class="`status-pill--${plan.verdict.code}`">
+              {{ plan.verdict.label }} · {{ plan.verdict.score }}/100
+            </span>
+            <span class="status-pill status-pill--action" :class="`status-pill--${plan.action.tone}`">
+              {{ plan.action.badge }}
+            </span>
+            <span class="status-pill status-pill--neutral">
+              Market mood: {{ plan.guardrails.marketMoodLabel }}
+            </span>
+          </div>
+          <div class="hero-card__actions">
+            <button
+              type="button"
+              class="verdict-info"
+              aria-label="Why this verdict"
+              title="Why this verdict"
+              aria-haspopup="dialog"
+              :aria-expanded="verdictDetailsOpen"
+              @click="verdictDetailsOpen = true"
+            >
+              <Info class="ui-icon" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="btn btn--ghost section-toggle-btn"
+              :aria-expanded="openSections.hero"
+              @click="toggleSection('hero')"
+            >
+              <span>{{ openSections.hero ? 'Hide' : 'Show' }}</span>
+              <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.hero ? '▾' : '▸' }}</span>
+            </button>
+          </div>
         </div>
         <div class="hero-card__meta">
           <span>{{ plan.symbol }} · {{ plan.sector }}</span>
           <span v-if="plan.asOfDate">Updated {{ plan.asOfDate }}</span>
           <span>{{ plan.dataSourceLabel }}</span>
-          <button
-            type="button"
-            class="btn btn--ghost section-toggle-btn"
-            :aria-expanded="openSections.hero"
-            @click="toggleSection('hero')"
-          >
-            <span>{{ openSections.hero ? 'Hide' : 'Show' }}</span>
-            <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.hero ? '▾' : '▸' }}</span>
-          </button>
         </div>
         <p v-if="plan.isSampleData" class="hero-card__sample-warning" role="alert">
           Live prices for {{ plan.symbol }} could not be loaded, so this plan uses practice sample prices.
@@ -200,10 +224,10 @@ function onCashInput(event) {
           <span class="money-box__label">{{ plan.amountRange.label }}</span>
           <strong class="money-box__value">
             <template v-if="plan.amountRange.kind === 'hold'">
-              ₹0 today (Keep holding)
+              Keep holding
             </template>
             <template v-else-if="plan.amountRange.kind === 'none'">
-              ₹0 (Do not buy now)
+              Do not buy now
             </template>
             <template v-else>
               {{ maskableRange(plan.amountRange.minInr, plan.amountRange.maxInr) }}
@@ -214,7 +238,10 @@ function onCashInput(event) {
             class="money-box__sub"
           >
             {{ valuesHidden ? '••• shares' : formatSharesLabel(plan.amountRange.minShares, plan.amountRange.maxShares) }} at
-            {{ formatPricePlain(plan.position.currentPrice) }}/share
+            {{ formatPricePlain(plan.amountRange.sharePrice || plan.position.currentPrice) }}/share
+            <template v-if="plan.action.code === 'trim' && plan.priceZones.stretchSellPrice > (plan.amountRange.sharePrice || 0)">
+              . The second half is counted at {{ formatPricePlain(plan.priceZones.stretchSellPrice) }} in Your Exact Next Steps.
+            </template>
           </span>
           <p class="money-box__note">{{ plan.amountRange.note }}</p>
         </article>
@@ -225,7 +252,7 @@ function onCashInput(event) {
             {{ maskableRange(plan.position.targetValueMinInr, plan.position.targetValueMaxInr) }}
           </strong>
           <span class="money-box__sub">
-            {{ plan.position.targetWeightMinPct }}% – {{ plan.position.targetWeightMaxPct }}% of your stock budget
+            {{ plan.position.targetWeightMinPct }}% – {{ plan.position.targetWeightMaxPct }}% of your portfolio
           </span>
           <p class="money-box__note">
             Safe ceiling for any one company ({{ plan.position.riskLabel }}):
@@ -263,8 +290,9 @@ function onCashInput(event) {
               Current share price: {{ formatPricePlain(plan.position.currentPrice) }}
             </span>
             <p class="money-box__note">
-              Rupee ranges are sized to your {{ maskableInr(plan.position.portfolioBaseInr) }} stock budget and
-              {{ maskableInr(plan.position.cashAvailableInr) }} ready cash.
+              {{ portfolioConnected
+                ? 'Rupee ranges follow your connected portfolio and the taste you picked above.'
+                : 'Rupee ranges follow the taste you picked above.' }}
             </p>
           </template>
         </article>
@@ -272,90 +300,10 @@ function onCashInput(event) {
       </div>
     </section>
 
-    <!-- 2. Interactive Strategy Planner Settings -->
-    <section class="card planner-bar" aria-label="These rupee amounts use your money">
-      <div class="planner-bar__head">
-        <button
-          type="button"
-          class="section-head__trigger"
-          :aria-expanded="openSections.planner"
-          @click="toggleSection('planner')"
-        >
-          <h4>These rupee amounts use your money</h4>
-          <p>{{ assumptionSummary }}</p>
-        </button>
-        <div class="section-head__actions">
-          <button v-if="openSections.planner" type="button" class="btn btn--ghost" :disabled="loading" @click="emit('refresh')">
-            {{ loading ? 'Updating…' : 'Refresh prices' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn--ghost section-toggle-btn"
-            :aria-expanded="openSections.planner"
-            @click="toggleSection('planner')"
-          >
-            <span>{{ openSections.planner ? 'Hide' : 'Change my amounts' }}</span>
-            <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.planner ? '▾' : '▸' }}</span>
-          </button>
-        </div>
-      </div>
-
-      <div v-if="openSections.planner" class="planner-open">
-        <p class="planner-open__help">The buy, hold, and sell ranges above are shares of these numbers. Change a field and the plan updates immediately.</p>
-        <p v-if="planUpdated" class="planner-updated" role="status">Plan updated.</p>
-        <div class="planner-controls">
-          <label class="ctrl-field">
-            <span>
-              How much money is in your stock portfolio?
-              <em v-if="budgetFromAccount" class="ctrl-hint">from connected account</em>
-            </span>
-            <span class="ctrl-input">
-              <span class="ctrl-input__rupee" aria-hidden="true">₹</span>
-              <input
-                type="number"
-                min="50000"
-                step="25000"
-                :value="budgetInr"
-                @input="onBudgetInput"
-              />
-            </span>
-            <small>Used to decide a safe rupee size for this one company.</small>
-          </label>
-
-          <label class="ctrl-field">
-            <span>How much cash can you invest right now?</span>
-            <span class="ctrl-input">
-              <span class="ctrl-input__rupee" aria-hidden="true">₹</span>
-              <input
-                type="number"
-                min="0"
-                step="5000"
-                :value="cashInr"
-                @input="onCashInput"
-              />
-            </span>
-            <small>A buy plan will not suggest more than this.</small>
-          </label>
-
-          <div class="ctrl-field">
-            <span>How much of one company feels safe?</span>
-            <div class="seg-group" role="group" aria-label="How much of one company feels safe?">
-              <button
-                v-for="opt in RISK_STYLE_OPTIONS"
-                :key="opt.id"
-                type="button"
-                class="seg-btn"
-                :class="{ 'seg-btn--active': riskStyle === opt.id }"
-                @click="emit('update:riskStyle', opt.id)"
-              >
-                {{ opt.label }}
-              </button>
-            </div>
-            <small>{{ comfortCapNote }}</small>
-          </div>
-        </div>
-      </div>
-    </section>
+    <StockForecastCard
+      v-if="stockForecast && stockForecast.symbol === plan.symbol"
+      :view="stockForecast"
+    />
 
     <AnalystTargetsCard
       v-if="analystTargets && analystTargets.symbol === plan.symbol"
@@ -402,7 +350,7 @@ function onCashInput(event) {
           <p>Pause buying and re-check quarterly results &amp; company news before holding further.</p>
         </article>
 
-        <article class="zone-tile zone-tile--good">
+        <article v-if="plan.action.code !== 'sell'" class="zone-tile zone-tile--good">
           <span class="zone-tile__tag">Strong dip buy zone</span>
           <strong>
             {{ formatPricePlain(plan.priceZones.strongBuyLow) }} –
@@ -411,7 +359,7 @@ function onCashInput(event) {
           <p>Best discount area for your final buying slice if the market pulls back.</p>
         </article>
 
-        <article class="zone-tile zone-tile--accent">
+        <article v-if="plan.action.code !== 'sell'" class="zone-tile zone-tile--accent">
           <span class="zone-tile__tag">Normal buying zone</span>
           <strong>
             {{ formatPricePlain(plan.priceZones.normalBuyLow) }} –
@@ -435,8 +383,159 @@ function onCashInput(event) {
             {{ formatPricePlain(plan.priceZones.trimReviewPrice) }} –
             {{ formatPricePlain(plan.priceZones.stretchSellPrice) }}
           </strong>
-          <p>Consider trimming extra shares here if {{ plan.symbol }} grows larger than your safe cap.</p>
+          <p v-if="plan.action.code === 'sell'">
+            Follow Your Exact Next Steps for when to sell {{ plan.symbol }}. This zone is not that sell trigger.
+          </p>
+          <p v-else-if="plan.action.code === 'trim'">
+            {{ plan.symbol }} is already above the safe size for this rating. Trim the extra shares in this zone, starting at the sell line.
+          </p>
+          <p v-else>
+            Consider trimming extra shares here if {{ plan.symbol }} grows larger than the safe size for this rating.
+          </p>
         </article>
+      </div>
+    </section>
+
+    <!-- 3b. Staggered Buy & Profit-Booking Plan -->
+    <section
+      v-if="plan.staggeredStrategy"
+      class="card staggered-card"
+      :aria-label="`Staggered buy and ${plan.staggeredStrategy.profitLadder.title.toLowerCase()} strategy for ${plan.symbol}`"
+    >
+      <div class="section-head">
+        <button
+          type="button"
+          class="section-head__trigger"
+          :aria-expanded="openSections.staggered"
+          @click="toggleSection('staggered')"
+        >
+          <h4>Staggered Buy &amp; {{ plan.staggeredStrategy.profitLadder.title }} Plan</h4>
+          <p>
+            {{ activeStaggeredTab === 'profit'
+              ? plan.staggeredStrategy.profitLadder.summary
+              : plan.staggeredStrategy.buyLadder.summary }}
+          </p>
+        </button>
+        <div class="section-head__actions">
+          <div class="staggered-tabs" role="tablist" aria-label="Staggered strategy view">
+            <button
+              type="button"
+              role="tab"
+              class="staggered-tab"
+              :class="{ 'staggered-tab--active': activeStaggeredTab === 'profit' }"
+              :aria-selected="activeStaggeredTab === 'profit'"
+              @click="staggeredTabChoice = 'profit'"
+            >
+              {{ plan.staggeredStrategy.profitLadder.tabLabel }}
+            </button>
+            <button
+              v-if="plan.action.code !== 'sell'"
+              type="button"
+              role="tab"
+              class="staggered-tab"
+              :class="{ 'staggered-tab--active': activeStaggeredTab === 'buy' }"
+              :aria-selected="activeStaggeredTab === 'buy'"
+              @click="staggeredTabChoice = 'buy'"
+            >
+              Buy Ladder (30/35/35%)
+            </button>
+          </div>
+          <button
+            type="button"
+            class="btn btn--ghost section-toggle-btn"
+            :aria-expanded="openSections.staggered"
+            @click="toggleSection('staggered')"
+          >
+            <span>{{ openSections.staggered ? 'Hide' : 'Show' }}</span>
+            <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.staggered ? '▾' : '▸' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="openSections.staggered && activeStaggeredTab === 'profit'" class="staggered-body">
+        <p v-if="plan.staggeredStrategy.profitLadder.taxNudge" class="staggered-tax-nudge">
+          {{ plan.staggeredStrategy.profitLadder.taxNudge }}
+        </p>
+        <ol class="staggered-list">
+          <li
+            v-for="tranche in plan.staggeredStrategy.profitLadder.tranches"
+            :key="tranche.id"
+            class="staggered-row"
+          >
+            <div class="staggered-row__top">
+              <strong class="staggered-row__title">{{ tranche.label }}</strong>
+              <span class="staggered-row__pct">Sell {{ tranche.pct }}%</span>
+            </div>
+            <div class="staggered-row__facts">
+              <div>
+                <span class="fact-key">Trigger price</span>
+                <span class="fact-val">{{ tranche.triggerText }}</span>
+              </div>
+              <div v-if="tranche.shares > 0">
+                <span class="fact-key">Estimated slice</span>
+                <span class="fact-val">
+                  {{ valuesHidden ? '₹•••' : formatInrPlain(tranche.estInr) }}
+                  <small>({{ valuesHidden ? '••• shares' : `${tranche.shares.toLocaleString('en-IN')} ${tranche.shares === 1 ? 'share' : 'shares'}` }})</small>
+                </span>
+              </div>
+            </div>
+            <p class="staggered-row__note"><strong>Why:</strong> {{ tranche.purpose }}</p>
+            <p class="staggered-row__note"><strong>Pause / skip:</strong> {{ tranche.pauseIf }}</p>
+          </li>
+
+          <li v-if="plan.staggeredStrategy.profitLadder.showCore" class="staggered-row staggered-row--core">
+            <div class="staggered-row__top">
+              <strong class="staggered-row__title">Core Hold · Never sell 100%</strong>
+              <span class="staggered-row__pct staggered-row__pct--core">Keep {{ plan.staggeredStrategy.profitLadder.coreHoldPct }}%</span>
+            </div>
+            <div class="staggered-row__facts">
+              <div>
+                <span class="fact-key">Safety trail</span>
+                <span class="fact-val">Hold while above {{ formatPricePlain(plan.staggeredStrategy.profitLadder.trailPrice) }}</span>
+              </div>
+              <div v-if="plan.staggeredStrategy.profitLadder.coreShares > 0">
+                <span class="fact-key">Core stake kept</span>
+                <span class="fact-val">
+                  {{ valuesHidden ? '₹•••' : formatInrPlain(plan.staggeredStrategy.profitLadder.coreEstInr) }}
+                  <small>({{ valuesHidden ? '••• shares' : `${plan.staggeredStrategy.profitLadder.coreShares.toLocaleString('en-IN')} ${plan.staggeredStrategy.profitLadder.coreShares === 1 ? 'share' : 'shares'}` }})</small>
+                </span>
+              </div>
+            </div>
+            <p class="staggered-row__note">
+              <strong>Why:</strong> {{ plan.staggeredStrategy.profitLadder.coreWhy }}
+            </p>
+          </li>
+        </ol>
+      </div>
+
+      <div v-else-if="openSections.staggered && activeStaggeredTab === 'buy'" class="staggered-body">
+        <ol class="staggered-list">
+          <li
+            v-for="tranche in plan.staggeredStrategy.buyLadder.tranches"
+            :key="tranche.id"
+            class="staggered-row"
+          >
+            <div class="staggered-row__top">
+              <strong class="staggered-row__title">{{ tranche.label }}</strong>
+              <span class="staggered-row__pct staggered-row__pct--buy">{{ tranche.pct }}% of budget</span>
+            </div>
+            <div class="staggered-row__facts">
+              <div>
+                <span class="fact-key">Trigger price</span>
+                <span class="fact-val">{{ tranche.triggerText }}</span>
+              </div>
+              <div v-if="tranche.amountInr > 0">
+                <span class="fact-key">Planned slice</span>
+                <span class="fact-val">
+                  {{ valuesHidden ? '₹•••' : formatInrPlain(tranche.amountInr) }}
+                  <small v-if="tranche.shares > 0">({{ valuesHidden ? '••• shares' : `about ${tranche.shares.toLocaleString('en-IN')} ${tranche.shares === 1 ? 'share' : 'shares'}` }})</small>
+                </span>
+              </div>
+            </div>
+            <p class="staggered-row__note"><strong>Why:</strong> {{ tranche.purpose }}</p>
+            <p class="staggered-row__note"><strong>Pause / skip:</strong> {{ tranche.pauseIf }}</p>
+          </li>
+        </ol>
       </div>
     </section>
 
@@ -517,95 +616,6 @@ function onCashInput(event) {
           </div>
         </li>
       </ol>
-    </section>
-
-    <!-- 5. Why This Verdict? Plain-English Health Breakdown -->
-    <section class="card" aria-label="Plain-English stock health breakdown">
-      <div class="section-head">
-        <button
-          type="button"
-          class="section-head__trigger"
-          :aria-expanded="openSections.verdict"
-          @click="toggleSection('verdict')"
-        >
-          <h4>Why We Gave This Verdict (Every Number Explained Simply)</h4>
-          <p>Each check scores 0 to 100 from {{ plan.historyLabel || `${plan.yearsRequested} years` }} of price history, trading activity, and published company filings — translated into everyday English. The overall rating combines every scored check below into one simple score, so you can judge the stock at a glance.</p>
-        </button>
-        <div class="section-head__actions">
-          <button
-            type="button"
-            class="btn btn--ghost section-toggle-btn"
-            :aria-expanded="openSections.verdict"
-            @click="toggleSection('verdict')"
-          >
-            <span>{{ openSections.verdict ? 'Hide' : 'Show' }}</span>
-            <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.verdict ? '▾' : '▸' }}</span>
-          </button>
-        </div>
-      </div>
-
-      <label class="history-window">
-        <span>Judge this stock using</span>
-        <select :value="years" @change="emit('update:years', Number($event.target.value))">
-          <option :value="1">Last 1 year</option>
-          <option :value="3">Last 3 years</option>
-          <option :value="5">Last 5 years</option>
-          <option :value="10">Last 10 years</option>
-        </select>
-        <small>Longer history includes more crashes, so growth and worst-fall scores can change.</small>
-      </label>
-
-      <div v-if="openSections.verdict" class="section-body">
-        <aside
-        class="overall-rating"
-        :class="`overall-rating--${plan.overallRating?.tone || plan.verdict.code}`"
-        :aria-label="`Overall rating: ${plan.overallRating?.score ?? plan.verdict.score} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
-      >
-        <div class="overall-rating__metric">
-          <span class="overall-rating__label">Overall rating</span>
-          <span class="overall-rating__score-row">
-            <strong class="overall-rating__score">{{ plan.overallRating?.score ?? plan.verdict.score }}<small>/100</small></strong>
-            <span class="status-pill" :class="`status-pill--${plan.overallRating?.tone || plan.verdict.code}`">
-              {{ plan.overallRating?.label || plan.verdict.label }}
-            </span>
-          </span>
-          <span class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${plan.overallRating?.score ?? plan.verdict.score} out of 100`">
-            <span
-              class="score-fill"
-              :class="`score-fill--${plan.overallRating?.tone || plan.verdict.code}`"
-              :style="{ width: `${plan.overallRating?.score ?? plan.verdict.score}%` }"
-            />
-          </span>
-        </div>
-        <div v-if="plan.overallRating?.summary || plan.overallRating?.basisNote" class="overall-rating__copy">
-          <span v-if="plan.overallRating?.summary" class="overall-rating__summary">{{ plan.overallRating.summary }}</span>
-          <span v-if="plan.overallRating?.basisNote" class="overall-rating__basis">{{ plan.overallRating.basisNote }}</span>
-        </div>
-      </aside>
-
-      <div class="checks-grid">
-        <article v-for="check in plan.healthChecks" :key="check.id" class="check-card">
-          <div class="check-card__top">
-            <strong>{{ check.title }}</strong>
-            <span class="status-pill" :class="`status-pill--${check.tone}`">
-              {{ check.statusLabel }}
-            </span>
-          </div>
-
-          <div v-if="check.hasData !== false && check.score != null" class="score-bar-row">
-            <div class="score-track" :aria-label="`${check.title}: ${check.score} out of 100`">
-              <span class="score-fill" :class="`score-fill--${check.tone}`" :style="{ width: `${check.score}%` }" />
-            </div>
-            <span class="score-num">{{ check.score }}/100</span>
-          </div>
-          <p v-else class="score-unscored">Not scored — excluded from the overall rating</p>
-
-          <p class="check-card__headline">{{ check.headlineValue }}</p>
-          <p class="check-card__meaning">{{ check.plainMeaning }}</p>
-          <p v-if="check.exampleSentence" class="check-card__example">{{ check.exampleSentence }}</p>
-        </article>
-      </div>
-      </div>
     </section>
 
     <!-- 6. Before You Place Any Order: Tax, Safety & Change-My-Mind Checklist -->
@@ -776,10 +786,150 @@ function onCashInput(event) {
         </table>
       </div>
     </section>
+
+    <AppDrawer
+      v-model:open="verdictDetailsOpen"
+      title="Why this verdict"
+      description="Overall rating and every health check behind this verdict."
+      wide
+    >
+      <p class="verdict-drawer__lead">
+        Each check scores 0 to 100 from {{ plan.historyLabel || `${plan.yearsRequested} years` }} of price history, trading activity, and published company filings — translated into everyday English.
+      </p>
+      <aside
+        class="overall-rating"
+        :class="`overall-rating--${plan.overallRating?.tone || plan.verdict.code}`"
+        :aria-label="`Overall rating: ${plan.overallRating?.score ?? plan.verdict.score} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
+      >
+        <div class="overall-rating__metric">
+          <span class="overall-rating__label">Overall rating</span>
+          <span class="overall-rating__score-row">
+            <strong class="overall-rating__score">{{ plan.overallRating?.score ?? plan.verdict.score }}<small>/100</small></strong>
+            <span class="status-pill" :class="`status-pill--${plan.overallRating?.tone || plan.verdict.code}`">
+              {{ plan.overallRating?.label || plan.verdict.label }}
+            </span>
+          </span>
+          <span class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${plan.overallRating?.score ?? plan.verdict.score} out of 100`">
+            <span
+              class="score-fill"
+              :class="`score-fill--${plan.overallRating?.tone || plan.verdict.code}`"
+              :style="{ width: `${plan.overallRating?.score ?? plan.verdict.score}%` }"
+            />
+          </span>
+        </div>
+        <div v-if="plan.overallRating?.summary || plan.overallRating?.basisNote" class="overall-rating__copy">
+          <span v-if="plan.overallRating?.summary" class="overall-rating__summary">{{ plan.overallRating.summary }}</span>
+          <span v-if="plan.overallRating?.basisNote" class="overall-rating__basis">{{ plan.overallRating.basisNote }}</span>
+        </div>
+      </aside>
+
+      <p v-if="!plan.healthChecks?.length" class="score-unscored">
+        Health checks could not be loaded for {{ plan.symbol }} yet. Refresh prices to try again.
+      </p>
+      <div v-else class="checks-grid">
+        <article v-for="check in plan.healthChecks" :key="check.id" class="check-card">
+          <div class="check-card__top">
+            <strong>{{ check.title }}</strong>
+            <span class="status-pill" :class="`status-pill--${check.tone}`">
+              {{ check.statusLabel }}
+            </span>
+          </div>
+
+          <div v-if="check.hasData !== false && check.score != null" class="score-bar-row">
+            <div class="score-track" role="img" :aria-label="`${check.title}: ${check.score} out of 100`">
+              <span class="score-fill" :class="`score-fill--${check.tone}`" :style="{ width: `${check.score}%` }" />
+            </div>
+            <span class="score-num">{{ check.score }}/100</span>
+          </div>
+          <p v-else class="score-unscored">Not scored — excluded from the overall rating</p>
+
+          <p class="check-card__headline">{{ check.headlineValue }}</p>
+          <p class="check-card__meaning">{{ check.plainMeaning }}</p>
+          <p v-if="check.exampleSentence" class="check-card__example">{{ check.exampleSentence }}</p>
+        </article>
+      </div>
+    </AppDrawer>
   </div>
 </template>
 
 <style scoped>
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.9rem 1.5rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: var(--canvas-lift);
+}
+
+.filter-bar__group {
+  flex: 1 1 18rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.83rem;
+  color: var(--ink-soft);
+}
+
+.filter-bar__label {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.filter-bar__group small {
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.filter-bar__refresh {
+  align-self: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .filter-bar .seg-btn {
+    flex: 1 1 auto;
+  }
+
+  .filter-bar__refresh {
+    width: 100%;
+  }
+}
+
+.verdict-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -0.45rem 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.verdict-info:hover,
+.verdict-info:focus-visible {
+  color: var(--ink);
+  background: var(--canvas-lift);
+}
+
+.verdict-info:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.verdict-drawer__lead {
+  margin: 0 0 0.9rem;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
 .plan-wrap {
   display: flex;
   flex-direction: column;
@@ -807,10 +957,25 @@ function onCashInput(event) {
 
 .hero-card__top {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+}
+
+.hero-card__bar {
+  display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.65rem;
+}
+
+.hero-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .pill-row {
@@ -818,6 +983,18 @@ function onCashInput(event) {
   flex-wrap: wrap;
   gap: 0.45rem;
   align-items: center;
+  min-width: 0;
+}
+
+@media (min-width: 430px) {
+  .hero-card__bar {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .pill-row {
+    flex: 1 1 auto;
+  }
 }
 
 .status-pill {
@@ -957,8 +1134,7 @@ function onCashInput(event) {
   line-height: 1.45;
 }
 
-.section-head,
-.planner-bar__head {
+.section-head {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -966,22 +1142,16 @@ function onCashInput(event) {
   gap: 0.75rem;
 }
 
-.section-head h4,
-.planner-bar__head h4 {
+.section-head h4 {
   margin: 0;
   font-size: 1.05rem;
 }
 
-.section-head p,
-.planner-bar__head p {
+.section-head p {
   margin: 0.2rem 0 0;
   font-size: 0.87rem;
   color: var(--ink-soft);
   max-width: 72ch;
-}
-
-.planner-bar__head p {
-  max-width: none;
 }
 
 .section-head__trigger {
@@ -992,6 +1162,11 @@ function onCashInput(event) {
   color: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.hero-card__top .hero-card__headline {
+  flex: none;
+  width: 100%;
 }
 
 .section-head__trigger:hover h4,
@@ -1111,125 +1286,6 @@ function onCashInput(event) {
   }
 }
 
-.planner-open {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.planner-open__help,
-.planner-updated {
-  margin: 0;
-  font-size: 0.87rem;
-  color: var(--ink-soft);
-  max-width: none;
-}
-
-.planner-updated {
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-.planner-controls {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0.85rem;
-  align-items: start;
-}
-
-.ctrl-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.83rem;
-  color: var(--ink-soft);
-}
-
-.ctrl-field small,
-.history-window small {
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--ink-soft);
-}
-
-.history-window {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-  font-size: 0.83rem;
-  color: var(--ink-soft);
-}
-
-.history-window small {
-  flex: 1 0 100%;
-}
-
-.history-window select {
-  width: 14rem;
-  max-width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0.5rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--canvas);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.92rem;
-}
-
-@media (max-width: 640px) {
-  .history-window select {
-    width: 100%;
-  }
-}
-
-.ctrl-input {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 44px;
-  padding: 0 0.65rem;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--canvas);
-}
-
-.ctrl-input__rupee {
-  color: var(--ink-soft);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.ctrl-field input,
-.ctrl-field select {
-  padding: 0.5rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--canvas);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.92rem;
-}
-
-.ctrl-input input {
-  flex: 1;
-  min-width: 0;
-  align-self: stretch;
-  padding-left: 0;
-  padding-right: 0;
-  border: 0;
-  background: transparent;
-}
-
-.ctrl-hint {
-  font-style: normal;
-  font-size: 0.75rem;
-  color: var(--accent-text);
-  margin-left: 0.3rem;
-}
-
 .seg-group {
   display: flex;
   flex-wrap: wrap;
@@ -1321,6 +1377,116 @@ function onCashInput(event) {
   font-size: 0.84rem;
   color: var(--ink-soft);
   line-height: 1.42;
+}
+
+.staggered-tabs {
+  display: inline-flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.staggered-tab {
+  padding: 0.38rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.staggered-tab--active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.staggered-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.staggered-tax-nudge {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2, var(--surface));
+  font-size: 0.84rem;
+  color: var(--ink);
+}
+
+.staggered-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.75rem;
+}
+
+.staggered-row {
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.staggered-row--core {
+  border-style: dashed;
+}
+
+.staggered-row__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.staggered-row__title {
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.staggered-row__pct {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.staggered-row__pct--core {
+  color: var(--good);
+  border-color: var(--good);
+}
+
+.staggered-row__pct--buy {
+  color: var(--accent-text, var(--accent));
+}
+
+.staggered-row__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.staggered-row__note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.staggered-row__note strong {
+  color: var(--ink);
 }
 
 .step-list {
