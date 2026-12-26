@@ -36,6 +36,36 @@ function holdingPrice(row) {
   return toNumber(row?.price ?? row?.lastPrice ?? row?.last ?? row?.ltp);
 }
 
+function quantityOrNull(value) {
+  return toNumber(value);
+}
+
+function holdingQuantityBuckets(row) {
+  const settled = quantityOrNull(row?.settledQty);
+  const t1 = quantityOrNull(row?.t1Qty ?? row?.t1_quantity);
+  const pledged = quantityOrNull(row?.pledgedQty ?? row?.collateral_quantity);
+  const sellable = quantityOrNull(row?.sellableQty);
+  if (settled != null || t1 != null || pledged != null || sellable != null) {
+    return {
+      settledQty: settled,
+      t1Qty: t1,
+      pledgedQty: pledged,
+      sellableQty: sellable != null ? sellable : settled,
+    };
+  }
+  return {
+    settledQty: null,
+    t1Qty: null,
+    pledgedQty: null,
+    sellableQty: null,
+  };
+}
+
+function addNullable(left, right) {
+  if (left == null && right == null) return null;
+  return (left ?? 0) + (right ?? 0);
+}
+
 function holdingAveragePrice(row, quantity, currentValue) {
   const direct = toNumber(row?.averagePrice ?? row?.average ?? row?.average_price ?? row?.avgPrice);
   if (direct != null && direct > 0) return direct;
@@ -103,7 +133,8 @@ export function summarizePortfolioHoldings(holdings) {
     const symbol = normalizeSearchSymbol(row?.symbol ?? row?.tradingsymbol ?? row?.ticker);
     if (!symbol) continue;
     const value = holdingMarketValue(row);
-    const quantity = toNumber(row?.quantity ?? row?.qty) || 0;
+    const quantity = toNumber(row?.quantity ?? row?.qty);
+    const buckets = holdingQuantityBuckets(row);
     const price = holdingPrice(row);
     const avg = holdingAveragePrice(row, quantity, value);
     const pnl = toNumber(row?.pnl);
@@ -114,7 +145,11 @@ export function summarizePortfolioHoldings(holdings) {
       const prevInvested = existing.investedValue || 0;
       const addInvested = avg != null && quantity > 0 ? avg * quantity : (pnl != null ? value - pnl : 0);
       existing.value += value;
-      existing.quantity += quantity;
+      existing.quantity = addNullable(existing.quantity, quantity);
+      existing.settledQty = addNullable(existing.settledQty, buckets.settledQty);
+      existing.t1Qty = addNullable(existing.t1Qty, buckets.t1Qty);
+      existing.pledgedQty = addNullable(existing.pledgedQty, buckets.pledgedQty);
+      existing.sellableQty = addNullable(existing.sellableQty, buckets.sellableQty);
       existing.investedValue = prevInvested + Math.max(0, addInvested);
       if (price != null && price > 0) existing.price = price;
       if (existing.quantity > 0 && existing.investedValue > 0) {
@@ -131,6 +166,10 @@ export function summarizePortfolioHoldings(holdings) {
         symbol,
         name: String(row?.name || row?.company || symbol).trim(),
         quantity,
+        settledQty: buckets.settledQty,
+        t1Qty: buckets.t1Qty,
+        pledgedQty: buckets.pledgedQty,
+        sellableQty: buckets.sellableQty,
         price: price != null && price > 0 ? price : (quantity > 0 && value > 0 ? value / quantity : null),
         averagePrice: avg,
         value,

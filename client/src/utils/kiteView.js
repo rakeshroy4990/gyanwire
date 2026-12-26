@@ -1,3 +1,5 @@
+import { kiteSellableQuantity } from './deepAnalysisStockInput.js';
+
 const TOOLS = {
   get_holdings: 'holdings',
   get_positions: 'positions',
@@ -27,6 +29,10 @@ function accountHolding(row) {
     name: '',
     exchange: row.exchange || '',
     quantity: quantity ?? '',
+    settledQty: row.settledQty ?? null,
+    t1Qty: row.t1Qty ?? null,
+    pledgedQty: row.pledgedQty ?? null,
+    sellableQty: row.sellableQty ?? null,
     value: quantity != null && price != null ? quantity * price : '',
     price: price ?? '',
     change: row.change ?? '',
@@ -131,12 +137,17 @@ function asList(data) {
 function holdingRows(items) {
   return items.filter(isRow).map((item) => {
     const quantity = kiteQuantity(item);
+    const buckets = kiteSellableQuantity(item);
     const average = numberOf(item.average_price);
     const last = numberOf(item.last_price);
     return {
       symbol: text(item.tradingsymbol),
       exchange: text(item.exchange),
       quantity,
+      settledQty: buckets.settledQty,
+      t1Qty: buckets.t1Qty,
+      pledgedQty: buckets.pledgedQty,
+      sellableQty: buckets.sellableQty,
       average,
       last,
       pnl: kitePnl(item, quantity, last, average),

@@ -8,6 +8,7 @@ import {
   RISK_STYLE_OPTIONS,
   formatInrPlain,
   formatPricePlain,
+  formatPriceRange,
   formatSharesLabel,
 } from '../../utils/deepAnalysisPlan.js';
 
@@ -38,6 +39,7 @@ const emit = defineEmits([
 
 const openSections = ref({
   hero: true,
+  rating: true,
   zones: true,
   staggered: true,
   steps: true,
@@ -102,6 +104,16 @@ function formatCapTier(raw) {
   if (upper === 'MID' || upper === 'MIDCAP') return 'Mid-size company';
   if (upper === 'SMALL' || upper === 'SMALLCAP') return 'Small company';
   return raw || 'All sizes';
+}
+
+function isScored(item) {
+  return item?.hasData !== false && item?.score != null;
+}
+
+function sectionBand(score) {
+  if (score >= 68) return 'Strong';
+  if (score >= 45) return 'Mixed';
+  return 'Weak';
 }
 
 </script>
@@ -229,6 +241,9 @@ function formatCapTier(raw) {
             <template v-else-if="plan.amountRange.kind === 'none'">
               Do not buy now
             </template>
+            <template v-else-if="plan.amountRange.kind === 'blocked'">
+              {{ plan.amountRange.label }}
+            </template>
             <template v-else>
               {{ maskableRange(plan.amountRange.minInr, plan.amountRange.maxInr) }}
             </template>
@@ -246,7 +261,7 @@ function formatCapTier(raw) {
           <p class="money-box__note">{{ plan.amountRange.note }}</p>
         </article>
 
-        <article class="money-box">
+        <article v-if="!plan.actionAdviceBlocked" class="money-box">
           <span class="money-box__label">Safe total holding size for {{ plan.symbol }}</span>
           <strong class="money-box__value">
             {{ maskableRange(plan.position.targetValueMinInr, plan.position.targetValueMaxInr) }}
@@ -284,10 +299,16 @@ function formatCapTier(raw) {
               </template>
             </p>
           </template>
+          <template v-else-if="plan.actionAdviceBlocked && plan.position.shares">
+            <strong class="money-box__value">{{ valuesHidden ? '•••' : plan.position.shares.toLocaleString('en-IN') }} shares</strong>
+            <span class="money-box__sub">
+              Current share price: {{ plan.position.currentPrice == null ? 'Not available' : formatPricePlain(plan.position.currentPrice) }}
+            </span>
+          </template>
           <template v-else>
             <strong class="money-box__value">Not owned yet</strong>
             <span class="money-box__sub">
-              Current share price: {{ formatPricePlain(plan.position.currentPrice) }}
+              Current share price: {{ plan.position.currentPrice == null ? 'Not available' : formatPricePlain(plan.position.currentPrice) }}
             </span>
             <p class="money-box__note">
               {{ portfolioConnected
@@ -301,17 +322,130 @@ function formatCapTier(raw) {
     </section>
 
     <StockForecastCard
-      v-if="stockForecast && stockForecast.symbol === plan.symbol"
+      v-if="!plan.actionAdviceBlocked && stockForecast && stockForecast.symbol === plan.symbol"
       :view="stockForecast"
     />
 
     <AnalystTargetsCard
-      v-if="analystTargets && analystTargets.symbol === plan.symbol"
+      v-if="!plan.actionAdviceBlocked && analystTargets && analystTargets.symbol === plan.symbol"
       :view="analystTargets"
     />
 
+    <section class="card rating-card" aria-label="Stock rating by core area">
+      <div class="section-head rating-card__head">
+        <button
+          type="button"
+          class="section-head__trigger"
+          :aria-expanded="openSections.rating"
+          @click="toggleSection('rating')"
+        >
+          <h4>Rating by core area</h4>
+          <p>
+            Each area is rated from 0 to 100 using {{ plan.historyLabel || `${plan.yearsRequested} years` }} of price history and company reports. Compare the area ratings to see which part of {{ plan.symbol }} is strong or weak.
+          </p>
+        </button>
+        <div class="section-head__actions">
+          <button
+            type="button"
+            class="btn btn--ghost section-toggle-btn"
+            :aria-expanded="openSections.rating"
+            @click="toggleSection('rating')"
+          >
+            <span>{{ openSections.rating ? 'Hide' : 'Show' }}</span>
+            <span class="section-toggle-btn__chevron" aria-hidden="true">{{ openSections.rating ? '▾' : '▸' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div v-if="openSections.rating" class="section-body">
+        <aside
+          class="overall-rating"
+          :class="`overall-rating--${plan.overallRating?.tone || plan.verdict.code}`"
+          :aria-label="`Overall rating: ${plan.overallRating?.score ?? plan.verdict.score} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
+        >
+          <div class="overall-rating__metric">
+            <span class="overall-rating__label">Overall rating</span>
+            <span class="overall-rating__score-row">
+              <strong class="overall-rating__score">{{ plan.overallRating?.score ?? plan.verdict.score }}<small>/100</small></strong>
+              <span class="status-pill" :class="`status-pill--${plan.overallRating?.tone || plan.verdict.code}`">
+                {{ plan.overallRating?.label || plan.verdict.label }}
+              </span>
+            </span>
+            <span class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${plan.overallRating?.score ?? plan.verdict.score} out of 100`">
+              <span
+                class="score-fill"
+                :class="`score-fill--${plan.overallRating?.tone || plan.verdict.code}`"
+                :style="{ width: `${plan.overallRating?.score ?? plan.verdict.score}%` }"
+              />
+            </span>
+          </div>
+          <div v-if="plan.overallRating?.summary || plan.overallRating?.basisNote" class="overall-rating__copy">
+            <span v-if="plan.overallRating?.summary" class="overall-rating__summary">{{ plan.overallRating.summary }}</span>
+            <span v-if="plan.overallRating?.basisNote" class="overall-rating__basis">{{ plan.overallRating.basisNote }}</span>
+          </div>
+        </aside>
+
+        <p v-if="!plan.ratingSections?.length" class="rating-empty" role="status">
+          Area ratings could not be loaded for {{ plan.symbol }} yet. Refresh prices to try again.
+        </p>
+        <div v-else class="rating-sections">
+          <article
+            v-for="section in plan.ratingSections"
+            :key="section.id"
+            class="rating-section"
+            :aria-label="isScored(section) ? `${section.label} rating: ${section.score} out of 100, ${sectionBand(section.score)}` : `${section.label} rating: no score`"
+          >
+            <header class="rating-section__head">
+              <div class="rating-section__title">
+                <h5>{{ section.label }}</h5>
+                <p v-if="isScored(section)" class="rating-section__score">
+                  {{ section.score }}<small>/100</small>
+                </p>
+              </div>
+              <span
+                v-if="isScored(section)"
+                class="status-pill"
+                :class="`status-pill--${section.tone}`"
+              >
+                {{ sectionBand(section.score) }}
+              </span>
+              <p v-else class="rating-section__empty">No score for this area, so it is left out of the overall rating.</p>
+            </header>
+            <div
+              v-if="isScored(section)"
+              class="score-track rating-section__track"
+              role="img"
+              :aria-label="`${section.label}: ${section.score} out of 100`"
+            >
+              <span class="score-fill" :class="`score-fill--${section.tone}`" :style="{ width: `${section.score}%` }" />
+            </div>
+            <div class="checks-grid">
+              <article v-for="check in section.checks" :key="check.id" class="check-card">
+                <div class="check-card__top">
+                  <strong>{{ check.title }}</strong>
+                  <span class="status-pill" :class="`status-pill--${check.tone}`">
+                    {{ check.statusLabel }}
+                  </span>
+                </div>
+                <div v-if="isScored(check)" class="score-bar-row">
+                  <div class="score-track" role="img" :aria-label="`${check.title}: ${check.score} out of 100`">
+                    <span class="score-fill" :class="`score-fill--${check.tone}`" :style="{ width: `${check.score}%` }" />
+                  </div>
+                  <span class="score-num">{{ check.score }}/100</span>
+                </div>
+                <p v-else class="score-unscored">Left out of the overall rating</p>
+                <p class="check-card__headline">{{ check.headlineValue }}</p>
+                <p class="check-card__meaning">{{ check.plainMeaning }}</p>
+                <p v-if="check.exampleSentence" class="check-card__example">{{ check.exampleSentence }}</p>
+              </article>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- 3. Visual Price Zones Map -->
-    <section class="card" aria-label="Price zones for buying, holding, and taking profit">
+    <section v-if="!plan.actionAdviceBlocked" class="card" aria-label="Price zones for buying, holding, and taking profit">
       <div class="section-head">
         <button
           type="button"
@@ -350,22 +484,20 @@ function formatCapTier(raw) {
           <p>Pause buying and re-check quarterly results &amp; company news before holding further.</p>
         </article>
 
-        <article v-if="plan.action.code !== 'sell'" class="zone-tile zone-tile--good">
-          <span class="zone-tile__tag">Strong dip buy zone</span>
+        <article v-if="plan.action.code !== 'sell' && plan.priceZones.buyRangeHigh" class="zone-tile zone-tile--good">
+          <span class="zone-tile__tag">Deeper buy slice</span>
           <strong>
-            {{ formatPricePlain(plan.priceZones.strongBuyLow) }} –
-            {{ formatPricePlain(plan.priceZones.strongBuyHigh) }}
+            {{ formatPriceRange(plan.priceZones.strongBuyLow, plan.priceZones.strongBuyHigh) }}
           </strong>
-          <p>Best discount area for your final buying slice if the market pulls back.</p>
+          <p>Lower half of the buy range, kept for the last buying slice if the market pulls back.</p>
         </article>
 
-        <article v-if="plan.action.code !== 'sell'" class="zone-tile zone-tile--accent">
-          <span class="zone-tile__tag">Normal buying zone</span>
+        <article v-if="plan.priceZones.buyRangeHigh" class="zone-tile zone-tile--accent">
+          <span class="zone-tile__tag">Buy range</span>
           <strong>
-            {{ formatPricePlain(plan.priceZones.normalBuyLow) }} –
-            {{ formatPricePlain(plan.priceZones.normalBuyHigh) }}
+            {{ formatPriceRange(plan.priceZones.buyRangeLow, plan.priceZones.buyRangeHigh) }}
           </strong>
-          <p>Reasonable zone for calm, step-by-step fixed-price buy orders when the stock looks healthy.</p>
+          <p>Buy only in this range. Every price here still leaves at least 10% profit to the sell line.</p>
         </article>
 
         <article class="zone-tile zone-tile--current">
@@ -398,7 +530,7 @@ function formatCapTier(raw) {
 
     <!-- 3b. Staggered Buy & Profit-Booking Plan -->
     <section
-      v-if="plan.staggeredStrategy"
+      v-if="plan.staggeredStrategy && !plan.actionAdviceBlocked"
       class="card staggered-card"
       :aria-label="`Staggered buy and ${plan.staggeredStrategy.profitLadder.title.toLowerCase()} strategy for ${plan.symbol}`"
     >
@@ -540,7 +672,7 @@ function formatCapTier(raw) {
     </section>
 
     <!-- 4. Exact Step-by-Step Next Actions -->
-    <section class="card" aria-label="Step-by-step next actions">
+    <section v-if="!plan.actionAdviceBlocked" class="card" aria-label="Step-by-step next actions">
       <div class="section-head">
         <button
           type="button"
@@ -619,7 +751,7 @@ function formatCapTier(raw) {
     </section>
 
     <!-- 6. Before You Place Any Order: Tax, Safety & Change-My-Mind Checklist -->
-    <section class="card" aria-label="Safety checks, tax rules, and what could change this plan">
+    <section v-if="!plan.actionAdviceBlocked" class="card" aria-label="Safety checks, tax rules, and what could change this plan">
       <div class="section-head">
         <button
           type="button"
@@ -794,7 +926,7 @@ function formatCapTier(raw) {
       wide
     >
       <p class="verdict-drawer__lead">
-        Each check scores 0 to 100 from {{ plan.historyLabel || `${plan.yearsRequested} years` }} of price history, trading activity, and published company filings — translated into everyday English.
+        Each check scores 0 to 100 using {{ plan.historyLabel || `${plan.yearsRequested} years` }} of price history and company reports, written in everyday English.
       </p>
       <aside
         class="overall-rating"
@@ -835,13 +967,13 @@ function formatCapTier(raw) {
             </span>
           </div>
 
-          <div v-if="check.hasData !== false && check.score != null" class="score-bar-row">
+          <div v-if="isScored(check)" class="score-bar-row">
             <div class="score-track" role="img" :aria-label="`${check.title}: ${check.score} out of 100`">
               <span class="score-fill" :class="`score-fill--${check.tone}`" :style="{ width: `${check.score}%` }" />
             </div>
             <span class="score-num">{{ check.score }}/100</span>
           </div>
-          <p v-else class="score-unscored">Not scored — excluded from the overall rating</p>
+          <p v-else class="score-unscored">Left out of the overall rating</p>
 
           <p class="check-card__headline">{{ check.headlineValue }}</p>
           <p class="check-card__meaning">{{ check.plainMeaning }}</p>
@@ -1613,13 +1745,103 @@ function formatCapTier(raw) {
   color: var(--ink);
 }
 
+.rating-card__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.rating-card__head .section-head__trigger {
+  min-width: 0;
+  flex: none;
+}
+
+.rating-empty {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  background: var(--canvas-lift);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.rating-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.rating-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.rating-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+}
+
+.rating-section__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.7rem;
+  min-width: 0;
+}
+
+.rating-section__head h5 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.rating-section__score {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.rating-section__score small {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}
+
+.rating-section__track {
+  width: 100%;
+}
+
+.rating-section__empty {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
 .checks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
   gap: 0.85rem;
+  min-width: 0;
 }
 
 .check-card {
+  min-width: 0;
   padding: 0.95rem 1.05rem;
   border-radius: 10px;
   border: 1px solid var(--line);

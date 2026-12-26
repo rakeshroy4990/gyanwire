@@ -112,6 +112,21 @@ describe('readTickertape', () => {
     });
   });
 
+  it('does not use average buy price as the live holding price', () => {
+    const shaped = readTickertape([{
+      name: 'get_holdings',
+      ok: true,
+      data: [{
+        symbol: 'LICI',
+        quantity: 760,
+        averagePrice: 402,
+        value: 305140,
+      }],
+    }]);
+    expect(shaped.holdings[0].averagePrice).toBe(402);
+    expect(shaped.holdings[0].price).toBe('');
+  });
+
   it('reads imported mutual funds and leaves sector peers out', () => {
     const performance = {
       funds: [
