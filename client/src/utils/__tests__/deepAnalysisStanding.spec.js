@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { rankStanding } from '../deepAnalysisStanding.js';
+
+const stock = (symbol, sales, sector = 'Chemicals', industry = 'Specialty Chemicals') => ({
+  symbol, found: true,
+  fundamentals: { source: 'TEST_FIXTURE', as_of_date: '2026-09-30', sector, industry, revenue_yoy_pct: sales },
+});
+const asOfToday = '2026-12-26';
+
+describe('same-sector standing', () => {
+  it('returns current plus 3 strongest comparable peers, independently of ordering and duplicates', () => {
+    const result = rankStanding({ stock: stock('SELF', 15), asOfToday, peers: [
+      stock('LOW', 2), stock('HIGH', 40), stock('MEDIUM', 20), stock('THIRD', 10),
+      stock('HIGH', 40), stock('SELF', 90), stock('OTHER', 90, 'Pharmaceuticals', 'Drug Manufacturers'),
+      stock('WRONGINDUSTRY', 90, 'Chemicals', 'Agricultural Inputs'),
+    ] });
+    expect(result.comparisonRows.map(row => row.symbol)).toEqual(['SELF', 'HIGH', 'MEDIUM', 'THIRD']);
+    expect(result.peerCount).toBe(3);
+    expect(result.rankPosition).toBe(3);
+    expect(result.score).toBe(result.comparisonRows[0].currentScore);
+    expect(result.comparisonRows[1]).toMatchObject({ sharedMetrics: 1, peerScore: expect.any(Number), currentScore: expect.any(Number) });
+  });
+
+  it('retains current and three reference peers when no metrics or API results are available', () => {
+    const result = rankStanding({ stock: { symbol: 'HDFCBANK', found: true }, asOfToday });
+    expect(result.comparisonRows.map(row => row.symbol)).toEqual(['HDFCBANK', 'ICICIBANK', 'KOTAKBANK', 'AXISBANK']);
+    expect(result.score).toBeNull();
+    expect(result.comparisonRows.slice(1).every(row => row.referenceOnly && row.peerScore == null)).toBe(true);
+  });
+
+  it('keeps an unmatched stock visible without inventing peers or a rank', () => {
+    const result = rankStanding({ stock: { symbol: 'UNMATCHED', found: true }, peers: [stock('OTHER', 30)], asOfToday });
+    expect(result.comparisonRows).toEqual([{ symbol: 'UNMATCHED', current: true }]);
+    expect(result.score).toBeNull();
+  });
+
+  it('includes same-sector companies with missing or stale metrics but never scores them', () => {
+    const stale = stock('STALE', 50);
+    stale.fundamentals.as_of_date = '2025-01-01';
+    const result = rankStanding({ stock: stock('SELF', 15), peers: [stale, stock('NO_METRIC', null)], asOfToday });
+    expect(result.comparisonRows).toHaveLength(3);
+    expect(result.peerCount).toBe(0);
+    expect(result.score).toBeNull();
+  });
+  it('finds sector reference names even when the selected ticker is not in the reference list', () => {
+    const result = rankStanding({ stock: stock('NEWBANK', 15, 'Financial Services', 'Banks - Regional'), asOfToday });
+    expect(result.comparisonRows.map(row => row.symbol)).toEqual(['NEWBANK', 'HDFCBANK', 'ICICIBANK', 'SBIN']);
+    expect(result.score).toBeNull();
+  });
+
+  it('withholds scores for unpublished and future peer data in a dated market snapshot', () => {
+    const current = { ...stock('SELF', 15), marketSession: { asOf: '2026-12-26T06:30:00Z' } };
+    const published = stock('PUBLISHED', 40);
+    published.fundamentals.metricEvidence = { revenue_yoy_pct: { source: 'TEST_FIXTURE', period: '2026-09-30', publishedAt: '2026-11-01' } };
+    const future = stock('FUTURE', 50);
+    future.fundamentals.metricEvidence = { revenue_yoy_pct: { source: 'TEST_FIXTURE', period: '2026-09-30', publishedAt: '2027-01-01' } };
+    const result = rankStanding({ stock: current, peers: [published, future, stock('UNDATED', 50)], asOfToday });
+    expect(result.comparisonRows[1]).toMatchObject({ symbol: 'PUBLISHED', peerScore: expect.any(Number) });
+    expect(result.comparisonRows.slice(2).every(row => row.peerScore === null)).toBe(true);
+    expect(result.score).toBeNull();
+  });
+
+});

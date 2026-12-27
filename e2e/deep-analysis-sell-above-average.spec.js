@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/deepAnalysisTest.js';
 import { mockSignedIn } from './fixtures/mockApi.js';
 
 function ok(data) {

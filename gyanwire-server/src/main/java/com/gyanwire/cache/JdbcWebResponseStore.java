@@ -7,6 +7,9 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Duration;
+import java.time.Instant;
+import java.sql.Timestamp;
 
 @Repository
 public class JdbcWebResponseStore implements WebResponseStore {
@@ -37,13 +40,20 @@ public class JdbcWebResponseStore implements WebResponseStore {
 
     @Override
     public <T> Optional<T> recall(String key, TypeReference<T> type) {
+        return recallSince(key, type, null);
+    }
+
+    @Override
+    public <T> Optional<T> recallFresh(String key, TypeReference<T> type, Duration maxAge) {
+        return recallSince(key, type, Timestamp.from(Instant.now().minus(maxAge)));
+    }
+
+    private <T> Optional<T> recallSince(String key, TypeReference<T> type, Timestamp cutoff) {
         if (key == null || key.isBlank() || type == null) return Optional.empty();
         try {
-            List<String> rows = jdbc.query(
-                    "SELECT payload::text FROM web_response_cache WHERE cache_key = ?",
-                    (rs, row) -> rs.getString(1),
-                    key
-            );
+            String sql = "SELECT payload::text FROM web_response_cache WHERE cache_key = ?";
+            List<String> rows = cutoff == null ? jdbc.query(sql, (rs, row) -> rs.getString(1), key)
+                    : jdbc.query(sql + " AND fetched_at >= ?", (rs, row) -> rs.getString(1), key, cutoff);
             if (rows.isEmpty() || rows.get(0) == null || rows.get(0).isBlank()) return Optional.empty();
             T body = mapper.readValue(rows.get(0), type);
             return body == null ? Optional.empty() : Optional.of(body);

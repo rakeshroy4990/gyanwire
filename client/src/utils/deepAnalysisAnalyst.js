@@ -1,5 +1,5 @@
 import { formatPricePlain, formatPriceRange } from './deepAnalysisPlan.js';
-import { analystPriceZones } from './deepAnalysisZones.js';
+import { analystBriefAsOf, analystPriceZones } from './deepAnalysisZones.js';
 
 function numberOf(value) {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -74,33 +74,7 @@ export function planSharePrice(plan, symbol) {
  * View model for the Deep Analysis analyst-target card.
  * Bands come from dated analyst targets and the Task 6 zone table.
  */
-function isoDate(value) {
-  if (value == null || value === '') return null;
-  const text = String(value).trim().slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
-}
-
-function newestDate(values) {
-  const dates = values.map(isoDate).filter(Boolean).sort();
-  return dates.length ? dates[dates.length - 1] : null;
-}
-
-export function analystTargetAsOf(brief) {
-  if (!brief || typeof brief !== 'object') return null;
-  const noteDates = Array.isArray(brief.notes) ? brief.notes.map((note) => note?.date) : [];
-  const callDates = Array.isArray(brief.calls) ? brief.calls.map((call) => call?.date) : [];
-  return newestDate([brief.asOf, brief.as_of, brief.date, brief.updatedAt, ...noteDates, ...callDates]);
-}
-
-function daysBetween(earlier, later) {
-  const start = isoDate(earlier);
-  const end = isoDate(later);
-  if (!start || !end) return null;
-  const startMs = Date.parse(`${start}T00:00:00Z`);
-  const endMs = Date.parse(`${end}T00:00:00Z`);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
-  return Math.round((endMs - startMs) / 86400000);
-}
+export const analystTargetAsOf = analystBriefAsOf;
 
 function emptyView(ticker, status, message, extra = {}) {
   return {
@@ -156,10 +130,10 @@ export function analystTargetView({
   }
   const amount = numberOf(price);
   const zones = analystPriceZones({ brief, price, asOf, overCap });
-  const targetAsOf = analystTargetAsOf(brief);
-  const today = isoDate(asOf) || new Date().toISOString().slice(0, 10);
-  const age = daysBetween(targetAsOf, today);
-  const stale = age != null && age > 90;
+  const targetAsOf = zones.reference.asOf;
+  const historyLabel = {
+    stale: 'Stale', future: 'Future date', low_coverage: 'Limited coverage', invalid: 'Invalid values',
+  }[zones.reference.reason] || 'Dated';
   const bandsOn = zones.bands != null;
   const rank = overCap || !bandsOn || amount == null || !(amount > 0)
     ? null
@@ -176,7 +150,8 @@ export function analystTargetView({
     analysts: textOf(brief?.analysts),
     priceLabel: amount != null && amount > 0 ? formatPricePlain(amount) : '',
     asOf: targetAsOf,
-    statusLabel: !targetAsOf ? 'Date not available' : (stale ? 'Stale' : 'Dated'),
+    statusLabel: historyLabel,
+    historicalOnly: !zones.reference.eligible,
     zoneLabel: zones.label,
     message: '',
   };

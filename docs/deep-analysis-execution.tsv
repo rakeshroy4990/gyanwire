@@ -1,0 +1,128 @@
+id	status	evidence	actual
+01-A	PASS	docs/deep-analysis-evidence/01/01-A.md	Three browser cases passed including explicit unknown request abort
+01-B	PASS	docs/deep-analysis-evidence/01/01-B.md	Two fresh browser contexts matched the fixed fixture and clock
+01-C	PASS	docs/deep-analysis-evidence/01/01-C.md	888 client, 622 backend and 37 browser cases passed
+01-GATE	PASS	docs/deep-analysis-evidence/01/01-GATE.md	Full baseline passed, 0 failures and 0 skips
+02-A	PASS	docs/deep-analysis-evidence/02/02-A.md	Red and green browser runs verified the stale label fix
+02-B	PASS	docs/deep-analysis-evidence/02/02-B.md	Revision, peer, memo and delayed search cases passed
+02-C	PASS	docs/deep-analysis-evidence/02/02-C.md	Two search choices and not-found, 503 and recovery passed
+02-D	PASS	docs/deep-analysis-evidence/02/02-D.md	Conflicting ISINs withheld and matching ISIN aliases verified
+02-GATE	PASS	docs/deep-analysis-evidence/02/02-GATE.md	893 client and 41 browser tests passed
+03-A	PASS	docs/deep-analysis-evidence/03/03-A.md	All six panels mask fixture amounts in the DOM and labels
+03-B	PASS	docs/deep-analysis-evidence/03/03-B.md	Reveal and rehide passed, with public quote still visible
+03-C	PASS	docs/deep-analysis-evidence/03/03-C.md	First user broker data and delayed memo cleared on account switch
+03-GATE	PASS	docs/deep-analysis-evidence/03/03-GATE.md	895 client and 44 browser tests passed
+04-A	PASS	docs/deep-analysis-evidence/04/04-A.md	Synthetic market records excluded and sandbox isolated
+04-B	PASS	docs/deep-analysis-evidence/04/04-B.md	Mixed parquet excludes synthetic rows and recomputes aggregate
+04-C	PASS	docs/deep-analysis-evidence/04/04-C.md	Unknown origin returned unavailable
+04-D	PASS	docs/deep-analysis-evidence/04/04-D.md	Provider, date and dataset revision visible
+04-GATE	PASS	docs/deep-analysis-evidence/04/04-GATE.md	895 client, 626 backend and 47 browser tests passed
+05-A	PASS	docs/deep-analysis-evidence/05/05-A.md	Separate execution price and adjusted reference verified
+05-B	PASS	docs/deep-analysis-evidence/05/05-B.md	Calendar boundaries and stale sizing block verified
+05-C	PASS	docs/deep-analysis-evidence/05/05-C.md	Field-specific publication date and stale or future states verified
+05-D	PASS	docs/deep-analysis-evidence/05/05-D.md	Reconciled split stays on one basis, unknown basis blocks
+05-GATE	PASS	docs/deep-analysis-evidence/05/05-GATE.md	899 client, 629 backend and 48 browser tests passed
+06-A	PASS	docs/deep-analysis-evidence/06/06-A.md	Date boundaries and integer analyst minimum verified
+06-B	PASS	docs/deep-analysis-evidence/06/06-B.md	Stale comparisons and purchase steps suppressed
+06-C	PASS	docs/deep-analysis-evidence/06/06-C.md	Median and mean are distinct and no range is fabricated
+06-D	PASS	docs/deep-analysis-evidence/06/06-D.md	Invalid targets and empty add intervals verified
+06-E	PASS	docs/deep-analysis-evidence/06/06-E.md	Exact zone boundaries verified
+06-GATE	PASS	docs/deep-analysis-evidence/06/06-GATE.md	924 client and 50 browser tests passed
+07-A	PENDING	-	-
+07-B	PENDING	-	-
+07-C	PENDING	-	-
+07-D	PENDING	-	-
+07-GATE	PENDING	-	-
+08-A	PENDING	-	-
+08-B	PENDING	-	-
+08-C	PENDING	-	-
+08-D	PENDING	-	-
+08-GATE	PENDING	-	-
+09-A	PENDING	-	-
+09-B	PENDING	-	-
+09-C	PENDING	-	-
+09-D	PENDING	-	-
+09-E	PENDING	-	-
+09-GATE	PENDING	-	-
+10-A	PENDING	-	-
+10-B	PENDING	-	-
+10-C	PENDING	-	-
+10-D	PENDING	-	-
+10-GATE	PENDING	-	-
+11-A	PENDING	-	-
+11-B	PENDING	-	-
+11-C	PENDING	-	-
+11-D	PENDING	-	-
+11-GATE	PENDING	-	-
+12-A	PENDING	-	-
+12-B	PENDING	-	-
+12-C	PENDING	-	-
+12-D	PENDING	-	-
+12-GATE	PENDING	-	-
+13-A	PENDING	-	-
+13-B	PENDING	-	-
+13-C	PENDING	-	-
+13-D	PENDING	-	-
+13-E	PENDING	-	-
+13-GATE	PENDING	-	-
+14-A	PENDING	-	-
+14-B	PENDING	-	-
+14-C	PENDING	-	-
+14-D	PENDING	-	-
+14-GATE	PENDING	-	-
+15-A	PENDING	-	-
+15-B	PENDING	-	-
+15-C	PENDING	-	-
+15-D	PENDING	-	-
+15-GATE	PENDING	-	-
+16-A	PENDING	-	-
+16-B	PENDING	-	-
+16-C	PENDING	-	-
+16-D	PENDING	-	-
+16-E	PENDING	-	-
+16-GATE	PENDING	-	-
+17-A	PENDING	-	-
+17-B	PENDING	-	-
+17-C	PENDING	-	-
+17-D	PENDING	-	-
+17-GATE	PENDING	-	-
+18-A	PENDING	-	-
+18-B	PENDING	-	-
+18-C	PENDING	-	-
+18-D	PENDING	-	-
+18-GATE	PENDING	-	-
+19-A	PENDING	-	-
+19-B	PENDING	-	-
+19-C	PENDING	-	-
+19-D	PENDING	-	-
+19-GATE	PENDING	-	-
+20-A	PENDING	-	-
+20-B	PENDING	-	-
+20-C	PENDING	-	-
+20-D	PENDING	-	-
+20-GATE	PENDING	-	-
+21-A	PENDING	-	-
+21-B	PENDING	-	-
+21-C	PENDING	-	-
+21-D	PENDING	-	-
+21-GATE	PENDING	-	-
+22-A	PENDING	-	-
+22-B	PENDING	-	-
+22-C	PENDING	-	-
+22-D	PENDING	-	-
+22-GATE	PENDING	-	-
+23-A	PENDING	-	-
+23-B	PENDING	-	-
+23-C	PENDING	-	-
+23-D	PENDING	-	-
+23-GATE	PENDING	-	-
+24-A	PENDING	-	-
+24-B	PENDING	-	-
+24-C	PENDING	-	-
+24-D	PENDING	-	-
+24-GATE	PENDING	-	-
+25-A	PENDING	-	-
+25-B	PENDING	-	-
+25-C	PENDING	-	-
+25-D	PENDING	-	-
+25-GATE	PENDING	-	-

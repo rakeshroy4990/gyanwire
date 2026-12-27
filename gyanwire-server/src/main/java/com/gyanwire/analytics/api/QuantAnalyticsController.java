@@ -5,6 +5,7 @@ import com.gyanwire.analytics.duckdb.AnalyticsProperties;
 import com.gyanwire.analytics.duckdb.LakeCatalogRepository;
 import com.gyanwire.analytics.jobs.QuantJobDispatcher;
 import com.gyanwire.analytics.jobs.ReadinessPollerService;
+import com.gyanwire.analytics.jobs.TradingCalendarService;
 import com.gyanwire.analytics.ledger.SignalLedgerService;
 import com.gyanwire.analytics.market.DailyQuantReportService;
 import com.gyanwire.analytics.market.GyanwireRecommendationsService;
@@ -35,11 +36,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -61,7 +62,6 @@ public class QuantAnalyticsController {
     private final StockScreenerService screener;
     private final DailyQuantReportService dailyReport;
     private final BacktestEngineService backtestEngine;
-    private final MultiFactorScoringService scoringService;
     private final QuantRagService ragService;
     private final DeepAnalysisMemoService deepMemoService;
     private final SignalLedgerService ledgerService;
@@ -73,6 +73,7 @@ public class QuantAnalyticsController {
     private final ObjectProvider<UsageService> usageProvider;
     private final SymbolResolveService symbolResolve;
     private final GyanwireRecommendationsService recommendations;
+    private final TradingCalendarService tradingCalendar;
 
     public QuantAnalyticsController(
             AnalyticsProperties props,
@@ -93,7 +94,8 @@ public class QuantAnalyticsController {
             MetricCatalog metricCatalog,
             ObjectProvider<UsageService> usageProvider,
             SymbolResolveService symbolResolve,
-            GyanwireRecommendationsService recommendations) {
+            GyanwireRecommendationsService recommendations,
+            TradingCalendarService tradingCalendar) {
         this.props = props;
         this.llmProps = llmProps;
         this.catalog = catalog;
@@ -101,7 +103,6 @@ public class QuantAnalyticsController {
         this.screener = screener;
         this.dailyReport = dailyReport;
         this.backtestEngine = backtestEngine;
-        this.scoringService = scoringService;
         this.ragService = ragService;
         this.deepMemoService = deepMemoService;
         this.ledgerService = ledgerService;
@@ -113,6 +114,7 @@ public class QuantAnalyticsController {
         this.usageProvider = usageProvider;
         this.symbolResolve = symbolResolve;
         this.recommendations = recommendations;
+        this.tradingCalendar = tradingCalendar;
     }
 
     @GetMapping("/config")
@@ -136,7 +138,7 @@ public class QuantAnalyticsController {
     @GetMapping("/symbols")
     public ResponseEntity<StandardApiResponse<List<String>>> symbols() {
         requireAuthenticatedUser();
-        return ResponseEntity.ok(StandardApiResponse.success("OK", marketAnalytics.listAvailableSymbols()));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", marketAnalytics.listVerifiedSymbols()));
     }
 
     @GetMapping("/symbols/resolve")
@@ -156,13 +158,40 @@ public class QuantAnalyticsController {
             @PathVariable String symbol,
             @RequestParam(defaultValue = "10") int years) {
         requireAuthenticatedUser();
-        return ResponseEntity.ok(StandardApiResponse.success("OK", marketAnalytics.analyze10YStock(symbol, years)));
+        Instant observedAt = Instant.now();
+        LocalDate completed = tradingCalendar.latestCompletedSession(observedAt).orElse(null);
+        Map<String, Object> stock = new LinkedHashMap<>(marketAnalytics.analyzeVerifiedStock(symbol, years, completed));
+        Map<String, Object> marketSession = new LinkedHashMap<>();
+        // The response includes provider observations fetched during the request;
+        // their retrieval timestamps must not appear to be after the snapshot.
+        Instant responseAt = Instant.now();
+        LocalDate completedAtResponse = tradingCalendar.latestCompletedSession(responseAt).orElse(completed);
+        marketSession.put("asOf", responseAt.toString());
+        marketSession.put("latestCompletedSession", completedAtResponse == null ? null : completedAtResponse.toString());
+        stock.put("marketSession", marketSession);
+        return ResponseEntity.ok(StandardApiResponse.success("OK", stock));
     }
 
     @GetMapping("/aggregations/sectors")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> sectorAggregation() {
         requireAuthenticatedUser();
-        return ResponseEntity.ok(StandardApiResponse.success("OK", marketAnalytics.aggregateBySectorAndCap()));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", marketAnalytics.aggregateVerifiedSectors()));
+    }
+
+    @GetMapping("/stocks/peers")
+    public ResponseEntity<StandardApiResponse<List<Map<String, Object>>>> savedPeers(
+            @RequestParam(required = false) List<String> symbols, @RequestParam(defaultValue = "10") int years,
+            @RequestParam(required = false) String selectedSymbol, @RequestParam(required = false) String sector) {
+        requireAuthenticatedUser();
+        if (selectedSymbol != null && !selectedSymbol.isBlank()) {
+            return ResponseEntity.ok(StandardApiResponse.success("OK",
+                    marketAnalytics.discoverStandingPeers(selectedSymbol, sector, symbols == null ? List.of() : symbols)));
+        }
+        List<Map<String, Object>> peers = (symbols == null ? List.<String>of() : symbols).stream().distinct().limit(12)
+                .map(symbol -> marketAnalytics.analyzeSavedStock(symbol, years))
+                .filter(stock -> Boolean.TRUE.equals(stock.get("found")))
+                .toList();
+        return ResponseEntity.ok(StandardApiResponse.success("OK", peers));
     }
 
     @PostMapping("/screener")
@@ -172,14 +201,14 @@ public class QuantAnalyticsController {
         StockScreenerService.ScreenerCriteria effective = criteria == null
                 ? new StockScreenerService.ScreenerCriteria(20.0, 100.0, null, null, null, null, true, null, null, "revenue_yoy_pct", "desc", 100)
                 : criteria;
-        return ResponseEntity.ok(StandardApiResponse.success("OK", screener.screen(effective)));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", screener.screenVerified(effective)));
     }
 
     @GetMapping("/recommendations")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> recommendations(
             @RequestParam(required = false) String riskStyle) {
         requireAuthenticatedUser();
-        return ResponseEntity.ok(StandardApiResponse.success("OK", recommendations.recommend(riskStyle)));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", recommendations.recommendVerified(riskStyle)));
     }
 
     @GetMapping("/reports/daily")
@@ -187,7 +216,7 @@ public class QuantAnalyticsController {
             @RequestParam(required = false) String date) {
         requireAuthenticatedUser();
         LocalDate d = (date == null || date.isBlank()) ? null : LocalDate.parse(date.trim());
-        return ResponseEntity.ok(StandardApiResponse.success("OK", dailyReport.generateDailyReport(d)));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", dailyReport.generateVerifiedReport(d)));
     }
 
     @GetMapping("/signals/scoreboard")
@@ -195,18 +224,38 @@ public class QuantAnalyticsController {
             @RequestParam(required = false) String asOfDate) {
         requireAuthenticatedUser();
         LocalDate d = (asOfDate == null || asOfDate.isBlank()) ? LocalDate.now() : LocalDate.parse(asOfDate.trim());
-        return ResponseEntity.ok(StandardApiResponse.success("OK", scoringService.computeScoreboard(d, Set.of())));
+        return ResponseEntity.ok(StandardApiResponse.success("OK",
+                MarketAnalyticsService.unavailableVerifiedData("Market strength rankings")));
     }
 
     @PostMapping("/backtest/run")
     public ResponseEntity<StandardApiResponse<BacktestEngineService.SimulationResult>> runBacktest(
             @RequestBody(required = false) BacktestEngineService.BacktestRequest req) {
         UUID userId = requireAuthenticatedUser();
+        if (!backtestEngine.hasVerifiedReplayInputs()) {
+            return ResponseEntity.status(503).body(StandardApiResponse.error(
+                    "This simulation needs verified price history and publication-dated fundamentals.", "MARKET_DATA_UNAVAILABLE"));
+        }
         enforceQuotaIfAvailable(userId, "quant_backtest", 10, "Daily backtest quota reached. Upgrade your plan to run more simulations.");
         BacktestEngineService.BacktestRequest effective = req == null
                 ? new BacktestEngineService.BacktestRequest("BASELINE_MOM_QUALITY", 1_000_000.0, "MONTHLY", 15.0, 60.0, 5, 1)
                 : req;
-        return ResponseEntity.ok(StandardApiResponse.success("OK", backtestEngine.runFromLake(userId, effective)));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", backtestEngine.runFromVerifiedLake(userId, effective)));
+    }
+
+    @PostMapping("/backtest/sandbox")
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> sandboxBacktest(
+            @RequestBody BacktestEngineService.BacktestRequest request) {
+        UUID userId = requireAuthenticatedUser();
+        enforceQuotaIfAvailable(userId, "quant_backtest", 10, "Daily simulation quota reached.");
+        var result = backtestEngine.runSampleSandbox(request);
+        if (result.isEmpty()) {
+            return ResponseEntity.status(503).body(StandardApiResponse.error(
+                    "The synthetic example dataset is unavailable.", "DEMO_DATA_UNAVAILABLE"));
+        }
+        return ResponseEntity.ok(StandardApiResponse.success("OK", Map.of(
+                "origin", LakeCatalogRepository.DEMO_ORIGIN,
+                "result", result.get())));
     }
 
     @PostMapping("/rag/query")
@@ -216,7 +265,7 @@ public class QuantAnalyticsController {
             return ResponseEntity.badRequest().body(StandardApiResponse.error("Question is required.", "VALIDATION_ERROR"));
         }
         enforceQuotaIfAvailable(userId, "quant_rag", 25, "Daily quant RAG quota reached.");
-        return ResponseEntity.ok(StandardApiResponse.success("OK", ragService.query(userId, req.question(), req.symbol())));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", ragService.queryVerified(userId, req.question(), req.symbol())));
     }
 
     @PostMapping("/deep-memo")
@@ -227,7 +276,7 @@ public class QuantAnalyticsController {
         }
         enforceQuotaIfAvailable(userId, "quant_deep_memo", 10, "Daily Deep Analysis Memo quota reached.");
         return ResponseEntity.ok(StandardApiResponse.success("OK",
-                deepMemoService.synthesizeMemo(userId, req.symbol(), req.question())));
+                deepMemoService.synthesizeVerifiedMemo(userId, req.symbol(), req.question())));
     }
 
     @GetMapping("/ledger")

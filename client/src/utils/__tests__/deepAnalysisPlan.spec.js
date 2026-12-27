@@ -192,6 +192,8 @@ describe('buildDeepAnalysisPlan — Strategy decisions, rupee amount ranges, and
       totalPortfolioInr: 1000000,
       cashAvailableInr: 100000,
       riskStyle: 'balanced',
+      analystBrief: datedBrief('INFY', { target: 1800, low: 1450, high: 2000 }),
+      asOf: '2026-12-26',
     });
 
     expect(plan.verdict.code).toBe('good');

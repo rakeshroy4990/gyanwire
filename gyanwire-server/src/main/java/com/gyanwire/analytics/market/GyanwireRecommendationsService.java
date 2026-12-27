@@ -39,17 +39,27 @@ public class GyanwireRecommendationsService {
     }
 
     public Map<String, Object> recommend(String riskStyle) {
+        return recommend(riskStyle, false);
+    }
+
+    public Map<String, Object> recommendVerified(String riskStyle) {
+        return recommend(riskStyle, true);
+    }
+
+    private Map<String, Object> recommend(String riskStyle, boolean verifiedOnly) {
         String taste = StockPlanRating.normalizeRiskStyle(riskStyle);
-        Map<String, Map<String, Object>> scoreRows = indexScoreboard();
-        Set<String> priced = upperSymbols(marketAnalytics.listLocallyPricedSymbols());
+        Map<String, Map<String, Object>> scoreRows = verifiedOnly ? Map.of() : indexScoreboard();
+        Set<String> priced = upperSymbols(verifiedOnly ? marketAnalytics.listVerifiedSymbols() : marketAnalytics.listLocallyPricedSymbols());
         Set<String> universe = new TreeSet<>(priced);
-        universe.addAll(upperSymbols(marketAnalytics.listFundamentalSymbols()));
+        if (!verifiedOnly) universe.addAll(upperSymbols(marketAnalytics.listFundamentalSymbols()));
 
         List<Map<String, Object>> rated = new ArrayList<>();
         for (String symbol : universe) {
             if (!priced.contains(symbol)) continue;
             try {
-                Map<String, Object> stock = marketAnalytics.analyze10YStock(symbol, YEARS);
+                Map<String, Object> stock = verifiedOnly
+                        ? marketAnalytics.analyzeSavedStock(symbol, YEARS)
+                        : marketAnalytics.analyze10YStock(symbol, YEARS);
                 Integer rating = StockPlanRating.score(stock, scoreRows.get(symbol), taste);
                 if (rating == null || rating <= MIN_RATING_EXCLUSIVE) continue;
                 rated.add(resultRow(symbol, stock, rating));

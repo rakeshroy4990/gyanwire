@@ -37,8 +37,9 @@ public class TickertapeMcpController {
     }
 
     public record BriefRequest(
-            @NotEmpty @Size(max = 5)
-            List<@NotBlank @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9.\\-]{0,14}$") String> symbols
+            @NotEmpty @Size(max = 100)
+            List<@NotBlank @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9.\\-]{0,14}$") String> symbols,
+            boolean cachedOnly
     ) {}
 
     @GetMapping("/api/integrations/tickertape/status")
@@ -73,7 +74,9 @@ public class TickertapeMcpController {
 
     @PostMapping("/api/integrations/tickertape/brief")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> brief(@Valid @RequestBody BriefRequest body) {
-        return ResponseEntity.ok(StandardApiResponse.success("OK", briefs.lookup(currentUser(), body.symbols())));
+        var result = body.cachedOnly() ? briefs.lookupSaved(currentUser(), body.symbols())
+                : briefs.lookup(currentUser(), body.symbols());
+        return ResponseEntity.ok(StandardApiResponse.success("OK", result));
     }
 
     @PostMapping("/api/integrations/tickertape/disconnect")

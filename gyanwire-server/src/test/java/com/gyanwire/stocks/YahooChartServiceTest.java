@@ -14,8 +14,55 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class YahooChartServiceTest {
 
+    @Test
+    void separatesSplitBasisFromDividendAdjustedHistoryAndReconstructsPreSplitQuotes() throws Exception {
+        var result = new ObjectMapper().readTree("""
+                {"timestamp":[1704067200,1704153600,1704240000],
+                 "events":{"splits":{"1704153600":{"date":1704153600,"numerator":2,"denominator":1}}},
+                 "indicators":{"quote":[{"open":[48,49,50],"high":[51,52,53],
+                   "low":[47,48,49],"close":[50,51,52],"volume":[100,100,100]}],
+                   "adjclose":[{"adjclose":[48,49,52]}]}}
+                """);
+        var bars = service.mapBars(result);
+        assertThat(bars.get(0)).containsEntry("rawClose", 100.0).containsEntry("splitAdjustedClose", 50.0)
+                .containsEntry("close", 48.0).containsEntry("high", 102.0);
+        assertThat(bars.get(1)).containsEntry("rawClose", 51.0).containsEntry("splitAdjustedClose", 51.0)
+                .containsEntry("close", 49.0);
+    }
+
     private final MemoryWebResponseStore responses = new MemoryWebResponseStore();
     private final YahooChartService service = new YahooChartService(new ObjectMapper(), responses);
+
+    @Test
+    void interpretsRetryAfterSecondsAndDatesAndDefaultsForInvalidHeaders() {
+        var now = java.time.Instant.parse("2026-12-26T06:30:00Z");
+        assertThat(YahooChartService.retryAfter("120", now)).isEqualTo(now.plusSeconds(120));
+        assertThat(YahooChartService.retryAfter("Sat, 26 Dec 2026 06:31:30 GMT", now))
+                .isEqualTo(now.plusSeconds(90));
+        assertThat(YahooChartService.retryAfter("unknown", now)).isEqualTo(now.plusSeconds(60));
+    }
+
+    @Test
+    void readsFreshDurableChartAndQuoteBeforeContactingProvider() {
+        responses.remember(WebResponseStore.chart("INFY.NS", 3650), List.of(Map.of("close", 1200)));
+        responses.remember(WebResponseStore.quote("INFY"), Map.of("providerSymbol", "INFY.NS", "dividendPerShare", 12));
+        var freshStore = new WebResponseStore() {
+            @Override public void remember(String key, Object payload) {
+                throw new AssertionError("Fresh data should not require a write");
+            }
+            @Override public <T> java.util.Optional<T> recall(String key, TypeReference<T> type) {
+                return responses.recall(key, type);
+            }
+            @Override public <T> java.util.Optional<T> recallFresh(
+                    String key, TypeReference<T> type, java.time.Duration maxAge) {
+                return responses.recall(key, type);
+            }
+        };
+        var reader = new YahooChartService(new ObjectMapper(), freshStore);
+        reader.useFetcherForTest(uri -> { throw new AssertionError("Provider called on a cache hit"); });
+        assertThat(reader.bars("INFY", 3650).bars()).containsExactly(Map.of("close", 1200));
+        assertThat(reader.quote("INFY")).containsEntry("dividendPerShare", 12);
+    }
 
     @Test
     void normalizesNseSuffixAndRejectsBlank() {
@@ -175,7 +222,8 @@ class YahooChartServiceTest {
                       "events": {
                         "dividends": {
                           "1758240000": { "amount": 2, "date": 1758240000 },
-                          "1789084800": { "amount": 4, "date": 1789084800 }
+                          "1789084800": { "amount": 4, "date": 1789084800 },
+                          "1798761600": { "amount": 9, "date": 1798761600 }
                         }
                       }
                     }]
@@ -188,6 +236,21 @@ class YahooChartServiceTest {
         assertThat((Double) quote.get("dividendYield")).isCloseTo(4 / 758.55, org.assertj.core.data.Offset.offset(0.00001));
         assertThat(quote.get("lastDividendDate")).isEqualTo("2026-09-11");
         assertThat(quote.get("lastDividendAmount")).isEqualTo(4.0);
+    }
+
+    @Test
+    void readsTrailingCashFromHistoryWhenSummaryOnlyProvidesYield() {
+        service.useFetcherForTest(uri -> {
+            if (uri.toString().contains("quoteSummary")) {
+                return "{\"quoteSummary\":{\"result\":[{\"summaryDetail\":{\"trailingAnnualDividendYield\":{\"raw\":0.02}}}]}}";
+            }
+            long paidOn = java.time.Instant.now().minus(java.time.Duration.ofDays(30)).getEpochSecond();
+            return """
+                    {"chart":{"result":[{"meta":{"regularMarketPrice":900},
+                      "events":{"dividends":{"payment":{"amount":18,"date":%d}}}}]}}
+                    """.formatted(paidOn);
+        });
+        assertThat(service.quote("INFY").get("dividendPerShare")).isEqualTo(18.0);
     }
 
     @Test
@@ -612,6 +675,67 @@ class YahooChartServiceTest {
 
         Map<String, Object> fromDb = service.fundamentals("SBIN");
         assertThat((Double) fromDb.get("revenue_yoy_pct")).isCloseTo(7.8, org.assertj.core.data.Offset.offset(0.01));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void standingPeerMissesWriteThroughAndAreReusedByNewProviderInstance() {
+        var catalog = org.mockito.Mockito.mock(com.gyanwire.analytics.duckdb.LakeCatalogRepository.class);
+        org.mockito.Mockito.when(catalog.findActiveDataset(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(java.util.Optional.empty());
+        org.mockito.Mockito.when(catalog.findVerifiedDataset(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(java.util.Optional.empty());
+        var provider = (org.springframework.beans.factory.ObjectProvider<YahooChartService>)
+                org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(service);
+        var market = new com.gyanwire.analytics.market.MarketAnalyticsService(null, null, catalog, null, null, provider, null) {
+            @Override public List<String> listVerifiedSymbols() { return List.of(); }
+        };
+        String summary = """
+                {"quoteSummary":{"result":[{
+                  "assetProfile":{"sector":"Chemicals","industry":"Specialty Chemicals"},
+                  "financialData":{"totalRevenue":{"raw":10000000000},"revenueGrowth":{"raw":0.12}},
+                  "defaultKeyStatistics":{"priceToBook":{"raw":1.8}},
+                  "summaryDetail":{"trailingPE":{"raw":12.4}}
+                }]}}
+                """;
+        var quoteSummaryCalls = new java.util.concurrent.atomic.AtomicInteger();
+        service.useFetcherForTest(new YahooChartService.RemoteGet() {
+            @Override public String body(java.net.URI uri) { return fetch(uri, null).body(); }
+            @Override public YahooChartService.Fetched fetch(java.net.URI uri, String cookie) {
+                String url = uri.toString();
+                if (url.contains("fc.yahoo.com")) return new YahooChartService.Fetched("", "A3=testcookie");
+                if (url.contains("getcrumb")) return new YahooChartService.Fetched("crumb123", null);
+                if (url.contains("quoteSummary")) {
+                    quoteSummaryCalls.incrementAndGet();
+                    return new YahooChartService.Fetched(summary, null);
+                }
+                throw new AssertionError("Unexpected provider request " + url);
+            }
+        });
+        var references = List.of("PEERA", "PEERB", "PEERC", "PEERD");
+        var initial = market.discoverStandingPeers("SELF", "Chemicals", references);
+        assertThat(initial).extracting(row -> row.get("symbol")).containsExactly("PEERA", "PEERB", "PEERC");
+        assertThat(quoteSummaryCalls.get()).isEqualTo(3);
+        for (String symbol : references.subList(0, 3)) {
+            assertThat(responses.recall("/api/analytics/fundamentals?symbol=" + symbol,
+                    new TypeReference<Map<String, Object>>() {})).isPresent();
+        }
+        var restarted = new YahooChartService(new ObjectMapper(), responses);
+        restarted.useFetcherForTest(uri -> { throw new AssertionError("Provider called on saved peer hit"); });
+        org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(restarted);
+        assertThat(market.discoverStandingPeers("SELF", "Chemicals", references))
+                .extracting(row -> row.get("symbol")).containsExactly("PEERA", "PEERB", "PEERC");
+    }
+
+    @Test
+    void reusesSavedGrowthSnapshotEvenWhenValuationDoesNotExist() {
+        responses.remember("/api/analytics/fundamentals?symbol=CAMS", Map.of(
+                "revenue_yoy_pct", 12.3, "roe_pct", 20.0, "financial_currency", "INR",
+                "fundamentals_map_version", 4, "fetchedAt", java.time.Instant.now().toString()));
+        var reader = new YahooChartService(new ObjectMapper(), responses);
+        reader.useFetcherForTest(uri -> { throw new AssertionError("Fresh growth data is already stored"); });
+        assertThat(reader.fundamentals("CAMS")).containsEntry("revenue_yoy_pct", 12.3);
     }
 
     @Test

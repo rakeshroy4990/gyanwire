@@ -1,9 +1,10 @@
 import { apiUrl } from './apiBase.js';
 
-async function send(path) {
+async function send(path, signal) {
   const res = await fetch(apiUrl(path), {
     credentials: 'include',
     headers: { Accept: 'application/json' },
+    signal,
   });
   const payload = await res.json().catch(() => ({}));
   if (!res.ok || payload.success === false) {
@@ -14,7 +15,7 @@ async function send(path) {
   return payload.data;
 }
 
-/** Trailing dividend yield and ex-dividend date for one NSE symbol. */
-export function fetchDividendQuote(symbol) {
-  return send(`/api/stocks/quote?symbol=${encodeURIComponent(symbol)}`);
+/** Trailing dividend per share, yield and ex-dividend date for one NSE or BSE listing. */
+export function fetchDividendQuote(symbol, { signal } = {}) {
+  return send(`/api/stocks/quote?symbol=${encodeURIComponent(symbol)}`, signal);
 }

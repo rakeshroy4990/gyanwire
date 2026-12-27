@@ -1,3 +1,4 @@
+import { evaluateAnalystTargets } from './deepAnalysisZones.js';
 /**
  * Dated Deep Analysis input. Missing numbers stay null. Action advice is blocked
  * when price or a holding quantity is missing.
@@ -6,7 +7,6 @@
 import { SCORECARD_METRICS } from './deepAnalysisBusinessType.js';
 
 const COMPANY_STALE_DAYS = 200;
-const ANALYST_STALE_DAYS = 90;
 
 const COMPANY_METRIC_KEYS = [
   'revenue_yoy_pct',
@@ -65,21 +65,28 @@ function metricStatus({ value, asOf, asOfToday, staleAfterDays }) {
   return 'ok';
 }
 
-function companyMetric(key, fundamentals, asOfToday) {
+export function companyMetric(key, fundamentals, asOfToday, requirePublication = false) {
   const raw = fundamentals ? fundamentals[key] : null;
   const value = toNumber(raw);
-  const period = isoDate(fundamentals?.as_of_date);
-  const source = fundamentals?.source == null || fundamentals.source === ''
-    ? null
-    : String(fundamentals.source);
+  const fieldEvidence = fundamentals?.metricEvidence;
+  const field = fieldEvidence?.[key];
+  const period = isoDate(fieldEvidence ? field?.period : fundamentals?.as_of_date);
+  const publishedAt = fieldEvidence ? field?.publishedAt : (fundamentals?.published_at ?? fundamentals?.publishedAt);
+  const published = isoDate(publishedAt);
+  const asOf = published || (requirePublication ? null : period);
+  const future = asOf && (
+    daysBetween(asOf, asOfToday) < 0
+    || (String(asOfToday || '').includes('T') && Date.parse(publishedAt) > Date.parse(asOfToday))
+  );
+  const source = (fieldEvidence ? field?.source : fundamentals?.source) || null;
   return {
     value,
     period,
-    asOf: period,
+    asOf,
     source,
-    status: metricStatus({
+    status: future ? 'future' : metricStatus({
       value,
-      asOf: period,
+      asOf,
       asOfToday,
       staleAfterDays: COMPANY_STALE_DAYS,
     }),
@@ -178,46 +185,69 @@ function resolvePrice({ holding, stock, history }) {
     ?? positiveNumber(stock?.last_raw_close);
 }
 
-function newestDate(values) {
-  const dates = values.map(isoDate).filter(Boolean).sort();
-  return dates.length ? dates[dates.length - 1] : null;
+function marketSnapshot({ holding, stock, history, priceAsOf, brief, context }) {
+  if (!stock?.marketSession) return null;
+  const completed = isoDate(stock.marketSession.latestCompletedSession);
+  const permitted = session => Boolean(completed && session === completed);
+  const brokerQuote = positiveNumber(holding?.price);
+  const brokerSession = isoDate(holding?.quoteSession);
+  const lastRawClose = positiveNumber(stock.last_raw_close);
+  const executionPrice = brokerQuote != null && permitted(brokerSession)
+    ? { value: brokerQuote, session: brokerSession, source: 'broker', status: 'ok' }
+    : lastRawClose != null && permitted(priceAsOf)
+      ? { value: lastRawClose, session: priceAsOf, source: 'last_completed_close', status: 'ok' }
+      : { value: null, session: priceAsOf, source: null, status: completed && priceAsOf ? 'stale' : 'missing' };
+  return {
+    account: context?.account ?? null,
+    instrument: { symbol: stock.symbol ?? null, exchange: context?.exchange ?? null, isin: context?.isin ?? null },
+    policy: 'market-session-v1',
+    revision: stock.provenance?.datasetRevision ?? null,
+    asOf: stock.marketSession.asOf ?? null,
+    latestCompletedSession: completed,
+    brokerQuote: { value: brokerQuote, session: brokerSession },
+    executionPrice,
+    historicalClose: { value: history[0]?.close ?? lastRawClose, session: priceAsOf },
+    holdingsAsOf: context?.holdingsAsOf ?? null,
+    cashAsOf: context?.cashAsOf ?? null,
+    filingPublishedAt: stock.fundamentals?.published_at ?? stock.fundamentals?.publishedAt ?? null,
+    targetAsOf: brief?.asOf ?? brief?.date ?? null,
+    adjustmentUnresolved: Boolean(holding && stock.recentSeries?.some(row => {
+      const raw = rawClose(row);
+      const adjusted = adjustedClose(row);
+      return raw != null && adjusted != null && !samePrice(raw, adjusted);
+    }) && holding.adjustmentStatus !== 'reconciled'),
+  };
 }
 
-function targetNumber(value) {
-  return positiveNumber(value) ?? (toNumber(value) === 0 ? 0 : null);
+export function priceToFiledBook(stock, input) {
+  if (!['bank', 'nbfc'].includes(input.businessType)) return null;
+  const book = input.metrics.book_value_per_share;
+  const execution = input.snapshot?.executionPrice;
+  if (book?.status !== 'ok' || !book.period || !(book.value > 0) || execution?.status !== 'ok'
+      || !book.asOf || book.asOf > execution.session || book.period > book.asOf) return null;
+
+  // A per-share filing cannot be paired with a post-split price on a different share basis.
+  const basisChanged = (stock.recentSeries || []).some((row) => {
+    const session = isoDate(row.trade_date ?? row.date);
+    if (!session || session < book.period || session > execution.session) return false;
+    const raw = rawClose(row);
+    const adjusted = positiveNumber(row.split_adj_close);
+    return raw != null && adjusted != null && !samePrice(raw, adjusted);
+  });
+  return basisChanged ? null : { pb: execution.value / book.value, pb_price_session: execution.session };
 }
 
 function buildTargets(brief, asOfToday) {
   if (!brief || typeof brief !== 'object') return null;
-  const mean = targetNumber(brief.target ?? brief.mean);
-  const median = targetNumber(brief.median);
-  const low = targetNumber(brief.low);
-  const high = targetNumber(brief.high);
-  if (mean == null && median == null && low == null && high == null) return null;
-  const noteDates = Array.isArray(brief.notes) ? brief.notes.map((note) => note?.date) : [];
-  const callDates = Array.isArray(brief.calls) ? brief.calls.map((call) => call?.date) : [];
-  const asOf = newestDate([
-    brief.asOf,
-    brief.date,
-    brief.updatedAt,
-    ...noteDates,
-    ...callDates,
-  ]);
-  const source = brief.source == null || brief.source === '' ? null : String(brief.source);
-  const anchor = mean ?? median ?? low ?? high;
+  const result = evaluateAnalystTargets({ brief, asOf: asOfToday });
   return {
-    mean,
-    median,
-    low,
-    high,
-    asOf,
-    source,
-    status: metricStatus({
-      value: anchor,
-      asOf,
-      asOfToday,
-      staleAfterDays: ANALYST_STALE_DAYS,
-    }),
+    mean: result.mean,
+    median: result.median,
+    low: result.low,
+    high: result.high,
+    asOf: result.asOf,
+    source: brief.source || null,
+    status: result.eligible ? 'ok' : result.reason,
   };
 }
 
@@ -312,8 +342,10 @@ function applicableMetricKeys(businessType) {
   for (const [, , aliases] of rows) {
     for (const key of aliases) keys.add(key);
   }
+  if (businessType === 'bank') keys.add('nii_yoy_pct');
   if (businessType === 'bank' || businessType === 'nbfc') {
     keys.add('pb');
+    keys.add('book_value_per_share');
     keys.add('roe_pct');
   } else if (businessType === 'insurer') {
     keys.add('pev');
@@ -337,36 +369,38 @@ export function buildStockInput({
   brief = null,
   asOf = null,
   lotSize = null,
+  context = null,
 } = {}) {
   const series = Array.isArray(stock?.recentSeries) ? stock.recentSeries : [];
   const history = priceHistoryFrom(series);
-  const price = resolvePrice({ holding, stock, history });
+  const priceAsOf = latestHistoryDate(series, stock);
+  const snapshot = marketSnapshot({ holding, stock, history, priceAsOf, brief, context });
+  const price = snapshot ? snapshot.executionPrice.value : resolvePrice({ holding, stock, history });
   const buckets = holdingBuckets(holding);
   const avgRaw = holding ? (holding.averagePrice ?? holding.average ?? holding.average_price) : null;
-  const avgPrice = holding ? adjustAveragePrice(avgRaw, price, series) : null;
+  const avgPrice = holding ? (snapshot ? positiveNumber(avgRaw) : adjustAveragePrice(avgRaw, price, series)) : null;
   const fundamentals = stock?.fundamentals && typeof stock.fundamentals === 'object'
     ? stock.fundamentals
     : null;
   const metrics = {};
   for (const key of COMPANY_METRIC_KEYS) {
-    metrics[key] = companyMetric(key, fundamentals, asOf);
+    metrics[key] = companyMetric(key, fundamentals, asOf ?? snapshot?.asOf, Boolean(snapshot));
   }
   if (fundamentals) {
     for (const [key, raw] of Object.entries(fundamentals)) {
       if (metrics[key] || key === 'as_of_date' || key === 'source') continue;
       if (toNumber(raw) == null) continue;
-      metrics[key] = companyMetric(key, fundamentals, asOf);
+      metrics[key] = companyMetric(key, fundamentals, asOf ?? snapshot?.asOf, Boolean(snapshot));
     }
   }
   const applicable = applicableMetricKeys(businessType);
   if (applicable) {
     for (const [key, metric] of Object.entries(metrics)) {
       if (!applicable.has(key)) {
-        metrics[key] = { ...metric, status: 'not_applicable' };
+        metrics[key] = { ...metric, evidenceStatus: metric.status, status: 'not_applicable' };
       }
     }
   }
-  const priceAsOf = latestHistoryDate(series, stock);
   for (const [key] of PRICE_METRIC_KEYS) {
     const value = toNumber(stock?.[key]);
     metrics[key] = {
@@ -385,6 +419,7 @@ export function buildStockInput({
     avgPrice,
     price,
     priceAsOf,
+    snapshot,
     lotSize: toNumber(lotSize ?? holding?.lotSize ?? stock?.lotSize),
     portfolioValue: toNumber(portfolioValue),
     ratingCap: toNumber(ratingCap),
@@ -399,6 +434,7 @@ export function buildStockInput({
 
 export function actionAdviceBlocked(input) {
   if (!input) return true;
+  if (input.snapshot?.adjustmentUnresolved) return true;
   if (input.price == null) return true;
   if (input.quantityMissing) return true;
   return false;
@@ -462,18 +498,28 @@ export function holdingWithAdjustedAverage(holding, stock) {
   return { ...holding, averagePrice: avgPrice };
 }
 
-export function blockPlanActionAdvice(plan, input) {
-  if (!plan || !actionAdviceBlocked(input)) {
+export function blockPlanActionAdvice(plan, input, ratingBlocked = false) {
+  const inputBlocked = actionAdviceBlocked(input);
+  if (!plan || (!inputBlocked && !ratingBlocked)) {
     return plan ? { ...plan, stockInput: input, actionAdviceBlocked: false } : plan;
   }
   const missingPrice = input?.price == null;
-  const reason = missingPrice
+  const reason = input?.snapshot?.adjustmentUnresolved
+    ? 'Corporate-action adjustments are unresolved. Verify the broker quantity and cost before sizing.'
+    : input?.snapshot?.executionPrice?.status === 'stale'
+    ? 'No price is available for the latest completed market session. Sizing is paused.'
+    : missingPrice
     ? 'Price is not available, so no action advice is shown.'
-    : 'Share quantity is not available, so no action advice is shown.';
+    : inputBlocked
+    ? 'Share quantity is not available, so no action advice is shown.'
+    : plan.overallRating?.provisional
+    ? 'A provisional current rating is available, but too few publication-verified checks support trade sizing.'
+    : 'Too few checks could be scored to suggest a trade or holding size.';
   return {
     ...plan,
     stockInput: input,
     actionAdviceBlocked: true,
+    ratingAdviceBlocked: ratingBlocked && !inputBlocked,
     decision: {
       ...(plan.decision || {}),
       state: 'BLOCKED',
@@ -486,9 +532,6 @@ export function blockPlanActionAdvice(plan, input) {
       headline: 'Action advice is paused',
       summary: reason,
     },
-    overallRating: plan.overallRating
-      ? { ...plan.overallRating, summary: reason }
-      : plan.overallRating,
     action: {
       code: 'blocked',
       badge: 'Advice paused',

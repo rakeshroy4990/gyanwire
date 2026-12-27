@@ -30,6 +30,15 @@ import static org.mockito.Mockito.when;
 
 class HoldingBriefServiceTest {
 
+    @Test
+    void savedPortfolioLookupNeverCallsProviders() {
+        responses.remember(com.gyanwire.cache.WebResponseStore.brief("INFY"),
+                Map.of("symbol", "INFY", "name", "Infosys", "target", "1250"));
+        var result = briefs.lookupSaved(UUID.randomUUID(), List.of("INFY", "RELIANCE"));
+        assertThat(result.get("holdings").toString()).contains("1250", "RELIANCE");
+        org.mockito.Mockito.verifyNoInteractions(pages, feeds);
+    }
+
     private final BriefJsonClient pages = mock(BriefJsonClient.class);
     private final FeedFetcher feeds = mock(FeedFetcher.class);
     private final MemoryWebResponseStore responses = new MemoryWebResponseStore();

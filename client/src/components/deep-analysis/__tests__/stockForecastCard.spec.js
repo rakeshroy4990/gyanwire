@@ -14,11 +14,11 @@ describe('Deep Analysis stock forecast card', () => {
     expect(plan.indexOf('<StockForecastCard')).toBeLessThan(plan.indexOf('<AnalystTargetsCard'));
   });
 
-  it('shows rise, selling-pressure fall, loading, and unavailable copy', () => {
+  it('shows analyst comparison, loading and unavailable states', () => {
     const card = readFileSync(new URL('../StockForecastCard.vue', import.meta.url), 'utf8');
     expect(card).toContain('1-year forecast for');
     expect(card).toContain('asOf');
-    expect(card).toContain('If selling continues');
+    expect(card).not.toContain('If selling continues');
     expect(card).toContain('Reading the 1-year forecast');
     expect(card).toContain('analyst targets were not published');
     expect(card).toContain('Informational only. Not investment advice.');

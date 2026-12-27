@@ -3,6 +3,9 @@ package com.gyanwire.analytics.duckdb;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -17,6 +20,9 @@ import java.util.UUID;
  */
 @Repository
 public class LakeCatalogRepository {
+    public static final String UNKNOWN_ORIGIN = "UNKNOWN";
+    public static final String DEMO_ORIGIN = "DEMO";
+    public static final String VERIFIED_MARKET_ORIGIN = "VERIFIED_MARKET";
 
     public record ActiveDataset(
             String datasetKey,
@@ -24,7 +30,27 @@ public class LakeCatalogRepository {
             long activeVersion,
             String activeUri,
             long rowCount,
-            String sha256) {}
+            String sha256,
+            String origin,
+            String provider,
+            Instant effectiveAt) {
+        public ActiveDataset(String datasetKey, String layer, long activeVersion, String activeUri,
+                            long rowCount, String sha256) {
+            this(datasetKey, layer, activeVersion, activeUri, rowCount, sha256, UNKNOWN_ORIGIN, "", null);
+        }
+
+        public boolean isVerifiedMarketData() {
+            return VERIFIED_MARKET_ORIGIN.equals(origin)
+                    && provider != null && !provider.isBlank() && effectiveAt != null;
+        }
+
+        public Map<String, Object> provenance() {
+            return Map.of("origin", origin == null ? UNKNOWN_ORIGIN : origin,
+                    "datasetRevision", activeVersion,
+                    "provider", provider == null ? "" : provider,
+                    "effectiveAt", effectiveAt == null ? "" : effectiveAt.toString());
+        }
+    }
 
     private final JdbcTemplate jdbc;
 
@@ -53,9 +79,17 @@ public class LakeCatalogRepository {
             long bytesSize,
             String sha256,
             String schemaVersion) {
+        upsertDatasetVersion(datasetKey, layer, version, uri, rowCount, bytesSize, sha256, schemaVersion,
+                UNKNOWN_ORIGIN, "", null);
+    }
+
+    public void upsertDatasetVersion(
+            String datasetKey, String layer, long version, String uri, long rowCount, long bytesSize,
+            String sha256, String schemaVersion, String origin, String provider, Instant effectiveAt) {
         jdbc.update("""
-                INSERT INTO lake_datasets (dataset_key, layer, active_version, active_uri, row_count, bytes_size, sha256, schema_version, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, now())
+                INSERT INTO lake_datasets (dataset_key, layer, active_version, active_uri, row_count, bytes_size,
+                                           sha256, schema_version, data_origin, provider, effective_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
                 ON CONFLICT (dataset_key) DO UPDATE SET
                     layer = EXCLUDED.layer,
                     active_version = EXCLUDED.active_version,
@@ -64,41 +98,46 @@ public class LakeCatalogRepository {
                     bytes_size = EXCLUDED.bytes_size,
                     sha256 = EXCLUDED.sha256,
                     schema_version = EXCLUDED.schema_version,
+                    data_origin = EXCLUDED.data_origin,
+                    provider = EXCLUDED.provider,
+                    effective_at = EXCLUDED.effective_at,
                     updated_at = now()
+                WHERE lake_datasets.data_origin <> 'VERIFIED_MARKET' OR EXCLUDED.data_origin = 'VERIFIED_MARKET'
                 """,
-                datasetKey, layer, version, uri, rowCount, bytesSize, sha256, schemaVersion);
+                datasetKey, layer, version, uri, rowCount, bytesSize, sha256, schemaVersion, origin, provider,
+                effectiveAt == null ? null : Timestamp.from(effectiveAt));
+    }
+
+    public Optional<ActiveDataset> findVerifiedDataset(String datasetKey) {
+        return findActiveDataset(datasetKey).filter(ActiveDataset::isVerifiedMarketData);
+    }
+
+    private static ActiveDataset readDataset(ResultSet row, int rowNumber) throws SQLException {
+        Timestamp effectiveAt = row.getTimestamp("effective_at");
+        return new ActiveDataset(row.getString("dataset_key"), row.getString("layer"),
+                row.getLong("active_version"), row.getString("active_uri"), row.getLong("row_count"),
+                row.getString("sha256"), row.getString("data_origin"), row.getString("provider"),
+                effectiveAt == null ? null : effectiveAt.toInstant());
     }
 
     public Optional<ActiveDataset> findActiveDataset(String datasetKey) {
         List<ActiveDataset> rows = jdbc.query("""
-                SELECT dataset_key, layer, active_version, active_uri, row_count, sha256
+                SELECT dataset_key, layer, active_version, active_uri, row_count, sha256, data_origin, provider, effective_at
                 FROM lake_datasets
                 WHERE dataset_key = ?
                 """,
-                (rs, rowNum) -> new ActiveDataset(
-                        rs.getString("dataset_key"),
-                        rs.getString("layer"),
-                        rs.getLong("active_version"),
-                        rs.getString("active_uri"),
-                        rs.getLong("row_count"),
-                        rs.getString("sha256")),
+                LakeCatalogRepository::readDataset,
                 datasetKey);
         return rows.stream().findFirst();
     }
 
     public List<ActiveDataset> listActiveDatasets() {
         return jdbc.query("""
-                SELECT dataset_key, layer, active_version, active_uri, row_count, sha256
+                SELECT dataset_key, layer, active_version, active_uri, row_count, sha256, data_origin, provider, effective_at
                 FROM lake_datasets
                 ORDER BY dataset_key
                 """,
-                (rs, rowNum) -> new ActiveDataset(
-                        rs.getString("dataset_key"),
-                        rs.getString("layer"),
-                        rs.getLong("active_version"),
-                        rs.getString("active_uri"),
-                        rs.getLong("row_count"),
-                        rs.getString("sha256")));
+                LakeCatalogRepository::readDataset);
     }
 
     public UUID startIngestionRun(String jobName, String datasetKey, String sourceHash) {

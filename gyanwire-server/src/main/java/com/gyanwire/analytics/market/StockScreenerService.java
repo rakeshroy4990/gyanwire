@@ -61,7 +61,24 @@ public class StockScreenerService {
     }
 
     public Map<String, Object> screen(ScreenerCriteria c) {
-        Path fundPath = resolveFundamentalsParquet();
+        return screen(c, resolveFundamentalsParquet(), null);
+    }
+
+    public Map<String, Object> screenVerified(ScreenerCriteria criteria) {
+        var dataset = catalog.findVerifiedDataset(HistoricalPriceBackfillService.DATASET_FUNDAMENTALS_CURRENT);
+        if (dataset.isEmpty()) return unavailable();
+        Path path = storage.resolveReadablePath(dataset.get().activeUri());
+        if (!Files.exists(path)) return unavailable();
+        return screen(criteria, path, dataset.get());
+    }
+
+    private static Map<String, Object> unavailable() {
+        return Map.of("status", "unavailable", "count", 0, "results", List.of(),
+                "provenance", Map.of("origin", LakeCatalogRepository.UNKNOWN_ORIGIN),
+                "disclosure", "Verified company fundamentals are unavailable.");
+    }
+
+    private Map<String, Object> screen(ScreenerCriteria c, Path fundPath, LakeCatalogRepository.ActiveDataset dataset) {
         double minRevGrowth = c.minRevenueGrowthPct() == null ? 20.0 : c.minRevenueGrowthPct();
         double minTtmRev = c.minTtmRevenueCr() == null ? 100.0 : Math.max(0.0, c.minTtmRevenueCr());
         boolean excludeInorg = c.excludeInorganic() == null || c.excludeInorganic();
@@ -82,6 +99,7 @@ public class StockScreenerService {
         List<Object> params = new ArrayList<>();
         params.add(fundPath.toAbsolutePath().toString());
         params.add(minRevGrowth);
+        if (dataset != null) sql.append(" AND data_origin = 'VERIFIED_MARKET'");
         params.add(minTtmRev);
 
         if (excludeInorg) {
@@ -127,6 +145,7 @@ public class StockScreenerService {
                 "sortDir", dir));
         out.put("count", matches.size());
         out.put("results", matches);
+        if (dataset != null) out.put("provenance", dataset.provenance());
         return out;
     }
 

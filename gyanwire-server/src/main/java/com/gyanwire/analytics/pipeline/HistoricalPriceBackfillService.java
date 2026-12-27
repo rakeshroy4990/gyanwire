@@ -28,6 +28,7 @@ public class HistoricalPriceBackfillService {
     public static final String DATASET_PRICES_DAILY = "silver_prices_daily";
     public static final String DATASET_MACRO_INDICES = "silver_macro_indices";
     public static final String DATASET_FUNDAMENTALS_CURRENT = "silver_fundamentals_current";
+    public static final String DATASET_SANDBOX_PRICES = "silver_sandbox_prices_daily";
 
     public record SampleSecurity(
             String symbol,
@@ -93,10 +94,21 @@ public class HistoricalPriceBackfillService {
      * + current fundamentals Parquet snapshot so UC1–UC7 work offline in local dev and CI.
      */
     public BackfillSummary ensureSampleLakeReady(int years) {
+        return generateSampleLake(years, DATASET_PRICES_DAILY, DATASET_MACRO_INDICES,
+                DATASET_FUNDAMENTALS_CURRENT, "silver");
+    }
+
+    public BackfillSummary ensureSandboxLakeReady(int years) {
+        return generateSampleLake(years, DATASET_SANDBOX_PRICES, "silver_sandbox_macro_indices",
+                "silver_sandbox_fundamentals_current", "silver/sandbox");
+    }
+
+    private BackfillSummary generateSampleLake(int years, String priceDataset, String macroDataset,
+                                              String fundamentalsDataset, String root) {
         int yrs = Math.max(1, Math.min(years, 15));
         LocalDate end = LocalDate.now();
         LocalDate start = end.minusYears(yrs);
-        UUID runId = catalog.startIngestionRun("backfill_10y_dual_adj", DATASET_PRICES_DAILY, "seed-" + yrs + "y");
+        UUID runId = catalog.startIngestionRun("backfill_10y_dual_adj", priceDataset, "seed-" + yrs + "y");
         try {
             Path pricesCsv = Files.createTempFile("prices-10y-", ".csv");
             Path pricesParquet = Files.createTempFile("prices-10y-", ".parquet");
@@ -124,20 +136,26 @@ public class HistoricalPriceBackfillService {
                     return null;
                 });
 
-                long pVer = catalog.findActiveDataset(DATASET_PRICES_DAILY).map(d -> d.activeVersion() + 1).orElse(1L);
-                String pRel = "silver/prices_daily/v" + pVer + "/prices_daily.parquet";
+                long pVer = catalog.findActiveDataset(priceDataset).map(d -> d.activeVersion() + 1).orElse(1L);
+                String pRel = root + "/prices_daily/v" + pVer + "/prices_daily.parquet";
                 String pUri = storage.publishImmutable(pricesParquet, pRel);
-                catalog.upsertDatasetVersion(DATASET_PRICES_DAILY, "silver", pVer, pRel, priceRows, Files.size(pricesParquet), sha256File(pricesParquet), "v1");
+                catalog.upsertDatasetVersion(priceDataset, "silver", pVer, pRel, priceRows, Files.size(pricesParquet), sha256File(pricesParquet), "v1",
+                        LakeCatalogRepository.DEMO_ORIGIN, "Deterministic sample backfill",
+                        end.atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
 
-                long mVer = catalog.findActiveDataset(DATASET_MACRO_INDICES).map(d -> d.activeVersion() + 1).orElse(1L);
-                String mRel = "silver/macro_indices/v" + mVer + "/macro_indices.parquet";
+                long mVer = catalog.findActiveDataset(macroDataset).map(d -> d.activeVersion() + 1).orElse(1L);
+                String mRel = root + "/macro_indices/v" + mVer + "/macro_indices.parquet";
                 String mUri = storage.publishImmutable(macroParquet, mRel);
-                catalog.upsertDatasetVersion(DATASET_MACRO_INDICES, "silver", mVer, mRel, macroRows, Files.size(macroParquet), sha256File(macroParquet), "v1");
+                catalog.upsertDatasetVersion(macroDataset, "silver", mVer, mRel, macroRows, Files.size(macroParquet), sha256File(macroParquet), "v1",
+                        LakeCatalogRepository.DEMO_ORIGIN, "Deterministic sample backfill",
+                        end.atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
 
-                long fVer = catalog.findActiveDataset(DATASET_FUNDAMENTALS_CURRENT).map(d -> d.activeVersion() + 1).orElse(1L);
-                String fRel = "silver/fundamentals_current/v" + fVer + "/fundamentals_current.parquet";
+                long fVer = catalog.findActiveDataset(fundamentalsDataset).map(d -> d.activeVersion() + 1).orElse(1L);
+                String fRel = root + "/fundamentals_current/v" + fVer + "/fundamentals_current.parquet";
                 String fUri = storage.publishImmutable(fundParquet, fRel);
-                catalog.upsertDatasetVersion(DATASET_FUNDAMENTALS_CURRENT, "silver", fVer, fRel, fundRows, Files.size(fundParquet), sha256File(fundParquet), "v1");
+                catalog.upsertDatasetVersion(fundamentalsDataset, "silver", fVer, fRel, fundRows, Files.size(fundParquet), sha256File(fundParquet), "v1",
+                        LakeCatalogRepository.DEMO_ORIGIN, "Deterministic sample backfill",
+                        end.atStartOfDay(java.time.ZoneOffset.UTC).toInstant());
 
                 catalog.finishIngestionRun(runId, "SUCCEEDED", priceRows, priceRows, 0, null);
                 return new BackfillSummary(pUri, mUri, fUri, priceRows, macroRows, fundRows);

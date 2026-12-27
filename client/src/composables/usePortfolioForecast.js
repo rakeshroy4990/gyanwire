@@ -3,9 +3,9 @@ import { fetchHoldingBrief } from '../services/tickertape.service.js';
 import { portfolioForecast } from '../utils/deepAnalysisForecast.js';
 import { summarizePortfolioHoldings } from '../utils/deepAnalysisHoldings.js';
 
-const BRIEF_BATCH = 5;
+const BRIEF_BATCH = 100;
 
-/** Loads published targets for the whole book, five symbols at a time. */
+/** Reads saved targets without refreshing data providers for the whole book. */
 export function usePortfolioForecast() {
   const forecast = ref(portfolioForecast({ holdings: [], briefsBySymbol: {} }));
   const loading = ref(false);
@@ -28,12 +28,7 @@ export function usePortfolioForecast() {
     try {
       for (let i = 0; i < symbols.length; i += BRIEF_BATCH) {
         const chunk = symbols.slice(i, i + BRIEF_BATCH);
-        let data;
-        try {
-          data = await fetchHoldingBrief(chunk);
-        } catch {
-          data = await fetchHoldingBrief(chunk);
-        }
+        const data = await fetchHoldingBrief(chunk, { cachedOnly: true });
         if (id !== requestId) return;
         for (const row of data?.holdings || []) {
           const symbol = String(row?.symbol || '').trim().toUpperCase();

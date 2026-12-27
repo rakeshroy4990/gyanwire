@@ -15,6 +15,7 @@ const connected = ref(false);
 const server = ref('https://mcp.kite.trade/mcp');
 const scope = ref('');
 const results = ref([]);
+const resultsOwner = ref('');
 const saved = ref(false);
 const savedAt = ref('');
 const error = ref('');
@@ -30,8 +31,11 @@ let loadSeq = 0;
 
 export function useKiteMcp() {
   const route = useRoute();
-  const { isAuthenticated } = useAuth();
-  const model = computed(() => kiteAccount(results.value));
+  const { isAuthenticated, userId } = useAuth();
+  const scopedResults = computed(() =>
+    userId.value && resultsOwner.value === userId.value ? results.value : [],
+  );
+  const model = computed(() => kiteAccount(scopedResults.value));
 
   function queryError() {
     if (route.query.error === 'denied') return 'Kite did not connect.';
@@ -41,18 +45,27 @@ export function useKiteMcp() {
 
   async function load({ quiet = false } = {}) {
     const seq = ++loadSeq;
+    const owner = userId.value;
+    if (resultsOwner.value !== owner) {
+      results.value = [];
+      resultsOwner.value = '';
+    }
+    const isCurrent = () => seq === loadSeq && owner === userId.value;
     if (!quiet) loading.value = true;
     error.value = queryError();
     try {
       const status = await fetchKiteStatus();
-      if (seq !== loadSeq) return;
+      if (!isCurrent()) return;
       connected.value = Boolean(status?.connected);
       server.value = status?.server || server.value;
       scope.value = status?.scope || '';
       if (connected.value) {
         const data = await fetchKiteSaved();
-        if (seq !== loadSeq) return;
-        applySaved(data);
+        if (!isCurrent()) return;
+        if (owner) {
+          resultsOwner.value = owner;
+          applySaved(data);
+        }
       } else {
         saved.value = false;
         savedAt.value = '';
@@ -61,7 +74,7 @@ export function useKiteMcp() {
         needsReconnect.value = false;
       }
     } catch (err) {
-      if (seq !== loadSeq) return;
+      if (!isCurrent()) return;
       notice.value = '';
       needsReconnect.value = false;
       const message = kiteNotice(err.message);
@@ -69,7 +82,7 @@ export function useKiteMcp() {
         ? message
         : 'Could not check whether Kite is connected.';
     } finally {
-      if (seq === loadSeq) {
+      if (isCurrent()) {
         loading.value = false;
         ready.value = true;
       }
@@ -199,7 +212,7 @@ export function useKiteMcp() {
     connected,
     server,
     scope,
-    results,
+    results: scopedResults,
     saved,
     savedAt,
     model,

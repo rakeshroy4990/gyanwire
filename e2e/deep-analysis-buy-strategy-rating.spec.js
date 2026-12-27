@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/deepAnalysisTest.js';
 import { mockSignedIn } from './fixtures/mockApi.js';
+import { readFileSync } from 'node:fs';
 
 function ok(data) {
   return { status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, message: 'OK', data }) };
@@ -143,7 +144,7 @@ const HDFC_10Y = {
   },
 };
 
-async function openSearchedPlan(page, path, symbol, payload) {
+async function openSearchedPlan(page, path, symbol, payload, peers = null) {
   await mockSignedIn(page);
   await page.route('**/api/analytics/**', (route) => route.fulfill(ok({})));
   await page.route('**/api/analytics/symbols', (route) => route.fulfill(ok([symbol])));
@@ -152,6 +153,10 @@ async function openSearchedPlan(page, path, symbol, payload) {
     matches: [{ symbol, companyName: symbol }],
   })));
   await page.route('**/api/analytics/stocks/**/10y**', (route) => route.fulfill(ok(payload)));
+  if (peers !== null) await page.route('**/api/analytics/stocks/peers?**', route => {
+    if (peers === 'error') return route.fulfill({ status: 503, json: { success: false } });
+    return route.fulfill(ok(peers));
+  });
   await page.route('**/api/integrations/kite/**', (route) => route.fulfill(ok({ connected: false, holdings: [] })));
   await page.route('**/api/integrations/tickertape/**', (route) => route.fulfill(ok({ connected: false })));
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -174,4 +179,125 @@ test('bank Stock Plan skips cash-cycle ratios and names the unpublished liabilit
   await expect(page.getByText('NIM', { exact: true })).toBeVisible();
   await expect(page.getByText(/order book/i)).toHaveCount(0);
   await expect(page.getByLabel('Score weights for this business type')).toBeVisible();
+});
+
+test('HDFCBANK shows price evidence and explains why the company rating is unavailable', async ({ page }) => {
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+    ...HDFC_10Y,
+    marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
+    fundamentals: {
+      ...HDFC_10Y.fundamentals,
+      roa_pct: 1.6,
+      promoter_holding_pct: 0.31,
+      promoter_holding_change_1y: 0,
+    },
+  });
+  const overall = page.getByLabel('Overall rating: Not enough data', { exact: true });
+  await expect(overall.getByText('Not enough data', { exact: true })).toHaveCount(1);
+  await expect(overall).toContainText(/\d+ of \d+ applicable checks scored/);
+  await expect(overall).toContainText('filing publication dates');
+  await expect(page.getByRole('article', { name: /Price & risk rating: \d+ out of 100/ })).toBeVisible();
+  await expect(page.getByText('Needs at least 3 comparable peers', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Safe total holding size/)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Step-by-step next actions' })).toHaveCount(0);
+});
+
+test('HDFCBANK scores filed Finance figures, NII growth and price-to-book value', async ({ page }) => {
+  const [filing] = JSON.parse(readFileSync(new URL('../gyanwire-server/src/main/resources/analytics/issuer-filings.json', import.meta.url)));
+  const metricEvidence = Object.fromEntries(Object.keys(filing.metrics).map((key) => [key, {
+    period: filing.period,
+    publishedAt: filing.publishedAt,
+    source: filing.source,
+    sourceUrl: filing.metricSourceUrls[key] ?? filing.sourceUrl,
+  }]));
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+    ...HDFC_10Y,
+    sector: 'NSE/BSE',
+    last_raw_close: 859.8,
+    marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
+    fundamentals: { source: filing.source, as_of_date: filing.period, ...filing.metrics, metricEvidence },
+  });
+  const finance = page.getByRole('article', { name: /^Finance rating: 81 out of 100/ });
+  await expect(finance.getByText('Coverage 7 / 7')).toBeVisible();
+  for (const value of ['3.16%', '39.1%', '1.78%', '1.11%', '0.37%', '17.1%', '31.6%']) {
+    await expect(finance.getByText(value, { exact: true })).toBeVisible();
+  }
+  await expect(finance.getByRole('link', { name: 'View filing for ROA' })).toHaveAttribute('href', filing.metricSourceUrls.roa_pct);
+  await expect(finance.getByText('Not available', { exact: true })).toHaveCount(0);
+  const growth = page.getByRole('article', { name: /^Growth rating:/ });
+  await expect(growth.getByText('₹34,620 crore · +9.7% YoY', { exact: true })).toBeVisible();
+  await expect(growth.getByRole('img', { name: 'NII: 55 out of 100', exact: true })).toBeVisible();
+  const value = page.getByRole('article', { name: /^Value rating: 28 out of 100/ });
+  await expect(value.getByText('P/B 2.27 · ROE 13.5%', { exact: true })).toBeVisible();
+  await expect(value.getByText(/ROE-based reference P\/B 1\.25/)).toBeVisible();
+  await expect(value.getByRole('link', { name: 'View filing for Price Versus Business Value' }))
+    .toHaveAttribute('href', filing.metricSourceUrls.book_value_per_share);
+  for (const [label, score] of [['Cost-to-income', 84], ['NNPA', 84], ['CET1', 86], ['CASA', 60]]) {
+    await expect(finance.getByRole('img', { name: `${label}: ${score} out of 100`, exact: true })).toBeVisible();
+  }
+  await expect(page.getByLabel(/Overall rating: \d+ out of 100/)).toBeVisible();
+});
+
+test('Standing shows the selected bank plus its top three scored sector peers', async ({ page }) => {
+  const bank = (symbol, roa) => ({
+    symbol, found: true, fundamentals: {
+      source: 'TEST_FIXTURE', as_of_date: '2026-09-30', sector: 'Financial Services',
+      industry: 'Banks - Regional', roa_pct: roa,
+    },
+  });
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+    ...HDFC_10Y, fundamentals: { ...HDFC_10Y.fundamentals, roa_pct: 1.5 },
+  }, [
+    bank('ICICIBANK', 2.5), bank('AXISBANK', 0.85), bank('KOTAKBANK', 0.5),
+    bank('YESBANK', 0.1), { ...bank('NOTABANK', 9), fundamentals: {
+      source: 'TEST_FIXTURE', as_of_date: '2026-09-30', sector: 'Technology', industry: 'Software', roa_pct: 9,
+    } },
+  ]);
+  const comparison = page.getByRole('table').filter({ hasText: 'Peer score' });
+  await expect(comparison.getByRole('row')).toHaveCount(5);
+  await expect(comparison.getByRole('row').nth(1)).toContainText('HDFCBANK');
+  await expect(comparison.getByRole('row').nth(2)).toContainText('ICICIBANK');
+  await expect(comparison.getByRole('row').nth(3)).toContainText('AXISBANK');
+  await expect(comparison.getByRole('row').nth(4)).toContainText('KOTAKBANK');
+  await expect(comparison).not.toContainText('NOTABANK');
+  await expect(comparison).not.toContainText('YESBANK');
+  await expect(comparison).not.toContainText('Not available');
+});
+
+test('Standing remains populated when the peer service is unavailable', async ({ page }) => {
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', HDFC_10Y, 'error');
+  const comparison = page.getByRole('table').filter({ hasText: 'Peer score' });
+  await expect(comparison.getByRole('row')).toHaveCount(5);
+  await expect(comparison.getByRole('row').nth(1)).toContainText('HDFCBANK');
+  await expect(comparison.getByRole('row').nth(2)).toContainText('ICICIBANK');
+  await expect(comparison).toContainText('Reference peer');
+  await expect(comparison).toContainText('Not available');
+});
+
+test('Standing displays actual dated Q2 FY27 bank metrics and three numerical scores', async ({ page }) => {
+  const filings = JSON.parse(readFileSync(new URL('../gyanwire-server/src/main/resources/analytics/issuer-filings.json', import.meta.url)));
+  const asStock = filing => ({
+    symbol: filing.symbol, found: true,
+    fundamentals: {
+      sector: filing.sector, industry: filing.industry, source: filing.source, as_of_date: filing.period,
+      ...filing.metrics,
+      metricEvidence: Object.fromEntries(Object.keys(filing.metrics).map(key => [key, {
+        period: filing.period, publishedAt: filing.publishedAt, source: filing.source,
+        sourceUrl: filing.metricSourceUrls[key] ?? filing.sourceUrl,
+      }])),
+    },
+  });
+  const selected = asStock(filings.find(row => row.symbol === 'HDFCBANK'));
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+    ...HDFC_10Y, ...selected, last_raw_close: 859.8,
+    marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
+  }, filings.filter(row => row.symbol !== 'HDFCBANK').map(asStock));
+  const comparison = page.getByRole('table').filter({ hasText: 'Peer score' });
+  await expect(comparison.getByRole('row')).toHaveCount(5);
+  await expect(comparison.getByRole('row', { name: /HDFCBANK/ })).toContainText('79/100');
+  await expect(comparison.getByRole('row', { name: /ICICIBANK/ })).toContainText('4.18%');
+  await expect(comparison.getByRole('row', { name: /KOTAKBANK/ })).toContainText('4.31%');
+  await expect(comparison.getByRole('row', { name: /AXISBANK/ })).toContainText('3.36%');
+  await expect(comparison.getByRole('link', { name: 'Source for ICICIBANK NIM' })).toBeVisible();
+  await expect(comparison).not.toContainText('Not available');
 });

@@ -1,0 +1,125 @@
+[
+  {
+    "symbol": "HDFCBANK",
+    "period": "2026-09-30",
+    "publishedAt": "2026-10-17",
+    "source": "HDFC Bank standalone quarterly results",
+    "sourceUrl": "https://nsearchives.nseindia.in/corporate/HDFCBANK_17102026135520_OutcomeofBMResults_17oct2026.pdf#page=20",
+    "metricSourceUrls": {
+      "roa_pct": "https://www.hdfc.bank.in/kannada/content/dam/hdfcbankpws/in/en/pdf/about-us/financial-results/2026-2027/quarter-2/q2fy27-earnings-presentation.pdf#page=3",
+      "roe_pct": "https://www.hdfc.bank.in/kannada/content/dam/hdfcbankpws/in/en/pdf/about-us/financial-results/2026-2027/quarter-2/q2fy27-earnings-presentation.pdf#page=30",
+      "book_value_per_share": "https://www.hdfc.bank.in/kannada/content/dam/hdfcbankpws/in/en/pdf/about-us/financial-results/2026-2027/quarter-2/q2fy27-earnings-presentation.pdf#page=31"
+    },
+    "metrics": {
+      "nii": 34620,
+      "nii_yoy_pct": 9.7,
+      "loan_growth_pct": 16.3,
+      "deposit_growth_pct": 18.8,
+      "nim": 3.16,
+      "cost_to_income_pct": 39.1,
+      "roa_pct": 1.78,
+      "roe_pct": 13.5,
+      "book_value_per_share": 379,
+      "gnpa_pct": 1.11,
+      "nnpa_pct": 0.37,
+      "cet1_pct": 17.1,
+      "casa_pct": 31.6
+    },
+    "sector": "Financial Services",
+    "industry": "Banks - Regional"
+  },
+  {
+    "symbol": "ICICIBANK",
+    "period": "2026-09-30",
+    "publishedAt": "2026-10-17",
+    "source": "ICICI Bank standalone Q2 FY27 results (SEC Form 6-K)",
+    "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1103838/000095010326015987/dp255170_6k.htm",
+    "sector": "Financial Services",
+    "industry": "Banks - Regional",
+    "metricSourceUrls": {},
+    "metrics": {
+      "nii": 25339,
+      "nii_yoy_pct": 17.7,
+      "loan_growth_pct": 30.0,
+      "deposit_growth_pct": 27.1,
+      "nim": 4.18,
+      "roa_pct": 2.26,
+      "gnpa_pct": 1.2,
+      "nnpa_pct": 0.3,
+      "cet1_pct": 16.01
+    }
+  },
+  {
+    "symbol": "AXISBANK",
+    "period": "2026-09-30",
+    "publishedAt": "2026-10-17",
+    "source": "Axis Bank standalone Q2 FY27 results",
+    "sourceUrl": "https://nsearchives.nseindia.in/corporate/AXISBANK1_17102026130712_PressRelease_IR_PPT_Q2FY27Signed.pdf",
+    "sector": "Financial Services",
+    "industry": "Banks - Regional",
+    "metricSourceUrls": {
+      "roa_pct": "https://www.axis.bank.in/quarterly-results/2026-2027/q2/index.html",
+      "roe_pct": "https://www.axis.bank.in/quarterly-results/2026-2027/q2/index.html"
+    },
+    "metrics": {
+      "nii": 15371,
+      "nii_yoy_pct": 12,
+      "loan_growth_pct": 23,
+      "deposit_growth_pct": 21,
+      "nim": 3.36,
+      "roa_pct": 1.38,
+      "roe_pct": 13.3,
+      "book_value_per_share": 703,
+      "gnpa_pct": 1.16,
+      "nnpa_pct": 0.35,
+      "cet1_pct": 14.61
+    }
+  },
+  {
+    "symbol": "KOTAKBANK",
+    "period": "2026-09-30",
+    "publishedAt": "2026-10-24",
+    "source": "Kotak Mahindra Bank standalone Q2 FY27 results",
+    "sourceUrl": "https://www.kotak.bank.in/content/dam/Kotak/investor-relation/Financial-Result/QuarterlyReport/FY-2027/q2/PressRelease/Q2FY27-Press-Release.pdf",
+    "sector": "Financial Services",
+    "industry": "Banks - Regional",
+    "metricSourceUrls": {},
+    "metrics": {
+      "nii": 8459,
+      "nii_yoy_pct": 16,
+      "loan_growth_pct": 25,
+      "deposit_growth_pct": 23,
+      "nim": 4.31,
+      "roa_pct": 1.92,
+      "roe_pct": 11.65,
+      "gnpa_pct": 1.04,
+      "nnpa_pct": 0.24,
+      "cet1_pct": 21.4,
+      "casa_pct": 38.2
+    }
+  },
+  {
+    "symbol": "IDFCFIRSTB",
+    "period": "2026-09-30",
+    "publishedAt": "2026-10-24",
+    "source": "IDFC FIRST Bank Q2 FY27 investor presentation",
+    "sourceUrl": "https://nsearchives.nseindia.in/corporate/IDFCFIRSTB_24102026172636_Investor_Presentation_Q2FY27.pdf",
+    "sector": "Financial Services",
+    "industry": "Banks - Regional",
+    "metricSourceUrls": {
+      "nim": "https://nsearchives.nseindia.in/corporate/IDFCFIRSTB_24102026172636_Investor_Presentation_Q2FY27.pdf#page=47"
+    },
+    "metrics": {
+      "nii": 6184,
+      "nii_yoy_pct": 21,
+      "loan_growth_pct": 30.1,
+      "deposit_growth_pct": 25.9,
+      "nim": 5.58,
+      "roa_pct": 0.93,
+      "book_value_per_share": 57.34,
+      "gnpa_pct": 1.32,
+      "nnpa_pct": 0.4,
+      "cet1_pct": 13.0
+    }
+  }
+]

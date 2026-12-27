@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { stockForecastView } from '../deepAnalysisStockForecast.js';
+import { stockForecastView as buildForecast } from '../deepAnalysisStockForecast.js';
+
+const stockForecastView = inputs => buildForecast({ asOf: '2026-12-26', ...inputs });
 
 function planWith({ growth = 50, recentGrowth = 50, profitability = 50, safety = 50, overall = 50 } = {}) {
   return {
@@ -14,7 +16,7 @@ function planWith({ growth = 50, recentGrowth = 50, profitability = 50, safety =
   };
 }
 
-const brief = { symbol: 'HDFCBANK', median: '1100', target: '1120', low: '900', notes: [{ date: '2026-10-19' }] };
+const brief = { symbol: 'HDFCBANK', median: '1100', target: '1120', low: '900', analysts: 12, notes: [{ date: '2026-10-19' }] };
 
 describe('stockForecastView', () => {
   it('leaves the analyst rise unchanged when the blend is 50', () => {
@@ -65,12 +67,13 @@ describe('stockForecastView', () => {
   it('uses the mean target when no median exists', () => {
     const view = stockForecastView({
       symbol: 'HDFCBANK',
-      brief: { symbol: 'HDFCBANK', target: '1100', notes: [{ date: '2026-10-19' }] },
+      brief: { symbol: 'HDFCBANK', target: '1100', analysts: 12, notes: [{ date: '2026-10-19' }] },
       price: 1000,
       plan: planWith(),
       rsi: 52,
     });
     expect(view.risePct).toBeCloseTo(10, 5);
+    expect(view.method).toBe('mean');
   });
 
   it('is unavailable when median and mean are missing', () => {
@@ -97,7 +100,7 @@ describe('stockForecastView', () => {
     expect(view.message).toBe('A 1-year forecast is unavailable for HDFCBANK because today’s share price is missing.');
   });
 
-  it('shows a fall percent only when rsi14 is below 30', () => {
+  it('06-B a low RSI does not create a downside forecast', () => {
     const calm = stockForecastView({
       symbol: 'HDFCBANK', brief, price: 1000, plan: planWith(), rsi: 30,
     });
@@ -105,8 +108,8 @@ describe('stockForecastView', () => {
       symbol: 'HDFCBANK', brief, price: 1000, plan: planWith({ safety: 50 }), rsi: 29,
     });
     expect(calm.fallLabel).toBe('');
-    expect(hotSell.fallPct).toBeCloseTo(10, 5);
-    expect(hotSell.fallLabel).toBe('If selling continues: −10.0%');
+    expect(hotSell.fallPct).toBeNull();
+    expect(hotSell.fallLabel).toBe('');
   });
 
   it('treats non-numeric buying heat as missing, not 0', () => {
@@ -117,7 +120,7 @@ describe('stockForecastView', () => {
     expect(view.fallLabel).toBe('');
   });
 
-  it('matches hand-computed rise and fall caps', () => {
+  it('matches the analyst comparison without projecting downside', () => {
     const view = stockForecastView({
       symbol: 'HDFCBANK',
       brief,
@@ -126,13 +129,13 @@ describe('stockForecastView', () => {
       rsi: 20,
     });
     expect(view.risePct).toBeCloseTo(10, 5);
-    expect(view.fallPct).toBeCloseTo(10, 5);
+    expect(view.fallPct).toBeNull();
   });
 
-  it('keeps the rise and marks the fall unavailable when selling pressure is on and no low exists', () => {
+  it('06-C shows a dated median without a downside forecast or published low', () => {
     const view = stockForecastView({
       symbol: 'HDFCBANK',
-      brief: { symbol: 'HDFCBANK', median: '1100', notes: [{ date: '2026-10-19' }] },
+      brief: { symbol: 'HDFCBANK', median: '1100', analysts: 12, notes: [{ date: '2026-10-19' }] },
       price: 1000,
       plan: planWith(),
       rsi: 20,
@@ -140,19 +143,19 @@ describe('stockForecastView', () => {
     expect(view.status).toBe('ready');
     expect(view.riseLabel).toBe('+10.0%');
     expect(view.fallLabel).toBe('');
-    expect(view.fallNote).toBe('Selling pressure is on, but a fall forecast is unavailable because the analyst low target was not published.');
+    expect(view.fallNote).toBe('');
   });
 
-  it('shows a 0.0% fall when the published low is already at or above today’s price', () => {
+  it('06-B a published low at the market price does not show negative zero', () => {
     const view = stockForecastView({
       symbol: 'HDFCBANK',
-      brief: { symbol: 'HDFCBANK', median: '1100', low: '1000', notes: [{ date: '2026-10-19' }] },
+      brief: { symbol: 'HDFCBANK', median: '1100', low: '1000', analysts: 12, notes: [{ date: '2026-10-19' }] },
       price: 1000,
       plan: planWith(),
       rsi: 20,
     });
-    expect(view.fallPct).toBe(0);
-    expect(view.fallLabel).toBe('If selling continues: −0.0%');
+    expect(view.fallPct).toBeNull();
+    expect(view.fallLabel).toBe('');
   });
 
   it('ignores a brief for another symbol', () => {

@@ -6,6 +6,10 @@ import { matchPortfolioHolding, normalizeSearchSymbol } from './deepAnalysisHold
  */
 export async function resolveDeepAnalysisSearch({ query, portfolioSummary, resolveSymbols }) {
   const raw = String(query || '').trim();
+  const ticker = normalizeSearchSymbol(raw);
+  if (portfolioSummary?.identityConflicts?.includes(ticker)) {
+    return { kind: 'conflict', symbol: ticker };
+  }
   const holding = matchPortfolioHolding(portfolioSummary, raw);
   if (holding?.symbol) {
     return {
@@ -19,7 +23,7 @@ export async function resolveDeepAnalysisSearch({ query, portfolioSummary, resol
   try {
     const resolved = typeof resolveSymbols === 'function' ? await resolveSymbols(raw) : null;
     const matches = Array.isArray(resolved?.matches) ? resolved.matches : [];
-    if (resolved?.unique && matches[0]?.symbol) {
+    if (resolved?.unique && matches.length === 1 && matches[0]?.symbol) {
       return {
         kind: 'unique',
         symbol: matches[0].symbol,

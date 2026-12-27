@@ -37,7 +37,7 @@ const {
   refresh,
   disconnect,
 } = useShareMarket();
-const { isAuthenticated } = useAuth();
+const { isAuthenticated, userId } = useAuth();
 const connectOpen = computed({
   get: () => Boolean(connectError.value),
   set: (open) => {
@@ -131,17 +131,17 @@ onMounted(() => {
   load();
 });
 watch(() => profile.value.id, () => load());
-watch(isAuthenticated, (signedIn, wasSignedIn) => {
-  if (signedIn !== wasSignedIn) load();
-});
+watch(userId, () => load());
 watch(
   () => [
     connected.value,
     book.value,
+    route.name,
     (model.value.holdings || []).map((row) => `${row.symbol}:${row.quantity}`).join(','),
   ],
   () => {
     if (!connected.value || book.value !== 'shares') return;
+    if (route.name === profile.value.routes.deepAnalysis) return;
     const holdings = (model.value.holdings || []).flatMap((row) => {
       const symbol = String(row?.symbol || '').trim();
       const quantity = Number(row?.quantity);

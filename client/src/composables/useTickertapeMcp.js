@@ -15,6 +15,7 @@ const connected = ref(false);
 const server = ref('https://mcp.tickertape.in/mcp');
 const scope = ref('');
 const results = ref([]);
+const resultsOwner = ref('');
 const saved = ref(false);
 const savedAt = ref('');
 const error = ref('');
@@ -29,8 +30,11 @@ let loadSeq = 0;
 
 export function useTickertapeMcp() {
   const route = useRoute();
-  const { isAuthenticated } = useAuth();
-  const model = computed(() => readTickertape(results.value));
+  const { isAuthenticated, userId } = useAuth();
+  const scopedResults = computed(() =>
+    userId.value && resultsOwner.value === userId.value ? results.value : [],
+  );
+  const model = computed(() => readTickertape(scopedResults.value));
 
   function queryError() {
     if (route.query.error === 'denied') return 'Tickertape did not connect.';
@@ -40,18 +44,27 @@ export function useTickertapeMcp() {
 
   async function load() {
     const seq = ++loadSeq;
+    const owner = userId.value;
+    if (resultsOwner.value !== owner) {
+      results.value = [];
+      resultsOwner.value = '';
+    }
+    const isCurrent = () => seq === loadSeq && owner === userId.value;
     loading.value = true;
     error.value = queryError();
     try {
       const status = await fetchTickertapeStatus();
-      if (seq !== loadSeq) return;
+      if (!isCurrent()) return;
       connected.value = Boolean(status?.connected);
       server.value = status?.server || server.value;
       scope.value = status?.scope || '';
       if (connected.value) {
         const data = await fetchTickertapeSaved();
-        if (seq !== loadSeq) return;
-        applySaved(data);
+        if (!isCurrent()) return;
+        if (owner) {
+          resultsOwner.value = owner;
+          applySaved(data);
+        }
       } else {
         saved.value = false;
         savedAt.value = '';
@@ -60,7 +73,7 @@ export function useTickertapeMcp() {
         needsReconnect.value = false;
       }
     } catch (err) {
-      if (seq !== loadSeq) return;
+      if (!isCurrent()) return;
       notice.value = '';
       needsReconnect.value = false;
       const message = tickertapeNotice(err.message);
@@ -68,7 +81,7 @@ export function useTickertapeMcp() {
         ? message
         : 'Could not check whether Tickertape is connected.';
     } finally {
-      if (seq === loadSeq) {
+      if (isCurrent()) {
         loading.value = false;
         ready.value = true;
       }
@@ -146,7 +159,7 @@ export function useTickertapeMcp() {
     connected,
     server,
     scope,
-    results,
+    results: scopedResults,
     saved,
     savedAt,
     model,

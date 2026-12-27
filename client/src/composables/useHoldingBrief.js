@@ -13,7 +13,10 @@ export function useHoldingBrief() {
     const id = ++requestId;
     error.value = '';
     brief.value = null;
-    if (!ticker) return;
+    if (!ticker) {
+      loading.value = false;
+      return;
+    }
     loading.value = true;
     try {
       const data = await fetchHoldingBrief([ticker]);

@@ -5,6 +5,7 @@ import { SCORECARD_METRICS } from '../deepAnalysisBusinessType.js';
 import { MIN_SCORE_COVERAGE, weightsForBusinessType } from '../deepAnalysisScoreWeights.js';
 import { scoreLabel } from '../deepAnalysisScoreLabel.js';
 import { rankStanding } from '../deepAnalysisStanding.js';
+import { scoreCompanyMetric } from '../deepAnalysisMetricScore.js';
 
 const BUSINESS_TYPES = [
   'bank',
@@ -210,6 +211,7 @@ describe('Task 4 scorecard checks', () => {
         sector: 'Financial Services',
         industry: 'Banks - Regional',
         nnpa: 0.4,
+        nii: 34000,
         nim: 3.4,
         roa_pct: 1.6,
       },
@@ -217,9 +219,65 @@ describe('Task 4 scorecard checks', () => {
     const nnpa = bank.healthChecks.find((check) => check.id === 'nnpa');
     expect(nnpa.status).toBe('ok');
     expect(nnpa.value).toBe(0.4);
-    expect(nnpa.score).toBeNull();
+    expect(nnpa.score).toBe(84);
+    expect(bank.healthChecks.find((check) => check.id === 'nii')).toMatchObject({ value: 34000, score: null });
     const nim = bank.healthChecks.find((check) => check.id === 'nim');
     expect(nim.score).toEqual(expect.any(Number));
+  });
+
+  it.each([
+    ['costToIncome', [[0, 84], [45, 84], [45.01, 60], [55, 60], [55.01, 32], [106, 32], [-1, null]]],
+    ['nnpa', [[0, 84], [0.5, 84], [0.51, 55], [1.5, 55], [1.51, 27], [-1, null], [101, null]]],
+    ['cet1', [[14, 86], [13.99, 65], [11, 65], [10.99, 46], [8, 46], [7.99, 25], [-1, 25]]],
+    ['casa', [[40, 84], [39.99, 60], [30, 60], [29.99, 34], [0, 34], [-1, null], [101, null]]],
+  ])('scores bank %s at its band boundaries and preserves missing values', (id, cases) => {
+    expect(scoreCompanyMetric(id, null)).toBeNull();
+    expect(scoreCompanyMetric(id, ' ')).toBeNull();
+    expect(scoreCompanyMetric(id, 'unavailable')).toBeNull();
+    for (const [value, expected] of cases) {
+      expect(scoreCompanyMetric(id, value), `${id} at ${value}%`).toBe(expected);
+    }
+  });
+
+  it.each(['operatingMargin', 'ebitMargin', 'ebitdaMargin'])('scores actual margin for %s without inventing missing metrics', id => {
+    expect(scoreCompanyMetric(id, null)).toBeNull();
+    expect(scoreCompanyMetric(id, 20)).toBe(85);
+    expect(scoreCompanyMetric(id, 12)).toBe(68);
+    expect(scoreCompanyMetric(id, 5)).toBe(50);
+    expect(scoreCompanyMetric(id, -1)).toBe(20);
+  });
+  it.each(['roe', 'roce'])('scores actual capital profitability for %s', id => {
+    expect(scoreCompanyMetric(id, null)).toBeNull();
+    expect(scoreCompanyMetric(id, 20)).toBe(86);
+    expect(scoreCompanyMetric(id, 15)).toBe(72);
+    expect(scoreCompanyMetric(id, 5)).toBe(40);
+    expect(scoreCompanyMetric(id, -1)).toBe(25);
+  });
+
+  it('excludes undated and stale bank inputs while scoring other dated metrics', () => {
+    const stock = priceStock({
+      symbol: 'HDFCBANK',
+      sector: 'Financial Services',
+      marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
+      fundamentals: {
+        source: 'Issuer filing',
+        nnpa_pct: 0.37,
+        cet1_pct: 17.1,
+        casa_pct: 31.6,
+        cost_to_income_pct: 39.1,
+        metricEvidence: {
+          nnpa_pct: { period: '2026-09-30', publishedAt: '2026-10-17' },
+          cet1_pct: { period: '2026-09-30' },
+          casa_pct: { period: '2025-12-31', publishedAt: '2026-01-17' },
+          cost_to_income_pct: { period: '2026-09-30', publishedAt: '2026-12-27' },
+        },
+      },
+    });
+    const checks = buildDeepAnalysisPlan({ stock }).healthChecks;
+    expect(checks.find((check) => check.id === 'nnpa').score).toBe(84);
+    for (const id of ['cet1', 'casa', 'costToIncome']) {
+      expect(checks.find((check) => check.id === id).score).toBeNull();
+    }
   });
 
   it('does not score a stale filing', () => {
@@ -308,7 +366,7 @@ describe('Task 4 standing', () => {
     expect(standing.statusLabel).toMatch(/no rank|not enough peers|fewer than 3/i);
   });
 
-  it('keeps a zero standing percentile as 0', () => {
+  it('reports fourth place separately from the business-quality score', () => {
     const stock = priceStock({
       fundamentals: {
         source: 'YAHOO_LIVE_FUNDAMENTALS',
@@ -325,7 +383,9 @@ describe('Task 4 standing', () => {
     ];
     const ranked = rankStanding({ stock, peers });
     expect(ranked.peerCount).toBe(3);
-    expect(ranked.score).toBe(0);
+    expect(ranked.rankPosition).toBe(4);
+    expect(ranked.score).toBe(ranked.comparisonRows[0].currentScore);
+    expect(ranked.score).toBeGreaterThan(0);
   });
 
   it('ranks within the same business type using the same metrics', () => {
@@ -390,8 +450,16 @@ describe('Task 4 labels and buyability', () => {
       },
     }));
     for (const section of plan.ratingSections) {
-      if (section.score == null) {
-        expect(section.labelText).toBe('Not enough data');
+      if (section.id === 'standing') {
+        expect(section).toMatchObject({
+          score: null,
+          coverageApplicable: 0,
+          labelText: 'Needs at least 3 comparable peers',
+        });
+      } else if (section.score == null) {
+        expect(section.labelText).toBe(section.reportedChecksCount === section.coverageApplicable
+          ? 'Too few scored checks'
+          : 'Not enough data');
       } else {
         expect(section.labelText).toBe(scoreLabel(section.score).label);
         expect(section.tone).toBe(scoreLabel(section.score).tone);

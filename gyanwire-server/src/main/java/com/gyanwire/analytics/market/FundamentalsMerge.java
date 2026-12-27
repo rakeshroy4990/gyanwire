@@ -2,6 +2,7 @@ package com.gyanwire.analytics.market;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /** Lake row, then Yahoo overlay, then Tickertape fill for missing P/E or P/B. */
 public final class FundamentalsMerge {
@@ -17,6 +18,8 @@ public final class FundamentalsMerge {
     };
     /** Full rupee statement amounts sit well above ₹1 crore; Tickertape crore figures do not. */
     private static final double RUPEE_SCALE = 10_000_000d;
+    private static final Set<String> TICKERTAPE_FILL_FIELDS =
+            Set.of("pe", "pb", "bookValue", "sector_pe_median", "sector");
 
     private FundamentalsMerge() {}
 
@@ -55,7 +58,87 @@ public final class FundamentalsMerge {
         if (!out.isEmpty() && out.get("isFinancial") == null && out.get("sector") != null) {
             out.put("isFinancial", StockPlanBuyChecks.isFinancialSector(out.get("sector")));
         }
+        if (!out.isEmpty()) {
+            Map<String, Object> evidence = new LinkedHashMap<>();
+            for (var entry : out.entrySet()) {
+                if (asDouble(entry.getValue()) == null) continue;
+                String key = entry.getKey();
+                Map<String, Object> owner = hasValue(yahoo, key) ? yahoo
+                        : hasValue(local, key) ? local
+                        : TICKERTAPE_FILL_FIELDS.contains(key) && hasValue(tickertape, key) ? tickertape
+                        : statements;
+                if (owner == null) continue;
+                Map<String, Object> dates = new LinkedHashMap<>();
+                if (owner.get("as_of_date") != null) dates.put("period", owner.get("as_of_date"));
+                if (owner.get("published_at") != null) dates.put("publishedAt", owner.get("published_at"));
+                if (owner.get("fetchedAt") != null) dates.put("retrievedAt", owner.get("fetchedAt"));
+                if (owner.get("source") != null) dates.put("source", owner.get("source"));
+                if (owner.get("metricEvidence") instanceof Map<?, ?> supplied
+                        && supplied.get(key) instanceof Map<?, ?> actual) {
+                    actual.forEach((field, val) -> { if (field instanceof String name && val != null) dates.put(name, val); });
+                }
+                evidence.put(key, dates);
+            }
+            out.put("metricEvidence", evidence);
+        }
         return out.isEmpty() ? null : out;
+    }
+
+    /**
+     * Overlay a new published DB row or provider snapshot onto an already assembled
+     * selected company. Never turn a retrieval date into a filing publication date.
+     */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> overlayEvidence(Map<String, Object> existing, Map<String, Object> incoming,
+                                               java.time.LocalDate asOf) {
+        Map<String, Object> out = new LinkedHashMap<>(existing == null ? Map.of() : existing);
+        if (incoming == null || incoming.isEmpty()) return out;
+        Map<String, Object> normalized = merge(null, incoming, null);
+        if (normalized == null) return out;
+        Map<String, Object> priorEvidence = out.get("metricEvidence") instanceof Map<?, ?> map
+                ? new LinkedHashMap<>((Map<String, Object>) map) : new LinkedHashMap<>();
+        Map<?, ?> newEvidence = normalized.get("metricEvidence") instanceof Map<?, ?> map ? map : Map.of();
+        for (var entry : normalized.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            if (value == null || "metricEvidence".equals(key)) continue;
+            if (!(value instanceof Number)) {
+                // Preserve the existing company's verified identity and filing source;
+                // provider observation metadata is separately carried by the field evidence.
+                if ("fetchedAt".equals(key)) out.put(key, value);
+                else out.putIfAbsent(key, value);
+                continue;
+            }
+            Map<?, ?> oldField = priorEvidence.get(key) instanceof Map<?, ?> map ? map : Map.of();
+            Map<?, ?> newField = newEvidence.get(key) instanceof Map<?, ?> map ? map : Map.of();
+            java.time.LocalDate oldPublication = date(oldField.get("publishedAt"));
+            java.time.LocalDate newPublication = date(newField.get("publishedAt"));
+            java.time.LocalDate oldPeriod = date(oldField.get("period"));
+            java.time.LocalDate newPeriod = date(newField.get("period"));
+            boolean oldVerified = oldPublication != null && !oldPublication.isAfter(asOf)
+                    && oldPeriod != null && !oldPeriod.isAfter(oldPublication) && !oldPeriod.isBefore(asOf.minusDays(200));
+            boolean newVerified = newPublication != null && !newPublication.isAfter(asOf)
+                    && newPeriod != null && !newPeriod.isAfter(newPublication);
+            boolean valuation = "pe".equals(key) || "pb".equals(key);
+            if (newPublication != null && !newVerified) continue;
+            if (!valuation && oldVerified && (!newVerified || oldPeriod.isAfter(newPeriod)
+                    || (oldPeriod.equals(newPeriod) && oldPublication.isAfter(newPublication)))) continue;
+            if (!valuation && !newVerified && oldPeriod != null && newPeriod != null && oldPeriod.isAfter(newPeriod)) continue;
+            out.put(key, value);
+            priorEvidence.put(key, new LinkedHashMap<>(newField));
+        }
+        if (!priorEvidence.isEmpty()) out.put("metricEvidence", priorEvidence);
+        return out;
+    }
+
+    private static java.time.LocalDate date(Object value) {
+        if (value == null || String.valueOf(value).length() < 10) return null;
+        try { return java.time.LocalDate.parse(String.valueOf(value).substring(0, 10)); }
+        catch (RuntimeException ignored) { return null; }
+    }
+
+    private static boolean hasValue(Map<String, Object> source, String key) {
+        return source != null && source.get(key) != null;
     }
 
     private static void fillMissing(Map<String, Object> target, Map<String, Object> source) {

@@ -25,13 +25,13 @@ describe('Deep Analysis history and taste filters', () => {
 
   it('shows core rating subsections with a score on the Stock Plan', () => {
     expect(plan).toContain('Rating by core area');
-    expect(plan).toContain('plan.ratingSections');
+    expect(plan).toContain('plan?.ratingSections');
     expect(plan).toContain('section.score');
     expect(plan).toContain('section.label');
     expect(plan).toContain('rating-section__score');
     expect(plan).toContain("openSections.rating ? 'Hide' : 'Show'");
     expect(plan).toContain('Area ratings could not be loaded');
-    expect(plan).toContain('Left out of the overall rating');
+    expect(plan).toContain('Reported figure, unscored');
     expect(plan).not.toContain('Not scored — excluded from the overall rating');
     const ratingBlock = plan.slice(
       plan.indexOf('class="rating-sections"'),

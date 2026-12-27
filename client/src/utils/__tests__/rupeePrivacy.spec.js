@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayRupee, maskRupeeText, preferHiddenRupees } from '../rupeePrivacy.js';
+import { displayPrivateValue, displayRupee, maskPositionText, maskRupeeText, preferHiddenRupees } from '../rupeePrivacy.js';
 
 describe('displayRupee', () => {
   it('shows a formatted amount until values are hidden', () => {
@@ -33,4 +33,16 @@ describe('maskRupeeText', () => {
     expect(maskRupeeText('₹950–₹966', true)).toBe('₹••••–₹••••');
     expect(maskRupeeText(text, false)).toBe(text);
   });
+});
+
+it('03-A masks complete personal values in formatted guidance', () => {
+  const copy = 'Sell 7,356 shares at ₹9876.54 and keep 817. Fee ₹−1,20,000.25.';
+  expect(maskPositionText(copy, true)).toBe('Sell •••• shares at ₹•••• and keep ••••. Fee ₹••••.');
+  expect(maskPositionText(copy, false)).toBe(copy);
+});
+
+it('03-B bypasses formatting in hidden mode and reveals the same value when enabled', () => {
+  const formatted = value => String(value * 2);
+  expect(displayPrivateValue(12, true, () => { throw new Error('private formatter ran'); })).toBe('••••');
+  expect(displayPrivateValue(12, false, formatted)).toBe('24');
 });

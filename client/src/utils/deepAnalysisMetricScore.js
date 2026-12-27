@@ -1,10 +1,10 @@
 /**
- * Scores a scorecard metric only with a formula already used in Deep Analysis.
- * Metrics with no existing formula stay unscored.
+ * Scores company metrics using the Deep Analysis research rubric.
+ * Metrics without a rubric stay unscored.
  */
 
 function num(value) {
-  if (value == null || value === '') return null;
+  if (value == null || (typeof value === 'string' && value.trim() === '')) return null;
   const parsed = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -55,11 +55,18 @@ function comparisonScores(value, ownMedian, peerMedian) {
   return avgScore(parts);
 }
 
-function justifiedPbScore(pb, roePct) {
-  if (pb == null || pb <= 0 || roePct == null) return null;
-  let justified = (roePct / 100 - 0.06) / (0.12 - 0.06);
-  justified = Math.max(0.4, justified);
-  const ratio = pb / justified;
+export function bankPbModelReference(fundamentals) {
+  const roePct = num(fundamentals?.roe_pct);
+  const book = fundamentals?.metricEvidence?.book_value_per_share;
+  const roe = fundamentals?.metricEvidence?.roe_pct;
+  if (!fundamentals?.pb_price_session || !book?.period || book.period !== roe?.period || roePct == null) return null;
+  // Existing Gyanwire P/B model assumes 12% cost of equity and 6% long-run growth.
+  return Math.max(0.4, (roePct / 100 - 0.06) / (0.12 - 0.06));
+}
+
+function justifiedPbScore(pb, reference) {
+  if (pb == null || pb <= 0 || reference == null) return null;
+  const ratio = pb / reference;
   if (ratio <= 1) return 88;
   if (ratio <= 1.3) return 70;
   if (ratio <= 1.8) return 48;
@@ -87,12 +94,28 @@ export function scoreSalesGrowth(yoy, mergerJump) {
 export function scoreCompanyMetric(id, value, fundamentals = null) {
   const amount = num(value);
   if (amount == null && id !== 'cashConversion' && id !== 'cashFlow') return null;
-  if (id === 'salesGrowth' || id === 'revenueGrowth') {
+  if (['salesGrowth', 'revenueGrowth', 'ccGrowth', 'aumGrowth', 'premiumGrowth'].includes(id)) {
     return scoreSalesGrowth(amount, Boolean(fundamentals?.inorganic_ma_flag));
   }
+  // Percent-point bands are transparent research heuristics, not backtested
+  // forecasts. Use only the actual named profitability ratio, never an alias
+  // for a different business metric (e.g. operating margin is not EBITDA).
+  if (['operatingMargin', 'ebitMargin', 'ebitdaMargin'].includes(id)) {
+    return amount >= 20 ? 85 : amount >= 12 ? 68 : amount >= 5 ? 50 : amount > 0 ? 35 : 20;
+  }
+  if (['roe', 'roce'].includes(id)) {
+    return amount >= 20 ? 86 : amount >= 15 ? 72 : amount >= 10 ? 55 : amount >= 5 ? 40 : 25;
+  }
+  if (id === 'nii') return scoreSalesGrowth(amount, false);
   if (id === 'nim') return amount >= 3 ? 82 : (amount >= 2 ? 54 : 28);
   if (id === 'roa') return amount >= 1 ? 84 : (amount >= 0.7 ? 56 : 28);
   if (id === 'gnpa') return amount <= 3 ? 84 : (amount <= 5 ? 52 : 26);
+  // Percentages use percentage points. These bands are a research heuristic,
+  // including for CET1, which is not a test of bank-specific regulatory compliance.
+  if (id === 'costToIncome' && amount >= 0) return amount <= 45 ? 84 : (amount <= 55 ? 60 : 32);
+  if (id === 'nnpa' && amount >= 0 && amount <= 100) return amount <= 0.5 ? 84 : (amount <= 1.5 ? 55 : 27);
+  if (id === 'cet1') return amount >= 14 ? 86 : (amount >= 11 ? 65 : (amount >= 8 ? 46 : 25));
+  if (id === 'casa' && amount >= 0 && amount <= 100) return amount >= 40 ? 84 : (amount >= 30 ? 60 : 34);
   if (id === 'interestCover') return interestScore(amount);
   if (id === 'debtEquity') {
     return amount <= 0.2 ? 90 : (amount <= 0.6 ? 78 : (amount <= 1.2 ? 58 : 30));
@@ -111,7 +134,8 @@ export function scoreValuationForType(businessType, fundamentals) {
   const pe = num(fundamentals.pe);
   const pev = num(fundamentals.pev ?? fundamentals.p_ev ?? fundamentals.price_to_ev);
   if (businessType === 'bank' || businessType === 'nbfc') {
-    return comparisonScores(pb, num(fundamentals.pb_median_5y), num(fundamentals.peer_pb_median));
+    return comparisonScores(pb, num(fundamentals.pb_median_5y), num(fundamentals.peer_pb_median))
+      ?? justifiedPbScore(pb, bankPbModelReference(fundamentals));
   }
   if (businessType === 'insurer') {
     return comparisonScores(

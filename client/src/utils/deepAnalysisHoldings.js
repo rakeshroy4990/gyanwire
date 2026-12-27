@@ -130,6 +130,7 @@ export function summarizePortfolioHoldings(holdings) {
     return { totalValue: 0, count: 0, bySymbol: {} };
   }
   const merged = new Map();
+  const conflicts = new Set();
   let totalValue = 0;
 
   for (const row of holdings) {
@@ -142,9 +143,21 @@ export function summarizePortfolioHoldings(holdings) {
     const avg = holdingAveragePrice(row, quantity, value);
     const pnl = toNumber(row?.pnl);
     totalValue += value;
+    const isin = String(row?.isin || '').trim().toUpperCase();
+    const exchange = String(row?.exchange || '').trim().toUpperCase();
+    if (conflicts.has(symbol)) continue;
 
     const existing = merged.get(symbol);
     if (existing) {
+      const bothVerified = Boolean(existing.isin && isin);
+      const differentVenues = existing.exchange && exchange && existing.exchange !== exchange;
+      if ((bothVerified && existing.isin !== isin) || (differentVenues && !bothVerified)) {
+        conflicts.add(symbol);
+        merged.delete(symbol);
+        continue;
+      }
+      existing.exchange ||= exchange;
+      existing.isin ||= isin;
       const prevInvested = existing.investedValue || 0;
       const addInvested = avg != null && quantity > 0 ? avg * quantity : (pnl != null ? value - pnl : 0);
       existing.value += value;
@@ -155,7 +168,10 @@ export function summarizePortfolioHoldings(holdings) {
       existing.mtfQty = addNullable(existing.mtfQty, buckets.mtfQty);
       existing.sellableQty = addNullable(existing.sellableQty, buckets.sellableQty);
       existing.investedValue = prevInvested + Math.max(0, addInvested);
-      if (price != null && price > 0) existing.price = price;
+      if (price != null && price > 0) {
+        existing.price = price;
+        existing.quoteSession = row.quoteSession ?? null;
+      }
       if (existing.quantity > 0 && existing.investedValue > 0) {
         existing.averagePrice = existing.investedValue / existing.quantity;
       }
@@ -168,6 +184,10 @@ export function summarizePortfolioHoldings(holdings) {
         : (pnl != null && value > 0 ? Math.max(0, value - pnl) : null);
       merged.set(symbol, {
         symbol,
+        exchange,
+        isin,
+        quoteSession: row.quoteSession ?? null,
+        adjustmentStatus: row.adjustmentStatus ?? null,
         name: String(row?.name || row?.company || symbol).trim(),
         quantity,
         settledQty: buckets.settledQty,
@@ -203,6 +223,7 @@ export function summarizePortfolioHoldings(holdings) {
     totalValue: Math.round(totalValue),
     count: merged.size,
     bySymbol,
+    ...(conflicts.size ? { identityConflicts: [...conflicts] } : {}),
   };
 }
 

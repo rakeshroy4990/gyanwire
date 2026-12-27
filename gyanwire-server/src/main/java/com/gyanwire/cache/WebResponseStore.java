@@ -3,6 +3,7 @@ package com.gyanwire.cache;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 import java.util.Optional;
+import java.time.Duration;
 
 /**
  * Durable copy of a successful web response, keyed like the API the page called.
@@ -28,4 +29,8 @@ public interface WebResponseStore {
     void remember(String key, Object payload);
 
     <T> Optional<T> recall(String key, TypeReference<T> type);
+
+    default <T> Optional<T> recallFresh(String key, TypeReference<T> type, Duration maxAge) {
+        return Optional.empty();
+    }
 }

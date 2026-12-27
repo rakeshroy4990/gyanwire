@@ -5,6 +5,7 @@ import com.gyanwire.analytics.duckdb.DuckDbEngine;
 import com.gyanwire.analytics.duckdb.LakeCatalogRepository;
 import com.gyanwire.analytics.duckdb.LakeStorage;
 import com.gyanwire.analytics.pipeline.HistoricalPriceBackfillService;
+import com.gyanwire.analytics.jobs.TradingCalendarService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * UC7: Hardened raw-price `T+1 raw_open` event-driven Backtest Simulator.
@@ -38,6 +40,7 @@ import java.util.UUID;
 public class BacktestEngineService {
 
     public static final int MAX_SWEEP_SETS = 25;
+    public static final String DATASET_REPLAY_FUNDAMENTALS = "silver_fundamentals_pit";
 
     public record BacktestRequest(
             String strategy,
@@ -144,34 +147,78 @@ public class BacktestEngineService {
             double flowScore) {}
 
     public SimulationResult runFromLake(UUID userId, BacktestRequest req) {
+        return runFromLake(userId, req, false);
+    }
+
+    public SimulationResult runFromVerifiedLake(UUID userId, BacktestRequest req) {
+        return runFromLake(userId, req, true);
+    }
+
+    public boolean hasVerifiedReplayInputs() {
+        return verifiedPath(HistoricalPriceBackfillService.DATASET_PRICES_DAILY).isPresent()
+                && verifiedPath(DATASET_REPLAY_FUNDAMENTALS).isPresent();
+    }
+
+    public java.util.Optional<SimulationResult> runSampleSandbox(BacktestRequest req) {
+        int years = Math.max(1, Math.min(req.years() <= 0 ? 5 : req.years(), 10));
+        var demo = sandboxPath();
+        if (demo.isEmpty() && !props.isApiOnly()) {
+            backfill.ensureSandboxLakeReady(10);
+            demo = sandboxPath();
+        }
+        if (demo.isEmpty()) return java.util.Optional.empty();
+        return java.util.Optional.of(simulateBaseline(
+                loadBarsDirect(demo.get(), years, false), List.of(), Map.of(), Map.of(),
+                req.initialCapitalInr() <= 0 ? 1_000_000.0 : req.initialCapitalInr(),
+                req.targetAnnualVolPct() <= 0 ? 0.15 : req.targetAnnualVolPct() / 100.0,
+                req.delistingHaircutPct() <= 0 ? 0.60 : req.delistingHaircutPct() / 100.0,
+                1, "BASELINE_MOM_QUALITY", req.rebalanceFrequency(), true));
+    }
+
+    private java.util.Optional<Path> sandboxPath() {
+        return catalog.findActiveDataset(HistoricalPriceBackfillService.DATASET_SANDBOX_PRICES)
+                .filter(dataset -> LakeCatalogRepository.DEMO_ORIGIN.equals(dataset.origin()))
+                .map(dataset -> storage.resolveReadablePath(dataset.activeUri()))
+                .filter(Files::exists);
+    }
+
+    private java.util.Optional<Path> verifiedPath(String dataset) {
+        return catalog.findVerifiedDataset(dataset)
+                .map(item -> storage.resolveReadablePath(item.activeUri()))
+                .filter(Files::exists);
+    }
+
+    private SimulationResult runFromLake(UUID userId, BacktestRequest req, boolean verifiedOnly) {
         int sweeps = Math.max(1, req.parameterSweepCount());
         if (sweeps > MAX_SWEEP_SETS) {
             throw new IllegalArgumentException("Parameter sweep exceeds maximum cap of " + MAX_SWEEP_SETS + " sets.");
         }
-        Path pricesPath = resolvePricesPath();
+        Path pricesPath = verifiedOnly
+                ? verifiedPath(HistoricalPriceBackfillService.DATASET_PRICES_DAILY)
+                        .orElseThrow(() -> new IllegalStateException("Verified price history is unavailable."))
+                : resolvePricesPath();
         int lookbackYrs = Math.max(1, Math.min(req.years() <= 0 ? 5 : req.years(), 10));
 
         // Read through duckDb.query directly with bounded memory (avoiding MAX_API_ROWS=5000 clamp).
-        TreeMap<LocalDate, Map<String, DailyBar>> byDate = loadBarsDirect(pricesPath, lookbackYrs);
-        Map<String, FundamentalPillars> fundamentals = loadFundamentalPillars();
-        Map<String, Double> qualityScores = new HashMap<>();
-        for (var e : fundamentals.entrySet()) {
-            qualityScores.put(e.getKey(), e.getValue().qualityScore());
-        }
+        TreeMap<LocalDate, Map<String, DailyBar>> byDate = loadBarsDirect(pricesPath, lookbackYrs, verifiedOnly);
+        Path publishedFilings = verifiedOnly ? verifiedPath(DATASET_REPLAY_FUNDAMENTALS)
+                .orElseThrow(() -> new IllegalStateException("Verified publication-dated fundamentals are unavailable."))
+                : null;
 
         int trialCount = recordAndCountUserTrials(userId, req.strategy(), sweeps);
         return simulateBaseline(
                 byDate,
                 List.of(),
-                qualityScores,
-                fundamentals,
+                Map.of(),
+                Map.of(),
                 req.initialCapitalInr() <= 0 ? 1_000_000.0 : req.initialCapitalInr(),
                 req.targetAnnualVolPct() <= 0 ? 0.15 : req.targetAnnualVolPct() / 100.0,
                 req.delistingHaircutPct() <= 0 ? 0.60 : req.delistingHaircutPct() / 100.0,
                 trialCount,
                 req.strategy() == null ? "BASELINE_MOM_QUALITY" : req.strategy(),
                 req.rebalanceFrequency(),
-                true);
+                !verifiedOnly,
+                publishedFilings == null ? null : date -> loadPublishedPillars(publishedFilings, date));
     }
 
     /**
@@ -213,6 +260,19 @@ public class BacktestEngineService {
             String strategyName,
             String rebalanceFrequency,
             boolean applySyntheticDelistingStress) {
+        return simulateBaseline(barsByDate, corporateActions, qualityScores, fundamentals, initialCapitalInr,
+                targetAnnualVol, delistingHaircut, userTrialCount, strategyName, rebalanceFrequency,
+                applySyntheticDelistingStress, null);
+    }
+
+    private SimulationResult simulateBaseline(
+            TreeMap<LocalDate, Map<String, DailyBar>> barsByDate,
+            List<CorporateActionEvent> corporateActions,
+            Map<String, Double> qualityScores,
+            Map<String, FundamentalPillars> fundamentals,
+            double initialCapitalInr, double targetAnnualVol, double delistingHaircut, int userTrialCount,
+            String strategyName, String rebalanceFrequency, boolean applySyntheticDelistingStress,
+            Function<LocalDate, Map<String, FundamentalPillars>> publishedFundamentals) {
 
         Map<LocalDate, List<CorporateActionEvent>> caByDate = new HashMap<>();
         for (CorporateActionEvent ca : corporateActions) {
@@ -224,6 +284,8 @@ public class BacktestEngineService {
         List<PendingOrder> pendingOrders = new ArrayList<>();
         IndianTaxModel.TaxLedgerState taxState = new IndianTaxModel.TaxLedgerState();
         Map<String, List<Double>> trHistory = new HashMap<>();
+        Map<String, Double> lastObservedClose = new HashMap<>();
+        Map<String, Double> lastObservedAdv = new HashMap<>();
 
         double totalCosts = 0.0;
         double totalDivsNet = 0.0;
@@ -292,7 +354,12 @@ public class BacktestEngineService {
                     carryForward.add(ord);
                     continue;
                 }
-                double maxVal = costModel.maxFillableValueInr(bar.adv20Inr(), 0.05);
+                double knownAdv = lastObservedAdv.getOrDefault(ord.symbol(), 0.0);
+                if (publishedFundamentals != null && knownAdv <= 0) {
+                    carryForward.add(ord);
+                    continue;
+                }
+                double maxVal = costModel.maxFillableValueInr(knownAdv, 0.05);
                 double maxShares = maxVal > 0 ? Math.floor(maxVal / bar.rawOpen()) : ord.remainingShares();
                 double fillShares = Math.min(ord.remainingShares(), Math.max(1.0, maxShares));
                 if (ord.isBuy()) {
@@ -302,7 +369,7 @@ public class BacktestEngineService {
                 if (fillShares <= 0.0) continue;
 
                 double fillVal = fillShares * bar.rawOpen();
-                IndianCostModel.CostBreakdown cost = costModel.estimate(date, ord.isBuy(), fillVal, bar.adv20Inr(), 0.02);
+                IndianCostModel.CostBreakdown cost = costModel.estimate(date, ord.isBuy(), fillVal, knownAdv, 0.02);
 
                 if (ord.isBuy()) {
                     double totalOut = fillVal + cost.totalCostInr();
@@ -399,12 +466,13 @@ public class BacktestEngineService {
             }
 
             // 5. Mark-to-market equity & record history (using raw_close on raw-share lots)
+            todayBars.forEach((symbol, bar) -> {
+                if (bar.rawClose() > 0) lastObservedClose.put(symbol, bar.rawClose());
+                if (bar.adv20Inr() > 0) lastObservedAdv.put(symbol, bar.adv20Inr());
+            });
             double holdingsValue = 0.0;
             for (var symEntry : lotsBySymbol.entrySet()) {
-                DailyBar b = todayBars.get(symEntry.getKey());
-                if (b != null) {
-                    holdingsValue += totalShares(symEntry.getValue()) * b.rawClose();
-                }
+                holdingsValue += totalShares(symEntry.getValue()) * lastObservedClose.getOrDefault(symEntry.getKey(), 0.0);
             }
             double equity = cash + holdingsValue - taxState.getCumulativeTaxPaid();
             equityCurve.add(Math.max(1.0, equity));
@@ -419,7 +487,10 @@ public class BacktestEngineService {
 
             // 6. Periodic signal generation (rebalance every rebalanceStep trading days after warmup) -> queued for T+1 raw_open
             if (dayIdx >= 252 && (dayIdx - 252) % rebalanceStep == 0) {
-                enqueueRebalanceOrders(todayBars, trHistory, qualityScores, fundamentals, lotsBySymbol,
+                Map<String, FundamentalPillars> known = publishedFundamentals == null
+                        ? fundamentals : publishedFundamentals.apply(date);
+                enqueueRebalanceOrders(todayBars, trHistory, qualityScores, known,
+                        publishedFundamentals != null, lotsBySymbol,
                         Math.max(1.0, cash + holdingsValue), targetAnnualVol, strategyName, pendingOrders);
             }
             dayIdx++;
@@ -461,6 +532,7 @@ public class BacktestEngineService {
             Map<String, List<Double>> trHistory,
             Map<String, Double> qualityScores,
             Map<String, FundamentalPillars> fundamentals,
+            boolean requiresPublishedFundamentals,
             Map<String, Deque<TaxLot>> lotsBySymbol,
             double nav,
             double targetAnnualVol,
@@ -480,6 +552,8 @@ public class BacktestEngineService {
             int totalWithSma = 0;
 
             for (DailyBar bar : todayBars.values()) {
+                FundamentalPillars fp = fundamentals.get(bar.symbol());
+                if (requiresPublishedFundamentals && fp == null) continue;
                 List<Double> hist = trHistory.get(bar.symbol());
                 if (hist == null || hist.size() < 252) continue;
                 int sz = hist.size();
@@ -497,7 +571,6 @@ public class BacktestEngineService {
 
                 double mom12_1 = (p21 / p252) - 1.0;
                 double vol60 = trailingAnnualizedVol(hist, 60);
-                FundamentalPillars fp = fundamentals.get(bar.symbol());
                 double qual = fp != null ? fp.qualityScore() : qualityScores.getOrDefault(bar.symbol(), 0.5);
                 double growth = fp != null ? fp.growthScore() : (p63 > 0 ? (pNow / p63) - 1.0 : 0.0);
                 double val = (fp != null ? fp.valuationScore() : qual * 0.5) - 0.25 * mom12_1;
@@ -536,13 +609,15 @@ public class BacktestEngineService {
             }
         } else {
             for (DailyBar bar : todayBars.values()) {
+                FundamentalPillars fp = fundamentals.get(bar.symbol());
+                if (requiresPublishedFundamentals && fp == null) continue;
                 List<Double> hist = trHistory.get(bar.symbol());
                 if (hist == null || hist.size() < 252) continue;
                 double p21 = hist.get(hist.size() - 22);
                 double p252 = hist.get(hist.size() - 252);
                 if (p252 <= 0 || p21 <= 0) continue;
                 double mom12_1 = (p21 / p252) - 1.0;
-                double qual = qualityScores.getOrDefault(bar.symbol(), 0.5);
+                double qual = fp != null ? fp.qualityScore() : qualityScores.getOrDefault(bar.symbol(), 0.5);
                 cands.add(new Candidate(bar.symbol(), bar.sector(), 0.6 * mom12_1 + 0.4 * qual, bar.rawClose()));
             }
         }
@@ -620,17 +695,29 @@ public class BacktestEngineService {
         }
     }
 
-    private TreeMap<LocalDate, Map<String, DailyBar>> loadBarsDirect(Path pricesPath, int years) {
+    private TreeMap<LocalDate, Map<String, DailyBar>> loadBarsDirect(Path pricesPath, int years, boolean verifiedOnly) {
         TreeMap<LocalDate, Map<String, DailyBar>> map = new TreeMap<>();
-        Map<String, LocalDate> lastDateBySymbol = new HashMap<>();
         duckDb.query(conn -> {
+            var columns = new java.util.HashSet<String>();
+            try (var schema = conn.prepareStatement("SELECT * FROM read_parquet(?) LIMIT 0")) {
+                schema.setString(1, pricesPath.toAbsolutePath().toString());
+                try (var result = schema.executeQuery()) {
+                    var metadata = result.getMetaData();
+                    for (int i = 1; i <= metadata.getColumnCount(); i++) columns.add(metadata.getColumnName(i));
+                }
+            }
+            String dividends = columns.contains("cash_dividend_per_share") ? "cash_dividend_per_share" : "0.0";
+            String delisted = columns.contains("delisted_on_date") ? "delisted_on_date" : "FALSE";
             String sql = """
                     SELECT symbol, sector, trade_date, raw_open, raw_close,
-                           split_adj_close, tr_adj_close, adv20_inr, circuit_locked
+                           split_adj_close, tr_adj_close, adv20_inr, circuit_locked,
+                           %s AS dividend, %s AS delisted
                     FROM read_parquet(?)
-                    WHERE trade_date >= (SELECT MAX(trade_date) FROM read_parquet(?)) - CAST(? AS INTEGER) * INTERVAL '365' DAY
+                    WHERE trade_date >= (SELECT MAX(trade_date) FROM read_parquet(?) %s) - CAST(? AS INTEGER) * INTERVAL '365' DAY
+                    %s
                     ORDER BY trade_date, symbol
-                    """;
+                    """.formatted(dividends, delisted, verifiedOnly ? "WHERE data_origin = 'VERIFIED_MARKET'" : "",
+                            verifiedOnly ? "AND data_origin = 'VERIFIED_MARKET'" : "");
             try (var ps = conn.prepareStatement(sql)) {
                 ps.setString(1, pricesPath.toAbsolutePath().toString());
                 ps.setString(2, pricesPath.toAbsolutePath().toString());
@@ -649,65 +736,59 @@ public class BacktestEngineService {
                                 rs.getDouble("tr_adj_close"),
                                 rs.getDouble("adv20_inr"),
                                 rs.getBoolean("circuit_locked"),
-                                0.0,
-                                false);
+                                rs.getDouble("dividend"),
+                                rs.getBoolean("delisted"));
                         map.computeIfAbsent(d, k -> new LinkedHashMap<>()).put(sym, bar);
-                        lastDateBySymbol.put(sym, d);
                     }
                 }
             }
             return null;
         });
-        if (!map.isEmpty()) {
-            LocalDate maxDate = map.lastKey();
-            LocalDate delistCutoff = maxDate.minusDays(30);
-            for (var e : lastDateBySymbol.entrySet()) {
-                if (e.getValue().isBefore(delistCutoff)) {
-                    Map<String, DailyBar> dayBars = map.get(e.getValue());
-                    if (dayBars != null) {
-                        DailyBar orig = dayBars.get(e.getKey());
-                        if (orig != null) {
-                            dayBars.put(e.getKey(), new DailyBar(
-                                    orig.symbol(), orig.sector(), orig.date(),
-                                    orig.rawOpen(), orig.rawClose(), orig.splitAdjClose(), orig.trAdjClose(),
-                                    orig.adv20Inr(), orig.circuitLocked(), orig.cashDividendPerShare(), true));
-                        }
-                    }
-                }
-            }
-        }
         return map;
     }
 
-    private Map<String, FundamentalPillars> loadFundamentalPillars() {
-        Map<String, FundamentalPillars> scores = new HashMap<>();
-        var active = catalog.findActiveDataset(HistoricalPriceBackfillService.DATASET_FUNDAMENTALS_CURRENT);
-        if (active.isEmpty()) return scores;
-        Path p = storage.resolveReadablePath(active.get().activeUri());
-        if (!Files.exists(p)) return scores;
-        var rows = duckDb.queryRows(
-                "SELECT * FROM read_parquet(?)",
-                List.of(p.toAbsolutePath().toString()), 500);
-        for (var r : rows) {
-            String sym = String.valueOf(r.get("symbol"));
-            double roe = numOr(r.get("roe_pct"), 15.0);
-            double de = numOr(r.get("debt_to_equity"), 0.5);
-            double opm = numOr(r.get("opm_pct"), 15.0);
-            double revYoy = numOr(r.get("revenue_yoy_pct"), 12.0);
-            double divYield = numOr(r.get("dividend_yield_pct"), 1.0);
-            double promoter = numOr(r.get("promoter_holding_pct"), 50.0);
-
-            double quality = (roe / 40.0) + (opm / 40.0) - (de * 0.2);
-            double growth = revYoy / 30.0;
-            double valuation = (divYield / 5.0) + (roe / 40.0);
-            double flow = promoter / 100.0;
-            scores.put(sym, new FundamentalPillars(quality, growth, valuation, flow));
-        }
-        return scores;
-    }
-
-    private static double numOr(Object v, double fallback) {
-        return v instanceof Number n ? n.doubleValue() : fallback;
+    Map<String, FundamentalPillars> loadPublishedPillars(Path path, LocalDate session) {
+        // A date-only daily bar cannot prove that the market saw a same-day filing before the signal.
+        String cutoff = session.atStartOfDay(TradingCalendarService.IST).toInstant().toString();
+        return duckDb.query(connection -> {
+            Map<String, FundamentalPillars> bySymbol = new HashMap<>();
+            try (var statement = connection.prepareStatement("""
+                    SELECT symbol, roe_pct, debt_to_equity, opm_pct, revenue_yoy_pct,
+                           dividend_yield_pct, promoter_holding_pct
+                    FROM read_parquet(?)
+                    WHERE data_origin = 'VERIFIED_MARKET'
+                      AND period_end < CAST(? AS DATE)
+                      AND published_at < CAST(? AS TIMESTAMPTZ)
+                      AND published_at >= CAST(period_end AS TIMESTAMPTZ)
+                    QUALIFY ROW_NUMBER() OVER (
+                        PARTITION BY symbol ORDER BY period_end DESC, published_at DESC, revision DESC NULLS LAST
+                    ) = 1
+                    """)) {
+                statement.setString(1, path.toAbsolutePath().toString());
+                statement.setString(2, session.toString());
+                statement.setString(3, cutoff);
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        double roe = rows.getDouble("roe_pct");
+                        if (rows.wasNull() || !Double.isFinite(roe)) continue;
+                        double debt = rows.getDouble("debt_to_equity");
+                        if (rows.wasNull() || !Double.isFinite(debt)) continue;
+                        double margin = rows.getDouble("opm_pct");
+                        if (rows.wasNull() || !Double.isFinite(margin)) continue;
+                        double revenue = rows.getDouble("revenue_yoy_pct");
+                        if (rows.wasNull() || !Double.isFinite(revenue)) continue;
+                        double yield = rows.getDouble("dividend_yield_pct");
+                        if (rows.wasNull() || !Double.isFinite(yield)) continue;
+                        double promoter = rows.getDouble("promoter_holding_pct");
+                        if (rows.wasNull() || !Double.isFinite(promoter)) continue;
+                        bySymbol.put(rows.getString("symbol"), new FundamentalPillars(
+                                roe / 40.0 + margin / 40.0 - debt * 0.2, revenue / 30.0,
+                                yield / 5.0 + roe / 40.0, promoter / 100.0));
+                    }
+                }
+            }
+            return bySymbol;
+        });
     }
 
     private static int rebalanceStepDays(String rebalanceFrequency) {

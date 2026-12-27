@@ -73,7 +73,7 @@ public class HoldingBriefService {
         if (userId == null) {
             throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
         }
-        List<String> wanted = normalize(symbols);
+        List<String> wanted = normalize(symbols, 5);
         List<Future<Map<String, Object>>> futures = new ArrayList<>();
         for (String symbol : wanted) {
             futures.add(workers.submit(() -> one(symbol)));
@@ -91,11 +91,34 @@ public class HoldingBriefService {
         return body;
     }
 
+    public Map<String, Object> lookupSaved(UUID userId, List<String> symbols) {
+        if (userId == null) throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
+        return Map.of("holdings", normalize(symbols, 100).stream().map(symbol -> {
+            Cached recent = cache.get(symbol);
+            if (recent != null && recent.until().isAfter(Instant.now())) return current(recent.row());
+            Map<String, Object> saved = recallBrief(symbol);
+            return saved == null ? blank(symbol) : saved;
+        }).toList());
+    }
+
     private Map<String, Object> one(String symbol) {
+        // Stripe by symbol so overlapping requests share one provider refresh.
+        synchronized (refreshLocks[(symbol.hashCode() & Integer.MAX_VALUE) % refreshLocks.length]) {
+            return refreshIfNeeded(symbol);
+        }
+    }
+
+    private final Object[] refreshLocks = java.util.stream.IntStream.range(0, 32)
+            .mapToObj(index -> new Object()).toArray();
+
+    private Map<String, Object> refreshIfNeeded(String symbol) {
         Cached cached = cache.get(symbol);
         if (cached != null && cached.until().isAfter(Instant.now()) && named(cached.row())) {
             return current(cached.row());
         }
+        var storedFresh = responses.recallFresh(WebResponseStore.brief(symbol), MAP, FRESH)
+                .filter(row -> named(row) && useful(row));
+        if (storedFresh.isPresent()) return current(storedFresh.get());
         CompletableFuture<JsonNode> infoFuture = CompletableFuture.supplyAsync(
                 () -> fetch(infoUrl(symbol)), io);
         CompletableFuture<String> medianFuture = CompletableFuture.supplyAsync(
@@ -369,12 +392,12 @@ public class HoldingBriefService {
         }
     }
 
-    private static List<String> normalize(List<String> symbols) {
+    private static List<String> normalize(List<String> symbols, int max) {
         if (symbols == null || symbols.isEmpty()) {
             throw new ResearchException("Add at least one symbol.", "VALIDATION_ERROR", 400);
         }
-        if (symbols.size() > 5) {
-            throw new ResearchException("Ask for at most five symbols.", "VALIDATION_ERROR", 400);
+        if (symbols.size() > max) {
+            throw new ResearchException("Ask for at most " + max + " symbols.", "VALIDATION_ERROR", 400);
         }
         Set<String> unique = new LinkedHashSet<>();
         for (String symbol : symbols) {

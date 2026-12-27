@@ -45,6 +45,18 @@ public final class WindowReturn {
         return Double.isFinite(pct) ? pct : null;
     }
 
+    /** Annualized growth over the actual available window, not the requested N-year return. */
+    public static Double availableHistoryReturnPct(Double firstAdjClose, Double lastAdjClose,
+                                                   LocalDate start, LocalDate end, long tradingDays) {
+        // Avoid annualizing a brief listing or a sparse series as long-term growth.
+        if (!coversYears(start, end, 1)) return null;
+        long span = ChronoUnit.DAYS.between(start, end);
+        long minObservations = Math.max(200, (long) Math.floor(span * 200.0 / LOOKBACK_DAYS_PER_YEAR));
+        return tradingDays >= minObservations
+                ? annualizedReturnPct(firstAdjClose, lastAdjClose, start, end, tradingDays, 1)
+                : null;
+    }
+
     public static Double sharpe(Double cagrDecimal, Double annualizedVolDecimal) {
         if (cagrDecimal == null || annualizedVolDecimal == null || !(annualizedVolDecimal > 1e-6)) {
             return null;

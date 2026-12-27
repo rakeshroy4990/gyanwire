@@ -178,7 +178,7 @@ describe('Deep Analysis action-today copy', () => {
     expect(plan.verdict.code).toBe('good');
     expect(plan.healthChecks.find((check) => check.id === 'trend').headlineValue)
       .toMatch(/Below 1-year average/i);
-    expect(planView).toContain('{{ plan.action.subtitle }}');
+    expect(planView).toContain('{{ privateCopy(plan.action.subtitle) }}');
     expect(plan.action.subtitle).not.toMatch(/supportive upward trend/i);
     expect(plan.action.subtitle).not.toMatch(/above its 1-year average/i);
     expect(plan.action.subtitle).toMatch(/below the published analyst low/i);

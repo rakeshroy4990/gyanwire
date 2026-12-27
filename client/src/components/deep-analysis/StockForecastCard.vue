@@ -21,9 +21,6 @@ const heading = computed(() => {
           class="stock-forecast__rise"
           :class="{ 'stock-forecast__rise--down': Math.round(view.risePct * 10) < 0 }"
         >{{ view.riseLabel }}</p>
-        <p v-if="view.fallLabel" class="stock-forecast__fall">
-          {{ view.fallLabel.startsWith('If selling continues') ? view.fallLabel : `If selling continues: ${view.fallLabel}` }}
-        </p>
       </div>
     </div>
 
@@ -38,8 +35,9 @@ const heading = computed(() => {
     </p>
 
     <template v-else-if="view.status === 'ready'">
-      <p v-if="view.fallNote" class="stock-forecast__note" role="status">{{ view.fallNote }}</p>
-      <p v-if="view.asOf" class="stock-forecast__note">Analyst targets dated {{ view.asOf }}.</p>
+      <p v-if="view.method && view.asOf" class="stock-forecast__note">
+        Compare the share price with the {{ view.method }} analyst target dated {{ view.asOf }}.
+      </p>
       <p class="stock-forecast__note">
         {{ view.note || 'Based on analyst 1-year targets. Informational only. Not investment advice.' }}
       </p>
@@ -77,12 +75,8 @@ const heading = computed(() => {
   text-align: right;
 }
 
-.stock-forecast__rise,
-.stock-forecast__fall {
-  margin: 0;
-}
-
 .stock-forecast__rise {
+  margin: 0;
   font-size: 1.6rem;
   font-weight: 700;
   line-height: 1.1;
@@ -90,13 +84,6 @@ const heading = computed(() => {
 }
 
 .stock-forecast__rise--down {
-  color: var(--danger);
-}
-
-.stock-forecast__fall {
-  margin-top: 0.2rem;
-  font-size: 0.9rem;
-  font-weight: 600;
   color: var(--danger);
 }
 

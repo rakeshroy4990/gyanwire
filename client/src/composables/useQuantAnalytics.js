@@ -9,12 +9,14 @@ import {
   fetchMultiFactorScoreboard,
   fetchPrivacyConsent,
   fetchSectorAggregation,
+  fetchSavedStockPeers,
   fetchSignalLedger,
   fetchStock10YAnalytics,
   fetchTaxLotDiagnostics,
   generateDeepAnalysisMemo,
   requestDpdpErasure,
   runQuantBacktest,
+  runDemoBacktest,
   runStockScreener,
   updatePrivacyConsent,
 } from '../services/analytics.service.js';
@@ -39,6 +41,9 @@ export function useQuantAnalytics() {
   const error = ref('');
   let guardedInflight = 0;
   let stockLoadSeq = 0;
+  let peerLoadSeq = 0;
+  let memoLoadSeq = 0;
+  let accountRevision = 0;
 
   function beginGuarded() {
     guardedInflight += 1;
@@ -104,14 +109,20 @@ export function useQuantAnalytics() {
     }
   }
 
-  async function loadPeerStocks(symbols = [], years = 10) {
+  async function loadPeerStocks(symbols = [], years = 10, selectedStock = null) {
+    const seq = ++peerLoadSeq;
     const unique = [...new Set((symbols || []).map((symbol) => String(symbol || '').trim().toUpperCase()).filter(Boolean))];
-    const rows = await Promise.all(unique.map((symbol) => fetchStock10YAnalytics(symbol, years).catch(() => null)));
-    peerStocks.value = rows.filter((row) => row && row.found);
+    const selected = selectedStock?.symbol;
+    const sector = selectedStock?.fundamentals?.sector || selectedStock?.sector;
+    const rows = selected || unique.length
+      ? await fetchSavedStockPeers(unique.slice(0, 12), years, selected, sector).catch(() => []) : [];
+    if (seq !== peerLoadSeq) return null;
+    peerStocks.value = Array.isArray(rows) ? rows.filter(row => row?.found) : [];
     return peerStocks.value;
   }
 
   async function loadStrategyContext() {
+    const revision = accountRevision;
     const needsDaily = !dailyReport.value;
     const needsScoreboard = !scoreboard.value;
     const needsTaxes = !taxLots.value;
@@ -121,6 +132,7 @@ export function useQuantAnalytics() {
       needsScoreboard ? fetchMultiFactorScoreboard('').catch(() => null) : Promise.resolve(scoreboard.value),
       needsTaxes ? fetchTaxLotDiagnostics().catch(() => null) : Promise.resolve(taxLots.value),
     ]);
+    if (revision !== accountRevision) return;
     if (needsDaily && rep) dailyReport.value = rep;
     if (needsScoreboard && sb) scoreboard.value = sb;
     if (needsTaxes && tx) taxLots.value = tx;
@@ -160,9 +172,16 @@ export function useQuantAnalytics() {
     });
   }
 
-  async function executeBacktest(payload) {
+  async function executeBacktest(payload, { sandbox = false } = {}) {
     return runGuarded(async () => {
-      backtestResult.value = await runQuantBacktest(payload);
+      backtestResult.value = null;
+      if (sandbox) {
+        const response = await runDemoBacktest(payload);
+        if (response?.origin !== 'DEMO') throw new Error('The sandbox did not return synthetic data.');
+        backtestResult.value = { ...response.result, demo: true };
+      } else {
+        backtestResult.value = await runQuantBacktest(payload);
+      }
       return backtestResult.value;
     });
   }
@@ -175,19 +194,33 @@ export function useQuantAnalytics() {
   }
 
   async function runDeepMemo(symbol, question = '') {
-    return runGuarded(async () => {
-      deepMemo.value = await generateDeepAnalysisMemo(symbol, question);
+    const seq = ++memoLoadSeq;
+    deepMemo.value = null;
+    beginGuarded();
+    try {
+      const memo = await generateDeepAnalysisMemo(symbol, question);
+      if (seq !== memoLoadSeq) return null;
+      deepMemo.value = memo;
       return deepMemo.value;
-    });
+    } catch (err) {
+      if (seq === memoLoadSeq) {
+        error.value = err?.message || 'Unable to load the stock summary. Please try again.';
+      }
+      return null;
+    } finally {
+      endGuarded();
+    }
   }
 
   async function loadLedgerAndTaxes() {
+    const revision = accountRevision;
     return runGuarded(async () => {
       const [l, t, c] = await Promise.all([
         fetchSignalLedger(50).catch(() => []),
         fetchTaxLotDiagnostics().catch(() => null),
         fetchPrivacyConsent().catch(() => null),
       ]);
+      if (revision !== accountRevision) return null;
       ledger.value = Array.isArray(l) ? l : [];
       taxLots.value = t;
       consent.value = c;
@@ -206,11 +239,20 @@ export function useQuantAnalytics() {
     return runGuarded(async () => requestDpdpErasure());
   }
 
-  function reset() {
-    config.value = null;
-    symbols.value = [];
+  function clearStockSelection() {
+    stockLoadSeq += 1;
+    peerLoadSeq += 1;
+    memoLoadSeq += 1;
     stock10Y.value = null;
     peerStocks.value = [];
+    deepMemo.value = null;
+  }
+
+  function reset() {
+    accountRevision += 1;
+    clearStockSelection();
+    config.value = null;
+    symbols.value = [];
     sectorAgg.value = null;
     screenerResult.value = null;
     recommendationsResult.value = null;
@@ -218,13 +260,11 @@ export function useQuantAnalytics() {
     backtestResult.value = null;
     scoreboard.value = null;
     ragAnswer.value = null;
-    deepMemo.value = null;
     ledger.value = [];
     taxLots.value = null;
     consent.value = null;
     error.value = '';
     loading.value = false;
-    stockLoadSeq += 1;
     guardedInflight = 0;
   }
 
@@ -260,6 +300,7 @@ export function useQuantAnalytics() {
     loadLedgerAndTaxes,
     saveConsent,
     eraseMyData,
+    clearStockSelection,
     reset,
   };
 }

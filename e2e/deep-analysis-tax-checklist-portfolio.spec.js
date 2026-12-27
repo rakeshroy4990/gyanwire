@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/deepAnalysisTest.js';
 import { mockSignedIn } from './fixtures/mockApi.js';
 
 function ok(data) {
@@ -88,4 +88,75 @@ test('Portfolio tab shows the sector table and hides an average under 3 stocks',
   await expect(energy).not.toContainText('14.2');
   const it = page.locator('tr', { hasText: 'IT' }).first();
   await expect(it).toContainText('11.5');
+});
+
+const privateHolding = {
+  tradingsymbol: 'RELIANCE', quantity: 8173, average_price: 9876.54, last_price: 1400,
+};
+
+async function expectPrivateValuesHidden(page) {
+  const privatePattern = /8,173|8173|9,876\.54|9876\.54|7,356|7356/;
+  expect((await page.locator('body').textContent()).match(privatePattern)).toBeNull();
+  const attrs = await page.locator('[title],[aria-label]').evaluateAll(elements =>
+    elements.map(element => [element.title, element.getAttribute('aria-label')]).flat().join(' '),
+  );
+  expect(attrs.match(privatePattern)).toBeNull();
+}
+
+test('03-A hidden values stay masked across six analysis tabs', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gyanwire.hideRupees', '1'));
+  await openDeepAnalysis(page, { holdings: [privateHolding] });
+  for (const name of [
+    'Stock Plan & Next Steps', 'Portfolio', 'Find Strong Stocks',
+    'Ask AI & Market Mood', 'Test a Strategy', 'Taxes & Privacy',
+  ]) {
+    await page.getByRole('tab', { name, exact: true }).click();
+    await expectPrivateValuesHidden(page);
+  }
+});
+
+test('03-B reveal and hide updates tax quantities and keeps the public quote', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gyanwire.hideRupees', '0'));
+  await openDeepAnalysis(page, { holdings: [privateHolding] });
+  const toggle = page.getByRole('button', { name: 'Hide values', exact: true });
+  await expect(page.locator('body')).toContainText('9,876.54');
+  await page.getByRole('tab', { name: 'Taxes & Privacy' }).click();
+  await expect(page.locator('tbody')).toContainText('8,173');
+  await toggle.click();
+  await expectPrivateValuesHidden(page);
+  await page.getByRole('tab', { name: 'Stock Plan & Next Steps' }).click();
+  await page.getByRole('button', { name: /#1 RELIANCE/ }).click();
+  await expect(page.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
+  await expectPrivateValuesHidden(page);
+  await expect(page.locator('body')).toContainText('₹1,400');
+});
+
+test('03-C switching the signed-in user during a memo load clears the previous portfolio', async ({ page }) => {
+  await openDeepAnalysis(page, { holdings: [privateHolding] });
+  await expect(page.getByRole('button', { name: /#1 RELIANCE/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'Ask AI & Market Mood' }).click();
+
+  let releaseMemo;
+  const pendingMemo = new Promise(resolve => { releaseMemo = resolve; });
+  await page.route('**/api/analytics/deep-memo', async route => {
+    await pendingMemo;
+    await route.fulfill(ok({ executiveSummary: 'Previous account memo' }));
+  });
+  const requested = page.waitForRequest('**/api/analytics/deep-memo');
+  await page.getByRole('button', { name: 'Write Full Summary' }).click();
+  await requested;
+
+  await page.route('**/api/integrations/kite/data', route => route.fulfill(ok({
+    saved: true,
+    results: [{ name: 'get_holdings', ok: true, data: [] }],
+  })));
+  await page.evaluate(async () => {
+    const { useAuthSessionStore } = await import('/src/stores/authSession.store.js');
+    useAuthSessionStore().applyProfile({ userId: 'different-fixture-user' }, { persist: false });
+  });
+  const memoResponse = page.waitForResponse('**/api/analytics/deep-memo');
+  releaseMemo();
+  await memoResponse;
+  await expect(page.getByRole('button', { name: /#1 RELIANCE/ })).toHaveCount(0);
+  await expect(page.getByText('Previous account memo')).toHaveCount(0);
 });

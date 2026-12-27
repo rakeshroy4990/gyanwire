@@ -239,7 +239,7 @@ describe('Task 9 scenario proofs', () => {
         asOf: AS_OF,
       });
       const growth = plan.healthChecks.find((check) => check.id === 'growth');
-      expect(growth.headlineValue).toMatch(/Not available/);
+      expect(growth.headlineValue).toBe("+40.0% total return (unscored)");
       expect(growth.score).toBeNull();
       expect(JSON.stringify(plan)).not.toMatch(/48\.2%/);
     }

@@ -20,3 +20,17 @@ export function maskRupeeText(text, hidden) {
   if (!hidden) return value;
   return value.replace(/₹\s?-?\d{1,3}(?:,\d{2,3})*(?:\.\d+)?/g, `₹${RUPEE_MASK}`);
 }
+
+export function displayPrivateValue(value, hidden, format, mask = RUPEE_MASK) {
+  return hidden ? mask : format(value);
+}
+
+// Use this for personal guidance copy, separately from public market quotes.
+export function maskPositionText(value, hidden) {
+  const text = String(value ?? '');
+  if (!hidden) return text;
+  return text
+    .replace(/₹\s*[+−-]?\d[\d,]*(?:\.\d+)?/g, `₹${RUPEE_MASK}`)
+    .replace(/\b\d[\d,]*(?:\.\d+)?(?=\s+shares?\b)/gi, RUPEE_MASK)
+    .replace(/\b(keep\s+)\d[\d,]*(?:\.\d+)?(?=[.!?]|$)/gi, `$1${RUPEE_MASK}`);
+}

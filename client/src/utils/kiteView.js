@@ -28,6 +28,8 @@ function accountHolding(row) {
     symbol: row.symbol,
     name: '',
     exchange: row.exchange || '',
+    ...(row.isin ? { isin: row.isin } : {}),
+    ...(row.quoteSession ? { quoteSession: row.quoteSession } : {}),
     quantity: quantity ?? '',
     settledQty: row.settledQty ?? null,
     t1Qty: row.t1Qty ?? null,
@@ -141,9 +143,13 @@ function holdingRows(items) {
     const buckets = kiteSellableQuantity(item);
     const average = numberOf(item.average_price);
     const last = numberOf(item.last_price);
+    const isin = text(item.isin);
+    const quoteSession = text(item.quoteSession);
     return {
       symbol: text(item.tradingsymbol),
       exchange: text(item.exchange),
+      ...(isin ? { isin } : {}),
+      ...(quoteSession ? { quoteSession } : {}),
       quantity,
       settledQty: buckets.settledQty,
       t1Qty: buckets.t1Qty,

@@ -48,6 +48,54 @@ class Phase1bPipelineAndMcpTest {
     Path tempDir;
 
     @Test
+    void freshStockAndBenchmarkStayInDuckDbAcrossServiceRestart() throws Exception {
+        var props = new AnalyticsProperties();
+        props.setLocalDir(tempDir.toRealPath().resolve("benchmark-lake").toString());
+        props.setSpillDir(tempDir.resolve("benchmark-spill").toString());
+        var duckDb = new DuckDbEngine(props);
+        var storage = new LocalLakeStorage(props);
+        var catalog = inMemoryCatalog();
+        var yahoo = mock(YahooChartService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<YahooChartService> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        java.time.LocalDate end = java.time.LocalDate.now();
+        var bars = new java.util.ArrayList<Map<String, Object>>();
+        for (int i = 380; i >= 0; i--) {
+            double splitBasis = 550.0 - i;
+            double factor = i >= 5 ? 2 : 1;
+            bars.add(Map.of("date", end.minusDays(i).toString(), "close", splitBasis * (i >= 15 ? 0.95 : 1),
+                    "rawClose", splitBasis * factor, "splitAdjustedClose", splitBasis,
+                    "high", (splitBasis + 2) * factor, "low", (splitBasis - 2) * factor, "volume", 10000.0));
+        }
+        when(yahoo.bars(eq("TCS.NS"), anyInt())).thenReturn(new YahooChartService.ChartRead(bars, false));
+        when(yahoo.bars(eq("^NSEI"), anyInt())).thenReturn(new YahooChartService.ChartRead(bars, false));
+
+        try {
+            var first = new MarketAnalyticsService(duckDb, storage, catalog, null, props, provider, null);
+            var hydrated = first.analyzeVerifiedStock("TCS", 1);
+            assertThat(hydrated.get("nifty50ReturnPct")).isInstanceOf(Number.class);
+            verify(yahoo, times(1)).bars(eq("TCS.NS"), anyInt());
+            verify(yahoo, times(1)).bars(eq("^NSEI"), anyInt());
+
+            var offline = mock(YahooChartService.class);
+            when(provider.getIfAvailable()).thenReturn(offline);
+            var restarted = new MarketAnalyticsService(duckDb, storage, catalog, null, props, provider, null);
+            var reread = restarted.analyzeVerifiedStock("TCS", 1);
+            assertThat(reread.get("source")).isEqualTo("DUCKDB_YAHOO_CACHE");
+            assertThat(reread.get("nifty50ReturnPct")).isEqualTo(hydrated.get("nifty50ReturnPct"));
+            assertThat(reread.get("nifty50EndDate")).isEqualTo(end.toString());
+            assertThat(reread.get("sma50")).isEqualTo(525.5);
+            assertThat(reread.get("rsi14")).isEqualTo(100.0);
+            assertThat(reread.get("last_raw_close")).isEqualTo(550.0);
+            verify(offline, org.mockito.Mockito.never()).bars(anyString(), anyInt());
+            verify(offline, org.mockito.Mockito.never()).fundamentals(anyString());
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    @Test
     void uc1Uc2Uc3Uc4Uc6EndToEndOnLocalLake() throws Exception {
         AnalyticsProperties props = new AnalyticsProperties();
         props.setLocalDir(tempDir.resolve("lake").toString());
@@ -92,6 +140,11 @@ class Phase1bPipelineAndMcpTest {
             assertThat(rel.get("found")).isEqualTo(true);
             assertThat(rel.get("symbol")).isEqualTo("RELIANCE");
             assertThat(((Number) rel.get("trading_days")).longValue()).isGreaterThan(1000L);
+            assertThat(catalog.findActiveDataset(HistoricalPriceBackfillService.DATASET_PRICES_DAILY)
+                    .orElseThrow().origin()).isEqualTo(LakeCatalogRepository.DEMO_ORIGIN);
+            for (String ticker : List.of("SMALLBASE", "RELIANCE")) {
+                assertThat(market.analyzeVerifiedStock(ticker, 5)).containsEntry("found", false);
+            }
 
             // UC3: Sector/cap aggregation
             Map<String, Object> agg = market.aggregateBySectorAndCap();
@@ -576,7 +629,18 @@ class Phase1bPipelineAndMcpTest {
             store.put(key, new LakeCatalogRepository.ActiveDataset(key, layer, ver, uri, rows, sha));
             return null;
         }).when(repo).upsertDatasetVersion(anyString(), anyString(), anyLong(), anyString(), anyLong(), anyLong(), anyString(), anyString());
+        doAnswer(inv -> {
+            String key = inv.getArgument(0);
+            store.put(key, new LakeCatalogRepository.ActiveDataset(
+                    key, inv.getArgument(1), inv.getArgument(2), inv.getArgument(3), inv.getArgument(4),
+                    inv.getArgument(6), inv.getArgument(8), inv.getArgument(9), inv.getArgument(10)));
+            return null;
+        }).when(repo).upsertDatasetVersion(anyString(), anyString(), anyLong(), anyString(), anyLong(),
+                anyLong(), anyString(), anyString(), anyString(), anyString(), any());
         when(repo.findActiveDataset(anyString())).thenAnswer(inv -> Optional.ofNullable(store.get(inv.getArgument(0))));
+        when(repo.findVerifiedDataset(anyString())).thenAnswer(inv ->
+                Optional.ofNullable(store.get(inv.getArgument(0)))
+                        .filter(LakeCatalogRepository.ActiveDataset::isVerifiedMarketData));
         when(repo.listActiveDatasets()).thenAnswer(inv -> List.copyOf(store.values()));
         return repo;
     }

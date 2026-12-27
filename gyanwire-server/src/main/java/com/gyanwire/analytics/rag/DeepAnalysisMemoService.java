@@ -69,8 +69,18 @@ public class DeepAnalysisMemoService {
     }
 
     public Map<String, Object> synthesizeMemo(UUID userId, String rawSymbol, String focusQuestion) {
+        return synthesizeMemo(userId, rawSymbol, focusQuestion, false);
+    }
+
+    public Map<String, Object> synthesizeVerifiedMemo(UUID userId, String rawSymbol, String focusQuestion) {
+        return synthesizeMemo(userId, rawSymbol, focusQuestion, true);
+    }
+
+    private Map<String, Object> synthesizeMemo(UUID userId, String rawSymbol, String focusQuestion,
+                                               boolean verifiedOnly) {
         String symbol = DuckDbQueryGuard.requireSymbol(rawSymbol);
-        Map<String, Object> stock10Y = marketAnalytics.analyze10YStock(symbol, 10);
+        Map<String, Object> stock10Y = verifiedOnly ? marketAnalytics.analyzeVerifiedStock(symbol, 10)
+                : marketAnalytics.analyze10YStock(symbol, 10);
         if (!Boolean.TRUE.equals(stock10Y.get("found"))) {
             return Map.of(
                     "symbol", symbol,
@@ -84,7 +94,8 @@ public class DeepAnalysisMemoService {
         Map<String, Object> compact10Y = new LinkedHashMap<>(stock10Y);
         compact10Y.remove("recentSeries");
 
-        Map<String, Object> scoreboard = scoringService.computeScoreboard(LocalDate.now(), Set.of());
+        Map<String, Object> scoreboard = verifiedOnly ? Map.of()
+                : scoringService.computeScoreboard(LocalDate.now(), Set.of());
         @SuppressWarnings("unchecked")
         List<MultiFactorScoringService.StockScoreRow> rows =
                 (List<MultiFactorScoringService.StockScoreRow>) scoreboard.getOrDefault("scores", List.of());

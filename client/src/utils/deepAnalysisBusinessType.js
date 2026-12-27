@@ -1,6 +1,7 @@
 import { BUSINESS_TYPE_OVERRIDES } from './deepAnalysisBusinessOverrides.js';
-import { scoreCompanyMetric, scoreValuationForType } from './deepAnalysisMetricScore.js';
+import { bankPbModelReference, scoreCompanyMetric, scoreValuationForType } from './deepAnalysisMetricScore.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
+import { referencePeerGroup } from './deepAnalysisPeerGroups.js';
 
 const COMPANY_STALE_DAYS = 200;
 
@@ -101,7 +102,7 @@ function text(value) {
 }
 
 function num(value) {
-  if (value == null || value === '') return null;
+  if (value == null || (typeof value === 'string' && value.trim() === '')) return null;
   const parsed = typeof value === 'number' ? value : Number(String(value).replace(/,/g, ''));
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -177,8 +178,15 @@ function filingValue(fundamentals, keys) {
   return null;
 }
 
-function formatMetric(value) {
+function formatMetric(value, id, businessType) {
   if (value == null) return 'Not available';
+  if (businessType === 'bank') {
+    if (id === 'nii') return `₹${value.toLocaleString('en-IN')} crore`;
+    return `${value}%`;
+  }
+  if (['revenueGrowth', 'salesGrowth', 'ccGrowth', 'premiumGrowth', 'aumGrowth',
+    'operatingMargin', 'ebitMargin', 'ebitdaMargin', 'vnbMargin', 'roe', 'roce',
+    'roa', 'nim', 'gnpa', 'attrition', 'occupancy'].includes(id)) return `${value}%`;
   return String(value);
 }
 
@@ -204,12 +212,44 @@ function filingStatus(value, period, asOfToday) {
   return 'ok';
 }
 
-export function buildCompanyScorecard({ businessType, fundamentals, asOfToday = null } = {}) {
+// Live provider observations can support a *provisional* current rating,
+// but are never promoted to publication evidence or used in historical replay.
+const LIVE_PROVIDER_SOURCES = new Set(['YAHOO_LIVE_FUNDAMENTALS', 'TICKERTAPE']);
+const LIVE_OBSERVATION_DAYS = 7;
+const INDEPENDENT_OBSERVED_CHECKS = new Set([
+  'salesGrowth', 'revenueGrowth', 'ccGrowth', 'aumGrowth', 'premiumGrowth', 'operatingMargin',
+  'ebitMargin', 'ebitdaMargin', 'roe', 'roce', 'nim', 'roa', 'gnpa', 'nnpa',
+  'cet1', 'casa', 'costToIncome', 'interestCover', 'debtEquity', 'workingCapitalDays',
+]);
+
+function liveProviderObservation(raw, key, asOf) {
+  if (!raw || !key) return null;
+  const field = raw.metricEvidence?.[key];
+  // A merged stock's global retrieval date must not be assigned to another source's field.
+  const source = text(raw.metricEvidence ? field?.source : raw.source);
+  const retrievedAt = raw.metricEvidence ? field?.retrievedAt : raw.fetchedAt;
+  const publication = raw.metricEvidence ? field?.publishedAt : (raw.published_at ?? raw.publishedAt);
+  const period = isoDate(raw.metricEvidence ? field?.period : raw.as_of_date);
+  const value = num(raw[key]);
+  const observedDate = isoDate(retrievedAt);
+  const today = isoDate(asOf);
+  const cutoff = String(asOf || '').includes('T') ? Date.parse(asOf) : Date.parse(`${today}T23:59:59.999Z`);
+  const retrieved = Date.parse(retrievedAt);
+  if (value == null || !LIVE_PROVIDER_SOURCES.has(source.toUpperCase()) || publication
+    || !observedDate || !today || !Number.isFinite(cutoff) || !Number.isFinite(retrieved)
+    || retrieved > cutoff || cutoff - retrieved > LIVE_OBSERVATION_DAYS * 86400000
+    || (period && (period > today || daysBetween(period, today) > COMPANY_STALE_DAYS))) return null;
+  return { value, source, observedDate, period, retrievedAt };
+}
+
+export function buildCompanyScorecard({ businessType, fundamentals, asOfToday = null, reportedFundamentals = null, allowProviderScore = false } = {}) {
   const metrics = SCORECARD_METRICS[businessType] || [];
-  const period = isoDate(fundamentals?.as_of_date);
-  const source = text(fundamentals?.source) || null;
   const today = isoDate(asOfToday) || new Date().toISOString().slice(0, 10);
   return metrics.map(([id, title, keys]) => {
+    const key = keys.find((alias) => num(fundamentals?.[alias]) != null);
+    const evidence = fundamentals?.metricEvidence?.[key];
+    const period = isoDate(evidence?.period ?? fundamentals?.as_of_date);
+    const source = text(evidence?.source ?? fundamentals?.source) || null;
     const loan = id === 'loanDepositGrowth' && fundamentals && text(fundamentals.source)
       ? num(fundamentals.loan_growth_pct)
       : null;
@@ -219,16 +259,41 @@ export function buildCompanyScorecard({ businessType, fundamentals, asOfToday = 
     const value = id === 'loanDepositGrowth'
       ? (loan ?? deposit)
       : filingValue(fundamentals, keys);
+    const niiGrowthPeriod = isoDate(fundamentals?.metricEvidence
+      ? fundamentals.metricEvidence.nii_yoy_pct?.period
+      : fundamentals?.as_of_date);
+    const niiGrowth = id === 'nii' && niiGrowthPeriod === period ? num(fundamentals?.nii_yoy_pct) : null;
     const status = filingStatus(value, period, today);
     const available = status === 'ok';
-    const score = available ? scoreCompanyMetric(id, value, fundamentals) : null;
+    // Keep the verified scorecard strict. A separate live-only display may
+    // score independently measured, fresh provider fields without inventing a filing date.
+    if (!available && value == null && reportedFundamentals) {
+      const observedKey = keys.find(alias => liveProviderObservation(reportedFundamentals, alias, asOfToday));
+      const observation = liveProviderObservation(reportedFundamentals, observedKey, asOfToday);
+      if (observation) {
+        const provisionalScore = allowProviderScore && INDEPENDENT_OBSERVED_CHECKS.has(id)
+          ? scoreCompanyMetric(id, observation.value) : null;
+        const scored = provisionalScore != null;
+        return {
+          id, title, value: observation.value, period: observation.period, asOf: observation.observedDate,
+          source: observation.source, status: scored ? 'ok' : 'missing', score: provisionalScore,
+          hasData: true, tone: scored ? scoreLabel(provisionalScore).tone : 'mixed',
+          evidenceBasis: 'provider_observation', provisional: scored,
+          statusLabel: scored ? 'Provider-based score' : 'Provider snapshot — unscored',
+          headlineValue: formatMetric(observation.value, id, businessType),
+          plainMeaning: `${observation.source} · observed ${observation.observedDate}. Filing publication date is unavailable; ${scored ? 'provisional live score, excluded from filing-based trade sizing.' : 'shown for information, excluded from the quality score.'}`,
+          exampleSentence: '',
+        };
+      }
+    }
+    const score = available ? scoreCompanyMetric(id, id === 'nii' ? niiGrowth : value, fundamentals) : null;
     const labeled = scoreLabel(score);
     const headlineValue = id === 'loanDepositGrowth' && value != null
       ? [
-        loan != null ? `Loans ${loan}` : null,
-        deposit != null ? `Deposits ${deposit}` : null,
+        loan != null ? `Loans ${loan}% YoY` : null,
+        deposit != null ? `Deposits ${deposit}% YoY` : null,
       ].filter(Boolean).join(' · ')
-      : formatMetric(value);
+      : formatMetric(value, id, businessType);
     return {
       id,
       title,
@@ -236,14 +301,21 @@ export function buildCompanyScorecard({ businessType, fundamentals, asOfToday = 
       period,
       asOf: period,
       source,
+      sourceUrl: /^https:\/\//i.test(evidence?.sourceUrl ?? '') ? evidence.sourceUrl : null,
+      comparisonSourceUrl: /^https:\/\//i.test(evidence?.comparisonSourceUrl ?? '') ? evidence.comparisonSourceUrl : null,
+      calculation: evidence?.calculation || null,
       status,
       score,
       hasData: value != null,
       tone: score == null ? 'mixed' : labeled.tone,
-      statusLabel: status === 'ok' ? 'From filings' : (status === 'stale' ? 'Stale' : 'Not available'),
-      headlineValue: value == null ? 'Not available' : headlineValue,
+      statusLabel: status === 'ok' ? 'Reported' : (status === 'stale' ? 'Stale' : 'Not available'),
+      headlineValue: value != null && niiGrowth != null
+        ? `${headlineValue} · ${niiGrowth > 0 ? '+' : ''}${niiGrowth}% YoY`
+        : headlineValue,
       plainMeaning: value != null
-        ? `${title} is ${headlineValue}${period ? ` for the period ending ${period}` : ''}${source ? `, source ${source}` : ''}.`
+        ? [period && `Period ended ${period}`, source, evidence?.calculation,
+          id === 'nii' && niiGrowth == null && 'Year-over-year NII growth is needed to score this figure.']
+          .filter(Boolean).join(' · ')
         : `${title} is not available from a sourced filing.`,
       exampleSentence: '',
     };
@@ -264,8 +336,22 @@ function medianOf(values) {
   return nums.length % 2 ? nums[mid] : (nums[mid - 1] + nums[mid]) / 2;
 }
 
+function peerMetric(fundamentals, keys, asOf) {
+  const key = keys.find((candidate) => num(fundamentals[candidate]) != null);
+  if (!key) return null;
+  if (asOf) {
+    const evidence = fundamentals.metricEvidence?.[key];
+    const period = isoDate(evidence?.period);
+    const published = isoDate(evidence?.publishedAt);
+    if (!period || !published || period > published || published > asOf
+      || daysBetween(period, asOf) > COMPANY_STALE_DAYS) return null;
+  }
+  return num(fundamentals[key]);
+}
+
 export function sameTypePeerMedians({ businessType, stock, peers = [] } = {}) {
   const self = String(stock?.symbol || '').toUpperCase();
+  const asOf = isoDate(stock?.marketSession?.asOf);
   const pe = [];
   const pb = [];
   const pev = [];
@@ -275,9 +361,9 @@ export function sameTypePeerMedians({ businessType, stock, peers = [] } = {}) {
     if (businessTypeFromStock(peer) !== businessType) continue;
     const fundamentals = peer?.fundamentals;
     if (!text(fundamentals?.source)) continue;
-    const peerPe = num(fundamentals.pe);
-    const peerPb = num(fundamentals.pb);
-    const peerPev = num(fundamentals.pev ?? fundamentals.p_ev ?? fundamentals.price_to_ev);
+    const peerPe = peerMetric(fundamentals, ['pe'], asOf);
+    const peerPb = peerMetric(fundamentals, ['pb'], asOf);
+    const peerPev = peerMetric(fundamentals, ['pev', 'p_ev', 'price_to_ev'], asOf);
     if (peerPe != null && peerPe > 0) pe.push(peerPe);
     if (peerPb != null && peerPb > 0) pb.push(peerPb);
     if (peerPev != null && peerPev > 0) pev.push(peerPev);
@@ -316,6 +402,7 @@ export function valuationView({ businessType, fundamentals } = {}) {
     const bits = [];
     if (pb != null) bits.push(`P/B ${pb.toFixed(2)}`);
     if (roe != null) bits.push(`ROE ${roe.toFixed(1)}%`);
+    const modelReference = !(pbMedian > 0) && !(peerPb > 0) ? bankPbModelReference(fundamentals) : null;
     return {
       method: 'pb_roe',
       usesPe: false,
@@ -326,6 +413,9 @@ export function valuationView({ businessType, fundamentals } = {}) {
       peerNote: peerPb != null
         ? `Same-type peer P/B median ${peerPb.toFixed(2)}.`
         : 'Same-type peer comparison is not available.',
+      modelNote: modelReference != null
+        ? `ROE-based reference P/B ${modelReference.toFixed(2)} using 12% cost of equity and 6% long-run growth. Historical and peer medians are unavailable.`
+        : null,
       status: bits.length ? 'ok' : 'missing',
     };
   }
@@ -367,7 +457,8 @@ export function valuationCheck(businessType, fundamentals, asOfToday = null, com
   if (businessType === 'unknown' || businessType === 'fund_or_trust') return null;
   const merged = withPeerMedians(fundamentals, comparison);
   const view = valuationView({ businessType, fundamentals: merged });
-  const period = isoDate(fundamentals?.as_of_date);
+  const bookEvidence = fundamentals?.pb_price_session ? fundamentals.metricEvidence?.book_value_per_share : null;
+  const period = isoDate(bookEvidence?.period ?? fundamentals?.as_of_date);
   const today = isoDate(asOfToday) || new Date().toISOString().slice(0, 10);
   const stale = view.status === 'ok' && filingStatus(1, period, today) === 'stale';
   const sourced = view.status === 'ok' && !stale;
@@ -380,14 +471,16 @@ export function valuationCheck(businessType, fundamentals, asOfToday = null, com
     hasData: view.status === 'ok',
     status: stale ? 'stale' : view.status,
     tone: score == null ? 'mixed' : labeled.tone,
-    statusLabel: stale ? 'Stale' : (view.status === 'ok' ? 'From filings' : 'Not available'),
+    statusLabel: stale ? 'Stale' : (view.status === 'ok' ? (bookEvidence ? 'Price and filing' : 'From filings') : 'Not available'),
     headlineValue: view.headlineValue,
-    plainMeaning: `${view.ownMedianNote} ${view.peerNote}`,
+    plainMeaning: [bookEvidence && `Price from ${fundamentals.pb_price_session} divided by filed book value of ₹${fundamentals.book_value_per_share} per share.`,
+      view.modelNote ?? `${view.ownMedianNote} ${view.peerNote}`].filter(Boolean).join(' '),
     exampleSentence: '',
     valuation: view,
     period,
     asOf: period,
-    source: text(fundamentals?.source) || null,
+    source: text(bookEvidence?.source ?? fundamentals?.source) || null,
+    sourceUrl: /^https:\/\//i.test(bookEvidence?.sourceUrl ?? '') ? bookEvidence.sourceUrl : null,
   };
 }
 
@@ -402,14 +495,30 @@ export function applyBusinessScorecard(checks, {
   asOfToday = null,
   stock = null,
   peers = [],
+  reportedFundamentals = null,
+  allowProviderScore = false,
 } = {}) {
   const kept = (checks || []).filter((check) => !COMPANY_CHECK_IDS.has(check?.id) && check?.id !== 'buyability' && check?.id !== 'peerRank');
-  const scorecard = buildCompanyScorecard({ businessType, fundamentals, asOfToday });
+  const scorecard = buildCompanyScorecard({ businessType, fundamentals, asOfToday, reportedFundamentals, allowProviderScore });
   const comparison = sameTypePeerMedians({ businessType, stock, peers });
   const valuation = valuationCheck(businessType, fundamentals, asOfToday, comparison);
   const ownership = (checks || []).find((check) => check?.id === 'ownership');
   const next = [...kept, ...scorecard];
-  if (valuation) next.push(valuation);
+  if (valuation) {
+    const bookBased = ['bank', 'nbfc'].includes(businessType);
+    const keys = bookBased ? ['pb'] : businessType === 'insurer' ? ['pev', 'p_ev', 'price_to_ev'] : ['pe', 'pb'];
+    const observations = reportedFundamentals && !valuation.hasData
+      ? keys.map(key => ({ key, observation: liveProviderObservation(reportedFundamentals, key, asOfToday) }))
+          .filter(row => row.observation && row.observation.value > 0)
+      : [];
+    if (observations.length) {
+      const values = observations.map(({ key, observation }) => `${key === 'pb' ? 'P/B' : key === 'pe' ? 'P/E' : 'P/EV'} ${observation.value.toFixed(2)}x`);
+      next.push({ ...valuation, hasData: true, status: 'missing', evidenceBasis: 'provider_observation',
+        statusLabel: 'Provider snapshot — unscored', headlineValue: values.join(' · '),
+        plainMeaning: `${observations.map(({ observation }) => observation.source + ' · observed ' + observation.observedDate).join('; ')}. Comparable valuation reference or filing evidence is unavailable; no valuation score is estimated.`,
+      });
+    } else next.push(valuation);
+  }
   if (
     ownership
     && pledgeApplies(fundamentals)
@@ -429,10 +538,19 @@ export function applyBusinessScorecard(checks, {
 
 export function businessTypeFromStock(stock) {
   const fundamentals = stock?.fundamentals || {};
-  return getBusinessType({
+  const classified = getBusinessType({
     symbol: stock?.symbol,
     sector: fundamentals.sector || stock?.sector,
     industry: fundamentals.industry || stock?.industry,
     name: fundamentals.company_name || stock?.name || stock?.companyName,
   });
+  // Explicit symbol memberships represent the actual business, not a data
+  // vendor's broader sector label (e.g. a financial registrar classified as IT).
+  // Keep the manual override file highest priority; industry-inferred groups
+  // may only fill unknown classifications.
+  const manual = BUSINESS_TYPE_OVERRIDES[String(stock?.symbol || '').trim().toUpperCase()];
+  const explicit = referencePeerGroup(stock?.symbol);
+  return manual || explicit?.businessType
+    || (classified === 'unknown' ? referencePeerGroup(stock?.symbol, stock)?.businessType : null)
+    || classified;
 }

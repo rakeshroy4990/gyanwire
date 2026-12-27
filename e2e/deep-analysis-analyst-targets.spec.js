@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures/deepAnalysisTest.js';
 import { mockSignedIn } from './fixtures/mockApi.js';
 
 function ok(data) {
@@ -81,7 +81,7 @@ test('Kite Deep Analysis shows analyst buy, hold, and sell ranges with a price r
   await expect(zones.getByText('Today’s share price', { exact: true })).toBeVisible();
   await expect(zones.getByText('Review level', { exact: true })).toBeVisible();
   await expect(zones.getByText('₹830–₹878.18')).toBeVisible();
-  await expect(zones.getByText('Add only from the published low up to the mean divided by 1.10.')).toBeVisible();
+  await expect(zones.getByText('This analyst target scenario spans the published low to the mean divided by 1.10.')).toBeVisible();
   await page.getByRole('heading', { name: 'Analyst targets for RELIANCE' }).click();
   await expect(card.getByText('Add range', { exact: true })).toHaveCount(0);
   await page.getByRole('heading', { name: 'Analyst targets for RELIANCE' }).click();

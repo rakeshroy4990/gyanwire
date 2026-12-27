@@ -8,7 +8,7 @@ vi.mock('vue-router', () => ({
 }));
 
 vi.mock('../useAuth.js', () => ({
-  useAuth: () => ({ isAuthenticated: { value: true } }),
+  useAuth: () => ({ isAuthenticated: { value: true }, userId: { value: 'fixture-user' } }),
 }));
 
 vi.mock('../../services/auth.service.js', () => ({

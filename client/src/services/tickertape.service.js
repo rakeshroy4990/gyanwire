@@ -28,10 +28,10 @@ export function fetchTickertapeSaved() {
   return send('/api/integrations/tickertape/data');
 }
 
-export function fetchHoldingBrief(symbols) {
+export function fetchHoldingBrief(symbols, { cachedOnly = false } = {}) {
   return send('/api/integrations/tickertape/brief', {
     method: 'POST',
-    body: JSON.stringify({ symbols }),
+    body: JSON.stringify(cachedOnly ? { symbols, cachedOnly } : { symbols }),
   });
 }
 

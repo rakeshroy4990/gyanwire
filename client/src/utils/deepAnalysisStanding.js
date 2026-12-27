@@ -1,62 +1,173 @@
-import { businessTypeFromStock, buildCompanyScorecard, valuationCheck } from './deepAnalysisBusinessType.js';
+import { businessTypeFromStock, buildCompanyScorecard } from './deepAnalysisBusinessType.js';
+import { companyMetric } from './deepAnalysisStockInput.js';
+import { referencePeerGroup } from './deepAnalysisPeerGroups.js';
 
-function scoredMetrics(stock, asOfToday) {
+const symbolOf = stock => String(stock?.symbol || '').trim().toUpperCase();
+const labelOf = value => String(value || '').trim().toLowerCase();
+const knownSector = sector => sector && !['unknown', 'nse/bse', 'n/a', 'indian stocks'].includes(sector);
+const sectorLabelOf = stock => [stock?.fundamentals?.sector, stock?.sector].find(value => knownSector(labelOf(value))) || null;
+const sectorOf = stock => labelOf(sectorLabelOf(stock));
+const industryOf = stock => labelOf(stock?.fundamentals?.industry || stock?.industry);
+
+function scoredMetrics(stock, asOfToday, requirePublication = false) {
   const businessType = businessTypeFromStock(stock);
-  const fundamentals = stock?.fundamentals || null;
+  const raw = stock?.fundamentals || null;
+  const fundamentals = requirePublication && raw ? Object.fromEntries(Object.entries(raw).filter(([key, value]) => {
+    if (typeof value !== 'number' && !(typeof value === 'string' && value.trim() && Number.isFinite(Number(value)))) return true;
+    const metric = companyMetric(key, raw, asOfToday, true);
+    return metric.status === 'ok' && Boolean(metric.source);
+  })) : raw;
   const scores = {};
+  const metrics = {};
   for (const row of buildCompanyScorecard({ businessType, fundamentals, asOfToday })) {
     if (row.status !== 'ok' || row.score == null) continue;
     scores[row.id] = row.score;
+    metrics[row.id] = {
+      label: row.id === 'nii' ? 'NII growth' : row.title,
+      value: row.id === 'nii' ? `${fundamentals.nii_yoy_pct}% YoY` : row.headlineValue,
+      period: row.period, sourceUrl: row.sourceUrl, comparisonSourceUrl: row.comparisonSourceUrl, calculation: row.calculation,
+    };
   }
-  const valuation = valuationCheck(businessType, fundamentals, asOfToday);
-  if (valuation?.status === 'ok' && valuation.score != null) scores.valuation = valuation.score;
-  return { businessType, scores };
+  return { businessType, scores, metrics };
 }
 
-function sharedMean(left, right) {
-  const ids = Object.keys(left).filter((id) => right[id] != null);
+// Provider snapshots can still be useful to read even if they cannot enter
+// the publication-date-gated filing score. Keep the two concepts separate.
+function reportedSnapshot(stock, date, businessType) {
+  const f = stock?.fundamentals;
+  if (!f || ['unknown', 'fund_or_trust'].includes(businessType)) return [];
+  const fields = businessType === 'bank' || businessType === 'nbfc'
+    ? [['roa_pct', 'ROA', '%'], ['roe_pct', 'ROE', '%'], ['nim', 'NIM', '%'], ['pb', 'P/B', 'x'], ['gnpa_pct', 'GNPA', '%'], ['nnpa_pct', 'NNPA', '%']]
+    : [['revenue_yoy_pct', 'Revenue growth', '%'], ['roe_pct', 'ROE', '%'], ['roce_pct', 'ROCE', '%'], ['opm_pct', 'Operating margin', '%'], ['debt_to_equity', 'Debt/equity', 'x'], ['pe', 'P/E', 'x'], ['pb', 'P/B', 'x']];
+  const cutoff = String(date).slice(0, 10);
+  return fields.flatMap(([key, label, unit]) => {
+    const value = f[key];
+    if (value == null || value === '' || !Number.isFinite(Number(value))) return [];
+    const e = f.metricEvidence?.[key];
+    const source = e?.source || f.source;
+    const observation = String(e?.retrievedAt || e?.publishedAt || e?.period || f.fetchedAt || f.as_of_date || '').slice(0, 10);
+    if (!source || !/^\d{4}-\d{2}-\d{2}$/.test(observation) || observation > cutoff) return [];
+    if (e?.publishedAt && String(e.publishedAt).slice(0, 10) > cutoff) return [];
+    return [{ label, value: `${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}${unit}`, observation, source }];
+  });
+}
+
+function observedValuation(stock, date, businessType) {
+  const f = stock?.fundamentals;
+  const key = ['bank', 'nbfc'].includes(businessType) ? 'pb' : 'pe';
+  const label = key === 'pb' ? 'P/B' : 'P/E';
+  const value = Number(f?.[key]);
+  const evidence = f?.metricEvidence?.[key];
+  const observation = String(evidence?.retrievedAt || f?.fetchedAt || '').slice(0, 10);
+  const cutoff = String(date).slice(0, 10);
+  const days = (Date.parse(cutoff) - Date.parse(observation)) / 86400000;
+  const source = evidence?.source || f?.source;
+  if (!(value > 0) || !Number.isFinite(value) || !source || !Number.isFinite(days) || days < 0 || days > 7) return null;
+  return { label, value, observation, source };
+}
+
+function sharedMean(left, right, panel = null) {
+  const ids = (panel || Object.keys(left)).filter(id => left[id] != null && right[id] != null);
   if (!ids.length) return null;
   const leftMean = ids.reduce((sum, id) => sum + left[id], 0) / ids.length;
   const rightMean = ids.reduce((sum, id) => sum + right[id], 0) / ids.length;
   return { leftMean, rightMean, ids };
 }
 
-export function rankStanding({ stock, peers = [], asOfToday = null } = {}) {
-  const self = scoredMetrics(stock, asOfToday);
-  const symbol = String(stock?.symbol || '').toUpperCase();
-  const comparable = [];
+export function rankStanding({ stock, peers = [], asOfToday = null, reportedStock = stock } = {}) {
+  const requirePublication = Boolean(stock?.marketSession);
+  const date = stock?.marketSession?.asOf || asOfToday || new Date().toISOString().slice(0, 10);
+  const self = scoredMetrics(stock, date);
+  const symbol = symbolOf(stock);
+  const reference = referencePeerGroup(symbol, stock);
+  const candidates = new Map();
   for (const peer of peers || []) {
-    const peerSymbol = String(peer?.symbol || '').toUpperCase();
-    if (peerSymbol && symbol && peerSymbol === symbol) continue;
-    const other = scoredMetrics(peer, asOfToday);
-    if (other.businessType !== self.businessType) continue;
-    const shared = sharedMean(self.scores, other.scores);
-    if (!shared) continue;
-    comparable.push(shared);
+    const peerSymbol = symbolOf(peer);
+    if (!peerSymbol || peerSymbol === symbol || candidates.has(peerSymbol)) continue;
+    const referenceMatch = reference?.symbols.includes(peerSymbol);
+    const sectorMatch = knownSector(sectorOf(stock)) && sectorOf(stock) === sectorOf(peer);
+    const industryMatch = !industryOf(stock) || !industryOf(peer) || industryOf(stock) === industryOf(peer);
+    const other = scoredMetrics(peer, date, requirePublication);
+    // Explicit reference groups cover provider sector-label inconsistencies.
+    // Otherwise both sector and business type must agree.
+    if (!referenceMatch && (!sectorMatch || !industryMatch || other.businessType !== self.businessType)) continue;
+    const matchingIds = Object.keys(self.scores).filter(id => {
+      const leftPeriod = self.metrics[id]?.period;
+      const rightPeriod = other.metrics[id]?.period;
+      return other.scores[id] != null && (!leftPeriod || !rightPeriod || leftPeriod === rightPeriod);
+    });
+    const shared = other.businessType === self.businessType ? sharedMean(self.scores, other.scores, matchingIds) : null;
+    candidates.set(peerSymbol, { symbol: peerSymbol, shared, metrics: other.metrics, scores: other.scores, snapshot: reportedSnapshot(peer, date, self.businessType), valuation: observedValuation(peer, date, self.businessType), referenceOnly: Boolean(peer.referenceOnly) });
   }
-  if (comparable.length < 3) {
-    return {
-      score: null,
-      peerCount: comparable.length,
-      businessType: self.businessType,
-      statusLabel: 'No rank — fewer than 3 same-type peers',
-    };
+  for (const peerSymbol of reference?.symbols || []) {
+    if (!candidates.has(peerSymbol)) candidates.set(peerSymbol, { symbol: peerSymbol, shared: null, referenceOnly: true });
   }
-  if (!Object.keys(self.scores).length) {
-    return {
-      score: null,
-      peerCount: comparable.length,
-      businessType: self.businessType,
-      statusLabel: 'No rank — same metrics are not scored',
-    };
+
+  // Where possible compare every scored candidate on the identical metric panel
+  // rather than rewarding a peer simply because fewer figures were published.
+  const usable = [...candidates.values()].filter(row => row.shared);
+  const panel = usable.length >= 3
+    ? usable.reduce((ids, row) => ids.filter(id => row.shared.ids.includes(id)), Object.keys(self.scores))
+    : [];
+  if (panel.length) {
+    for (const row of usable) row.shared = sharedMean(self.scores, row.scores, panel);
   }
-  const beaten = comparable.filter((row) => row.leftMean > row.rightMean).length;
-  const percentile = Math.round((beaten / comparable.length) * 100);
-  const score = Math.min(99, percentile);
+  const ordered = [...candidates.values()].sort((a, b) =>
+    (b.shared?.rightMean ?? -1) - (a.shared?.rightMean ?? -1)
+    || (b.shared?.ids.length ?? 0) - (a.shared?.ids.length ?? 0)
+    || (b.snapshot?.length ?? 0) - (a.snapshot?.length ?? 0)
+    || Number(a.referenceOnly) - Number(b.referenceOnly)
+    || (a.referenceOnly && b.referenceOnly ? 0 : a.symbol.localeCompare(b.symbol)));
+  const top = ordered.slice(0, 3);
+  const comparable = top.filter(row => row.shared);
+  // A rank is a place in the sample, not a quality score. Do not punish close
+  // scores with an artificial zero percentile. Require a common panel.
+  const score = comparable.length === 3 && panel.length
+    ? Math.round(panel.reduce((sum, id) => sum + self.scores[id], 0) / panel.length) : null;
+  const rankPosition = score == null ? null : 1 + comparable.filter(row => Math.round(row.shared.rightMean) > score).length;
+  const rankTied = score != null && comparable.some(row => Math.round(row.shared.rightMean) === score);
+  const currentIds = panel.length ? panel : Object.keys(self.metrics);
+  const currentMetrics = currentIds.map(id => self.metrics[id]).filter(Boolean);
+  const currentRow = { symbol, current: true };
+  if (currentMetrics.length) currentRow.metrics = currentMetrics;
+  else {
+    const snapshot = reportedSnapshot(reportedStock, date, self.businessType);
+    if (snapshot.length) currentRow.snapshot = snapshot;
+  }
+  if (panel.length) currentRow.currentScore = Math.round(panel.reduce((sum, id) => sum + self.scores[id], 0) / panel.length);
+  const currentValuation = observedValuation(reportedStock, date, self.businessType);
+  if (currentValuation) currentRow.valuation = currentValuation;
   return {
     score,
     peerCount: comparable.length,
+    rankPosition,
+    rankTied,
+    sharedPanelSize: panel.length,
     businessType: self.businessType,
-    statusLabel: `Ranks ahead of ${beaten} of ${comparable.length} same-type peers on the same metrics`,
+    sector: reference?.sector || sectorLabelOf(stock),
+    statusLabel: score == null
+      ? 'No rank — need 3 same-type peers on a common metric panel'
+      : `${rankTied ? 'Tied ' : ''}#${rankPosition} of ${comparable.length + 1} same-type companies`,
+    comparisonRows: [
+      currentRow,
+      ...top.map(row => ({
+        symbol: row.symbol,
+        current: false,
+        peerScore: row.shared ? Math.round(row.shared.rightMean) : null,
+        currentScore: row.shared ? Math.round(row.shared.leftMean) : null,
+        sharedMetrics: row.shared?.ids.length ?? 0,
+        gap: row.shared ? Math.round(row.shared.rightMean) - Math.round(row.shared.leftMean) : null,
+        strongerMetrics: (row.shared?.ids || []).filter(id => row.scores[id] > self.scores[id]).map(id => row.metrics[id]?.label || id),
+        weakerMetrics: (row.shared?.ids || []).filter(id => row.scores[id] < self.scores[id]).map(id => row.metrics[id]?.label || id),
+        valuation: row.valuation || null,
+        valuationGapPct: row.valuation && currentValuation
+          && row.valuation.label === currentValuation.label
+          && row.valuation.observation === currentValuation.observation
+          ? (row.valuation.value / currentValuation.value - 1) * 100 : null,
+        referenceOnly: row.referenceOnly,
+        metrics: (row.shared?.ids || Object.keys(row.metrics || {})).map(id => row.metrics?.[id]).filter(Boolean),
+        snapshot: row.snapshot || [],
+      })),
+    ],
   };
 }

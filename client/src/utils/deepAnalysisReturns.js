@@ -74,6 +74,17 @@ export function requestedWindowReturn({
   return { available: true, returnPct: reported };
 }
 
+/** Actual available-history growth is distinct from a requested N-year return. */
+export function availableHistoryReturn({ firstAdjClose, lastAdjClose, startDate, endDate, tradingDays, reportedReturnPct } = {}) {
+  const span = spanDays(startDate, endDate);
+  if (!windowCoversYears(startDate, endDate, 1) || !(num(tradingDays) >= Math.max(200, Math.floor(span * 200 / LOOKBACK_DAYS_PER_YEAR)))) return null;
+  const calculated = annualizedReturnPct({ firstAdjClose, lastAdjClose, tradingDays });
+  if (calculated != null) return calculated;
+  if (num(firstAdjClose) != null || num(lastAdjClose) != null) return null;
+  // Only accept the explicitly named actual-history backend result.
+  return num(reportedReturnPct);
+}
+
 function sameWindow(stockStart, stockEnd, otherStart, otherEnd, yearsRequested) {
   const stockFrom = parseDate(stockStart);
   const stockTo = parseDate(stockEnd);

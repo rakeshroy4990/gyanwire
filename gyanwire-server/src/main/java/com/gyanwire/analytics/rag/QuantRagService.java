@@ -55,6 +55,14 @@ public class QuantRagService {
     }
 
     public Map<String, Object> query(UUID userId, String question, String optionalSymbol) {
+        return query(userId, question, optionalSymbol, false);
+    }
+
+    public Map<String, Object> queryVerified(UUID userId, String question, String optionalSymbol) {
+        return query(userId, question, optionalSymbol, true);
+    }
+
+    private Map<String, Object> query(UUID userId, String question, String optionalSymbol, boolean verifiedOnly) {
         if (question == null || question.isBlank()) {
             throw new IllegalArgumentException("Question is required.");
         }
@@ -64,7 +72,8 @@ public class QuantRagService {
         // Stage B: Deterministic retrieval from DuckDB Parquet lake + Postgres tsvector news FTS
         if (optionalSymbol != null && !optionalSymbol.isBlank()) {
             String sym = DuckDbQueryGuard.requireSymbol(optionalSymbol);
-            Map<String, Object> stock = marketAnalytics.analyze10YStock(sym, 10);
+            Map<String, Object> stock = verifiedOnly ? marketAnalytics.analyzeVerifiedStock(sym, 10)
+                    : marketAnalytics.analyze10YStock(sym, 10);
             if (Boolean.TRUE.equals(stock.get("found"))) {
                 Map<String, Object> compact = new LinkedHashMap<>(stock);
                 compact.remove("recentSeries");
@@ -74,12 +83,16 @@ public class QuantRagService {
 
         String lower = q.toLowerCase(Locale.ROOT);
         if (lower.contains("20%") || lower.contains("growth") || lower.contains("screen") || lower.contains("roe")) {
-            evidence.put("screener", screener.screen(new StockScreenerService.ScreenerCriteria(
-                    20.0, 100.0, null, null, null, null, true, null, null, "revenue_yoy_pct", "desc", 10)));
+            var criteria = new StockScreenerService.ScreenerCriteria(
+                    20.0, 100.0, null, null, null, null, true, null, null, "revenue_yoy_pct", "desc", 10);
+            var screened = verifiedOnly ? screener.screenVerified(criteria) : screener.screen(criteria);
+            if (!"unavailable".equals(screened.get("status"))) evidence.put("screener", screened);
         }
         if (lower.contains("breadth") || lower.contains("regime") || lower.contains("sector") || lower.contains("market")) {
-            evidence.put("dailyBreadth", dailyReport.generateDailyReport(null).get("breadth"));
-            evidence.put("sectorAgg", marketAnalytics.aggregateBySectorAndCap());
+            var daily = verifiedOnly ? dailyReport.generateVerifiedReport(null) : dailyReport.generateDailyReport(null);
+            if (daily.get("breadth") != null) evidence.put("dailyBreadth", daily.get("breadth"));
+            var sectors = verifiedOnly ? marketAnalytics.aggregateVerifiedSectors() : marketAnalytics.aggregateBySectorAndCap();
+            if (!"unavailable".equals(sectors.get("status"))) evidence.put("sectorAgg", sectors);
         }
 
         List<String> newsSnippets = queryPostgresNewsFts(q);

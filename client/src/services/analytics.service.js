@@ -34,6 +34,13 @@ export function fetchStock10YAnalytics(symbol, years = 10) {
   return send(`/api/analytics/stocks/${encodeURIComponent(symbol)}/10y?${q.toString()}`);
 }
 
+export function fetchSavedStockPeers(symbols, years, selectedSymbol = null, sector = null) {
+  const q = new URLSearchParams({ symbols: symbols.join(','), years: String(years) });
+  if (selectedSymbol) q.set('selectedSymbol', selectedSymbol);
+  if (sector) q.set('sector', sector);
+  return send(`/api/analytics/stocks/peers?${q}`);
+}
+
 export function fetchSectorAggregation() {
   return send('/api/analytics/aggregations/sectors');
 }
@@ -57,6 +64,13 @@ export function fetchDailyQuantReport(date = '') {
 
 export function runQuantBacktest(payload = {}) {
   return send('/api/analytics/backtest/run', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function runDemoBacktest(payload = {}) {
+  return send('/api/analytics/backtest/sandbox', {
     method: 'POST',
     body: JSON.stringify(payload),
   });

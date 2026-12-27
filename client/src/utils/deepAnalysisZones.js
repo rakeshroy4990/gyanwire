@@ -15,7 +15,9 @@ function numberOf(value) {
 function isoDate(value) {
   if (value == null || value === '') return null;
   const text = String(value).trim().slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const date = new Date(`${text}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : null;
 }
 
 function newestDate(values) {
@@ -27,7 +29,9 @@ export function analystBriefAsOf(brief) {
   if (!brief || typeof brief !== 'object') return null;
   const noteDates = Array.isArray(brief.notes) ? brief.notes.map((note) => note?.date) : [];
   const callDates = Array.isArray(brief.calls) ? brief.calls.map((call) => call?.date) : [];
-  return newestDate([brief.asOf, brief.as_of, brief.date, brief.updatedAt, ...noteDates, ...callDates]);
+  const explicit = brief.asOf ?? brief.as_of ?? brief.date;
+  if (explicit != null) return isoDate(explicit);
+  return newestDate([...noteDates, ...callDates]);
 }
 
 function daysBetween(earlier, later) {
@@ -48,6 +52,41 @@ export function analystCountFrom(brief) {
   if (!match) return null;
   const amount = Number(match[0]);
   return Number.isFinite(amount) ? amount : null;
+}
+
+function targetValue(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : null;
+  if (typeof raw !== 'string' || !/^₹?\s*(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:,\d{2})*,\d{3})(?:\.\d+)?$/.test(raw.trim())) return null;
+  const value = numberOf(raw);
+  return value > 0 ? value : null;
+}
+
+export function evaluateAnalystTargets({ brief, asOf } = {}) {
+  const inputs = { mean: brief?.target ?? brief?.mean, median: brief?.median, low: brief?.low, high: brief?.high };
+  const { mean, median, low, high } = Object.fromEntries(
+    Object.entries(inputs).map(([key, raw]) => [key, targetValue(raw)]),
+  );
+  const date = analystBriefAsOf(brief);
+  const age = daysBetween(date, isoDate(asOf) || new Date().toISOString().slice(0, 10));
+  const analystCount = analystCountFrom(brief);
+  const invalid = Object.entries({ mean, median, low, high }).some(([key, value]) =>
+    inputs[key] != null && inputs[key] !== '' && value == null);
+  const inverted = [median, mean, high].some(value => low != null && value != null && value < low)
+    || [median, mean].some(value => high != null && value != null && value > high);
+  const anchor = median ?? mean;
+  const reason = invalid || inverted ? 'invalid'
+    : anchor == null ? 'missing_target'
+    : age == null ? 'undated'
+    : age < 0 ? 'future'
+    : age > ANALYST_STALE_DAYS ? 'stale'
+    : !Number.isInteger(analystCount) || analystCount < MIN_ANALYSTS_FOR_BANDS ? 'low_coverage'
+    : null;
+  return {
+    eligible: reason == null, reason, asOf: date, analystCount, anchor,
+    method: median != null ? 'median' : mean != null ? 'mean' : null,
+    bandsEligible: reason == null && low != null && mean != null,
+    low, high, median, mean,
+  };
 }
 
 function figure(value, price) {
@@ -81,7 +120,7 @@ function stateForPrice({ price, low, mean, high, addCeiling, hasAddZone }) {
     return { state: 'ABOVE_ALL', label: 'Above all analyst targets' };
   }
   if (price < low) return { state: 'RECHECK', label: 'Recheck' };
-  if (hasAddZone && price <= addCeiling) return { state: 'ADD', label: 'Add' };
+  if (hasAddZone && price - addCeiling <= 1e-9) return { state: 'ADD', label: 'Add' };
   if (price <= mean) return { state: 'HOLD', label: 'Hold' };
   return { state: 'REVIEW', label: 'Review valuation' };
 }
@@ -96,31 +135,23 @@ export function analystPriceZones({
   asOf = null,
   overCap = false,
 } = {}) {
-  const mean = numberOf(brief?.target);
-  const median = numberOf(brief?.median);
-  const low = numberOf(brief?.low);
-  const high = numberOf(brief?.high);
-  const analystCount = analystCountFrom(brief);
-  const targetAsOf = analystBriefAsOf(brief);
-  const today = isoDate(asOf) || new Date().toISOString().slice(0, 10);
-  const age = daysBetween(targetAsOf, today);
-  const stale = age != null && age > ANALYST_STALE_DAYS;
+  const reference = evaluateAnalystTargets({ brief, asOf });
+  const { mean, median, low, high, analystCount, asOf: targetAsOf } = reference;
+  const stale = reference.reason === 'stale';
+  const comparisonPrice = reference.eligible ? price : null;
   const figures = {
-    low: figure(low, price),
-    median: figure(median, price),
-    mean: figure(mean, price),
-    high: figure(high, price),
+    low: figure(low, comparisonPrice),
+    median: figure(median, comparisonPrice),
+    mean: figure(mean, comparisonPrice),
+    high: figure(high, comparisonPrice),
   };
 
-  if (!brief || mean == null || low == null || !targetAsOf || stale) {
-    return emptyZones({ figures, asOf: targetAsOf, analystCount, stale });
-  }
-  if (analystCount == null || analystCount < MIN_ANALYSTS_FOR_BANDS) {
-    return emptyZones({ figures, asOf: targetAsOf, analystCount, stale: false });
+  if (!reference.bandsEligible) {
+    return { ...emptyZones({ figures, asOf: targetAsOf, analystCount, stale }), reference };
   }
 
   const addCeiling = mean / ADD_CEILING_DIVISOR;
-  const hasAddZone = low <= addCeiling;
+  const hasAddZone = low - addCeiling <= 1e-9;
   const add = hasAddZone ? { low, high: addCeiling } : null;
   const hold = hasAddZone
     ? { low: addCeiling, high: mean }
@@ -154,6 +185,7 @@ export function analystPriceZones({
     asOf: targetAsOf,
     analystCount,
     figures,
+    reference,
   };
 }
 

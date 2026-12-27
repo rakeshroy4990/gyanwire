@@ -4,7 +4,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -82,5 +84,24 @@ public class TradingCalendarService {
     public Optional<LocalDate> latestTradingDayOnOrBefore(LocalDate date) {
         if (date == null) return Optional.empty();
         return isTradingDay(date) ? Optional.of(date) : Optional.of(previousTradingDay(date));
+    }
+
+    public Optional<LocalDate> latestCompletedSession(Instant observedAt) {
+        if (observedAt == null) return Optional.empty();
+        ZonedDateTime local = observedAt.atZone(IST);
+        LocalDate day = local.toLocalDate();
+        // Allow through the closing-session transition. Special days need their own schedule.
+        if (local.toLocalTime().isBefore(LocalTime.of(16, 0)) || isSpecialSession(day)) {
+            day = day.minusDays(1);
+        }
+        for (int i = 0; i < 14; i++, day = day.minusDays(1)) {
+            if (isTradingDay(day)) return Optional.of(day);
+        }
+        return Optional.empty();
+    }
+
+    protected boolean isSpecialSession(LocalDate date) {
+        return jdbc.query("SELECT session_type FROM trading_calendar WHERE trade_date = ?",
+                (rs, index) -> rs.getString("session_type"), date).stream().anyMatch("SPECIAL"::equals);
     }
 }

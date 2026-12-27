@@ -24,6 +24,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -34,6 +35,126 @@ class Phase2BacktestGoldenSuiteTest {
 
     @TempDir
     Path tempDir;
+
+    @Test
+    void replayUsesPublicationTimestampAndDoesNotReadCurrentFundamentals() throws Exception {
+        var props = new AnalyticsProperties();
+        Path lake = tempDir.toRealPath().resolve("pit-lake");
+        Path silver = java.nio.file.Files.createDirectories(lake.resolve("silver"));
+        props.setLocalDir(lake.toString());
+        props.setSpillDir(lake.resolve("spill").toString());
+        var duckDb = new DuckDbEngine(props);
+        var storage = new LocalLakeStorage(props);
+        var catalog = inMemoryCatalog();
+        var engine = new BacktestEngineService(duckDb, storage, catalog, null, new IndianCostModel(),
+                new IndianTaxModel(), new PortfolioRiskSizer(), new TearSheetCalculator(), mock(JdbcTemplate.class), props);
+        try {
+            Path filings = silver.resolve("filings.parquet");
+            writeParquet(duckDb, filings, """
+                    SELECT * FROM (VALUES
+                       ('TEST', DATE '2025-03-31', TIMESTAMPTZ '2025-05-12 09:00:00+00', 1, 16., 0.5, 12., 9., 2., 50., 'VERIFIED_MARKET'),
+                       ('TEST', DATE '2025-03-31', TIMESTAMPTZ '2025-06-16 12:00:00+00', 2, 32., 0.5, 12., 9., 2., 50., 'VERIFIED_MARKET'),
+                       ('UNDATED', DATE '2025-03-31', NULL, 1, 99., 0.5, 12., 9., 2., 50., 'VERIFIED_MARKET'),
+                       ('DEMO', DATE '2025-03-31', TIMESTAMPTZ '2025-04-01 09:00:00+00', 1, 99., 0.5, 12., 9., 2., 50., 'DEMO')
+                    ) AS f(symbol, period_end, published_at, revision, roe_pct, debt_to_equity, opm_pct,
+                           revenue_yoy_pct, dividend_yield_pct, promoter_holding_pct, data_origin)
+                    """);
+            var revision = java.time.Instant.parse("2025-07-01T00:00:00Z");
+            var prices = new LakeCatalogRepository.ActiveDataset(HistoricalPriceBackfillService.DATASET_PRICES_DAILY,
+                    "silver", 1, "silver/filings.parquet", 1, "test", "VERIFIED_MARKET", "Fixture", revision);
+            when(catalog.findVerifiedDataset(HistoricalPriceBackfillService.DATASET_PRICES_DAILY)).thenReturn(Optional.of(prices));
+            when(catalog.findVerifiedDataset(HistoricalPriceBackfillService.DATASET_FUNDAMENTALS_CURRENT)).thenReturn(Optional.of(prices));
+            assertThat(engine.hasVerifiedReplayInputs()).isFalse();
+            var dated = new LakeCatalogRepository.ActiveDataset(BacktestEngineService.DATASET_REPLAY_FUNDAMENTALS,
+                    "silver", 1, "silver/filings.parquet", 1, "test", "VERIFIED_MARKET", "Fixture", revision);
+            when(catalog.findVerifiedDataset(BacktestEngineService.DATASET_REPLAY_FUNDAMENTALS)).thenReturn(Optional.of(dated));
+            assertThat(engine.hasVerifiedReplayInputs()).isTrue();
+            assertThat(engine.loadPublishedPillars(filings, LocalDate.parse("2025-04-30"))).isEmpty();
+            assertThat(engine.loadPublishedPillars(filings, LocalDate.parse("2025-05-12"))).isEmpty();
+            var may = engine.loadPublishedPillars(filings, LocalDate.parse("2025-05-13"));
+            assertThat(may).containsOnlyKeys("TEST");
+            assertThat(may.get("TEST").qualityScore()).isCloseTo(0.6, within(1e-9));
+            assertThat(engine.loadPublishedPillars(filings, LocalDate.parse("2025-06-16"))).isEqualTo(may);
+            assertThat(engine.loadPublishedPillars(filings, LocalDate.parse("2025-06-17"))
+                    .get("TEST").qualityScore()).isCloseTo(1.0, within(1e-9));
+        } finally {
+            duckDb.shutdown();
+        }
+    }
+
+    private static void writeParquet(DuckDbEngine db, Path path, String select) {
+        db.executeJobSql(connection -> {
+            try (var statement = connection.createStatement()) {
+                statement.execute("COPY (" + select + ") TO "
+                        + com.gyanwire.analytics.duckdb.DuckDbQueryGuard.sqlQuotePath(path) + " (FORMAT PARQUET)");
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void futureFilingRevisionAndLaterMissingBarsDoNotChangeEarlierReplay() throws Exception {
+        var props = new AnalyticsProperties();
+        Path lake = tempDir.toRealPath().resolve("pit-prefix");
+        Path silver = java.nio.file.Files.createDirectories(lake.resolve("silver"));
+        props.setLocalDir(lake.toString());
+        props.setSpillDir(lake.resolve("spill").toString());
+        var db = new DuckDbEngine(props);
+        var storage = new LocalLakeStorage(props);
+        var catalog = inMemoryCatalog();
+        var engine = new BacktestEngineService(db, storage, catalog, null, new IndianCostModel(),
+                new IndianTaxModel(), new PortfolioRiskSizer(), new TearSheetCalculator(), mock(JdbcTemplate.class), props);
+        var request = new BacktestEngineService.BacktestRequest(
+                "BASELINE_MOM_QUALITY", 1_000_000, "MONTHLY", 15, 60, 2, 1);
+        try {
+            LocalDate start = LocalDate.parse("2025-01-01");
+            LocalDate prefixEnd = start.plusDays(294);
+            LocalDate revisionDay = start.plusDays(320);
+            String prices = """
+                    SELECT s AS symbol, 'Fixture' AS sector, DATE '2025-01-01' + i::INTEGER AS trade_date,
+                           100.0 + i * 0.1 AS raw_open, 100.0 + i * 0.1 AS raw_close,
+                           100.0 + i * 0.1 AS split_adj_close, 100.0 + i * 0.1 AS tr_adj_close,
+                           100000000.0 AS adv20_inr, FALSE AS circuit_locked, 'VERIFIED_MARKET' AS data_origin
+                    FROM range(370) AS d(i) CROSS JOIN (VALUES ('FIXA'), ('FIXB')) AS tickers(s)
+                    """;
+            String filings = """
+                    SELECT s AS symbol, DATE '2024-12-31' AS period_end,
+                           TIMESTAMPTZ '2025-01-10T00:00:00Z' AS published_at, 1 AS revision,
+                           20.0 AS roe_pct, 0.1 AS debt_to_equity, 12.0 AS opm_pct,
+                           10.0 AS revenue_yoy_pct, 1.0 AS dividend_yield_pct,
+                           40.0 AS promoter_holding_pct, 'VERIFIED_MARKET' AS data_origin
+                    FROM (VALUES ('FIXA'), ('FIXB')) AS tickers(s)
+                    """;
+            writeParquet(db, silver.resolve("prices1.parquet"), prices);
+            writeParquet(db, silver.resolve("prices2.parquet"), prices + " WHERE s <> 'FIXA' OR i <= 294");
+            writeParquet(db, silver.resolve("filings1.parquet"), filings);
+            writeParquet(db, silver.resolve("filings2.parquet"), filings + """
+                    UNION ALL SELECT 'FIXA', DATE '2024-12-31', TIMESTAMPTZ '%sT03:00:00Z',
+                      2, 85.0, 0.1, 12.0, 40.0, 1.0, 40.0, 'VERIFIED_MARKET'
+                    """.formatted(revisionDay));
+            String priceKey = HistoricalPriceBackfillService.DATASET_PRICES_DAILY;
+            String filingKey = BacktestEngineService.DATASET_REPLAY_FUNDAMENTALS;
+            when(catalog.findVerifiedDataset(priceKey)).thenReturn(Optional.of(verifiedFixture(priceKey, "prices1")),
+                    Optional.of(verifiedFixture(priceKey, "prices2")));
+            when(catalog.findVerifiedDataset(filingKey)).thenReturn(Optional.of(verifiedFixture(filingKey, "filings1")),
+                    Optional.of(verifiedFixture(filingKey, "filings2")));
+            var before = engine.runFromVerifiedLake(null, request);
+            var after = engine.runFromVerifiedLake(null, request);
+            assertThat(before.executedFills()).isPositive();
+            assertThat(after.delistingLiquidations()).isZero();
+            assertThat(after.equityCurveSample().stream()
+                    .filter(row -> row.get("date").toString().compareTo(prefixEnd.toString()) <= 0).toList())
+                    .isEqualTo(before.equityCurveSample().stream()
+                            .filter(row -> row.get("date").toString().compareTo(prefixEnd.toString()) <= 0).toList());
+        } finally {
+            db.shutdown();
+        }
+    }
+
+    private static LakeCatalogRepository.ActiveDataset verifiedFixture(String key, String name) {
+        return new LakeCatalogRepository.ActiveDataset(key, "silver", 1, "silver/" + name + ".parquet",
+                1, "test", "VERIFIED_MARKET", "Fixture", java.time.Instant.parse("2026-02-01T00:00:00Z"));
+    }
 
     @Test
     void qpSizerHits15PctVolTargetOn20Stock30Vol040CorrSyntheticUniverse() {
@@ -270,6 +391,14 @@ class Phase2BacktestGoldenSuiteTest {
                     key, inv.getArgument(1), inv.getArgument(2), inv.getArgument(3), inv.getArgument(4), inv.getArgument(6)));
             return null;
         }).when(repo).upsertDatasetVersion(anyString(), anyString(), anyLong(), anyString(), anyLong(), anyLong(), anyString(), anyString());
+        doAnswer(inv -> {
+            String key = inv.getArgument(0);
+            store.put(key, new LakeCatalogRepository.ActiveDataset(
+                    key, inv.getArgument(1), inv.getArgument(2), inv.getArgument(3), inv.getArgument(4),
+                    inv.getArgument(6), inv.getArgument(8), inv.getArgument(9), inv.getArgument(10)));
+            return null;
+        }).when(repo).upsertDatasetVersion(anyString(), anyString(), anyLong(), anyString(), anyLong(),
+                anyLong(), anyString(), anyString(), anyString(), anyString(), any());
         when(repo.findActiveDataset(anyString())).thenAnswer(inv -> Optional.ofNullable(store.get(inv.getArgument(0))));
         return repo;
     }

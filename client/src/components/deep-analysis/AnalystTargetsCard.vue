@@ -38,7 +38,7 @@ const analystsLabel = computed(() => {
         @click="open = !open"
       >
         <h4>{{ heading }}</h4>
-        <p>Published analyst targets, shown as percent from today’s price.</p>
+        <p>{{ view.historicalOnly ? 'Published target history for reference.' : 'Published analyst targets and their difference from today’s price.' }}</p>
       </button>
       <button
         type="button"

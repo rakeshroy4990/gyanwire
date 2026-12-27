@@ -17,6 +17,7 @@ import {
 import { MIN_SCORE_COVERAGE, weightForCheck, weightsForBusinessType } from './deepAnalysisScoreWeights.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
 import { rankStanding } from './deepAnalysisStanding.js';
+import { peerSwitchDecision, peerSwitchScenario } from './deepAnalysisPeerSwitch.js';
 import { applyDecisionToPlan, decidePosition } from './deepAnalysisDecision.js';
 import { analystPriceZones, reviewLevelFromHistory } from './deepAnalysisZones.js';
 import {
@@ -24,6 +25,7 @@ import {
   blockPlanActionAdvice,
   buildStockInput,
   holdingWithAdjustedAverage,
+  priceToFiledBook,
   stockWithAdjustedPrices,
 } from './deepAnalysisStockInput.js';
 import {
@@ -32,6 +34,7 @@ import {
 } from './deepAnalysisBusinessType.js';
 import {
   SHARPE_RISK_FREE_RATE_PCT,
+  availableHistoryReturn,
   benchmarkComparison,
   comparisonSentence,
   requestedWindowReturn,
@@ -160,14 +163,24 @@ export function groupHealthChecksIntoSections(checks = [], businessType = 'gener
       const rawScore = weightedScore(sectionChecks, businessType);
       const score = enough ? rawScore : null;
       const labeled = scoreLabel(score);
+      const reportedChecks = sectionChecks.filter((check) => check.status === 'ok' && check.hasData);
+      let labelText = labeled.label;
+      if (def.id === 'standing' && coverage.coverageApplicable === 0) {
+        labelText = 'Needs at least 3 comparable peers';
+      } else if (score == null && reportedChecks.length > 0 && reportedChecks.length === coverage.coverageApplicable) {
+        labelText = 'Too few scored checks';
+      }
       return {
         id: def.id,
         label: def.label,
         score,
         hasData: score != null,
         tone: labeled.tone,
-        labelText: labeled.label,
+        labelText,
+        provisional: sectionChecks.some(check => check.provisional && checkIsUsed(check)),
         ...coverage,
+        reportedChecksCount: reportedChecks.length,
+        hasUnscoredReportedChecks: reportedChecks.some((check) => check.score == null),
         checks: sectionChecks,
       };
     })
@@ -568,7 +581,12 @@ function buildHealthChecks({
     tradingDays: stock?.trading_days,
     reportedReturnPct: stock?.cagrPct,
   });
-  const cagr = windowReturn.returnPct;
+  const actualCagr = availableHistoryReturn({
+    firstAdjClose: stock?.first_tr_close, lastAdjClose: stock?.last_tr_close,
+    startDate: stock?.start_date, endDate: stock?.end_date, tradingDays: stock?.trading_days,
+    reportedReturnPct: stock?.availableHistoryCagrPct,
+  });
+  const cagr = windowReturn.returnPct ?? actualCagr;
   const comparison = benchmarkComparison({
     yearsRequested,
     stockReturnPct: cagr,
@@ -596,23 +614,30 @@ function buildHealthChecks({
   const shortHistory = historyYears != null && historyYears < 1;
   const hasOneYearAverage = sma200 > 0 && !shortHistory;
   const hasTrendData = effectivePrice > 0 && (sma50 > 0 || hasOneYearAverage);
-  const sharpe = returnWindowCovered ? num(stock?.sharpeVsRf65) : null;
   const sharpeRiskFreeRatePct = num(stock?.sharpeRiskFreeRatePct, SHARPE_RISK_FREE_RATE_PCT);
-  const sharpeText = sharpeLabel({
-    sharpe,
-    riskFreeRatePct: sharpeRiskFreeRatePct,
-    yearsRequested,
-    startDate: stock?.start_date,
-    endDate: stock?.end_date,
-  });
+  const partialSharpe = !returnWindowCovered && actualCagr != null && vol > 0
+    ? (actualCagr - sharpeRiskFreeRatePct) / vol : null;
+  const sharpe = returnWindowCovered ? num(stock?.sharpeVsRf65) : partialSharpe;
+  const sharpeText = partialSharpe != null
+    ? `Sharpe ratio ${partialSharpe.toFixed(2)}, using a ${sharpeRiskFreeRatePct}% risk-free rate over the actual ${history?.label || 'available history'} (${String(stock.start_date).slice(0, 10)} to ${String(stock.end_date).slice(0, 10)})`
+    : sharpeLabel({
+        sharpe, riskFreeRatePct: sharpeRiskFreeRatePct, yearsRequested,
+        startDate: stock?.start_date, endDate: stock?.end_date,
+      });
   const adv20Cr = (num(stock?.adv20_inr, 0) || 0) / 1e7;
 
   // 1. Long-term growth power
-  const hasGrowthData = cagr != null && returnWindowCovered && !shortHistory;
+  const hasGrowthData = cagr != null && (returnWindowCovered ? !shortHistory : actualCagr != null);
+  const partialGrowth = hasGrowthData && !returnWindowCovered;
+  const firstAdjusted = num(stock?.first_tr_close);
+  const lastAdjusted = num(stock?.last_tr_close);
+  const actualTotalReturn = firstAdjusted > 0 && lastAdjusted > 0 && num(stock?.trading_days) >= 2
+    && Date.parse(stock?.end_date) > Date.parse(stock?.start_date)
+    ? (lastAdjusted / firstAdjusted - 1) * 100 : null;
   let growthScore = hasGrowthData ? clamp(Math.round(40 + cagr * 2.6), 10, 98) : null;
   const growthTone = !hasGrowthData ? 'mixed' : (cagr >= 13 ? 'good' : (cagr >= 7 ? 'mixed' : 'caution'));
   const growthStatus = !hasGrowthData
-    ? 'Growth history unavailable'
+    ? (actualTotalReturn != null ? 'Actual return only — no growth score' : 'Growth history unavailable')
     : (cagr >= 16
       ? 'Strong long-term grower'
       : (cagr >= 11 ? 'Healthy steady grower' : (cagr >= 6 ? 'Modest growth' : 'Weak past growth')));
@@ -620,7 +645,9 @@ function buildHealthChecks({
   const proj = hasGrowthData && growthExampleYears
     ? computeGrowthProjection(100000, cagr, growthExampleYears)
     : null;
-  const growthExample = proj
+  const growthExample = partialGrowth
+    ? (actualTotalReturn == null ? '' : `A ₹1,00,000 investment at the start of this observed window would be around ${formatInrPlain(100000 * (1 + actualTotalReturn / 100))} using adjusted returns.`)
+    : proj
     ? `At this pace, ₹1,00,000 put in ${growthExampleYears} ${growthExampleYears === 1 ? 'year' : 'years'} ago would be around ${formatInrPlain(proj.endInr)} today.`
     : (history?.label
       ? `This uses the ${history.label} of price history available for this stock.`
@@ -753,10 +780,15 @@ function buildHealthChecks({
       score: growthScore,
       tone: growthTone,
       statusLabel: growthStatus,
-      headlineValue: hasGrowthData ? `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}% per year` : 'Not available',
-      plainMeaning: hasGrowthData
+      headlineValue: hasGrowthData ? `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}% per year${partialGrowth ? ' · available history' : ''}`
+        : actualTotalReturn != null ? `${actualTotalReturn >= 0 ? '+' : ''}${actualTotalReturn.toFixed(1)}% total return (unscored)` : 'Not available',
+      plainMeaning: partialGrowth
+        ? `Annualized from the actual ${history?.label || 'available'} of adjusted prices (${String(stock.start_date).slice(0, 10)} to ${String(stock.end_date).slice(0, 10)}). This is not a ${yearsRequested}-year return; the full requested window and its benchmark comparison are unavailable.`
+        : hasGrowthData
         ? `Over the last ${yearsRequested} ${yearsRequested === 1 ? 'year' : 'years'} (${String(stock.start_date).slice(0, 10)} to ${String(stock.end_date).slice(0, 10)}), this stock grew at an average of ${cagr.toFixed(1)}% a year from its adjusted prices. ${comparisonSentence(comparison)}`
-        : (!returnWindowCovered
+        : (actualTotalReturn != null
+          ? 'Actual adjusted-price total return is shown; at least one year of sufficiently covered history is needed for an annualized growth score.'
+          : !returnWindowCovered
           ? `Not available because this stock does not have ${yearsRequested} ${yearsRequested === 1 ? 'year' : 'years'} of adjusted price history.`
           : (shortHistory
             ? 'Not available because this stock has less than one full year of price history.'
@@ -1036,29 +1068,32 @@ function buildHealthChecks({
 
   return {
     checks,
-    raw: { cagr: shortHistory ? null : cagr, vol, maxDd, absDd, rsi, sma50, sma200: hasOneYearAverage ? sma200 : null, sharpe, adv20Cr, above50, above200: hasOneYearAverage && above200, shortAboveLong },
+    raw: { cagr: hasGrowthData ? cagr : null, vol, maxDd, absDd, rsi, sma50, sma200: hasOneYearAverage ? sma200 : null, sharpe, adv20Cr, above50, above200: hasOneYearAverage && above200, shortAboveLong },
   };
 }
 
-function standingCheck(stock, peers, asOfToday) {
-  const ranked = rankStanding({ stock, peers, asOfToday });
+function standingCheck(stock, peers, asOfToday, reportedStock = stock) {
+  const ranked = rankStanding({ stock, peers, asOfToday, reportedStock });
   const labeled = scoreLabel(ranked.score);
   const eligible = ranked.peerCount >= 3 && ranked.score != null;
   return {
     id: 'peerRank',
     title: 'Standing vs Same Business Type',
     score: eligible ? ranked.score : null,
-    rankEligible: ranked.peerCount >= 3,
+    rankEligible: eligible,
     hasData: eligible,
     status: eligible ? 'ok' : 'missing',
     tone: eligible ? labeled.tone : 'mixed',
     statusLabel: ranked.statusLabel,
-    headlineValue: eligible ? `${ranked.score} / 100 same-type rank` : 'No rank',
-    plainMeaning: ranked.peerCount >= 3
-      ? 'This rank compares the same scored metrics with other stocks of the same business type.'
-      : 'A same-type rank needs at least 3 peers that share the same scored metrics.',
+    headlineValue: eligible ? `${ranked.score}/100 comparable business quality` : 'No rank',
+    plainMeaning: eligible
+      ? 'Position among the displayed four companies is separate from business quality. A lower rank does not necessarily warrant selling.'
+      : 'A same-type rank needs at least 3 peers that share the same scored metrics. Available comparison companies are shown even when a score is unavailable.',
     exampleSentence: '',
     peerCount: ranked.peerCount,
+    comparisonRows: ranked.comparisonRows,
+    comparisonSector: ranked.sector,
+    switchDecision: peerSwitchDecision(ranked),
   };
 }
 
@@ -1071,6 +1106,7 @@ function scoreHealthAndOverall({
   riskStyle = 'balanced',
   peers = [],
   asOfToday = null,
+  reportedStock = stock,
 }) {
   const built = buildHealthChecks({
     stock,
@@ -1084,19 +1120,40 @@ function scoreHealthAndOverall({
   const checks = applyBusinessScorecard(built.checks, {
     businessType,
     fundamentals: stock?.fundamentals || null,
-    asOfToday,
+    asOfToday: reportedStock?.marketSession?.asOf || asOfToday,
     stock,
     peers,
+    reportedFundamentals: reportedStock?.marketSession ? reportedStock.fundamentals : null,
   });
-  checks.push(standingCheck(stock, peers, asOfToday));
+  checks.push(standingCheck(stock, peers, asOfToday, reportedStock));
   const raw = built.raw;
   const coverage = coverageOf(checks);
   const scoredChecksCount = checks.filter(checkIsUsed).length;
   const uncapped = weightedScore(checks, businessType);
   const decisionScore = uncapped == null ? null : applyRatingCaps(uncapped, checks);
   const overallScore = coverage.coverageRatio >= MIN_SCORE_COVERAGE ? decisionScore : null;
+  let displayChecks = checks;
+  let displayCoverage = coverage;
+  let provisionalScore = null;
+  let providerScoredCount = 0;
+  // Current display only: not passed into the position-sizing or peer-rank engine.
+  if (overallScore == null && reportedStock?.marketSession?.asOf) {
+    const observations = applyBusinessScorecard(built.checks, {
+      businessType, fundamentals: stock?.fundamentals || null,
+      asOfToday: reportedStock.marketSession.asOf, stock, peers,
+      reportedFundamentals: reportedStock.fundamentals, allowProviderScore: true,
+    });
+    const byId = new Map(observations.map(check => [check.id, check]));
+    displayChecks = checks.map(check => checkIsUsed(check) ? check : byId.get(check.id) || check);
+    providerScoredCount = displayChecks.filter(check => check.provisional && checkIsUsed(check)).length;
+    displayCoverage = coverageOf(displayChecks);
+    if (providerScoredCount > 0 && displayCoverage.coverageRatio >= MIN_SCORE_COVERAGE) {
+      const observedScore = weightedScore(displayChecks, businessType);
+      provisionalScore = observedScore == null ? null : applyRatingCaps(observedScore, displayChecks);
+    }
+  }
   return {
-    checks,
+    checks, displayChecks, displayCoverage, provisionalScore, providerScoredCount,
     raw,
     overallScore,
     decisionScore,
@@ -1226,6 +1283,24 @@ function suppressAddsAboveHighTarget(plan) {
           : plan.amountRange.note,
       }
       : plan.amountRange,
+  };
+}
+
+function suppressPurchaseStepsWithoutRanges(plan) {
+  if (!plan?.priceZones?.historyOnly) return plan;
+  const nextSteps = (plan.nextSteps || []).filter(step =>
+    !/\b(buy|add|accumulate|tracker|purchase)\b/i.test(step.actionLabel || ''));
+  if (!plan.nextSteps?.length || nextSteps.length === plan.nextSteps.length) return plan;
+  return {
+    ...plan,
+    nextSteps: nextSteps.length ? nextSteps.map((step, i) => ({ ...step, stepNumber: i + 1 })) : [{
+      stepNumber: 1,
+      timing: 'Next review',
+      actionLabel: 'Check for an updated analyst reference',
+      triggerText: 'Wait for valid and sufficiently recent analyst data.',
+      reason: 'There is no eligible analyst price range.',
+      cancelIf: 'Recheck when the source publishes updated targets.',
+    }],
   };
 }
 
@@ -1666,12 +1741,13 @@ export function buildDeepAnalysisPlan({
   userCap = null,
   peers = [],
   profitBookingEnabled = false,
+  snapshotContext = null,
 } = {}) {
   if (!stock || !stock.found) return null;
 
   const sourceStock = stock;
   stock = stockWithAdjustedPrices(sourceStock);
-  holding = holdingWithAdjustedAverage(holding, sourceStock);
+  if (!sourceStock.marketSession) holding = holdingWithAdjustedAverage(holding, sourceStock);
   const businessType = businessTypeFromStock(sourceStock);
   const stockInput = buildStockInput({
     symbol: sourceStock.symbol,
@@ -1682,12 +1758,25 @@ export function buildDeepAnalysisPlan({
     ratingCap,
     userCap,
     brief: analystBrief,
-    asOf: asOf || new Date().toISOString().slice(0, 10),
+    asOf: asOf || sourceStock.marketSession?.asOf || new Date().toISOString().slice(0, 10),
+    context: snapshotContext,
   });
+  if (stockInput.snapshot && stock.fundamentals) {
+    const datedFundamentals = Object.fromEntries(Object.entries(stock.fundamentals).filter(([key]) => {
+      const metric = stockInput.metrics[key];
+      return !metric || (metric.evidenceStatus ?? metric.status) === 'ok';
+    }));
+    stock = {
+      ...stock,
+      fundamentals: { ...datedFundamentals, ...priceToFiledBook(sourceStock, stockInput) },
+    };
+  }
 
-  const brokerPrice = num(holding?.price);
+  const brokerPrice = stockInput.snapshot
+    ? (stockInput.snapshot.executionPrice.source === 'broker' ? stockInput.price : null)
+    : num(holding?.price);
   // Practice-lake closes are unadjusted. HDFCBANK still prints ~₹1995 there after the split.
-  if (String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE' && !(brokerPrice > 0)) {
+  if (!stockInput.snapshot && String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE' && !(brokerPrice > 0)) {
     return null;
   }
 
@@ -1700,11 +1789,13 @@ export function buildDeepAnalysisPlan({
     ? num(stock.recentSeries[0]?.raw_close ?? stock.recentSeries[0]?.split_adj_close ?? stock.recentSeries[0]?.close, 0)
     : 0;
   const stockHistoryPrice = num(stock.last_raw_close) || fallbackSeriesPrice || 0;
-  const currentPrice = (brokerPrice != null && brokerPrice > 0) ? brokerPrice : stockHistoryPrice;
+  const currentPrice = stockInput.snapshot
+    ? (stockInput.price ?? stockHistoryPrice)
+    : ((brokerPrice != null && brokerPrice > 0) ? brokerPrice : stockHistoryPrice);
 
   // If live broker price diverges from historical close (e.g., corporate bonus/split or offline fallback),
   // align historical reference prices to the live broker price so zones and share counts stay accurate.
-  const priceScale = (brokerPrice != null && brokerPrice > 0 && stockHistoryPrice > 0
+  const priceScale = (!stockInput.snapshot && brokerPrice != null && brokerPrice > 0 && stockHistoryPrice > 0
     && Math.abs(brokerPrice - stockHistoryPrice) / brokerPrice > 0.1)
     ? (brokerPrice / stockHistoryPrice)
     : 1;
@@ -1739,7 +1830,7 @@ export function buildDeepAnalysisPlan({
 
   // 1. Score the stock across 5–6 plain-English pillars
   const {
-    checks,
+    checks, displayChecks, displayCoverage, provisionalScore, providerScoredCount,
     raw,
     overallScore,
     decisionScore,
@@ -1749,6 +1840,7 @@ export function buildDeepAnalysisPlan({
     scoreWeights,
   } = scoreHealthAndOverall({
     stock: ratingStock,
+    reportedStock: sourceStock,
     currentPrice: ratingPrice,
     history,
     recent: ratingRecent,
@@ -1759,13 +1851,14 @@ export function buildDeepAnalysisPlan({
   });
 
   // Determine overall Good / Mixed / Be Careful verdict
+  const ratingBlocked = Boolean(stockInput.snapshot && overallScore == null);
   const verdictTaste = VERDICT_TASTE[tasteId(riskStyle)];
   const safetyScore = checks.find((check) => check.id === 'safety')?.score;
   const carefulSafetyOk = verdictTaste.safetyMin == null
     || safetyScore == null
     || safetyScore >= verdictTaste.safetyMin;
   let verdictCode = 'mixed';
-  if (decisionScore == null) {
+  if (ratingBlocked || decisionScore == null) {
     verdictCode = 'mixed';
   } else if (decisionScore >= verdictTaste.goodMin && carefulSafetyOk) {
     verdictCode = 'good';
@@ -1775,7 +1868,11 @@ export function buildDeepAnalysisPlan({
     verdictCode = 'mixed';
   }
 
-  const verdictMeta = {
+  const verdictMeta = ratingBlocked ? {
+    label: 'Rating unavailable',
+    headline: `More evidence is needed to rate ${symbol}`,
+    summary: 'The scored areas below show the evidence available so far.',
+  } : {
     good: {
       label: 'Good',
       headline: `${symbol} looks healthy and steady right now`,
@@ -1816,6 +1913,9 @@ export function buildDeepAnalysisPlan({
     c.hasData === false && !['growth', 'trend', 'safety', 'reward', 'timing', 'buyability', 'peerRank'].includes(c.id)
   ));
   const coverageNote = `Coverage ${coverage.coverageUsed} / ${coverage.coverageApplicable}.`;
+  const missingPublicationDates = stockInput.snapshot && Object.values(stockInput.metrics).some(
+    (metric) => metric.status === 'missing' && metric.value != null && !metric.asOf,
+  );
   const basisNote = scoredChecksCount < totalChecksCount
     ? (filingChecksMissing && !stock?.fundamentals
       ? `${coverageNote} Based on ${scoredChecksCount} of ${totalChecksCount} checks (price history only; unsynced filings excluded).`
@@ -1824,16 +1924,34 @@ export function buildDeepAnalysisPlan({
       ? `${coverageNote} Based on all ${totalChecksCount} checks (price history + company filings).`
       : `${coverageNote} Based on all ${totalChecksCount} checks (price history only).`);
   const overallRating = (() => {
+    if (overallScore == null && provisionalScore != null) {
+      return {
+        score: provisionalScore, label: `Provisional — ${scoreLabel(provisionalScore).label}`, tone: 'mixed',
+        provisional: true, verifiedScore: null, verifiedCoverage: coverage,
+        summary: `${displayCoverage.coverageUsed} of ${displayCoverage.coverageApplicable} applicable checks scored, including ${providerScoredCount} fresh provider-based checks.`,
+        basisNote: `Verified coverage: ${coverage.coverageLabel}. Provider observations are dated but lack confirmed filing publication dates. Current research rating only; filing-based trade sizing remains paused.`,
+        scoredChecksCount: displayCoverage.coverageUsed, totalChecksCount, ...displayCoverage,
+      };
+    }
     if (overallScore == null) {
       return {
         score: null,
         label: 'Not enough data',
         tone: 'mixed',
-        summary: 'Fewer than 60% of the applicable checks have a score, so there is no headline rating.',
-        scoredChecksCount,
+        summary: coverage.coverageApplicable === 0
+          ? 'There are no applicable checks to score.'
+          : `${displayCoverage.coverageUsed} of ${displayCoverage.coverageApplicable} applicable checks scored. At least ${Math.ceil(displayCoverage.coverageApplicable * MIN_SCORE_COVERAGE)} are needed for an overall rating.`,
+        scoredChecksCount: displayCoverage.coverageUsed,
         totalChecksCount,
-        basisNote,
-        ...coverage,
+        availableEvidenceScore: displayCoverage.coverageUsed > 0
+          ? weightedScore(displayChecks, ratingBusinessType) : null,
+        missingCheckTitles: displayChecks.filter(check => checkIsApplicable(check) && !checkIsUsed(check)).map(check => check.title),
+        basisNote: providerScoredCount > 0
+          ? `Includes ${providerScoredCount} provisional provider-based checks; verified coverage ${coverage.coverageLabel}. Other metrics still lack usable evidence.`
+          : missingPublicationDates
+          ? 'Some company figures were excluded because they lacked confirmed publication dates or a fresh, sourced provider observation.'
+          : basisNote,
+        ...displayCoverage,
       };
     }
     if (verdictCode === 'good') {
@@ -1935,6 +2053,14 @@ export function buildDeepAnalysisPlan({
     asOf: taxAsOf,
   });
   const taxInfo = openLots.length ? taxInfoFromLots(openLots, taxAsOf, EQUITY_DELIVERY) : null;
+  const standing = checks.find(check => check.id === 'peerRank');
+  if (standing?.switchDecision) {
+    standing.switchScenario = peerSwitchScenario(standing.switchDecision, {
+      quantity: stockInput.heldQty, sellableQty: stockInput.sellableQty, price: stockInput.price,
+      lots: openLots, asOf: String(sourceStock.marketSession?.asOf || taxAsOf).slice(0, 10), realizedLongTermGainInr,
+      blocked: actionAdviceBlocked(stockInput) || (waitingForAverage && !allowSellBelowAverage),
+    });
+  }
 
   // 4. Concrete Action Decision + Amount Range + Next Steps
   const isOverheated = raw.rsi >= 70;
@@ -2732,8 +2858,8 @@ export function buildDeepAnalysisPlan({
     staggeredStrategy,
     nextSteps,
     waitForAverageAvailable,
-    healthChecks: checks,
-    ratingSections: groupHealthChecksIntoSections(checks, ratingBusinessType),
+    healthChecks: displayChecks,
+    ratingSections: groupHealthChecksIntoSections(displayChecks, ratingBusinessType),
     businessType: ratingBusinessType,
     scoreWeights,
     guardrails: {
@@ -2770,7 +2896,7 @@ export function buildDeepAnalysisPlan({
     profitBookingEnabled,
     advInr: num(stock?.adv20_inr),
   });
-  const decided = suppressAddsAboveHighTarget(applyDecisionToPlan(plan, decision));
+  const decided = suppressPurchaseStepsWithoutRanges(suppressAddsAboveHighTarget(applyDecisionToPlan(plan, decision)));
   if (decided?.decision?.state === 'OVER_CAP' && decided.priceZones) {
     decided.priceZones = {
       ...decided.priceZones,
@@ -2780,6 +2906,6 @@ export function buildDeepAnalysisPlan({
       zoneState: decided.priceZones.zoneState === 'ADD' ? 'HOLD' : decided.priceZones.zoneState,
     };
   }
-  const blocked = blockPlanActionAdvice(decided, stockInput);
+  const blocked = blockPlanActionAdvice(decided, stockInput, ratingBlocked && decision.state !== 'OVER_CAP');
   return positionIsLoss(blocked?.position) ? rewriteLosingPositionCopy(blocked) : blocked;
 }

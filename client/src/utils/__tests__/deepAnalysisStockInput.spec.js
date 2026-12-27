@@ -6,6 +6,7 @@ import {
   actionAdviceBlocked,
   buildStockInput,
   kiteSellableQuantity,
+  priceToFiledBook,
 } from '../deepAnalysisStockInput.js';
 
 const AS_OF = '2026-12-26';
@@ -396,5 +397,85 @@ describe('buildDeepAnalysisPlan input guard', () => {
     expect(plan.verdict.summary).toMatch(/not available/i);
     expect(JSON.stringify(plan.action)).not.toMatch(/\b(buy|sell|trim|add)\b/i);
     expect(JSON.stringify(plan.verdict)).not.toMatch(/\b(buy|sell|trim|add)\b/i);
+  });
+});
+
+describe('snapshot freshness', () => {
+  const session = { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-25' };
+
+  it('uses a completed-session price with published book value and rejects a changed share basis', () => {
+    const stock = {
+      marketSession: session,
+      end_date: '2026-12-25',
+      last_raw_close: 859.8,
+      recentSeries: series([{ date: '2026-12-25', raw: 859.8, adj: 859.8 }]),
+      fundamentals: { book_value_per_share: 379, as_of_date: '2026-09-30', published_at: '2026-10-17' },
+    };
+    const priceToBook = () => priceToFiledBook(stock, buildStockInput({ stock, businessType: 'bank' }));
+    expect(priceToBook()).toEqual({ pb: 859.8 / 379, pb_price_session: '2026-12-25' });
+    stock.recentSeries.push(...series([{ date: '2026-11-01', raw: 1700, adj: 850 }]));
+    expect(priceToBook()).toBeNull();
+    stock.recentSeries.pop();
+    stock.marketSession = { ...session, latestCompletedSession: '2026-12-28' };
+    expect(priceToBook()).toBeNull();
+  });
+
+  it('05-A uses a permitted raw quote while retaining the adjusted close separately', () => {
+    const result = buildStockInput({
+      symbol: 'FIXTURE',
+      holding: { quantity: 10, price: 861.2, quoteSession: '2026-12-25' },
+      stock: {
+        symbol: 'FIXTURE', marketSession: session, end_date: '2026-12-25', last_raw_close: 859.8,
+      },
+    });
+    expect(result.price).toBe(861.2);
+    expect(result.snapshot).toMatchObject({
+      executionPrice: { value: 861.2, session: '2026-12-25', source: 'broker' },
+      historicalClose: { value: 859.8, session: '2026-12-25' },
+    });
+    expect(actionAdviceBlocked(result)).toBe(false);
+  });
+
+  it('05-B blocks sizing when the next completed exchange session has no quote or raw close', () => {
+    const result = buildStockInput({
+      holding: { price: 861.2, quoteSession: '2026-12-24', quantity: 10 },
+      stock: { marketSession: session, end_date: '2026-12-24', last_raw_close: 859.8 },
+    });
+    expect(result.snapshot.executionPrice.status).toBe('stale');
+    expect(actionAdviceBlocked(result)).toBe(true);
+  });
+
+  it('05-C stamps the period and publication independently and never treats retrieval as publication', () => {
+    const stock = {
+      marketSession: session,
+      end_date: '2026-12-25',
+      fundamentals: {
+        roe_pct: 18, as_of_date: '2025-12-31', published_at: '2026-02-14T11:00:00Z',
+        fetchedAt: '2026-12-26T06:00:00Z',
+      },
+    };
+    const old = buildStockInput({ stock, asOf: AS_OF });
+    expect(old.metrics.roe_pct).toMatchObject({ period: '2025-12-31', asOf: '2026-02-14', status: 'stale' });
+    stock.fundamentals.published_at = '2026-12-27T11:00:00Z';
+    expect(buildStockInput({ stock, asOf: AS_OF }).metrics.roe_pct.status).toBe('future');
+    delete stock.fundamentals.published_at;
+    expect(buildStockInput({ stock, asOf: AS_OF }).metrics.roe_pct.status).toBe('missing');
+  });
+
+  it('05-D respects explicitly reconciled broker shares and blocks an unresolved adjustment', () => {
+    const stock = {
+      marketSession: session, end_date: '2026-12-25', last_raw_close: 50,
+      recentSeries: series([
+        { date: '2026-12-25', raw: 50, adj: 50 }, { date: '2026-12-24', raw: 100, adj: 50 },
+      ]),
+    };
+    const holding = { quantity: 20, averagePrice: 50, adjustmentStatus: 'reconciled' };
+    const reconciled = buildStockInput({ stock, holding });
+    expect(reconciled.priceHistory.map(bar => bar.close)).toEqual([50, 50]);
+    expect(reconciled.heldQty).toBe(20);
+    expect(reconciled.avgPrice).toBe(50);
+    expect(actionAdviceBlocked(reconciled)).toBe(false);
+    expect(actionAdviceBlocked(buildStockInput({ stock, holding: { ...holding, adjustmentStatus: 'unknown' } })))
+      .toBe(true);
   });
 });

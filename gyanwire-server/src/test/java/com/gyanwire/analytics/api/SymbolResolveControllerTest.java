@@ -105,6 +105,7 @@ class SymbolResolveControllerTest {
                 mock(MetricCatalog.class),
                 mock(ObjectProvider.class),
                 resolve,
-                mock(com.gyanwire.analytics.market.GyanwireRecommendationsService.class));
+                mock(com.gyanwire.analytics.market.GyanwireRecommendationsService.class),
+                mock(com.gyanwire.analytics.jobs.TradingCalendarService.class));
     }
 }

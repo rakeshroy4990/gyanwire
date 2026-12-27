@@ -75,3 +75,26 @@ describe('resolveDeepAnalysisSearch', () => {
     });
   });
 });
+
+describe('instrument identity', () => {
+  it('02-D refuses to attach personal quantities to a ticker with conflicting ISINs', async () => {
+    const summary = summarizePortfolioHoldings([
+      { symbol: 'SAME', exchange: 'NSE', isin: 'TEST-ONE', quantity: 2, price: 100 },
+      { symbol: 'SAME', exchange: 'BSE', isin: 'TEST-TWO', quantity: 5, price: 90 },
+    ]);
+    expect(summary.totalValue).toBe(650);
+    expect(summary.bySymbol.SAME).toBeUndefined();
+    const result = await resolveDeepAnalysisSearch({ query: 'SAME', portfolioSummary: summary });
+    expect(result.kind).toBe('conflict');
+  });
+
+  it('02-D pools exchange aliases only when ISINs agree', async () => {
+    const summary = summarizePortfolioHoldings([
+      { symbol: 'SAME.NS', exchange: 'NSE', isin: 'TEST-ONE', quantity: 2, price: 100 },
+      { symbol: 'SAME.BO', exchange: 'BSE', isin: 'TEST-ONE', quantity: 5, price: 90 },
+    ]);
+    const result = await resolveDeepAnalysisSearch({ query: 'SAME.BO', portfolioSummary: summary });
+    expect(result.kind).toBe('holding');
+    expect(summary.bySymbol.SAME.quantity).toBe(7);
+  });
+});

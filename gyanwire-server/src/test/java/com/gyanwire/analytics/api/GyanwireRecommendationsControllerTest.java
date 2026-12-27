@@ -52,7 +52,7 @@ class GyanwireRecommendationsControllerTest {
     @Test
     void signedInRecommendationsReturnServicePayload() {
         GyanwireRecommendationsService recommendations = mock(GyanwireRecommendationsService.class);
-        when(recommendations.recommend("careful")).thenReturn(Map.of(
+        when(recommendations.recommendVerified("careful")).thenReturn(Map.of(
                 "minRatingExclusive", 70,
                 "limit", 10,
                 "years", 10,
@@ -101,6 +101,7 @@ class GyanwireRecommendationsControllerTest {
                 mock(MetricCatalog.class),
                 mock(ObjectProvider.class),
                 mock(SymbolResolveService.class),
-                recommendations);
+                recommendations,
+                mock(com.gyanwire.analytics.jobs.TradingCalendarService.class));
     }
 }

@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -79,6 +80,8 @@ public class YahooChartService {
         if (hit != null && hit.until().isAfter(Instant.now())) {
             return new ChartRead(hit.bars(), hit.fromCache());
         }
+        var stored = responses.recallFresh(WebResponseStore.chart(symbol, window), BARS, CACHE_TTL);
+        if (stored.isPresent() && !stored.get().isEmpty()) return new ChartRead(stored.get(), true);
         try {
             List<Map<String, Object>> bars = fetchBars(symbol, window);
             cache.put(cacheKey, new Cached(Instant.now().plus(CACHE_TTL), bars, false));
@@ -107,8 +110,12 @@ public class YahooChartService {
         String bare = symbol.replaceFirst("\\.(NS|BO)$", "");
         CachedQuote hit = quotes.get(symbol);
         if (hit != null && hit.until().isAfter(Instant.now())) return hit.body();
+        var stored = responses.recallFresh(WebResponseStore.quote(bare), QUOTE, CACHE_TTL)
+                .filter(body -> symbol.equals(body.get("providerSymbol")));
+        if (stored.isPresent()) return stored.get();
         try {
-            Map<String, Object> body = fetchQuote(symbol);
+            Map<String, Object> body = new LinkedHashMap<>(fetchQuote(symbol));
+            body.put("providerSymbol", symbol);
             quotes.put(symbol, new CachedQuote(Instant.now().plus(CACHE_TTL), body));
             responses.remember(WebResponseStore.quote(bare), body);
             return body;
@@ -134,7 +141,7 @@ public class YahooChartService {
         }
 
         Map<String, Object> saved = recallSavedFundamentals(bare);
-        if (saved != null && isFreshFundamentals(saved) && isCompleteFundamentals(saved)) {
+        if (isUsableSavedFundamentals(saved)) {
             fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(FUNDAMENTALS_TTL), saved));
             return saved;
         }
@@ -172,12 +179,20 @@ public class YahooChartService {
         return "/api/analytics/fundamentals?symbol=" + bare;
     }
 
+    public Map<String, Object> savedFundamentals(String rawSymbol) {
+        return recallSavedFundamentals(normalizeSymbol(rawSymbol).replaceFirst("\\.(NS|BO)$", ""));
+    }
+
     private Map<String, Object> recallSavedFundamentals(String bare) {
         Optional<Map<String, Object>> row = responses.recall(fundamentalsKey(bare), FUNDAMENTALS_MAP);
         if (row.isEmpty() || row.get().isEmpty()) return null;
-        if (row.get().get("ttm_revenue_cr") == null && row.get().get("revenue_yoy_pct") == null) return null;
-        if (row.get().get("pe") == null && row.get().get("pb") == null) return null;
+        if (!hasFundamentalData(row.get())) return null;
         return new LinkedHashMap<>(row.get());
+    }
+
+    /** Same freshness and schema checks used by the write-through fundamentals lookup. */
+    public static boolean isUsableSavedFundamentals(Map<String, Object> row) {
+        return row != null && isFreshFundamentals(row) && isCompleteFundamentals(row);
     }
 
     private static boolean isCurrentMapping(Map<String, Object> row) {
@@ -187,8 +202,15 @@ public class YahooChartService {
     }
 
     private static boolean isCompleteFundamentals(Map<String, Object> row) {
-        return isCurrentMapping(row)
-                && (row.get("pe") != null || row.get("pb") != null);
+        // An issuer may legitimately have no P/E or P/B. Persisted revenue,
+        // profitability or balance-sheet data is still a valid provider snapshot.
+        return isCurrentMapping(row) && hasFundamentalData(row);
+    }
+
+    private static boolean hasFundamentalData(Map<String, Object> row) {
+        return List.of("ttm_revenue_cr", "revenue_yoy_pct", "roe_pct", "opm_pct", "roa_pct",
+                "debt_to_equity", "pe", "pb", "net_income").stream()
+                .anyMatch(key -> row.get(key) instanceof Number n && Double.isFinite(n.doubleValue()));
     }
 
     private static int mapVersion(Map<String, Object> row) {
@@ -475,6 +497,7 @@ public class YahooChartService {
         }
         JsonNode first = result.get(0);
         Double price = number(first.path("meta").path("regularMarketPrice"));
+        long through = now.getEpochSecond();
         long cutoff = now.minus(Duration.ofDays(365)).getEpochSecond();
         double paid = 0;
         JsonNode dividends = first.path("events").path("dividends");
@@ -487,7 +510,7 @@ public class YahooChartService {
                 JsonNode div = fields.next().getValue();
                 long when = div.path("date").asLong(0);
                 Double amount = number(div.path("amount"));
-                if (amount == null || amount <= 0 || when <= 0) continue;
+                if (amount == null || amount <= 0 || when <= 0 || when > through) continue;
                 if (when >= lastWhen) {
                     lastWhen = when;
                     lastAmount = amount;
@@ -575,8 +598,11 @@ public class YahooChartService {
     private static boolean hasDividend(Map<String, Object> quote) {
         if (quote == null) return false;
         if (quote.get("dividendYield") != null) return true;
-        Object rate = quote.get("dividendPerShare");
-        return rate instanceof Number && ((Number) rate).doubleValue() > 0;
+        return hasDividendAmount(quote);
+    }
+
+    private static boolean hasDividendAmount(Map<String, Object> quote) {
+        return quote != null && quote.get("dividendPerShare") instanceof Number;
     }
 
     private Map<String, Object> fetchQuote(String symbol) {
@@ -607,7 +633,7 @@ public class YahooChartService {
                             + encoded
                             + "?modules=summaryDetail"));
             fromSummary = mapQuote(summary);
-            if (hasDividend(fromSummary)) return fromSummary;
+            if (hasDividendAmount(fromSummary)) return fromSummary;
         } catch (IllegalStateException ex) {
             summaryError = ex;
         }
@@ -653,7 +679,7 @@ public class YahooChartService {
     /** Rupees of dividend per share. A yield ratio is not an amount. */
     private static Double cashAmount(JsonNode node) {
         Double value = number(node);
-        if (value == null || value <= 0 || value > 100_000) return null;
+        if (value == null || value < 0 || value > 100_000) return null;
         return value;
     }
 
@@ -712,8 +738,17 @@ public class YahooChartService {
 
     private record CrumbSession(String cookie, String crumb) {}
 
+    private volatile Instant providerRetryAt = Instant.EPOCH;
+
+    public boolean isProviderCoolingDown() {
+        return Instant.now().isBefore(providerRetryAt);
+    }
+
     private Fetched httpBody(URI uri, String cookie) {
         try {
+            if (isProviderCoolingDown()) {
+                throw new IllegalStateException("Yahoo rate limit cooldown");
+            }
             // The crumb endpoint answers text/plain and rejects "Accept: application/json" with 406.
             boolean plainText = "fc.yahoo.com".equals(uri.getHost()) || uri.getPath().contains("getcrumb");
             HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
@@ -727,6 +762,12 @@ public class YahooChartService {
             HttpResponse<String> response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             // fc.yahoo.com answers 404 but still sets the cookie the crumb flow needs.
             boolean seedHost = "fc.yahoo.com".equals(uri.getHost());
+            if (response.statusCode() == 429) {
+                Instant now = Instant.now();
+                providerRetryAt = response.headers().firstValue("Retry-After")
+                        .map(value -> retryAfter(value, now)).orElseGet(() -> now.plusSeconds(60));
+                throw new IllegalStateException("Yahoo chart HTTP 429");
+            }
             if (!seedHost && (response.statusCode() < 200 || response.statusCode() >= 300)) {
                 throw new IllegalStateException("Yahoo chart HTTP " + response.statusCode());
             }
@@ -743,6 +784,20 @@ public class YahooChartService {
         }
     }
 
+    static Instant retryAfter(String value, Instant now) {
+        try {
+            return now.plusSeconds(Math.max(1, Math.min(3600, Long.parseLong(value.trim()))));
+        } catch (NumberFormatException ignored) {
+            try {
+                Instant date = java.time.ZonedDateTime.parse(value,
+                        java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+                return date.isAfter(now) ? date : now.plusSeconds(60);
+            } catch (java.time.format.DateTimeParseException invalid) {
+                return now.plusSeconds(60);
+            }
+        }
+    }
+
     private List<Map<String, Object>> fetchBars(String symbol, int days) {
         String range = days > 1500 ? "10y" : days > 400 ? "5y" : days > 180 ? "2y" : "1y";
         String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
@@ -750,7 +805,7 @@ public class YahooChartService {
                 "https://query1.finance.yahoo.com/v8/finance/chart/"
                         + encoded
                         + "?interval=1d&range="
-                        + range);
+                        + range + "&events=splits");
         try {
             String body = remote.body(uri);
             if (body == null || body.isBlank() || body.length() > MAX_CHARS) {
@@ -782,6 +837,16 @@ public class YahooChartService {
         JsonNode adj0 = adj.isArray() && !adj.isEmpty() ? adj.get(0).path("adjclose") : mapper.createArrayNode();
         List<Map<String, Object>> bars = new ArrayList<>();
         if (!timestamps.isArray()) return bars;
+        var splits = new java.util.TreeMap<LocalDate, Double>();
+        result.path("events").path("splits").elements().forEachRemaining(event -> {
+            long epoch = event.path("date").asLong();
+            double numerator = event.path("numerator").asDouble();
+            double denominator = event.path("denominator").asDouble();
+            if (epoch > 0 && numerator > 0 && denominator > 0) {
+                LocalDate day = Instant.ofEpochSecond(epoch).atZone(ZoneOffset.UTC).toLocalDate();
+                splits.merge(day, numerator / denominator, (left, right) -> left * right);
+            }
+        });
         for (int i = 0; i < timestamps.size(); i++) {
             JsonNode closeNode = adj0.isArray() && i < adj0.size() && !adj0.get(i).isNull()
                     ? adj0.get(i)
@@ -789,16 +854,20 @@ public class YahooChartService {
             if (closeNode.isMissingNode() || closeNode.isNull()) continue;
             double close = closeNode.asDouble();
             if (!Double.isFinite(close)) continue;
-            double rawClose = numberOr(q0.path("close").path(i), close);
+            double splitClose = numberOr(q0.path("close").path(i), close);
             long epoch = timestamps.get(i).asLong();
-            String date = Instant.ofEpochSecond(epoch).atZone(ZoneOffset.UTC).toLocalDate().toString();
+            LocalDate day = Instant.ofEpochSecond(epoch).atZone(ZoneOffset.UTC).toLocalDate();
+            // Yahoo's quoted series already incorporates splits. Reverse only later splits for historical execution prices.
+            double rawFactor = 1;
+            for (double factor : splits.tailMap(day, false).values()) rawFactor *= factor;
             Map<String, Object> bar = new LinkedHashMap<>();
-            bar.put("date", date);
-            bar.put("open", numberOr(q0.path("open").path(i), rawClose));
-            bar.put("high", numberOr(q0.path("high").path(i), rawClose));
-            bar.put("low", numberOr(q0.path("low").path(i), rawClose));
+            bar.put("date", day.toString());
+            bar.put("open", numberOr(q0.path("open").path(i), splitClose) * rawFactor);
+            bar.put("high", numberOr(q0.path("high").path(i), splitClose) * rawFactor);
+            bar.put("low", numberOr(q0.path("low").path(i), splitClose) * rawFactor);
             bar.put("close", close);
-            bar.put("rawClose", rawClose);
+            bar.put("rawClose", splitClose * rawFactor);
+            bar.put("splitAdjustedClose", splitClose);
             bar.put("volume", numberOr(q0.path("volume").path(i), 0));
             bars.add(bar);
         }

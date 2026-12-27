@@ -36,6 +36,18 @@ class WindowReturnTest {
     }
 
     @Test
+    void reportsActualAvailableHistoryWithoutInventingRequestedTenYearReturn() {
+        var start = LocalDate.parse("2020-10-01");
+        var end = LocalDate.parse("2026-12-24");
+        assertThat(WindowReturn.annualizedReturnPct(250.0, 875.0, start, end, 1537, 10)).isNull();
+        assertThat(WindowReturn.availableHistoryReturnPct(250.0, 875.0, start, end, 1537))
+                .isCloseTo(22.8, org.assertj.core.data.Offset.offset(0.1));
+        assertThat(WindowReturn.availableHistoryReturnPct(250.0, 875.0, start, end, 120)).isNull();
+        assertThat(WindowReturn.availableHistoryReturnPct(250.0, 875.0, start, end, 300)).isNull();
+        assertThat(WindowReturn.availableHistoryReturnPct(null, 875.0, start, end, 1537)).isNull();
+    }
+
+    @Test
     void sameWindowBenchmarkRejectsALongerIndexHistory() {
         assertThat(WindowReturn.sameWindow(
                 LocalDate.parse("2021-12-25"), LocalDate.parse("2026-12-24"),

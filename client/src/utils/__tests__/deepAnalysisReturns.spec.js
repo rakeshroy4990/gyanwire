@@ -278,7 +278,7 @@ describe('plan returns and risk for every stock', () => {
         totalPortfolioInr: 200000,
       });
       const growth = plan.healthChecks.find((check) => check.id === 'growth');
-      expect(growth.headlineValue).toMatch(/Not available/);
+      expect(growth.headlineValue).toBe("+40.0% total return (unscored)");
       expect(growth.score).toBeNull();
       expect(JSON.stringify(plan)).not.toMatch(/48\.2%/);
     }
