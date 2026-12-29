@@ -141,7 +141,7 @@ public class DuckDbEngine {
         Path goldDir = lakeBase.resolve("gold");
         Path silverDir = lakeBase.resolve("silver");
         try {
-            if (!props.isGcsLake()) {
+            if (!props.isGcsLake() || props.isGcsSdkCache()) {
                 Files.createDirectories(goldDir);
                 Files.createDirectories(silverDir);
             }

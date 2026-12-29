@@ -80,3 +80,28 @@ export async function mockDeepAnalysisBaseline(page, { signedIn = false } = {}) 
   }
   return unexpected;
 }
+
+// Synthetic issuer, no user or provider data. Change one capability per fixture.
+export function analysisFixture(kind = 'complete') {
+  const raw = kind === 'partial';
+  const stock = {
+    symbol: 'HDFCBANK', exchange: 'NSE', listingId: 101, isin: 'SYNTHETIC-001',
+    series: 'EQ', companyName: 'Example Bank', sector: 'Banks', found: kind !== 'empty',
+    source: 'YAHOO_LIVE', trading_days: 2200, yearsRequested: 10,
+    start_date: '2016-12-26', end_date: '2026-12-24', last_raw_close: 861.2,
+    cagrPct: 12, annualizedVolPct: 21, maxDrawdownPct: -34, rsi14: 51,
+    sma50: 810, sma200: 800, sma252: 790, sharpeVsRf65: 0.4,
+    coverage: { basis: raw ? 'RAW_UNVERIFIED_ACTIONS' : 'TOTAL_RETURN', missingArchives: raw ? 2 : 0 },
+    status: kind === 'inactive' ? 'SUSPENDED' : 'ACTIVE',
+    fundamentals: { source: 'Synthetic filing', as_of_date: '2026-09-30', published_at: '2026-11-01',
+      revenue_yoy_pct: 11, earnings_yoy_pct: 7, nii_yoy_pct: 14, deposit_growth_pct: 9 },
+  };
+  if (kind === 'ambiguous') return { symbol: stock.symbol, found: false, message: 'Select a specific exchange and series from search.' };
+  if (kind === 'noQuote') Object.assign(stock, { marketSession: { asOf: baselineAsOf }, currentQuote: { status: 'missing' } });
+  if (!stock.found) {
+    stock.trading_days = 0;
+    delete stock.last_raw_close;
+    stock.issuerSymbol = stock.symbol;
+  }
+  return stock;
+}

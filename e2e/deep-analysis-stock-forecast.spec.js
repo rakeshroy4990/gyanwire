@@ -123,7 +123,7 @@ test('06-B Deep Analysis shows an analyst comparison under selling pressure with
   });
   await mockForecastPlan(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const hdfc = page.getByRole('region', { name: '1-year forecast for HDFCBANK' });
   await expect(hdfc.getByRole('heading', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
@@ -167,7 +167,7 @@ test('Deep Analysis shows loading and unavailable forecast copy without inventin
     }));
   });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const forecast = page.getByRole('region', { name: '1-year forecast for HDFCBANK' });
   await expect(forecast.getByText('Reading the 1-year forecast for HDFCBANK…')).toBeVisible();
@@ -197,7 +197,7 @@ test('Tickertape Deep Analysis shows the same per-stock 1-year forecast', async 
     }],
   })));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/mcp/deep-analysis');
+  await page.goto('/share-market/mcp/deep-analysis?layout=classic');
 
   const forecast = page.getByRole('region', { name: '1-year forecast for HDFCBANK' });
   await expect(forecast.getByText(/^[+−-]\d+\.\d%$/)).toBeVisible();
@@ -212,7 +212,7 @@ test('02-A switching from a searched company to a holding clears the searched id
     unique: true,
     matches: [{ symbol: 'RELIANCE', companyName: 'Reliance Industries Limited' }],
   })));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   const holding = page.getByRole('button', { name: /#1 HDFCBANK/ });
   await expect(holding).toBeVisible();
   await page.getByRole('combobox').fill('RELIANCE');
@@ -248,7 +248,7 @@ test('02-C ambiguous suggestions stay unresolved and an unavailable stock can be
     });
     return route.fulfill(ok({ ...INFY_10Y, symbol: 'UNKNOWN' }));
   });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
   const search = page.getByRole('combobox');
   await search.fill('Tata Motors');
@@ -284,7 +284,7 @@ test('02-B a delayed search resolution cannot replace a later holding selection'
     }));
     completed();
   });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
   await page.getByRole('combobox').fill('RELIANCE');
   const requested = page.waitForRequest('**/api/analytics/symbols/resolve**');
@@ -313,7 +313,7 @@ test('02-D same-ticker listings with different identities cannot share a stock p
     loads += 1;
     return route.fulfill(ok({ ...INFY_10Y, symbol: 'SAME' }));
   });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
   await page.getByRole('combobox').fill('SAME');
   await page.getByRole('button', { name: 'Build Stock Plan' }).click();
@@ -331,7 +331,7 @@ test('04-C unavailable verified datasets do not become zero breadth or false mat
   await page.route('**/api/analytics/screener', route => route.fulfill(ok({
     status: 'unavailable', disclosure: 'Verified company fundamentals are unavailable.', results: [],
   })));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Ask AI & Market Mood' }).click();
   await expect(page.getByText('Market breadth needs verified market data.')).toBeVisible();
   await expect(page.getByText('0 up · 0 down')).toHaveCount(0);
@@ -350,7 +350,7 @@ test('04-D the stock plan displays the verified dataset provider, date and revis
       effectiveAt: '2026-12-24T10:00:00Z', datasetRevision: 74,
     },
   })));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByText('Fixture Exchange · 2026-12-24 · Dataset revision 74')).toBeVisible();
 });
 
@@ -365,7 +365,7 @@ test('04-A a market backtest never falls through to the labelled synthetic examp
     demoRequests += 1;
     return route.fulfill(ok({ origin: 'DEMO', result: { tearSheet: { netCagrPct: 2 } } }));
   });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Test a Strategy' }).click();
   await page.getByRole('button', { name: 'Run Historical Test' }).click();
   await expect(page.getByRole('alert')).toHaveText('Verified market history is unavailable for this simulation.');
@@ -394,7 +394,7 @@ test('05-A and 05-B distinguish the broker quote, history close and stale sizing
     recentSeries: series(859.8),
     marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: completedSession },
   })));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByText(/Broker quote ₹861.20/)).toBeVisible();
   await expect(page.getByText(/Adjusted history close ₹859.80/)).toBeVisible();
   completedSession = '2026-12-25';
@@ -417,7 +417,7 @@ test('06-B stale targets stay historical and create no numeric forecast or purch
   await page.route('**/api/analytics/symbols/resolve**', route => route.fulfill(ok({
     unique: true, matches: [{ symbol: 'RELIANCE', companyName: 'Reliance Industries Limited' }],
   })));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('combobox').fill('RELIANCE');
   await page.getByRole('button', { name: 'Build Stock Plan' }).click();
   const forecast = page.getByRole('region', { name: '1-year forecast for RELIANCE' });
@@ -450,7 +450,7 @@ test('42 holdings use one saved brief batch and avoid per-holding research and q
     });
   });
   const peerResponse = page.waitForResponse('**/api/analytics/stocks/peers?**');
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await peerResponse;
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
   const bookReads = requests.filter(request =>
@@ -472,7 +472,7 @@ test('Finance contains the dividend card with cash, yield rating and masked hold
       ? { symbol, dividendPerShare: 24, dividendYield: 0.15 }
       : { symbol, dividendPerShare: 8, dividendYield: 0.05 }));
   });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const dividend = page.getByRole('article', { name: /^Finance rating:/ })
     .getByRole('article', { name: 'Dividend', exact: true });

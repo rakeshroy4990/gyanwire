@@ -62,7 +62,7 @@ async function openPlan(page, payload) {
   await page.route('**/api/integrations/tickertape/**', (route) => route.fulfill(ok({ connected: false })));
   await page.route('**/api/integrations/tickertape/brief', (route) => route.fulfill(ok({ holdings: [] })));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
 }
 

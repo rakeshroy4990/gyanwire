@@ -16,7 +16,7 @@ describe('Deep Analysis history and taste filters', () => {
 
   it('puts year and taste on a filter bar and verdict details behind an info button', () => {
     expect(plan).toContain('Judge this stock using');
-    expect(plan).toContain('YEAR_OPTIONS = [10, 5, 3, 1]');
+    expect(plan).toContain('YEAR_OPTIONS = [20, 15, 10, 5, 3, 1]');
     expect(plan).toContain("option === 1 ? 'year' : 'years'");
     expect(plan).toContain('How much of one company feels safe?');
     expect(plan).toContain('Why this verdict');

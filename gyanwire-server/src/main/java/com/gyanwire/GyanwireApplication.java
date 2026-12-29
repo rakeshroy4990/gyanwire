@@ -29,7 +29,13 @@ public class GyanwireApplication {
         defaults.put("spring.jpa.hibernate.ddl-auto", "none");
         defaults.put("spring.jpa.open-in-view", "false");
         app.setDefaultProperties(defaults);
-        app.run(args);
+        var context = app.run(args);
+        var env = context.getEnvironment();
+        String job = env.getProperty("job", env.getProperty("QUANT_JOB_NAME", ""));
+        if ("job".equalsIgnoreCase(env.getProperty("app.analytics.runtime-mode"))
+                && java.util.Set.of("exchange-history", "exchange-reference").contains(job)) {
+            context.close();
+        }
     }
 
     private static String resolvePersistenceProvider() {

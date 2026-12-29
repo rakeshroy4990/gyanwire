@@ -84,7 +84,7 @@ test('Find Strong Stocks shows Gyanwire Recommendations above 70 and Open Plan',
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await expect(page.getByRole('button', { name: 'Gyanwire Recommendations' })).toBeVisible();
@@ -107,7 +107,7 @@ test('Find Strong Stocks shows Gyanwire Recommendations above 70 and Open Plan',
 test('changing taste on the Stock Plan makes the next recommendations load use that taste', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: 'Careful & Steady' }).click();
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
@@ -120,7 +120,7 @@ test('changing taste on the Stock Plan makes the next recommendations load use t
 test('Open Plan from recommendations uses the 10-year Stock Plan window', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '5 years' }).click();
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
@@ -152,7 +152,7 @@ test('recommendations table hides a 70 rating and never shows more than 10 rows'
       })),
     ],
   })));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
   const table = page.getByRole('table').filter({ hasText: 'Overall rating' });
@@ -165,7 +165,7 @@ test('recommendations table hides a 70 rating and never shows more than 10 rows'
 test('an existing Find Strong Stocks preset still runs the fundamental screener', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
 
   const screenerCall = page.waitForRequest((req) => req.url().includes('/api/analytics/screener') && req.method() === 'POST');
@@ -184,7 +184,7 @@ test('Gyanwire Recommendations empty state says no company is above 70', async (
     count: 0,
     results: [],
   })));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
   await expect(page.getByText('No company currently has a Gyanwire Overall rating above 70.')).toBeVisible();
@@ -199,7 +199,7 @@ test('a failed Gyanwire Recommendations load does not keep the fundamental scree
     contentType: 'application/json',
     body: JSON.stringify({ success: false, message: 'Unable to score recommendations right now.' }),
   }));
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await expect(page.getByText('matching companies based on reported business numbers')).toBeVisible();
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
@@ -211,7 +211,7 @@ test('a failed Gyanwire Recommendations load does not keep the fundamental scree
 test('a failed recommendations reload does not keep the previous recommendations table', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
   await expect(page.getByRole('table').filter({ hasText: 'Overall rating' }).getByText('INFY')).toBeVisible();

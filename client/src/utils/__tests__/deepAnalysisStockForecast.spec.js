@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stockForecastView as buildForecast } from '../deepAnalysisStockForecast.js';
+import { stockForecastView as buildForecast, stockForecastHeadline } from '../deepAnalysisStockForecast.js';
 
 const stockForecastView = inputs => buildForecast({ asOf: '2026-12-26', ...inputs });
 
@@ -192,6 +192,8 @@ describe('stockForecastView', () => {
     });
     expect(view.status).toBe('ready');
     expect(view.asOf).toBe('2026-10-19');
+    expect(view.dateBasis).toBe('relatedResearch');
+    expect(stockForecastView({symbol:'HDFCBANK', brief:{...brief, asOf:'2026-11-01'}, price:1000}).dateBasis).toBe('consensus');
   });
 
   it('returns loading and error copy without inventing percentages', () => {
@@ -199,5 +201,37 @@ describe('stockForecastView', () => {
       .toBe('Reading the 1-year forecast for HDFCBANK…');
     expect(stockForecastView({ symbol: 'HDFCBANK', error: 'Brief failed' }).message)
       .toBe('Brief failed');
+  });
+});
+
+
+describe('single forecast headline', () => {
+  const historical = {symbol:'HDFCBANK', trend:{pct:-12.5, currentPrice:1000, projectedPrice:875}};
+  it('prioritizes eligible analyst targets without blending the trend', () => {
+    const result = stockForecastHeadline({...stockForecastView({symbol:'HDFCBANK', brief:{...brief, asOf:'2026-11-01'}, price:1000}), historical});
+    expect(result).toMatchObject({label:'+10.0%', basis:'Analyst consensus'});
+  });
+  it('makes an undated consensus fall back to a clearly conditional trend projection', () => {
+    const result = stockForecastHeadline({...stockForecastView({symbol:'HDFCBANK', brief:{symbol:'HDFCBANK',median:'1500'}, price:1000}), historical});
+    expect(result).toMatchObject({label:'−12.5%', basis:'Trend-only projection · low confidence'});
+    expect(result.description).toContain('not an analyst target');
+    expect(result.projectedPrice).toContain('875');
+  });
+  it('withholds a headline without valid matching history when analyst data is unavailable', () => {
+    const unavailable = stockForecastView({symbol:'HDFCBANK',price:1000});
+    expect(stockForecastHeadline(unavailable)).toBeNull();
+    expect(stockForecastHeadline({...unavailable,historical:{...historical,symbol:'OTHER'}})).toBeNull();
+    expect(stockForecastHeadline({...unavailable,historical:{...historical,trend:null}})).toBeNull();
+  });
+  it('rejects an extreme trend without changing a dated analyst comparison',()=>{
+    const extreme={symbol:'HDFCBANK',trend:{pct:4214.8,currentPrice:100,projectedPrice:4314.8}};
+    const unavailable=stockForecastView({symbol:'HDFCBANK',price:1000});
+    expect(stockForecastHeadline({...unavailable,historical:extreme})).toBeNull();
+    expect(stockForecastHeadline({...stockForecastView({symbol:'HDFCBANK',brief:{...brief,asOf:'2026-11-01'},price:1000}),historical:extreme}).label).toBe('+10.0%');
+  });
+  it('labels a dated research note as indicative, not verified consensus', () => {
+    const result = stockForecastHeadline({...stockForecastView({symbol:'HDFCBANK',brief,price:1000}),historical});
+    expect(result.basis).toBe('Indicative analyst comparison');
+    expect(result.description).toContain('unconfirmed');
   });
 });

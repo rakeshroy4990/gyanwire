@@ -352,6 +352,13 @@ describe('analystTargetView', () => {
     expect(view.asOf).toBe('2026-11-01');
   });
 
+  it('distinguishes placeholder/zero targets from real but undated targets', () => {
+    const view = analystTargetView({symbol:'TESTCO', brief:{target:'0', median:'N/A', low:'—', high:0}, price:100});
+    expect(view.status).toBe('unavailable');
+    expect(view.message).toMatch(/no usable analyst target data/i);
+    expect(view.figures).toEqual([]);
+  });
+
   it('does not show analyst targets that have no date', () => {
     const view = analystTargetView({
       symbol: 'CARTRADE',

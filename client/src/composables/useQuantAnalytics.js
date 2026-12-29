@@ -12,6 +12,7 @@ import {
   fetchSavedStockPeers,
   fetchSignalLedger,
   fetchStock10YAnalytics,
+  fetchCurrentStockQuote,
   fetchTaxLotDiagnostics,
   generateDeepAnalysisMemo,
   requestDpdpErasure,
@@ -26,6 +27,8 @@ export function useQuantAnalytics() {
   const symbols = ref([]);
   const stock10Y = ref(null);
   const peerStocks = ref([]);
+  const peerState = ref('idle');
+  let answerSeq = 0;
   const sectorAgg = ref(null);
   const screenerResult = ref(null);
   const recommendationsResult = ref(null);
@@ -68,6 +71,17 @@ export function useQuantAnalytics() {
     }
   }
 
+  async function loadSectors() {
+    if (sectorAgg.value) return;
+    const revision = accountRevision;
+    try {
+      const data = await fetchSectorAggregation();
+      if (revision === accountRevision) sectorAgg.value = data;
+    } catch {
+      if (revision === accountRevision) error.value = 'Could not load sectors. Reopen Portfolio to retry.';
+    }
+  }
+
   async function loadBootstrap() {
     return runGuarded(async () => {
       const [cfg, syms] = await Promise.all([
@@ -84,20 +98,57 @@ export function useQuantAnalytics() {
     return resolveAnalyticsSymbol(query);
   }
 
-  async function loadStock10Y(symbol, years = 10) {
+  let quoteRequestInFlight = false;
+  async function refreshCurrentQuote() {
+    const current = stock10Y.value;
+    if (!current?.marketSession || !current.symbol || quoteRequestInFlight) return;
+    const seq = stockLoadSeq;
+    quoteRequestInFlight = true;
+    try {
+      const quote = await fetchCurrentStockQuote(current.symbol, current);
+      if (seq === stockLoadSeq && stock10Y.value === current) {
+        stock10Y.value = { ...current, currentQuote: quote || { status: 'missing' } };
+      }
+    } catch {
+      if (seq === stockLoadSeq && stock10Y.value === current) {
+        stock10Y.value = { ...current, currentQuote: { status: 'missing' } };
+      }
+    } finally {
+      quoteRequestInFlight = false;
+    }
+  }
+
+  async function loadStock10Y(symbol, years = 10, listing = null) {
     const seq = ++stockLoadSeq;
+    stock10Y.value = null;
+    peerLoadSeq++;
+    peerStocks.value = [];
+    peerState.value = 'idle';
     beginGuarded();
     try {
-      const needsSectorAgg = !sectorAgg.value;
-      const [s, agg] = await Promise.all([
-        fetchStock10YAnalytics(symbol, years),
-        needsSectorAgg ? fetchSectorAggregation().catch(() => null) : Promise.resolve(sectorAgg.value),
-      ]);
-      if (seq !== stockLoadSeq) return stock10Y.value;
-      stock10Y.value = s;
-      if (needsSectorAgg && agg) {
-        sectorAgg.value = agg;
+      if (!listing?.listingId && !sectorAgg.value) {
+        const revision = accountRevision;
+        fetchSectorAggregation().then(data => {
+          if (revision === accountRevision && data) sectorAgg.value = data;
+        }).catch(() => {});
       }
+      const s = await (listing ? fetchStock10YAnalytics(symbol, years, listing) : fetchStock10YAnalytics(symbol, years));
+      if (seq !== stockLoadSeq) return stock10Y.value;
+      // A venue-specific selection must never display a result for another listing.
+      // Legacy provider responses may lack exchange metadata; only require it for archive results
+      // or explicit archive IDs. Unqualified legacy lookups remain backward compatible.
+      const identityMismatch = (s?.found || s?.listingId != null) && (
+        (listing?.series && s.series && listing.series !== s.series) ||
+        (listing?.listingId != null && String(s.listingId) !== String(listing.listingId))
+        || (listing?.exchange && (s.listingId != null || s.exchange) && s.exchange !== listing.exchange)
+        || (listing?.isin && (s.isin || listing.listingId) && String(s.isin).toUpperCase() !== String(listing.isin).toUpperCase())
+        || String(s.symbol || '').toUpperCase() !== String(symbol || '').toUpperCase()
+      );
+      if (identityMismatch) {
+        stock10Y.value = null;
+        throw new Error('The returned market data did not match your selected listing. Please select the stock again.');
+      }
+      stock10Y.value = s;
       return s;
     } catch (err) {
       if (seq === stockLoadSeq) {
@@ -114,10 +165,19 @@ export function useQuantAnalytics() {
     const unique = [...new Set((symbols || []).map((symbol) => String(symbol || '').trim().toUpperCase()).filter(Boolean))];
     const selected = selectedStock?.symbol;
     const sector = selectedStock?.fundamentals?.sector || selectedStock?.sector;
-    const rows = selected || unique.length
-      ? await fetchSavedStockPeers(unique.slice(0, 12), years, selected, sector).catch(() => []) : [];
+    peerState.value = 'loading';
+    let rows;
+    try {
+      rows = unique.length || selected
+        ? await fetchSavedStockPeers(unique.slice(0, 12), years, selected, sector, ...(selectedStock?.listingId ? [selectedStock.listingId] : [])) : [];
+      if (!Array.isArray(rows)) throw new Error('Invalid peer response');
+    } catch {
+      if (seq === peerLoadSeq) peerState.value = 'failed';
+      return null;
+    }
     if (seq !== peerLoadSeq) return null;
     peerStocks.value = Array.isArray(rows) ? rows.filter(row => row?.found) : [];
+    peerState.value = peerStocks.value.length ? 'ready' : 'empty';
     return peerStocks.value;
   }
 
@@ -188,7 +248,13 @@ export function useQuantAnalytics() {
 
   async function queryRag(question, symbol = '') {
     return runGuarded(async () => {
-      ragAnswer.value = await askQuantRag(question, symbol);
+      const seq = ++answerSeq;
+      try {
+        const answer = await askQuantRag(question, symbol);
+        if (seq === answerSeq) ragAnswer.value = answer;
+      } catch (err) {
+        if (seq === answerSeq) throw err;
+      }
       return ragAnswer.value;
     });
   }
@@ -243,6 +309,9 @@ export function useQuantAnalytics() {
     stockLoadSeq += 1;
     peerLoadSeq += 1;
     memoLoadSeq += 1;
+    peerState.value = 'idle';
+    answerSeq++;
+    ragAnswer.value = null;
     stock10Y.value = null;
     peerStocks.value = [];
     deepMemo.value = null;
@@ -272,7 +341,7 @@ export function useQuantAnalytics() {
     config,
     symbols,
     stock10Y,
-    peerStocks,
+    peerStocks, peerState,
     sectorAgg,
     screenerResult,
     recommendationsResult,
@@ -286,9 +355,10 @@ export function useQuantAnalytics() {
     consent,
     loading,
     error,
-    loadBootstrap,
+    loadBootstrap, loadSectors,
     resolveSymbol,
     loadStock10Y,
+    refreshCurrentQuote,
     loadPeerStocks,
     loadStrategyContext,
     loadScreener,

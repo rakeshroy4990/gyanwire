@@ -21,8 +21,8 @@ describe('same-sector standing', () => {
     expect(result.comparisonRows[1]).toMatchObject({ sharedMetrics: 1, peerScore: expect.any(Number), currentScore: expect.any(Number) });
   });
 
-  it('retains current and three reference peers when no metrics or API results are available', () => {
-    const result = rankStanding({ stock: { symbol: 'HDFCBANK', found: true }, asOfToday });
+  it('retains current and three reference peers from the master when metrics are unavailable', () => {
+    const result = rankStanding({ stock: { symbol: 'HDFCBANK', found: true, sector: 'Banks' }, peers: ['ICICIBANK','KOTAKBANK','AXISBANK'].map(symbol => ({symbol,sector:'Banks',referenceOnly:true})), asOfToday });
     expect(result.comparisonRows.map(row => row.symbol)).toEqual(['HDFCBANK', 'ICICIBANK', 'KOTAKBANK', 'AXISBANK']);
     expect(result.score).toBeNull();
     expect(result.comparisonRows.slice(1).every(row => row.referenceOnly && row.peerScore == null)).toBe(true);
@@ -42,9 +42,9 @@ describe('same-sector standing', () => {
     expect(result.peerCount).toBe(0);
     expect(result.score).toBeNull();
   });
-  it('finds sector reference names even when the selected ticker is not in the reference list', () => {
+  it('does not invent bank comparators without a master result', () => {
     const result = rankStanding({ stock: stock('NEWBANK', 15, 'Financial Services', 'Banks - Regional'), asOfToday });
-    expect(result.comparisonRows.map(row => row.symbol)).toEqual(['NEWBANK', 'HDFCBANK', 'ICICIBANK', 'SBIN']);
+    expect(result.comparisonRows.map(row => row.symbol)).toEqual(['NEWBANK']);
     expect(result.score).toBeNull();
   });
 

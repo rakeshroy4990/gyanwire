@@ -1,0 +1,14 @@
+# Temporary staging image for the same server JAR, without building the UI.
+FROM eclipse-temurin:21-jdk-noble AS build
+WORKDIR /app/gyanwire-server
+COPY gyanwire-server/ ./
+RUN chmod +x ./gradlew && ./gradlew bootJar --no-daemon && \
+    mkdir -p /opt/duckdb/extensions && \
+    (./gradlew prepareDuckDbExtensions --no-daemon -PduckdbExtDir=/opt/duckdb/extensions || true)
+
+FROM eclipse-temurin:21-jre-noble
+WORKDIR /app
+COPY --from=build /app/gyanwire-server/build/libs/*.jar /app/app.jar
+COPY --from=build /opt/duckdb/extensions /opt/duckdb/extensions
+RUN chmod -R a+rX /opt/duckdb/extensions
+USER nobody

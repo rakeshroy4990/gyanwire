@@ -34,8 +34,8 @@ const yieldRating = computed(() => {
   return value > 0 ? '25/100 · Low' : '0/100 · No yield';
 });
 const holdingDividend = computed(() => {
-  const shares = props.plan.position.shares;
-  if (!props.plan.position.owned || !(shares > 0) || dividendPerShare.value == null) return null;
+  const shares = props.plan.position?.shares;
+  if (!props.plan.position?.owned || !(shares > 0) || dividendPerShare.value == null) return null;
   return displayPrivateValue(shares * dividendPerShare.value, props.valuesHidden, formatInrPlain, '₹••••');
 });
 </script>

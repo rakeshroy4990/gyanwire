@@ -59,7 +59,7 @@ test('Kite Deep Analysis shows analyst buy, hold, and sell ranges with a price r
   await mockSignedIn(page);
   await mockDeepAnalysisPlan(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const card = page.getByRole('region', { name: 'Analyst targets for RELIANCE' });
   await expect(card.getByRole('heading', { name: 'Analyst targets for RELIANCE' })).toBeVisible();

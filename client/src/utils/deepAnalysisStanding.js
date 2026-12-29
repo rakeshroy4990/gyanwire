@@ -1,13 +1,13 @@
 import { businessTypeFromStock, buildCompanyScorecard } from './deepAnalysisBusinessType.js';
 import { companyMetric } from './deepAnalysisStockInput.js';
-import { referencePeerGroup } from './deepAnalysisPeerGroups.js';
+
 
 const symbolOf = stock => String(stock?.symbol || '').trim().toUpperCase();
 const labelOf = value => String(value || '').trim().toLowerCase();
 const knownSector = sector => sector && !['unknown', 'nse/bse', 'n/a', 'indian stocks'].includes(sector);
-const sectorLabelOf = stock => [stock?.fundamentals?.sector, stock?.sector].find(value => knownSector(labelOf(value))) || null;
+const sectorLabelOf = stock => [stock?.masterSector, stock?.fundamentals?.sector, stock?.sector].find(value => knownSector(labelOf(value))) || null;
 const sectorOf = stock => labelOf(sectorLabelOf(stock));
-const industryOf = stock => labelOf(stock?.fundamentals?.industry || stock?.industry);
+const industryOf = stock => labelOf(stock?.masterIndustry || stock?.fundamentals?.industry || stock?.industry);
 
 function scoredMetrics(stock, asOfToday, requirePublication = false) {
   const businessType = businessTypeFromStock(stock);
@@ -79,18 +79,17 @@ export function rankStanding({ stock, peers = [], asOfToday = null, reportedStoc
   const date = stock?.marketSession?.asOf || asOfToday || new Date().toISOString().slice(0, 10);
   const self = scoredMetrics(stock, date);
   const symbol = symbolOf(stock);
-  const reference = referencePeerGroup(symbol, stock);
+
   const candidates = new Map();
   for (const peer of peers || []) {
+    if (peer?.valuationOnly) continue;
     const peerSymbol = symbolOf(peer);
     if (!peerSymbol || peerSymbol === symbol || candidates.has(peerSymbol)) continue;
-    const referenceMatch = reference?.symbols.includes(peerSymbol);
+
     const sectorMatch = knownSector(sectorOf(stock)) && sectorOf(stock) === sectorOf(peer);
     const industryMatch = !industryOf(stock) || !industryOf(peer) || industryOf(stock) === industryOf(peer);
     const other = scoredMetrics(peer, date, requirePublication);
-    // Explicit reference groups cover provider sector-label inconsistencies.
-    // Otherwise both sector and business type must agree.
-    if (!referenceMatch && (!sectorMatch || !industryMatch || other.businessType !== self.businessType)) continue;
+    if (!sectorMatch || !industryMatch || other.businessType !== self.businessType) continue;
     const matchingIds = Object.keys(self.scores).filter(id => {
       const leftPeriod = self.metrics[id]?.period;
       const rightPeriod = other.metrics[id]?.period;
@@ -99,10 +98,6 @@ export function rankStanding({ stock, peers = [], asOfToday = null, reportedStoc
     const shared = other.businessType === self.businessType ? sharedMean(self.scores, other.scores, matchingIds) : null;
     candidates.set(peerSymbol, { symbol: peerSymbol, shared, metrics: other.metrics, scores: other.scores, snapshot: reportedSnapshot(peer, date, self.businessType), valuation: observedValuation(peer, date, self.businessType), referenceOnly: Boolean(peer.referenceOnly) });
   }
-  for (const peerSymbol of reference?.symbols || []) {
-    if (!candidates.has(peerSymbol)) candidates.set(peerSymbol, { symbol: peerSymbol, shared: null, referenceOnly: true });
-  }
-
   // Where possible compare every scored candidate on the identical metric panel
   // rather than rewarding a peer simply because fewer figures were published.
   const usable = [...candidates.values()].filter(row => row.shared);
@@ -144,7 +139,7 @@ export function rankStanding({ stock, peers = [], asOfToday = null, reportedStoc
     rankTied,
     sharedPanelSize: panel.length,
     businessType: self.businessType,
-    sector: reference?.sector || sectorLabelOf(stock),
+    sector: sectorLabelOf(stock),
     statusLabel: score == null
       ? 'No rank — need 3 same-type peers on a common metric panel'
       : `${rankTied ? 'Tied ' : ''}#${rankPosition} of ${comparable.length + 1} same-type companies`,

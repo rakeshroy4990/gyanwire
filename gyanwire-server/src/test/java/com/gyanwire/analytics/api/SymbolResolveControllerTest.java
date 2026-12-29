@@ -78,6 +78,30 @@ class SymbolResolveControllerTest {
         assertThat(response.getBody().getData()).containsEntry("unique", true);
     }
 
+    @Test
+    void partialArchivePreservesCatalogMatchesAndSeries() {
+        var resolve = mock(SymbolResolveService.class);
+        var history = mock(com.gyanwire.analytics.history.ExchangeHistory.class);
+        when(history.search("ABC")).thenReturn(List.of(
+                Map.of("symbol", "ABC", "exchange", "NSE", "series", "EQ", "listingId", 1L),
+                Map.of("symbol", "ABC", "exchange", "BSE", "series", "A", "listingId", 2L),
+                Map.of("symbol", "ABCSME", "exchange", "NSE", "series", "SM", "listingId", 3L)));
+        when(resolve.resolveCatalog("ABC")).thenReturn(Map.of("matches", List.of(
+                Map.of("symbol", "ABC", "exchange", "NSE"),
+                Map.of("symbol", "ABCTECH", "exchange", "NSE"),
+                Map.of("symbol", "ABCSME", "exchange", "NSE"))));
+        var controller = controller(resolve);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "history", history);
+        signIn();
+        var data = controller.resolveSymbol("ABC").getBody().getData();
+        assertThat(data).containsEntry("unique", false);
+        @SuppressWarnings("unchecked") var rows = (List<Map<String,Object>>)data.get("matches");
+        assertThat(rows).hasSize(5);
+        assertThat(rows).anyMatch(m -> "ABCTECH".equals(m.get("symbol")));
+        assertThat(rows.stream().filter(m -> "ABC".equals(m.get("symbol"))).count()).isEqualTo(2);
+        org.mockito.Mockito.verify(resolve, org.mockito.Mockito.never()).resolve("ABC");
+    }
+
     private static void signIn() {
         AuthUserPrincipal principal = new AuthUserPrincipal(UUID.randomUUID(), "user@example.com", "USER");
         SecurityContextHolder.getContext().setAuthentication(

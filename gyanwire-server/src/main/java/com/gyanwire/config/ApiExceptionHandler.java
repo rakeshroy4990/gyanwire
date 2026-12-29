@@ -32,9 +32,23 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<StandardApiResponse<Object>> auth(AuthException e, HttpServletRequest request) {
-        logFailure(request, e.getStatus(), e.getErrorCode(), e);
+        if (isExpectedSessionProbe(e, request)) {
+            log.info("{} {} {} {}", requestLine(request), e.getStatus(), e.getErrorCode(), e.getMessage());
+        } else {
+            logFailure(request, e.getStatus(), e.getErrorCode(), e);
+        }
         return ResponseEntity.status(e.getStatus())
                 .body(StandardApiResponse.error(e.getMessage(), e.getErrorCode()));
+    }
+
+    // Session restoration routinely probes /me and /refresh with missing or expired cookies.
+    // Preserve the 401 response and avoid a stack trace for this expected signed-out state.
+    private static boolean isExpectedSessionProbe(AuthException e, HttpServletRequest request) {
+        if (request == null || e.getStatus() != 401) return false;
+        return ("GET".equals(request.getMethod()) && "/api/auth/me".equals(request.getRequestURI())
+                && "AUTH_UNAUTHORIZED".equals(e.getErrorCode()))
+                || ("POST".equals(request.getMethod()) && "/api/auth/refresh".equals(request.getRequestURI())
+                && "AUTH_REFRESH_INVALID".equals(e.getErrorCode()));
     }
 
     @ExceptionHandler(BillingException.class)

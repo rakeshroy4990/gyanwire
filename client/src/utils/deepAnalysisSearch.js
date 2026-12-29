@@ -7,19 +7,6 @@ import { matchPortfolioHolding, normalizeSearchSymbol } from './deepAnalysisHold
 export async function resolveDeepAnalysisSearch({ query, portfolioSummary, resolveSymbols }) {
   const raw = String(query || '').trim();
   const ticker = normalizeSearchSymbol(raw);
-  if (portfolioSummary?.identityConflicts?.includes(ticker)) {
-    return { kind: 'conflict', symbol: ticker };
-  }
-  const holding = matchPortfolioHolding(portfolioSummary, raw);
-  if (holding?.symbol) {
-    return {
-      kind: 'holding',
-      symbol: holding.symbol,
-      companyName: holding.name || holding.symbol,
-      matches: [],
-    };
-  }
-
   try {
     const resolved = typeof resolveSymbols === 'function' ? await resolveSymbols(raw) : null;
     const matches = Array.isArray(resolved?.matches) ? resolved.matches : [];
@@ -42,6 +29,19 @@ export async function resolveDeepAnalysisSearch({ query, portfolioSummary, resol
   } catch (err) {
     if (err?.status === 401 || err?.status === 403 || err?.status === 400) throw err;
     // Resolve outages fall through to the typed ticker.
+  }
+
+  if (portfolioSummary?.identityConflicts?.includes(ticker)) {
+    return { kind: 'conflict', symbol: ticker };
+  }
+  const holding = matchPortfolioHolding(portfolioSummary, raw);
+  if (holding?.symbol) {
+    return {
+      kind: 'holding',
+      symbol: holding.symbol,
+      companyName: holding.name || holding.symbol,
+      matches: [],
+    };
   }
 
   return {

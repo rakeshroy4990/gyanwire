@@ -46,4 +46,21 @@ describe('useHoldingBrief', () => {
 
     expect(briefState.brief.value).toBeNull();
   });
+  it('requires exact exchange and listing identity for a BSE brief', async () => {
+    const selection = { exchange: 'BSE', listingId: 81, isin: 'INE123A01012' };
+    const state = useHoldingBrief();
+    fetchHoldingBrief.mockResolvedValueOnce({ holdings: [
+      { symbol: 'ABC', exchange: 'NSE', target: '100' },
+      { symbol: 'ABC', exchange: 'BSE', listingId: 82, isin: selection.isin, target: '200' },
+      { symbol: 'ABC', exchange: 'BSE', listingId: 81, isin: 'INE999A01012', target: '300' },
+    ] });
+    await state.load('ABC', selection);
+    expect(state.brief.value).toBeNull();
+    expect(fetchHoldingBrief).toHaveBeenCalledWith(['ABC'], { selection });
+    fetchHoldingBrief.mockResolvedValueOnce({ holdings: [
+      { symbol: 'ABC', ...selection, target: '400' },
+    ] });
+    await state.load('ABC', selection);
+    expect(state.brief.value.target).toBe('400');
+  });
 });

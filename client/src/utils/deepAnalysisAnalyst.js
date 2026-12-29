@@ -113,23 +113,27 @@ export function analystTargetView({
   if (briefSymbol && ticker && briefSymbol !== ticker) {
     return emptyView(ticker, 'unavailable', `Analyst targets were not published for ${ticker}.`);
   }
-  const hasLevel = numberOf(brief?.target) != null
-    || numberOf(brief?.median) != null
-    || numberOf(brief?.low) != null
-    || numberOf(brief?.high) != null;
+  // Use the same strict price parser as the forecast engine. Providers may
+  // return zero or placeholders such as "N/A"; those are not analyst targets.
+  const zones = analystPriceZones({ brief, price, asOf, overCap });
+  const hasLevel = ['mean', 'median', 'low', 'high'].some(key => zones.reference[key] != null);
   if (!hasLevel) {
-    return emptyView(ticker, 'unavailable', `Analyst targets were not published for ${ticker}.`);
+    const reason = {
+      identity_unavailable: 'Research provider could not verify this listing.',
+      provider_unavailable: 'Research provider unavailable. Retry.',
+      no_targets: 'No verified targets returned.',
+    }[brief?.researchStatus];
+    return emptyView(ticker, 'unavailable', reason || `No usable analyst target data was received for ${ticker}.`);
   }
   if (!analystTargetAsOf(brief)) {
     return emptyView(
       ticker,
       'unavailable',
-      `Analyst targets for ${ticker} have no date, so they are not shown.`,
+      `Target values were received for ${ticker}, but have no date. A current analyst consensus cannot be verified.`,
       { asOf: null, statusLabel: 'Date not available' },
     );
   }
   const amount = numberOf(price);
-  const zones = analystPriceZones({ brief, price, asOf, overCap });
   const targetAsOf = zones.reference.asOf;
   const historyLabel = {
     stale: 'Stale', future: 'Future date', low_coverage: 'Limited coverage', invalid: 'Invalid values',

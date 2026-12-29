@@ -1,9 +1,12 @@
 <script setup>
 import { computed } from 'vue';
+import { stockForecastHeadline, trendForecastSuppressed } from '../../utils/deepAnalysisStockForecast.js';
 
 const props = defineProps({
   view: { type: Object, default: null },
 });
+
+const headline = computed(() => stockForecastHeadline(props.view));
 
 const heading = computed(() => {
   const symbol = props.view?.symbol || '';
@@ -15,33 +18,75 @@ const heading = computed(() => {
   <section v-if="view" class="card stock-forecast" :aria-label="heading">
     <div class="stock-forecast__row">
       <h4>{{ heading }}</h4>
-      <div v-if="view.status === 'ready'" class="stock-forecast__value">
+      <div v-if="headline" class="stock-forecast__value">
         <p
-          v-if="view.riseLabel"
+          v-if="headline.label"
           class="stock-forecast__rise"
-          :class="{ 'stock-forecast__rise--down': Math.round(view.risePct * 10) < 0 }"
-        >{{ view.riseLabel }}</p>
+          :class="{ 'stock-forecast__rise--down': Math.round(headline.pct * 10) < 0 }"
+        >{{ headline.label }}</p>
       </div>
     </div>
 
-    <p v-if="view.status === 'loading'" class="stock-forecast__note" role="status">
+    <template v-if="headline">
+      <p class="stock-forecast__basis">{{ headline.basis }}</p>
+      <p class="stock-forecast__note">{{ headline.description }}</p>
+    </template>
+    <p v-else-if="trendForecastSuppressed(view)" class="stock-forecast__note" role="status">
+      <strong>Unreliable trend.</strong> Extreme extrapolation withheld. Review actual price history.
+    </p>
+    <p v-else-if="view.status === 'loading'" class="stock-forecast__note" role="status">
       {{ view.message || `Reading the 1-year forecast for ${view.symbol}…` }}
     </p>
     <p v-else-if="view.status === 'error'" class="account-notice form-error" role="alert">
       {{ view.message }}
     </p>
     <p v-else-if="view.status === 'unavailable'" class="stock-forecast__note" role="status">
-      {{ view.message || `A 1-year forecast is unavailable for ${view.symbol} because analyst targets were not published.` }}
+      <template v-if="view.historical">
+        A reliable percentage is unavailable. See the historical data below.
+      </template>
+      <template v-else>{{ view.message || `A 1-year forecast is unavailable for ${view.symbol} because analyst targets were not published.` }}</template>
     </p>
 
-    <template v-else-if="view.status === 'ready'">
-      <p v-if="view.method && view.asOf" class="stock-forecast__note">
-        Compare the share price with the {{ view.method }} analyst target dated {{ view.asOf }}.
-      </p>
-      <p class="stock-forecast__note">
-        {{ view.note || 'Based on analyst 1-year targets. Informational only. Not investment advice.' }}
-      </p>
-    </template>
+    <details v-if="headline || view.historical" class="stock-forecast__details" :key="view.symbol">
+      <summary>Forecast details</summary>
+      <div class="stock-forecast__detail-body">
+        <template v-if="headline?.projectedPrice">
+          <p class="stock-forecast__note">Illustrative price in 1 year: <strong>{{ headline.projectedPrice }}</strong></p>
+          <p class="stock-forecast__note">Method: annualized log-linear trend fitted to the past year of split-adjusted daily closes and applied to the latest web price. No earnings or valuation assumptions; not a validated predictive model.</p>
+          <p class="stock-forecast__note" v-if="view.status === 'loading'">Checking analyst consensus…</p>
+          <p class="stock-forecast__note" v-else-if="view.status !== 'ready'">Analyst consensus unavailable{{ view.analystReason === 'undated' ? ' (publication date missing)' : '' }}.</p>
+        </template>
+        <template v-if="view.status === 'ready'">
+          <p v-if="view.method && view.asOf" class="stock-forecast__note">
+            <template v-if="view.dateBasis === 'relatedResearch'">Indicative comparison with the reported {{ view.method }} analyst target. Latest related research: {{ view.asOf }}; the aggregate target's publication date is not confirmed.</template>
+            <template v-else>Compare the share price with the {{ view.method }} analyst target dated {{ view.asOf }}.</template>
+          </p>
+          <p class="stock-forecast__note">
+            {{ view.note || 'Based on analyst 1-year targets. Informational only. Not investment advice.' }}
+          </p>
+        </template>
+
+        <div v-if="view.historical" class="stock-forecast__history">
+          <h5>Past-year price performance</h5>
+          <div class="stock-forecast__metrics">
+            <div><span>Price return</span><strong>{{ view.historical.priceReturn }}</strong></div>
+            <div><span>Annualized volatility</span><strong>{{ view.historical.annualizedVolatility }}</strong></div>
+            <div><span>Closing price range</span><strong>{{ view.historical.closeRange }}</strong></div>
+          </div>
+          <p class="stock-forecast__note">{{ view.historical.start }} to {{ view.historical.end }} · {{ view.historical.observations }} sessions · Split-adjusted price history (excludes dividends) · {{ view.historical.historySource }}</p>
+          <template v-if="view.historical.scenario">
+            <h5>1-year volatility stress illustration</h5>
+            <div class="stock-forecast__metrics">
+              <div><span>Lower stress level</span><strong>{{ view.historical.scenario.lower }}</strong><span>{{ view.historical.scenario.lowerChange }}</span></div>
+              <div><span>Latest web price</span><strong>{{ view.historical.scenario.current }}</strong></div>
+              <div><span>Upper stress level</span><strong>{{ view.historical.scenario.upper }}</strong><span>{{ view.historical.scenario.upperChange }}</span></div>
+            </div>
+            <p class="stock-forecast__note">{{ view.historical.scenario.quoteSource }} · {{ view.historical.scenario.quoteSession }}</p>
+            <p class="stock-forecast__note">{{ view.historical.methodology }}</p>
+          </template>
+        </div>
+      </div>
+    </details>
   </section>
 </template>
 
@@ -77,7 +122,7 @@ const heading = computed(() => {
 
 .stock-forecast__rise {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 2rem;
   font-weight: 700;
   line-height: 1.1;
   color: var(--good);
@@ -92,6 +137,71 @@ const heading = computed(() => {
   font-size: 0.82rem;
   color: var(--ink-soft);
   line-height: 1.45;
+}
+
+.stock-forecast__basis {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.stock-forecast__details {
+  border-top: 1px solid var(--line);
+  margin-top: 0.4rem;
+  padding-top: 0.6rem;
+}
+
+.stock-forecast__details summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.stock-forecast__detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.7rem;
+}
+
+.stock-forecast__history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+  margin-top: 0.15rem;
+}
+
+.stock-forecast__history h5 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.stock-forecast__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 0.5rem;
+}
+
+.stock-forecast__metrics > div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.stock-forecast__metrics span {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.stock-forecast__metrics strong {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 560px) {

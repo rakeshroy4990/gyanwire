@@ -53,7 +53,7 @@ async function openDeepAnalysis(page, { holdings, trades = [], buckets = [] } = 
   })));
   await page.route('**/api/integrations/tickertape/**', (route) => route.fulfill(ok({})));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
 }
 

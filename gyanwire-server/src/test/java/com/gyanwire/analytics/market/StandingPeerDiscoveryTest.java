@@ -16,6 +16,22 @@ import static org.mockito.Mockito.*;
 
 class StandingPeerDiscoveryTest {
     @Test
+    void comparableMultiplesKeepProviderPeriodAndDoNotReplaceLocalProfitability() {
+        var local = Map.<String,Object>of("roe_pct",14d,"as_of_date","2026-09-30",
+                "published_at","2026-11-15","source","Filing");
+        var provider = Map.<String,Object>of("trailing_pe",20d,"forward_pe",15d,"pb",2d,"roe_pct",99d,
+                "as_of_date","2026-06-30","fetchedAt","2026-12-28T10:00:00Z","source","YAHOO_LIVE_FUNDAMENTALS");
+        var merged = MarketAnalyticsService.mergeStandingFundamentals(local,provider,true);
+        assertThat(merged).containsEntry("roe_pct",14d).containsEntry("as_of_date","2026-09-30")
+                .containsEntry("trailing_pe",20d).containsEntry("forward_pe",15d);
+        var evidence = (Map<?,?>) merged.get("metricEvidence");
+        var trailing = (Map<?,?>) evidence.get("trailing_pe");
+        assertThat(trailing.get("period")).isEqualTo("2026-06-30");
+        assertThat(trailing.get("retrievedAt")).isEqualTo("2026-12-28T10:00:00Z");
+        assertThat(((Map<?,?>) evidence.get("roe_pct")).get("publishedAt")).isEqualTo("2026-11-15");
+        assertThat(((Map<?,?>) evidence.get("roe_pct")).get("source")).isEqualTo("Filing");
+    }
+    @Test
     @SuppressWarnings("unchecked")
     void findsSameSectorSavedCompaniesWithoutPriceHistoryOrLiveFundamentalsCalls() {
         var catalog = mock(LakeCatalogRepository.class);
@@ -41,8 +57,101 @@ class StandingPeerDiscoveryTest {
     }
     private static Map<String, Object> fresh(String sector) {
         return Map.of("sector", sector, "industry", "Specialty Chemicals", "source", "fixture", "financial_currency", "INR",
-                "fundamentals_map_version", 4, "revenue_yoy_pct", 12.0, "pe", 20.0,
+                "fundamentals_map_version", 5, "revenue_yoy_pct", 12.0, "pe", 20.0,
                 "fetchedAt", Instant.now().toString());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void findsExactIndustryCachedPeersEvenWithoutAnyVerifiedPriceHistory() {
+        var catalog=mock(LakeCatalogRepository.class);
+        when(catalog.findVerifiedDataset(anyString())).thenReturn(Optional.empty());
+        var provider=(ObjectProvider<YahooChartService>) mock(ObjectProvider.class);
+        var yahoo=mock(YahooChartService.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        when(yahoo.savedComparableSymbols("chemicals","specialty chemicals")).thenReturn(List.of("SELF","A","B","C"));
+        for(String symbol:List.of("SELF","A","B","C")) when(yahoo.savedFundamentals(symbol)).thenReturn(fresh("Chemicals"));
+        var market=new MarketAnalyticsService(null,null,catalog,null,null,provider,null) {
+            @Override public List<String> listVerifiedSymbols() { return List.of(); }
+        };
+        assertThat(market.discoverStandingPeers("SELF", "Chemicals", List.of()))
+                .extracting(row->row.get("symbol")).containsExactlyInAnyOrder("A","B","C");
+        verify(yahoo,never()).fundamentals(anyString());
+        verify(yahoo,never()).bars(anyString(),anyInt());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void bseOnlySelectionUsesQualifiedCachedIdentityAndFindsComparableNseIssuers() {
+        var catalog=mock(LakeCatalogRepository.class);
+        when(catalog.findVerifiedDataset(anyString())).thenReturn(Optional.empty());
+        var provider=(ObjectProvider<YahooChartService>) mock(ObjectProvider.class);
+        var yahoo=mock(YahooChartService.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        when(yahoo.savedBseFundamentals("BSEONLY","500001","INE123A01012")).thenReturn(fresh("Chemicals"));
+        when(yahoo.savedComparableSymbols("chemicals","specialty chemicals")).thenReturn(List.of("A","B","C","BSEONLY"));
+        for(String symbol:List.of("A","B","C")) when(yahoo.savedFundamentals(symbol)).thenReturn(fresh("Chemicals"));
+        var market=new MarketAnalyticsService(null,null,catalog,null,null,provider,null) {
+            @Override public List<String> listVerifiedSymbols() { return List.of(); }
+        };
+        assertThat(market.discoverBseStandingPeers("BSEONLY","500001","INE123A01012"))
+                .extracting(row->row.get("symbol")).containsExactlyInAnyOrder("A","B","C");
+        verify(yahoo,never()).savedFundamentals("BSEONLY");
+        verify(yahoo,never()).fundamentals(anyString());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void addsCachedBseOnlyComparatorsWithoutIssuerFallbackOrProviderCalls() {
+        var catalog=mock(LakeCatalogRepository.class);
+        when(catalog.findVerifiedDataset(anyString())).thenReturn(Optional.empty());
+        var provider=(ObjectProvider<YahooChartService>) mock(ObjectProvider.class);
+        var yahoo=mock(YahooChartService.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        var facts=new java.util.LinkedHashMap<>(fresh("Chemicals"));facts.put("isin","INE123A01012");
+        when(yahoo.savedBseFundamentals("BSEONLY","500001","INE123A01012")).thenReturn(facts);
+        var peer=Map.<String,Object>of("symbol","BSEPEER","isin","INE456A01012","issuerSymbol","BSEPEER.BO",
+                "valuationOnly",true,"found",true,"fundamentals",fresh("Chemicals"));
+        var self=Map.<String,Object>of("symbol","OTHER","isin","INE123A01012","valuationOnly",true,"found",true,"fundamentals",facts);
+        when(yahoo.savedBseValuationPeers("chemicals","specialty chemicals")).thenReturn(List.of(peer,self));
+        var market=new MarketAnalyticsService(null,null,catalog,null,null,provider,null) {
+            @Override public List<String> listVerifiedSymbols() { return List.of(); }
+        };
+        assertThat(market.discoverBseStandingPeers("BSEONLY","500001","INE123A01012"))
+                .extracting(row->row.get("symbol")).containsExactly("BSEPEER");
+        verify(yahoo,never()).fundamentals(anyString());
+        verify(yahoo,never()).savedFundamentals("BSEPEER");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void bseShortfallRefreshIsBoundedAndRejectsConflictingProviderIdentity() {
+        var catalog=mock(LakeCatalogRepository.class);
+        when(catalog.findVerifiedDataset(anyString())).thenReturn(Optional.empty());
+        var provider=(ObjectProvider<YahooChartService>)mock(ObjectProvider.class);
+        var yahoo=mock(YahooChartService.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        var facts=new java.util.LinkedHashMap<>(fresh("Chemicals"));
+        facts.put("source","YAHOO_LIVE_FUNDAMENTALS");facts.put("isin","INE123A01012");
+        facts.put("pb",2d);facts.put("as_of_date",LocalDate.now(java.time.ZoneOffset.UTC).minusDays(30).toString());
+        when(yahoo.savedBseFundamentals("SELF","500001","INE123A01012")).thenReturn(facts);
+        when(yahoo.bseValuationCandidates("chemicals","specialty chemicals")).thenReturn(List.of(
+                Map.of("symbol","A","bseCode","500002","isin","INE456A01012"),
+                Map.of("symbol","B","bseCode","500003","isin","INE789A01012"),
+                Map.of("symbol","C","bseCode","500004","isin","INE111A01012")));
+        var a=new java.util.LinkedHashMap<>(facts);a.put("symbol","A.BO");a.put("bseCode","500002");a.put("isin","INE456A01012");
+        var wrong=new java.util.LinkedHashMap<>(facts);wrong.put("symbol","B.BO");wrong.put("bseCode","500003");
+        when(yahoo.bseFundamentals("A","500002","INE456A01012")).thenReturn(a);
+        when(yahoo.bseFundamentals("B","500003","INE789A01012")).thenReturn(wrong);
+        var market=new MarketAnalyticsService(null,null,catalog,null,null,provider,null) {
+            @Override public List<String> listVerifiedSymbols() {return List.of();}
+        };
+        assertThat(market.discoverBseStandingPeers("SELF","500001","INE123A01012"))
+                .extracting(row->row.get("symbol")).containsExactly("A");
+        market.discoverBseStandingPeers("SELF","500001","INE123A01012");
+        verify(yahoo,times(1)).bseFundamentals("A","500002","INE456A01012");
+        verify(yahoo,times(1)).bseFundamentals("B","500003","INE789A01012");
+        verify(yahoo,never()).bseFundamentals(eq("C"),anyString(),anyString());
     }
 
     @Test

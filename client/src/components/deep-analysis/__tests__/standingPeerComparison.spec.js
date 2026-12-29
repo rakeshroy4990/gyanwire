@@ -16,7 +16,7 @@ const renderComparison = async (stock, peers = []) => {
 };
 
 test('renders four named companies and explicitly marks missing scores', async () => {
-  const html = await renderComparison({ symbol: 'HDFCBANK' });
+  const html = await renderComparison({ symbol: 'HDFCBANK', sector:'Banks' }, ['ICICIBANK','KOTAKBANK','AXISBANK'].map(symbol => ({ symbol, sector:'Banks', referenceOnly:true })));
   for (const symbol of ['HDFCBANK', 'ICICIBANK', 'KOTAKBANK', 'AXISBANK']) expect(html).toContain(symbol);
   expect(html.match(/<tr(?:\s|>)/g)).toHaveLength(5);
   expect(html).toContain('Current stock');
@@ -28,7 +28,8 @@ test('renders current stock and a useful message when no peer can be identified'
   const html = await renderComparison({ symbol: 'UNKNOWNSTOCK' });
   expect(html).toContain('UNKNOWNSTOCK');
   expect(html).toContain('No verified comparable companies available yet');
-  expect(html.match(/<tr(?:\s|>)/g)).toHaveLength(2);
+  expect(html).not.toContain('<table');
+  expect(html).not.toContain('peer-driven rotation');
 });
 
 test('renders the action, gap, scenario and masks personal values when hidden', async () => {

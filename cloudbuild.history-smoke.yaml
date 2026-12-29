@@ -1,0 +1,15 @@
+# Build only: never deploy or retag the production image.
+substitutions:
+  _TAG: smoke
+options:
+  logging: CLOUD_LOGGING_ONLY
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --platform=linux/amd64
+      - --file=Dockerfile.history-smoke
+      - --tag=asia-south1-docker.pkg.dev/${PROJECT_ID}/gyanwire/gyanwire-history-smoke:${_TAG}
+      - .
+images:
+  - asia-south1-docker.pkg.dev/${PROJECT_ID}/gyanwire/gyanwire-history-smoke:${_TAG}

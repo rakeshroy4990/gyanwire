@@ -1,4 +1,5 @@
 import { evaluateAnalystTargets } from './deepAnalysisZones.js';
+import { extremeTrend } from './deepAnalysisHistoricalOutlook.js';
 
 const NOTE = 'Based on analyst 1-year targets. Informational only. Not investment advice.';
 
@@ -95,7 +96,7 @@ export function stockForecastView({
       low_coverage: 'fewer than three analysts are represented',
       invalid: 'the analyst target values are invalid',
     }[reference.reason];
-    return emptyView(ticker, 'unavailable', `A 1-year forecast is unavailable for ${ticker} because ${reason}.`);
+    return { ...emptyView(ticker, 'unavailable', `A 1-year forecast is unavailable for ${ticker} because ${reason}.`), analystReason: reference.reason };
   }
   const risePct = riseForecast(amount, reference.anchor);
   return {
@@ -110,6 +111,43 @@ export function stockForecastView({
     risePct,
     fallPct: null,
     asOf: reference.asOf,
+    dateBasis: (brief?.asOf ?? brief?.as_of ?? brief?.date) != null ? 'consensus' : 'relatedResearch',
     method: reference.method,
+  };
+}
+
+
+/** One headline only. An eligible analyst target takes priority; otherwise
+ * use the independently validated conditional price-trend projection.
+ * Never turn a missing forecast into a neutral percentage. */
+export function trendForecastSuppressed(view) {
+  return view?.historical?.symbol === view?.symbol && Boolean(view?.historical?.trendSuppressed || extremeTrend(view?.historical?.trend?.pct));
+}
+
+export function stockForecastHeadline(view) {
+  if (!view) return null;
+  if (view.status === 'ready' && Number.isFinite(view.risePct)) {
+    return {
+      pct: view.risePct,
+      label: formatSignedPct(view.risePct),
+      basis: view.dateBasis === 'consensus' ? 'Analyst consensus' : 'Indicative analyst comparison',
+      description: view.dateBasis === 'consensus'
+        ? 'Based on published analyst targets.'
+        : 'Aggregate target publication date unconfirmed.',
+    };
+  }
+  const history = view.historical;
+  const trend = history?.trend;
+  if (trendForecastSuppressed(view) || history?.symbol !== view.symbol || !Number.isFinite(trend?.pct)
+      || !Number.isFinite(trend?.projectedPrice) || !(trend.projectedPrice > 0)
+      || !Number.isFinite(trend?.currentPrice) || !(trend.currentPrice > 0)) return null;
+  return {
+    pct: trend.pct,
+    label: formatSignedPct(trend.pct),
+    basis: 'Trend-only projection · low confidence',
+    description: 'If the past-year price trend continues; not an analyst target.',
+    projectedPrice: new Intl.NumberFormat('en-IN', {
+      style: 'currency', currency: 'INR', maximumFractionDigits: 2,
+    }).format(trend.projectedPrice),
   };
 }

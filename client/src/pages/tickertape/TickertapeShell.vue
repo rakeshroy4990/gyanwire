@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import AppDialog from '../../components/ui/AppDialog.vue';
 import PageSkeleton from '../../components/ui/PageSkeleton.vue';
@@ -58,6 +58,9 @@ const assets = [
   { key: 'funds', label: 'Mutual funds' },
 ];
 const sections = computed(() => links.value.map((link) => ({ key: link.name, label: link.label })));
+const navigationOpen = ref(false);
+const compactRoute = computed(() => route.name === profile.value.routes.deepAnalysis && route.query.layout !== 'classic' && import.meta.env.VITE_COMPACT_ANALYSIS !== 'false');
+watch(compactRoute, () => { navigationOpen.value = false; });
 const activeSection = computed(() => {
   if (route.name === profile.value.routes.analyst) return profile.value.routes.holdings;
   if (route.name === profile.value.routes.historyShare) return profile.value.routes.history;
@@ -179,7 +182,11 @@ watch(
 </script>
 
 <template>
-  <main class="account-page kite-shell">
+  <main class="account-page kite-shell" :class="{ 'analysis-route': compactRoute, 'nav-closed': !navigationOpen }">
+    <div v-if="compactRoute" class="compact-nav">
+      <button type="button" class="btn btn--ghost" :aria-expanded="navigationOpen" @click="navigationOpen=!navigationOpen">{{ profile.title }} menu {{ navigationOpen ? '−' : '+' }}</button>
+      <button v-if="!navigationOpen" class="btn btn--ghost" type="button" @click="toggleValues">{{ valuesHidden ? 'Show values' : 'Hide values' }}</button>
+    </div>
     <KiteHeader
       :title="profile.title"
       eyebrow="Share market"
@@ -258,5 +265,22 @@ watch(
     /* A tall wrapping menu would cover the facts underneath while the page scrolls. */
     position: static;
   }
+}
+
+.compact-nav{display:none}
+@media(max-width:900px){
+  .analysis-route .compact-nav{display:flex;align-items:center;justify-content:space-between}
+  .analysis-route.nav-closed :deep(.kh),.analysis-route.nav-closed .kite-sticky{display:none}
+  .analysis-route{gap:4px}
+}
+.analysis-route :deep(.kh){gap:4px;padding-top:4px}
+.analysis-route :deep(.kh__logo),.analysis-route :deep(.kh__eyebrow){display:none}
+.analysis-route :deep(.kh__title){font-size:18px}
+.analysis-route :deep(.kh__row){gap:5px}
+.analysis-route :deep(.kn){gap:6px}
+@media(max-width:720px){
+  .analysis-route :deep(.kh__chip){font-size:11px;padding:0 6px}
+  .analysis-route :deep(.kh__identity){gap:4px}
+  .analysis-route :deep(.kh__actions){gap:5px;flex-wrap:wrap}
 }
 </style>

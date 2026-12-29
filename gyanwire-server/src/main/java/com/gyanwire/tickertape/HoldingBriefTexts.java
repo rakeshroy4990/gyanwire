@@ -121,6 +121,53 @@ public final class HoldingBriefTexts {
         return first;
     }
 
+    /** Never assign another issuer's research based on search rank alone. */
+    public static String verifiedScId(JsonNode root, String symbol, String company) {
+        if (root == null || symbol == null || root.path("success").asInt(0) != 1) return "";
+        if (!root.path("data").isArray()) return "";
+        String wanted = symbol.trim();
+        String name = companyKey(company);
+        Set<String> matches = new java.util.LinkedHashSet<>();
+        for (JsonNode row : root.path("data")) {
+            String id = cleanId(row.path("id").asText(""));
+            if (id.isEmpty()) continue;
+            boolean ticker = id.equalsIgnoreCase(wanted);
+            for (String field : List.of("nseSymbol", "nseId", "symbol", "ticker", "shortName"))
+                ticker |= row.path(field).asText("").trim().equalsIgnoreCase(wanted);
+            boolean issuer = false;
+            for (String field : List.of("shortName", "name", "companyName", "stockName"))
+                issuer |= !name.isEmpty() && companyKey(row.path(field).asText("")).equals(name);
+            if (ticker || issuer) matches.add(id);
+        }
+        return matches.size() == 1 ? matches.iterator().next() : "";
+    }
+
+    /** Match only exact exchange identifiers and reject conflicting identifiers. */
+    public static String verifiedBseScId(JsonNode root, String code, String isin) {
+        if (root == null || root.path("success").asInt(0) != 1 || !root.path("data").isArray()
+                || code == null || !code.matches("[0-9]{6}") || isin == null || !isin.matches("INE[A-Z0-9]{9}")) return "";
+        Set<String> matches = new java.util.LinkedHashSet<>();
+        for (JsonNode row : root.path("data")) {
+            boolean match = false, conflict = false;
+            for (String field : List.of("bseCode", "bseId", "bseSymbol", "bse_code", "bsecode")) {
+                String value = row.path(field).asText("").trim();
+                if (value.matches("[0-9]{6}")) { match |= code.equals(value); conflict |= !code.equals(value); }
+            }
+            for (String field : List.of("isin", "ISIN", "isIn")) {
+                String value = row.path(field).asText("").trim();
+                if (!value.isBlank()) { match |= isin.equalsIgnoreCase(value); conflict |= !isin.equalsIgnoreCase(value); }
+            }
+            String id = cleanId(row.path("id").asText(""));
+            if (match && !conflict && !id.isEmpty()) matches.add(id);
+        }
+        return matches.size() == 1 ? matches.iterator().next() : "";
+    }
+
+    private static String companyKey(String company) {
+        return company == null ? "" : company.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(limited|ltd|private|pvt)\\b", "").replaceAll("[^a-z0-9]", "");
+    }
+
     public static Target target(JsonNode root) {
         if (root == null || root.path("success").asInt(0) != 1) return new Target("", "", "");
         JsonNode data = root.path("data");

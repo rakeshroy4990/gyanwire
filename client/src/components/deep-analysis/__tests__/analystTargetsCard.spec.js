@@ -9,7 +9,9 @@ describe('Deep Analysis analyst targets card', () => {
   it('loads the brief through the holding-brief composable and does not fetch from the page', () => {
     expect(page).toContain('useHoldingBrief');
     expect(page).toContain('analystTargetView');
-    expect(page).toContain('planSharePrice');
+    expect(page).toContain('price: forecastQuote.value?.price ?? null');
+    expect(page).toContain('return selectedWebQuote.value;');
+    expect(page).not.toContain('price: planSharePrice');
     expect(page).not.toContain('fetchHoldingBrief');
     expect(plan).toContain('AnalystTargetsCard');
     expect(plan).toContain('analystTargets');
@@ -45,13 +47,13 @@ describe('Deep Analysis analyst targets card', () => {
     expect(router).toContain("name: 'tickertape-deep-analysis', component: TickertapeDeepAnalysis");
   });
 
-  it('opens every plan section by default and lets the heading collapse it', () => {
+  it('keeps legacy defaults and opens one compact detail at a time', () => {
     const guide = readFileSync(new URL('../DeepAnalysisGuide.vue', import.meta.url), 'utf8');
     expect(plan).toContain('hero: true');
-    expect(plan).toContain('zones: true');
-    expect(plan).toContain('steps: true');
-    expect(plan).toContain('guardrails: true');
-    expect(plan).toContain('guardrails: true');
+    expect(plan).toContain('zones: !props.compact');
+    expect(plan).toContain('steps: !props.compact');
+    expect(plan).toContain('staggered: !props.compact');
+    expect(plan).toContain('guardrails: !props.compact');
     expect(plan).toContain("toggleSection('hero')");
     expect(plan).toMatch(/hero-card__headline[\s\S]*toggleSection\('hero'\)|toggleSection\('hero'\)[\s\S]*hero-card__headline/);
     expect(card).toContain('section-head__trigger');

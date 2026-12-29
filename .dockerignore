@@ -17,3 +17,8 @@ docker-compose.yml
 scripts
 **/.vite
 **/coverage
+
+**/data/lake-gcs-cache
+**/data/lake
+**/data/duckdb-spill
+Historical Data

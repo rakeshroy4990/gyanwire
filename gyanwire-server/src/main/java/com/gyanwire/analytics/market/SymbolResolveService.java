@@ -32,6 +32,15 @@ public class SymbolResolveService {
     }
 
     public Map<String, Object> resolve(String rawQuery) {
+        return resolve(rawQuery, true);
+    }
+
+    /** Merge the existing NSE catalog with archive hits without adding external search latency. */
+    public Map<String, Object> resolveCatalog(String rawQuery) {
+        return resolve(rawQuery, false);
+    }
+
+    private Map<String, Object> resolve(String rawQuery, boolean externalFallback) {
         String query = rawQuery == null ? "" : rawQuery.trim();
         if (query.isBlank() || query.length() > 80) {
             throw new IllegalArgumentException("Search text must be 1 to 80 characters.");
@@ -48,7 +57,7 @@ public class SymbolResolveService {
             }
         }
 
-        if (matches.isEmpty()) {
+        if (matches.isEmpty() && externalFallback) {
             matches.addAll(tickertapeFallback(query, rows));
         }
 

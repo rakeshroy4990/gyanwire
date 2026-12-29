@@ -89,7 +89,7 @@ test('owned LICI below average waits for ₹402 until selling below average is a
   });
   await mockLiciPlan(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const steps = page.getByRole('region', { name: 'Step-by-step next actions' });
   await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
@@ -105,7 +105,7 @@ test('opening another stock turns the sell-below-average toggle off', async ({ p
   });
   await mockLiciPlan(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const steps = page.getByRole('region', { name: 'Step-by-step next actions' });
   await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
@@ -143,7 +143,7 @@ test('Tickertape Deep Analysis uses the same wait-for-average sell steps', async
     }],
   })));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/share-market/mcp/deep-analysis');
+  await page.goto('/share-market/mcp/deep-analysis?layout=classic');
 
   const steps = page.getByRole('region', { name: 'Step-by-step next actions' });
   await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();

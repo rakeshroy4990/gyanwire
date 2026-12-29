@@ -16,7 +16,7 @@ test('Kite Deep Analysis starts with the how-to collapsed and expands it from th
   await mockSignedIn(page);
   await mockDeepAnalysisApis(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const guide = page.getByRole('region', { name: 'How to use Deep Analysis' });
   await expect(guide.getByRole('heading', { name: 'How to use Deep Analysis in 3 simple steps' })).toBeVisible();

@@ -38,7 +38,7 @@ const analystsLabel = computed(() => {
         @click="open = !open"
       >
         <h4>{{ heading }}</h4>
-        <p>{{ view.historicalOnly ? 'Published target history for reference.' : 'Published analyst targets and their difference from today’s price.' }}</p>
+        <p>{{ view.providerExchange ? `Research basis · ${view.providerExchange}` : view.historicalOnly ? 'Published target history' : 'Published analyst targets' }}</p>
       </button>
       <button
         type="button"
@@ -59,7 +59,7 @@ const analystsLabel = computed(() => {
         {{ view.message }}
       </p>
       <p v-else-if="view.status === 'unavailable'" class="analyst-targets__note" role="status">
-        {{ view.message || `Analyst targets were not published for ${view.symbol}.` }}
+        {{ view.research?.reports?.length ? 'No verified current consensus. Individual dated targets are available below.' : (view.message || `Analyst targets were not published for ${view.symbol}.`) }}
       </p>
 
       <template v-else-if="view.status === 'ready'">
@@ -107,11 +107,40 @@ const analystsLabel = computed(() => {
           {{ view.zoneLabel === 'Above all analyst targets' ? 'Above all analyst targets. ' : '' }}These figures come from published analyst targets. Informational only. Not investment advice.
         </p>
       </template>
+      <details v-if="view.research?.reports?.length || view.research?.links?.length" class="analyst-research" :key="view.symbol" :open="view.status !== 'ready'">
+        <summary>Individual research<template v-if="view.research.reports.length"> · {{ view.research.reports.length }} dated broker target(s)</template></summary>
+        <p class="analyst-targets__note">Individual reports are separate from consensus. Older targets are historical references, not current forecasts.</p>
+        <div v-for="report in view.research.reports" :key="report.broker" class="analyst-research__row">
+          <div>
+            <strong>{{ report.broker }}</strong>
+            <p class="analyst-targets__meta">{{ report.date }}<template v-if="report.stale"> · Historical (&gt;90 days)</template><template v-if="report.stance"> · {{ report.stance }}</template></p>
+          </div>
+          <div class="analyst-research__target">
+            <strong>{{ report.target }}</strong>
+            <a v-if="report.url" :href="report.url" target="_blank" rel="noopener noreferrer">Report</a>
+          </div>
+        </div>
+        <template v-if="view.research.links.length">
+          <p class="analyst-targets__meta">Related research coverage · source-reported headlines, not verified price targets</p>
+          <div v-for="link in view.research.links" :key="link.url" class="analyst-research__link">
+            <a :href="link.url" target="_blank" rel="noopener noreferrer">{{ link.title }}</a>
+            <p class="analyst-targets__meta">{{ link.date }}<template v-if="link.source"> · {{ link.source }}</template></p>
+          </div>
+        </template>
+      </details>
     </div>
   </section>
 </template>
 
 <style scoped>
+.analyst-research { border-top: 1px solid var(--line); padding-top: .8rem; }
+.analyst-research summary { cursor: pointer; font-weight: 650; font-size: .9rem; color: var(--accent-text); }
+.analyst-research > p { margin: .55rem 0; }
+.analyst-research__row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.analyst-research__target { text-align: right; display: grid; gap: .2rem; }
+.analyst-research__row p, .analyst-research__link p { margin: .15rem 0 0; }
+.analyst-research__link { padding: .4rem 0; font-size: .86rem; }
+
 .card {
   padding: 1.2rem 1.3rem;
   border-radius: var(--radius, 12px);

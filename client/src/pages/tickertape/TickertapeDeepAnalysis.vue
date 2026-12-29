@@ -1,7 +1,13 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import AnalysisSummary from '../../components/deep-analysis/AnalysisSummary.vue';
+import { analysisAvailability } from '../../utils/deepAnalysisAvailability.js';
+import { buildAnalysisSummary } from '../../utils/deepAnalysisSummary.js';
+import { useRoute } from 'vue-router';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import DeepAnalysisGuide from '../../components/deep-analysis/DeepAnalysisGuide.vue';
+import FinancialGrowthCard from '../../components/deep-analysis/FinancialGrowthCard.vue';
+import { buildFinancialGrowth } from '../../utils/deepAnalysisGrowth.js';
 import StockActionPlan from '../../components/deep-analysis/StockActionPlan.vue';
 import SectorPerformanceTable from '../../components/deep-analysis/SectorPerformanceTable.vue';
 import { useAuth } from '../../composables/useAuth.js';
@@ -11,15 +17,20 @@ import { useQuantAnalytics } from '../../composables/useQuantAnalytics.js';
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { displayPrivateValue } from '../../utils/rupeePrivacy.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
-import { analystTargetView, planSharePrice } from '../../utils/deepAnalysisAnalyst.js';
+import { analystTargetView } from '../../utils/deepAnalysisAnalyst.js';
+import { analystResearchView } from '../../utils/deepAnalysisAnalystResearch.js';
 import { stockForecastView } from '../../utils/deepAnalysisStockForecast.js';
+import { historicalOutlook } from '../../utils/deepAnalysisHistoricalOutlook.js';
 import {
   matchPortfolioHolding,
   normalizeSearchSymbol,
   rankTopHoldings,
   summarizePortfolioHoldings,
 } from '../../utils/deepAnalysisHoldings.js';
-import { referencePeerGroup } from '../../utils/deepAnalysisPeerGroups.js';
+import ExchangeHistory from '../../components/deep-analysis/ExchangeHistory.vue';
+import StandingPeerComparison from '../../components/deep-analysis/StandingPeerComparison.vue';
+import { rankStanding } from '../../utils/deepAnalysisStanding.js';
+import { currentWebQuote } from '../../utils/deepAnalysisStockInput.js';
 import { resolveDeepAnalysisSearch } from '../../utils/deepAnalysisSearch.js';
 import {
   buildDeepAnalysisPlan,
@@ -40,6 +51,10 @@ import {
   taxInstrumentFromStock,
 } from '../../utils/deepAnalysisTax.js';
 
+const route = useRoute();
+const compact = computed(() => import.meta.env.VITE_COMPACT_ANALYSIS !== 'false' && route.query.layout !== 'classic');
+const toolsOpen = ref(false);
+const holdingsPicker = ref(null);
 const { isAuthenticated, userId, openLoginPopup } = useAuth();
 const { profile, model, results: kiteResults, savedAt: brokerSavedAt } = useShareMarket();
 const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
@@ -57,7 +72,7 @@ const {
 const {
   symbols,
   stock10Y,
-  peerStocks,
+  peerStocks, peerState, loadSectors,
   sectorAgg,
   screenerResult,
   recommendationsResult,
@@ -74,6 +89,7 @@ const {
   loadBootstrap,
   resolveSymbol,
   loadStock10Y,
+  refreshCurrentQuote,
   loadPeerStocks,
   loadStrategyContext,
   loadScreener,
@@ -90,14 +106,22 @@ const {
 } = useQuantAnalytics();
 
 const activeTab = ref('plan');
-const selectedInstrument = ref({ symbol: 'RELIANCE', companyName: '', exchange: '', isin: '' });
+const selectedInstrument = ref({ symbol: '', companyName: '', exchange: '', isin: '' });
 const selectedSymbol = computed(() => selectedInstrument.value.symbol);
 const resolvedCompanyName = computed(() => selectedInstrument.value.companyName);
 const searchQuery = ref('');
 const pickMatches = ref([]);
+const searchSuggestions = ref([]);
+const suggestionsLoading = ref(false);
+const suggestionsSearched = ref(false);
+const suggestionsFailed = ref(false);
+const activeSuggestion = ref(-1);
 const searchNotice = ref('');
 const userHasChosenSymbol = ref(false);
 let selectionRequest = 0;
+let suggestionRequest = 0;
+let suggestionTimer = null;
+let acceptedSearchText = null;
 const years = ref(10);
 const showGuide = ref(false);
 
@@ -144,12 +168,13 @@ const backtestForm = ref({
 });
 
 const ragQuestion = ref('How has this stock performed over the long term and how risky are its price drops?');
-const memoSymbol = ref('RELIANCE');
+const memoSymbol = ref('');
 const memoQuestion = ref('Give me a plain-English summary of growth, price safety, key risks, and what to watch next.');
 const privacyNotice = ref('');
 
 const subTabs = [
   { id: 'plan', label: 'Stock Plan & Next Steps' },
+  { id: 'growth', label: 'Growth' },
   { id: 'portfolio', label: 'Portfolio' },
   { id: 'screener', label: 'Find Strong Stocks' },
   { id: 'assistant', label: 'Ask AI & Market Mood' },
@@ -176,10 +201,16 @@ const equityCash = computed(() => {
 });
 
 const activeHolding = computed(
-  () => matchPortfolioHolding(portfolioSummary.value, selectedSymbol.value) || null,
+  () => {
+    const h = matchPortfolioHolding(portfolioSummary.value, selectedSymbol.value);
+    const listing = selectedInstrument.value;
+    if (listing.exchange && (!h || h.exchange !== listing.exchange)) return null;
+    if (h?.isin && listing.isin && h.isin !== listing.isin) return null;
+    return h || null;
+  },
 );
 const selectedIdentityConflict = computed(() =>
-  portfolioSummary.value.identityConflicts?.includes(selectedSymbol.value),
+  !selectedInstrument.value.listingId && portfolioSummary.value.identityConflicts?.includes(selectedSymbol.value),
 );
 
 const isSelectedInTop5 = computed(
@@ -235,27 +266,53 @@ const taxLotRows = computed(() => {
   return rows;
 });
 
-const standingPeerSymbols = computed(() => referencePeerGroup(selectedSymbol.value, stock10Y.value)?.symbols || []);
+
 
 async function loadStandingPeers() {
   const stock = stock10Y.value;
-  if (!stock?.found || normalizeSearchSymbol(stock.symbol) !== selectedSymbol.value) return;
-  await loadPeerStocks(standingPeerSymbols.value, years.value, stock);
+  if (!availability.value.issuer || (stock.listingId ? stock.symbol : normalizeSearchSymbol(stock.symbol)) !== selectedSymbol.value) return;
+  await loadPeerStocks([], years.value, stock);
+}
+
+async function retrySource(id) {
+  if (id === 'standing') await loadStandingPeers();
+  if (id === 'outlook') await loadAnalystBrief(selectedSymbol.value, selectedInstrument.value);
+  if (id === 'dividend') dividendRevision.value++;
 }
 
 async function refreshSelectedStock() {
   const request = selectionRequest;
-  await loadStock10Y(selectedSymbol.value, years.value);
+  await loadStock10Y(selectedSymbol.value, years.value, selectedInstrument.value);
   if (request === selectionRequest) await loadStandingPeers();
 }
 
-const stockPlan = computed(() => buildDeepAnalysisPlan({
+const exchangeHistoryStock = computed(() => {
+  const stock = stock10Y.value;
+  return stock?.exchangeSnapshot
+    ? { ...stock.exchangeSnapshot, fundamentals: stock.fundamentals, marketSession: stock.marketSession, currentQuote: stock.currentQuote }
+    : stock;
+});
+const selectedWebQuote = computed(() => currentWebQuote(stock10Y.value, selectedInstrument.value.exchange));
+const hasExchangeHistoryCard = computed(() => Boolean(exchangeHistoryStock.value?.coverage && exchangeHistoryStock.value?.found));
+
+const availability = computed(() => analysisAvailability(stock10Y.value, selectedInstrument.value, selectedIdentityConflict.value));
+const historyOnly = computed(() => availability.value.identified && availability.value.restricted);
+// Ranking compares company facts, not archival price continuity. Keep it available
+// even when the selected venue cannot yet support a price-based trading plan.
+const researchStanding = computed(() => {
+  if (!historyOnly.value || !availability.value.issuer) return null;
+  const ranked = rankStanding({ stock: stock10Y.value, peers: peerStocks.value });
+  return { comparisonRows: ranked.comparisonRows, comparisonSector: ranked.sector, statusLabel: ranked.statusLabel, score: ranked.score };
+});
+const financialGrowth = computed(() => availability.value.issuer && stock10Y.value?.symbol === selectedSymbol.value
+  ? buildFinancialGrowth({ stock: stock10Y.value, peers: peerStocks.value }) : null);
+const stockPlan = computed(() => !availability.value.identified || historyOnly.value ? null : buildDeepAnalysisPlan({
   stock: stock10Y.value,
   holding: activeHolding.value,
   totalPortfolioInr: effectiveBudgetInr.value,
   cashAvailableInr: equityCash.value,
   riskStyle: riskStyle.value,
-  scoreRow: matchedScoreRow.value,
+  scoreRow: stock10Y.value?.exchange === 'BSE' ? null : matchedScoreRow.value,
   regime: scoreboard.value?.regime || null,
   taxLot: null,
   tradebookLots: selectedTradebookLots.value,
@@ -263,7 +320,7 @@ const stockPlan = computed(() => buildDeepAnalysisPlan({
   dailyBreadth: dailyReport.value?.macro ? { vix: dailyReport.value.macro.INDIA_VIX } : null,
   hidePersonalAmounts: valuesHidden.value,
   allowSellBelowAverage: allowSellBelowAverage.value,
-  analystBrief: analystBrief.value,
+  analystBrief: availability.value.issuer ? analystBrief.value : null,
   peers: peerStocks.value,
   snapshotContext: {
     account: userId.value || null,
@@ -280,13 +337,16 @@ const planMatchesSelection = computed(() => {
 });
 
 const dividendQuote = ref(null);
+const dividendRevision = ref(0);
 const dividendListing = computed(() => {
-  if (!isAuthenticated.value || !planMatchesSelection.value) return '';
+  if (!isAuthenticated.value || !availability.value.issuer || availability.value.inactive || (!planMatchesSelection.value && stock10Y.value?.exchange !== 'NSE')) return '';
+  // Dividend quotes may otherwise fall back across venues; restrict to a verified NSE issuer.
+  if (stock10Y.value?.listingId && stock10Y.value.exchange !== 'NSE') return '';
   const exchange = selectedInstrument.value.exchange?.toUpperCase();
   return `${selectedSymbol.value}${exchange === 'BSE' ? '.BO' : ''}`;
 });
 
-watch([userId, dividendListing], async ([, listing], _previous, onCleanup) => {
+watch([userId, dividendListing, dividendRevision], async ([, listing], _previous, onCleanup) => {
   dividendQuote.value = null;
   if (!listing) return;
   const request = new AbortController();
@@ -300,25 +360,58 @@ watch([userId, dividendListing], async ([, listing], _previous, onCleanup) => {
   }
 }, { immediate: true });
 
-const analystTargets = computed(() => analystTargetView({
-  symbol: selectedSymbol.value,
-  brief: analystBrief.value,
-  price: planSharePrice(stockPlan.value, selectedSymbol.value),
-  loading: analystBriefLoading.value,
-  error: analystBriefError.value,
-  overCap: stockPlan.value?.decision?.state === 'OVER_CAP',
-  asOf: new Date().toISOString().slice(0, 10),
+const forecastQuote = computed(() => {
+  const stock = stock10Y.value;
+  const instrument = selectedInstrument.value;
+  if (selectedIdentityConflict.value || !stock || stock.symbol !== selectedSymbol.value
+      || (instrument.exchange && stock.exchange !== instrument.exchange)
+      || (instrument.isin && stock.isin !== instrument.isin)
+      || (instrument.listingId && String(stock.listingId) !== String(instrument.listingId))) return null;
+  return selectedWebQuote.value;
+});
+
+const analystTargets = computed(() => ({
+  ...analystTargetView({
+    symbol: selectedSymbol.value,
+    brief: analystBrief.value,
+    price: forecastQuote.value?.price ?? null,
+    loading: analystBriefLoading.value,
+    error: analystBriefError.value,
+    overCap: stockPlan.value?.decision?.state === 'OVER_CAP',
+    asOf: new Date().toISOString().slice(0, 10),
+  }),
+  providerExchange: analystBrief.value?.providerExchange || null,
+  research: selectedIdentityConflict.value ? null : analystResearchView({
+    symbol: selectedSymbol.value,
+    companyName: selectedInstrument.value.companyName,
+    brief: analystBrief.value,
+    asOf: new Date().toISOString(),
+  }),
 }));
 
-const stockForecast = computed(() => stockForecastView({
-  symbol: selectedSymbol.value,
-  brief: analystBrief.value,
-  price: planSharePrice(stockPlan.value, selectedSymbol.value),
-  plan: stockPlan.value,
-  rsi: stock10Y.value?.rsi14,
-  loading: analystBriefLoading.value,
-  error: analystBriefError.value,
-  asOf: new Date().toISOString().slice(0, 10),
+const stockForecast = computed(() => ({
+  ...stockForecastView({
+    symbol: selectedSymbol.value,
+    brief: analystBrief.value,
+    price: forecastQuote.value?.price ?? null,
+    plan: stockPlan.value,
+    loading: analystBriefLoading.value,
+    error: analystBriefError.value,
+    asOf: new Date().toISOString().slice(0, 10),
+  }),
+  historical: selectedIdentityConflict.value ? null : historicalOutlook({
+    stock: stock10Y.value,
+    symbol: selectedSymbol.value,
+    exchange: selectedInstrument.value.exchange,
+    isin: selectedInstrument.value.isin,
+    listingId: selectedInstrument.value.listingId,
+  }),
+}));
+
+const summary = computed(() => buildAnalysisSummary({
+  stock:stock10Y.value, availability:availability.value, plan:stockPlan.value,
+  growth:financialGrowth.value, forecast:availability.value.issuer ? stockForecast.value : null,
+  peers:researchStanding.value, peerStocks:peerStocks.value, peerState:peerState.value, dividend:dividendQuote.value, hidden:valuesHidden.value,
 }));
 
 const marketMoodInfo = computed(() => translateMarketRegime(scoreboard.value?.regime?.regime));
@@ -332,12 +425,35 @@ const backtestProjection = computed(() => {
   );
 });
 
-const allSymbolSuggestions = computed(() => {
-  const rankedTop = topHoldings.value.map((h) => h.symbol);
-  const allHeld = (model.value?.holdings || [])
-    .map((h) => normalizeSearchSymbol(h.symbol))
-    .filter(Boolean);
-  return [...new Set([...rankedTop, ...allHeld, ...symbols.value])];
+watch(searchQuery, (raw) => {
+  const query = String(raw || '').trim();
+  const request = ++suggestionRequest;
+  clearTimeout(suggestionTimer);
+  activeSuggestion.value = -1;
+  searchSuggestions.value = [];
+  suggestionsSearched.value = false;
+  suggestionsFailed.value = false;
+  suggestionsLoading.value = false;
+  const accepted = acceptedSearchText === query;
+  acceptedSearchText = null;
+  if (accepted || query.length < 3 || !isAuthenticated.value) return;
+  suggestionsLoading.value = true;
+  suggestionTimer = setTimeout(async () => {
+    try {
+      const result = await resolveSymbol(query);
+      if (request !== suggestionRequest || query !== searchQuery.value.trim()) return;
+      searchSuggestions.value = Array.isArray(result?.matches) ? result.matches : [];
+      suggestionsSearched.value = true;
+    } catch {
+      if (request === suggestionRequest) {
+        searchSuggestions.value = [];
+        suggestionsSearched.value = true;
+        suggestionsFailed.value = true;
+      }
+    } finally {
+      if (request === suggestionRequest) suggestionsLoading.value = false;
+    }
+  }, 220);
 });
 
 const quickQuestions = computed(() => [
@@ -401,20 +517,25 @@ function promptSignIn() {
   openLoginPopup('Sign in to get your step-by-step stock strategy in Deep Analysis.');
 }
 
-async function selectStock(rawSymbol, { companyName = '', exchange = '', isin = '', markUserChoice = true, switchToPlan = false } = {}) {
+async function selectStock(rawSymbol, { companyName = '', exchange = '', series = '', isin = '', listingId = null, markUserChoice = true, switchToPlan = false } = {}) {
   if (!isAuthenticated.value) {
     promptSignIn();
     return;
   }
-  const sym = normalizeSearchSymbol(rawSymbol);
+  const sym = listingId ? rawSymbol : normalizeSearchSymbol(rawSymbol);
   if (!sym) return;
   const request = ++selectionRequest;
   clearStockSelection();
-  if (markUserChoice) userHasChosenSymbol.value = true;
+  if (markUserChoice) {
+    userHasChosenSymbol.value = true;
+    if (searchQuery.value !== sym) acceptSearchText(sym);
+    if (compact.value && holdingsPicker.value) holdingsPicker.value.open = false;
+    toolsOpen.value = false;
+  }
   searchNotice.value = '';
   const holding = portfolioSummary.value.bySymbol[sym];
   selectedInstrument.value = {
-    symbol: sym,
+    symbol: sym, listingId, series,
     companyName: companyName === sym ? '' : companyName,
     exchange: exchange || holding?.exchange || '',
     isin: isin || holding?.isin || '',
@@ -422,12 +543,12 @@ async function selectStock(rawSymbol, { companyName = '', exchange = '', isin = 
   memoSymbol.value = sym;
   pickMatches.value = [];
   if (switchToPlan) activeTab.value = 'plan';
-  if (portfolioSummary.value.identityConflicts?.includes(sym)) {
+  if (!listingId && portfolioSummary.value.identityConflicts?.includes(sym)) {
     searchNotice.value = `Conflicting listings for ${sym}. Verify the instrument in your broker account.`;
     return;
   }
-  if (activeTab.value === 'plan') {
-    await loadStock10Y(sym, years.value);
+  if (['plan', 'growth'].includes(activeTab.value)) {
+    await loadStock10Y(sym, years.value, selectedInstrument.value);
     if (request !== selectionRequest) return;
     await loadStandingPeers();
   }
@@ -452,10 +573,14 @@ async function onSearchSubmit() {
       pickMatches.value = result.matches;
       return;
     }
+    if (result.kind === 'conflict') {
+      searchNotice.value = 'Multiple holdings match. Search by ISIN or exchange code.';
+      return;
+    }
     const sym = result.symbol;
     if (!sym) return;
-    searchQuery.value = sym;
-    await selectStock(sym, { ...result.matches?.[0], companyName: result.companyName, switchToPlan: true });
+    acceptSearchText(sym);
+    await selectStock(sym, { ...result.matches?.[0], companyName: result.companyName, switchToPlan: activeTab.value !== 'growth' });
   } catch (err) {
     if (request !== selectionRequest) return;
     if (err?.status === 401 || err?.status === 403) {
@@ -466,24 +591,54 @@ async function onSearchSubmit() {
   }
 }
 
+function acceptSearchText(symbol) {
+  ++suggestionRequest;
+  clearTimeout(suggestionTimer);
+  acceptedSearchText = searchQuery.value !== symbol ? symbol : null;
+  searchQuery.value = symbol;
+  searchSuggestions.value = [];
+  suggestionsSearched.value = false;
+  suggestionsLoading.value = false;
+  activeSuggestion.value = -1;
+}
+
 async function chooseResolvedMatch(match) {
   if (!match?.symbol) return;
-  const sameTicker = pickMatches.value.filter(candidate =>
+  const sameTicker = [...pickMatches.value, ...searchSuggestions.value].filter(candidate =>
     normalizeSearchSymbol(candidate.symbol) === normalizeSearchSymbol(match.symbol),
   );
-  if (sameTicker.some(candidate => !match.isin || candidate.isin !== match.isin) && sameTicker.length > 1) {
+  if (!match.listingId && sameTicker.some(candidate => !match.isin || candidate.isin !== match.isin) && sameTicker.length > 1) {
     searchNotice.value = 'These listings share a ticker. Venue-specific price history is unavailable, so their plans are withheld.';
     return;
   }
-  searchQuery.value = match.symbol;
+  acceptSearchText(match.symbol);
   pickMatches.value = [];
-  await selectStock(match.symbol, { ...match, switchToPlan: true });
+  await selectStock(match.symbol, { ...match, switchToPlan: activeTab.value !== 'growth' });
+}
+
+function onSuggestionKeydown(event) {
+  if (event.key === 'Escape') {
+    searchSuggestions.value = [];
+    activeSuggestion.value = -1;
+    return;
+  }
+  if (!searchSuggestions.value.length) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const direction = event.key === 'ArrowDown' ? 1 : -1;
+    activeSuggestion.value = activeSuggestion.value < 0
+      ? (direction > 0 ? 0 : searchSuggestions.value.length - 1)
+      : (activeSuggestion.value + direction + searchSuggestions.value.length) % searchSuggestions.value.length;
+  } else if (event.key === 'Enter' && activeSuggestion.value >= 0) {
+    event.preventDefault();
+    chooseResolvedMatch(searchSuggestions.value[activeSuggestion.value]);
+  }
 }
 
 async function onYearsChange(nextYears) {
   years.value = nextYears;
   const request = selectionRequest;
-  await loadStock10Y(selectedSymbol.value, years.value);
+  await loadStock10Y(selectedSymbol.value, years.value, selectedInstrument.value);
   if (request === selectionRequest && years.value === nextYears) await loadStandingPeers();
 }
 
@@ -526,10 +681,13 @@ async function onTabSelect(id) {
     return;
   }
   activeTab.value = id;
-  if (id === 'plan' && (!stock10Y.value || stock10Y.value.symbol !== selectedSymbol.value)) {
+  toolsOpen.value = false;
+  if (selectedSymbol.value && ['plan', 'growth'].includes(id) && (!stock10Y.value || stock10Y.value.symbol !== selectedSymbol.value)) {
     const request = selectionRequest;
-    await loadStock10Y(selectedSymbol.value, years.value);
+    await loadStock10Y(selectedSymbol.value, years.value, selectedInstrument.value);
     if (request === selectionRequest) await loadStandingPeers();
+  } else if (id === 'portfolio') {
+    await Promise.all([compact.value ? loadPortfolioForecast(model.value?.holdings || []) : null, loadSectors()]);
   } else if (id === 'screener' && !screenerResult.value) {
     await loadScreener(screenerForm.value);
   } else if (id === 'assistant' && !dailyReport.value) {
@@ -549,6 +707,7 @@ async function onEraseData() {
     promptSignIn();
     return;
   }
+  if (!window.confirm('Permanently delete all saved broker snapshots and encryption keys? This cannot be undone.')) return;
   const res = await eraseMyData();
   if (res) {
     privacyNotice.value = `All saved broker snapshots (${res.deletedPostgresEvents || 0} records) and encryption keys have been permanently deleted.`;
@@ -566,23 +725,36 @@ async function initializeWhenSignedIn() {
   if (userId.value !== requestOwner) return;
   const preferred =
     topHoldings.value[0]?.symbol
-    || allSymbolSuggestions.value[0]
     || selectedSymbol.value;
   await Promise.all([
-    userHasChosenSymbol.value ? null : selectStock(preferred, { markUserChoice: false }),
+    userHasChosenSymbol.value || !preferred || preferred === selectedSymbol.value ? null : selectStock(preferred, { markUserChoice: false }),
     loadStrategyContext(),
   ]);
 }
 
-onMounted(initializeWhenSignedIn);
+let quoteTimer;
+function refreshVisibleQuote() {
+  if (isAuthenticated.value && !document.hidden && !loading.value && activeTab.value === 'plan') {
+    refreshCurrentQuote();
+  }
+}
+onMounted(() => {
+  initializeWhenSignedIn();
+  quoteTimer = window.setInterval(refreshVisibleQuote, 60_000);
+  document.addEventListener('visibilitychange', refreshVisibleQuote);
+});
+onUnmounted(() => {
+  window.clearInterval(quoteTimer);
+  document.removeEventListener('visibilitychange', refreshVisibleQuote);
+});
 
 watch(userId, () => {
   selectionRequest += 1;
   reset();
   loadAnalystBrief('');
   loadPortfolioForecast([]);
-  selectedInstrument.value = { symbol: 'RELIANCE', companyName: '', exchange: '', isin: '' };
-  memoSymbol.value = 'RELIANCE';
+  selectedInstrument.value = { symbol: '', companyName: '', exchange: '', isin: '' };
+  memoSymbol.value = '';
   memoQuestion.value = '';
   searchQuery.value = '';
   pickMatches.value = [];
@@ -593,21 +765,21 @@ watch(userId, () => {
 }, { flush: 'sync' });
 
 watch(
-  [isAuthenticated, selectedSymbol],
+  [isAuthenticated, selectedSymbol, selectedInstrument],
   ([signedIn, symbol]) => {
-    if (signedIn && symbol) loadAnalystBrief(symbol);
+    loadAnalystBrief(signedIn && !selectedIdentityConflict.value ? symbol : '', selectedInstrument.value);
   },
   { immediate: true },
 );
 
-watch(selectedSymbol, () => {
+watch(selectedInstrument, () => {
   allowSellBelowAverage.value = false;
 });
 
 watch(
   [isAuthenticated, () => model.value?.holdings],
   ([signedIn, holdings]) => {
-    if (signedIn) loadPortfolioForecast(holdings || []);
+    if (signedIn && (!compact.value || activeTab.value === 'portfolio')) loadPortfolioForecast(holdings || []);
   },
   { immediate: true },
 );
@@ -628,57 +800,29 @@ watch(
 </script>
 
 <template>
-  <section class="deep-analysis" aria-label="Deep Analysis Stock Strategy">
-    <header class="deep-analysis__head">
+  <section class="deep-analysis" :class="{compact}" aria-label="Deep Analysis Stock Strategy">
+    <header class="deep-analysis__head" :class="{signed:isAuthenticated}">
       <div>
-        <p class="deep-analysis__eyebrow">{{ profile.title }} · Plain-English Investment Strategy</p>
         <h2 class="deep-analysis__title">Deep Analysis</h2>
-        <p class="deep-analysis__sub">
-          See clearly whether a stock looks good or risky right now, whether to buy, hold, or trim,
-          exact rupee ranges for your next move, and step-by-step price zones — with zero confusing jargon.
-        </p>
       </div>
-      <aside
-        v-if="isAuthenticated && (portfolioForecastLoading || portfolioForecast.ready)"
-        class="deep-analysis__forecast"
-        aria-label="Portfolio 1Y forecast"
-      >
-        <p class="deep-analysis__forecast-label">Portfolio 1Y forecast</p>
-        <p v-if="portfolioForecastLoading && !portfolioForecast.ready" class="deep-analysis__forecast-wait" role="status">
-          Reading published targets for your holdings…
-        </p>
-        <template v-else-if="portfolioForecast.ready">
-          <strong
-            class="deep-analysis__forecast-pct"
-            :class="{ 'deep-analysis__forecast-pct--down': portfolioForecast.changePct < 0 }"
-          >{{ fmtPct(portfolioForecast.changePct, 2) }}</strong>
-          <p class="deep-analysis__forecast-values">
-            {{ fmtMaskInr(portfolioForecast.currentValue) }}
-            <span aria-hidden="true">→</span>
-            {{ fmtMaskInr(portfolioForecast.forecastValue) }}
-          </p>
-          <p class="deep-analysis__forecast-note">
-            Based on {{ portfolioForecast.coveredCount }} of {{ portfolioForecast.totalCount }} stocks
-            that make up {{ portfolioForecast.coveredWeightPct.toFixed(2) }}% of your portfolio.
-          </p>
-        </template>
-      </aside>
+      <button v-if="isAuthenticated" class="btn btn--ghost" :aria-expanded="showGuide" @click="showGuide=!showGuide">Help</button>
     </header>
 
     <EmptyState
       v-if="!isAuthenticated"
       title="Sign in to see your step-by-step stock plan"
-      text="Sign in to check your top 5 holdings or any NSE/BSE company — with clear Good/Caution verdicts, buy or sell decisions, rupee amount ranges, and easy-to-follow next steps."
+      text="Research a stock or review your holdings."
     >
       <button type="button" class="btn btn--primary" @click="promptSignIn">Sign in</button>
     </EmptyState>
 
     <template v-else>
-      <DeepAnalysisGuide :open="showGuide" @toggle="showGuide = !showGuide" />
+      <DeepAnalysisGuide v-if="showGuide || !compact" :open="showGuide" @toggle="showGuide = !showGuide" />
 
       <!-- Stock Selector: Top 5 User Holdings + Search Any NSE/BSE Stock -->
       <section class="deep-card deep-focus" aria-label="Choose a stock to analyze">
-        <div class="deep-focus__top">
+        <details ref="holdingsPicker" v-if="topHoldings.length" class="deep-focus__top" :open="!compact">
+          <summary>Top holdings</summary>
           <div class="deep-focus__header">
             <h3>Start with Your Top 5 Holdings</h3>
             <span v-if="topHoldings.length" class="deep-focus__hint">
@@ -713,29 +857,48 @@ watch(
               </button>
             </div>
           </div>
-        </div>
+        </details>
 
         <form class="deep-search" @submit.prevent="onSearchSubmit">
-          <label class="deep-field deep-search__input">
-            <span>Or search any Indian stock (symbol or company name — matches your full portfolio)</span>
-            <input
-              v-model="searchQuery"
-              type="search"
-              list="deep-stock-suggestions"
-              placeholder="Type a symbol or company name like SBIN, ITC, Tata Motors, HDFCBANK…"
-              autocomplete="off"
-            />
-          </label>
-          <datalist id="deep-stock-suggestions">
-            <option
-              v-for="sym in allSymbolSuggestions"
-              :key="sym"
-              :value="sym"
-              :label="portfolioSummary.bySymbol[sym] ? `${portfolioSummary.bySymbol[sym].name} · In your portfolio` : undefined"
-            />
-          </datalist>
+          <div class="deep-search__field-wrap">
+            <label class="deep-field deep-search__input">
+              <span class="search-caption">Search Indian stocks by ticker, company name, ISIN or BSE code</span>
+              <input
+                v-model="searchQuery"
+                type="search"
+                placeholder="Search stocks, ISIN or BSE code"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-controls="deep-stock-suggestions"
+                :aria-expanded="searchSuggestions.length > 0 || suggestionsLoading || suggestionsSearched"
+                @keydown="onSuggestionKeydown"
+              />
+            </label>
+            <div v-if="searchQuery.trim().length >= 3 && (searchSuggestions.length || suggestionsLoading || suggestionsSearched)" class="deep-pick-list deep-suggestions" id="deep-stock-suggestions" role="listbox" aria-label="Stock suggestions">
+              <p v-if="suggestionsLoading" class="deep-pick-list__hint" role="status">Searching…</p>
+              <p v-else-if="suggestionsSearched && !searchSuggestions.length" class="deep-pick-list__hint" role="status">{{ suggestionsFailed ? 'Search is temporarily unavailable. Press Enter to continue.' : 'No matches. Try a ticker or company name.' }}</p>
+              <template v-else>
+                <p class="deep-pick-list__hint">{{ searchSuggestions.length }} {{ searchSuggestions.length === 1 ? 'match' : 'matches' }}</p>
+                <button
+                  v-for="(match, index) in searchSuggestions"
+                  :key="[match.listingId, match.symbol, match.exchange, match.isin].join(':')"
+                  type="button"
+                  class="deep-pick-list__row"
+                  :class="{ 'deep-pick-list__row--active': activeSuggestion === index }"
+                  role="option"
+                  :aria-selected="activeSuggestion === index"
+                  @mouseenter="activeSuggestion = index"
+                  @click="chooseResolvedMatch(match)"
+                >
+                  <strong>{{ match.symbol }}</strong><span v-if="match.companyName"> · {{ match.companyName }}</span>
+                  <small>{{ [match.exchange, match.series, match.bseCode].filter(Boolean).join(' · ') }}</small>
+                </button>
+              </template>
+            </div>
+          </div>
           <button type="submit" class="btn btn--primary" :disabled="loading || !searchQuery.trim()">
-            {{ loading ? 'Building plan…' : 'Build Stock Plan' }}
+            {{ loading ? 'Loading…' : compact ? 'Analyze' : 'Analyze Stock' }}
           </button>
         </form>
 
@@ -745,7 +908,7 @@ watch(
           <p class="deep-pick-list__hint">More than one stock matches. Pick the company you meant.</p>
           <button
             v-for="match in pickMatches"
-            :key="[match.symbol, match.exchange, match.isin].join(':')"
+            :key="[match.listingId, match.symbol, match.exchange, match.isin].join(':')"
             type="button"
             class="deep-pick-list__row"
             role="option"
@@ -753,15 +916,15 @@ watch(
           >
             <strong>{{ match.symbol }}</strong>
             <span v-if="match.companyName"> · {{ match.companyName }}</span>
-            <span v-if="match.exchange"> · {{ match.exchange }}</span>
+            <span v-if="match.exchange"> · {{ match.exchange }} {{ match.series }} {{ match.bseCode }} {{ match.isin }}</span>
           </button>
         </div>
 
-        <p v-else-if="resolvedCompanyName" class="deep-resolved-name" role="status">
+        <p v-else-if="resolvedCompanyName && !(stock10Y?.found && (stock10Y?.coverage || stock10Y?.exchangeSnapshot))" class="deep-resolved-name" role="status">
           {{ selectedSymbol }} · {{ resolvedCompanyName }}
         </p>
 
-        <div v-if="activeHolding" class="portfolio-match-bar" role="status">
+        <div v-if="activeHolding && !compact" class="portfolio-match-bar" role="status">
           <div class="portfolio-match-bar__head">
             <span class="portfolio-match-bar__badge">In your portfolio</span>
             <strong>{{ activeHolding.symbol }}</strong>
@@ -777,40 +940,51 @@ watch(
               <strong>{{ fmtPrivateQuantity(activeHolding.quantity) }}</strong> shares
             </span>
             <span v-if="activeHolding.value > 0">
-              Value: <strong>{{ fmtMaskInr(activeHolding.value) }}</strong>
+              Broker snapshot value: <strong>{{ fmtMaskInr(activeHolding.value) }}</strong>
               <template v-if="activeHolding.weightPct != null"> ({{ activeHolding.weightPct.toFixed(1) }}%)</template>
             </span>
             <span v-if="activeHolding.averagePrice != null">
               Avg buy: <strong>{{ fmtPrivatePrice(activeHolding.averagePrice) }}</strong>
             </span>
             <span v-if="activeHolding.price != null">
-              {{ stock10Y?.marketSession ? 'Broker snapshot price' : 'Live price' }}:
+              Broker snapshot price:
               <strong>{{ formatPricePlain(activeHolding.price) }}</strong>
             </span>
             <span v-if="activeHolding.pnl != null" :class="activeHolding.pnl >= 0 ? 'txt-good' : 'txt-caution'">
-              P&amp;L: {{ valuesHidden ? '₹••••' : `${activeHolding.pnl >= 0 ? '+' : '−'}${formatInrPlain(Math.abs(activeHolding.pnl))}` }}
+              Broker snapshot P&amp;L: {{ valuesHidden ? '₹••••' : `${activeHolding.pnl >= 0 ? '+' : '−'}${formatInrPlain(Math.abs(activeHolding.pnl))}` }}
               <template v-if="!valuesHidden && activeHolding.profitLossPct != null">
                 ({{ activeHolding.profitLossPct >= 0 ? '+' : '' }}{{ activeHolding.profitLossPct }}%)
               </template>
             </span>
           </div>
         </div>
+        <p v-if="!compact && stock10Y?.marketSession && !selectedIdentityConflict && !hasExchangeHistoryCard" class="deep-resolved-name" role="status">
+          <template v-if="selectedWebQuote">
+            Current price: <strong>{{ formatPricePlain(selectedWebQuote.price) }}</strong>
+            · {{ selectedWebQuote.exchange }} · {{ selectedWebQuote.source }}
+            · {{ new Date(selectedWebQuote.tradedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) }} IST
+          </template>
+          <template v-else>Current web price unavailable. Historical prices are not used as a substitute.</template>
+        </p>
+        <ExchangeHistory v-if="!compact" :stock="exchangeHistoryStock" :years="years" @years="onYearsChange" />
       </section>
 
       <!-- 5 Plain-English Workspace Tabs -->
       <nav class="deep-tabs" role="tablist" aria-label="Deep Analysis sections">
         <button
-          v-for="tab in subTabs"
+          v-for="(tab,index) in subTabs"
+          :class="{ 'deep-tab--active':activeTab===tab.id, 'tool-tab': index>1 && !toolsOpen && activeTab!==tab.id }"
           :key="tab.id"
           type="button"
           role="tab"
           :aria-selected="activeTab === tab.id"
           class="deep-tab"
-          :class="{ 'deep-tab--active': activeTab === tab.id }"
           @click="onTabSelect(tab.id)"
         >
-          {{ tab.label }}
+          {{ compact && tab.id === 'plan' ? 'Stock plan' : tab.label }}
         </button>
+        <button type="button" class="deep-tab tools-toggle" :aria-expanded="showGuide" @click="showGuide=!showGuide">Help</button>
+        <button type="button" class="deep-tab tools-toggle"  :aria-expanded="toolsOpen" @click="toolsOpen=!toolsOpen">Tools {{ toolsOpen ? '−' : '+' }}</button>
       </nav>
 
       <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
@@ -821,20 +995,74 @@ watch(
         <p v-if="selectedIdentityConflict" class="account-notice" role="status">
           Conflicting listings for {{ selectedSymbol }}. Verify the instrument in your broker account.
         </p>
+        <AnalysisSummary v-else-if="compact && summary" :key="[selectedSymbol,selectedInstrument.listingId,selectedInstrument.exchange].join('-')"
+          :summary="summary" :stock="stock10Y" :plan="stockPlan" :quote="availability.quote" :growth="financialGrowth"
+          :hidden="valuesHidden" :forecast="stockForecast" :targets="analystTargets" :dividend="dividendQuote"
+          :years="years" :risk-style="riskStyle" @growth="onTabSelect('growth')" @retry-source="retrySource" @refresh="refreshSelectedStock">
+          <template #holding><small v-if="activeHolding">Held · {{ fmtPrivateQuantity(activeHolding.quantity) }} shares · Avg {{ fmtPrivatePrice(activeHolding.averagePrice) }}</small></template>
+          <template #plan>
+        <StockActionPlan
+          v-if="planMatchesSelection && !stockPlan.isSampleData" compact
+          :plan="stockPlan"
+          :financial-growth="financialGrowth"
+          :loading="loading"
+          :years="years"
+          :risk-style="riskStyle"
+          :values-hidden="valuesHidden"
+          :market-provenance="stock10Y?.provenance"
+          :analyst-targets="analystTargets"
+          :stock-forecast="stockForecast"
+          :dividend-quote="dividendQuote"
+          :allow-sell-below-average="allowSellBelowAverage"
+          :portfolio-connected="portfolioSummary.totalValue > 0"
+          @update:years="onYearsChange"
+          @update:allow-sell-below-average="allowSellBelowAverage = $event"
+          @update:risk-style="onRiskStyleChange"
+          @refresh="refreshSelectedStock"
+          @toggle-values="toggleValues"
+          @open-screener="onTabSelect('screener')"
+          @select-stock="selectStock($event, { markUserChoice: true, switchToPlan: true })"
+        />
+          </template>
+          <template #history>
+            <ExchangeHistory :stock="exchangeHistoryStock" :years="years" @years="onYearsChange"/>
+          </template>
+          <template #settings>
+            <label>Price history period
+              <select :value="years" @change="onYearsChange(Number($event.target.value))">
+                <option v-for="n in [1,3,5,10,15,20]" :key="n" :value="n">{{ n }}Y</option>
+              </select>
+            </label>
+            <label>Risk style
+              <select :value="riskStyle" @change="onRiskStyleChange($event.target.value)">
+                <option value="careful">Careful</option><option value="balanced">Balanced</option><option value="growth">Growth</option>
+              </select>
+            </label>
+            <p role="status">Price returns and drawdown use {{ stockPlan?.historyLabel || availability.history }}. Financial periods stay fixed.</p>
+          </template>
+        </AnalysisSummary>
+        <p v-else-if="stock10Y?.found && !availability.identified" role="alert">Select a matching exchange and series to continue.</p>
         <p v-else-if="stock10Y && !stock10Y.found" class="account-notice" role="status">
           {{ stock10Y.message || `We could not find price history for ${selectedSymbol}. Double-check the NSE/BSE symbol and try again.` }}
         </p>
+        <section v-else-if="historyOnly" class="deep-card" aria-label="Company research">
+          <h3>Standing vs Same Business Type</h3>
+          <p v-if="researchStanding">{{ researchStanding.statusLabel }}</p>
+          <StandingPeerComparison v-if="researchStanding" :check="researchStanding" :values-hidden="valuesHidden" />
+          <p class="deep-disclosure">Price-based trading levels are unavailable for this listing. Company comparisons use available reported financial data.</p>
+        </section>
         <p v-else-if="stock10Y && stock10Y.found && !stockPlan && !loading" class="account-notice" role="status">
-          Live prices for {{ selectedSymbol }} could not be loaded, so no plan is shown. Try again in a few minutes.
+          A stock plan is not available for {{ selectedSymbol }} yet. Try again in a few minutes.
         </p>
 
         <div v-else-if="!planMatchesSelection && (loading || stockPlan)" class="deep-card">
-          <p class="deep-disclosure">Reading price history and building your step-by-step plan for {{ selectedSymbol }}…</p>
+          <p class="deep-disclosure">Loading market data for {{ selectedSymbol }}…</p>
         </div>
 
         <StockActionPlan
           v-else-if="planMatchesSelection"
           :plan="stockPlan"
+          :financial-growth="financialGrowth"
           :loading="loading"
           :years="years"
           :risk-style="riskStyle"
@@ -854,7 +1082,7 @@ watch(
           @select-stock="selectStock($event, { markUserChoice: true, switchToPlan: true })"
         />
         <button
-          v-if="!loading && !planMatchesSelection && !searchNotice && (stock10Y || error)"
+          v-if="!loading && !historyOnly && !planMatchesSelection && !stock10Y?.message && !searchNotice && (stock10Y || error)"
           type="button"
           class="btn btn--ghost"
           @click="refreshSelectedStock"
@@ -863,15 +1091,50 @@ watch(
         </button>
       </div>
 
+      <div v-else-if="activeTab === 'growth'" class="deep-panel">
+        <button class="btn btn--ghost" @click="onTabSelect('plan')">Back to stock plan</button>
+        <FinancialGrowthCard v-if="financialGrowth" :growth="financialGrowth" />
+        <p v-else class="account-notice" role="status">{{ loading ? 'Loading financial growth data…' : 'Financial growth data is unavailable for the selected listing.' }}</p>
+      </div>
+
       <!-- TAB: Portfolio -->
       <div v-else-if="activeTab === 'portfolio'" class="deep-panel">
+      <aside
+        v-if="isAuthenticated && (portfolioForecastLoading || portfolioForecast.ready)"
+        class="deep-analysis__forecast"
+        aria-label="Portfolio 1Y forecast"
+      >
+        <p class="deep-analysis__forecast-label">Portfolio 1Y forecast</p>
+        <p v-if="portfolioForecastLoading && !portfolioForecast.ready" class="deep-analysis__forecast-wait" role="status">
+          Reading published targets for your holdings…
+        </p>
+        <template v-else-if="portfolioForecast.ready">
+          <strong
+            class="deep-analysis__forecast-pct"
+            :class="{ 'deep-analysis__forecast-pct--down': portfolioForecast.changePct < 0 }"
+          >{{ fmtPct(portfolioForecast.changePct, 2) }}</strong>
+          <p class="deep-analysis__forecast-values">
+            {{ fmtMaskInr(portfolioForecast.currentValue) }}
+            <span aria-hidden="true">→</span>
+            {{ fmtMaskInr(portfolioForecast.forecastValue) }}
+          </p>
+          <p class="deep-analysis__forecast-note">
+            Based on {{ portfolioForecast.coveredCount }} of {{ portfolioForecast.totalCount }} stocks
+            that make up {{ portfolioForecast.coveredWeightPct.toFixed(2) }}% of your portfolio.
+          </p>
+        </template>
+      </aside>
+
         <p v-if="sectorAgg?.status === 'unavailable'" role="status">{{ sectorAgg.message }}</p>
         <p v-else class="deep-disclosure">{{ sectorAverageText({ stock_count: 0 }) === 'Not available' ? 'An average is shown only when at least 3 stocks were checked.' : '' }}</p>
+        <p v-if="sectorAgg?.buckets">{{ sectorAgg.buckets.length }} sector groups available for comparison.</p>
+        <details :open="!compact" v-if="sectorAgg?.buckets?.length"><summary>View sector contributors</summary>
         <SectorPerformanceTable
           v-if="sectorAgg?.status !== 'unavailable'"
           :sector-agg="sectorAgg"
           @select-stock="selectStock($event, { markUserChoice: true, switchToPlan: true })"
         />
+        </details>
       </div>
 
       <!-- TAB 2: Find Strong Stocks -->
@@ -880,7 +1143,7 @@ watch(
           <div>
             <h3>Find Strong, Growing Indian Companies</h3>
             <p class="deep-disclosure">
-              Use a 1-click preset or adjust the simple rules below. Tap <strong>Open Plan</strong> on any company to get its full buy/sell steps and rupee ranges.
+              Choose a preset or edit the filters. Open a company to review its evidence.
             </p>
           </div>
 
@@ -979,8 +1242,7 @@ watch(
           <p v-if="screenerResult.status === 'unavailable'" role="status">{{ screenerResult.disclosure }}</p>
           <template v-else>
           <p class="deep-disclosure">
-            Found {{ screenerResult.results?.length || 0 }} matching companies based on reported business numbers.
-            Always check the full Stock Plan before buying.
+            {{ screenerResult.results?.length || 0 }} matches · {{ screenerResult.results?.length ? 'Review matches' : 'Relax filters' }}
           </p>
           <div v-if="screenerResult.results?.length" class="deep-table-wrap">
             <table class="deep-table">
@@ -1035,7 +1297,7 @@ watch(
         <section v-if="dailyReport || scoreboard" class="deep-card">
           <div class="mood-head">
             <div>
-              <h3>Today’s Overall Market Mood</h3>
+              <h3>Market mood · {{ dailyReport?.asOf || dailyReport?.as_of_date || dailyReport?.breadth?.as_of_date || 'Date unavailable' }}</h3>
               <p v-if="dailyReport?.status === 'unavailable'" role="status">{{ dailyReport.message }}</p>
               <p v-else class="deep-disclosure">{{ marketMoodInfo.shortNote }}</p>
             </div>
@@ -1044,7 +1306,9 @@ watch(
             </span>
           </div>
 
-          <div v-if="dailyReport && dailyReport.status !== 'unavailable'" class="deep-metrics">
+          <details v-if="dailyReport && dailyReport.status !== 'unavailable'">
+          <summary>See drivers</summary>
+          <div class="deep-metrics">
             <article class="metric-card">
               <span>Stocks Up vs Down Today</span>
               <strong v-if="dailyReport.breadth?.advancers != null && dailyReport.breadth?.decliners != null">{{ dailyReport.breadth.advancers }} up · {{ dailyReport.breadth.decliners }} down</strong>
@@ -1067,6 +1331,7 @@ watch(
               <small>Tracks the top 500 listed Indian companies including dividends.</small>
             </article>
           </div>
+          </details>
         </section>
 
         <!-- Ask Plain-English Question + Written Deep Research Summary -->
@@ -1107,7 +1372,7 @@ watch(
           </section>
 
           <section class="deep-card">
-            <h3>Full Written Summary for a Stock</h3>
+            <details :open="!compact"><summary>Written stock summary</summary>
             <p class="deep-disclosure">
               Generate a calm, easy-to-read research summary covering long-term performance, strengths, and key risks.
             </p>
@@ -1118,8 +1383,7 @@ watch(
                   <input
                     v-model="memoSymbol"
                     type="text"
-                    list="deep-stock-suggestions"
-                    placeholder="e.g. RELIANCE"
+                    placeholder="Stock symbol"
                   />
                 </label>
                 <button type="submit" class="btn btn--primary" :disabled="loading">
@@ -1146,12 +1410,12 @@ watch(
                 </ul>
               </div>
             </div>
-          </section>
+          </details></section>
         </div>
 
         <!-- Top Ranked Stocks Table -->
         <section v-if="scoreboard && scoreboard.scores?.length" class="deep-card">
-          <h3>Top Ranked Stocks Right Now</h3>
+          <details :open="!compact"><summary>Review ranked stocks</summary>
           <p class="deep-disclosure">
             Ranked from 0 to 100 across growth, business quality, price direction, and calmness. Tap <strong>Open Plan</strong> on any stock for exact rupee ranges.
           </p>
@@ -1193,7 +1457,7 @@ watch(
               </tbody>
             </table>
           </div>
-        </section>
+        </details></section>
       </div>
 
       <!-- TAB 4: Test a Strategy -->
@@ -1243,6 +1507,10 @@ watch(
         <section v-if="backtestResult" class="deep-card">
           <h3>{{ backtestResult.demo ? 'Synthetic Example Result' : 'Historical Result (After Brokerage Costs & Indian Taxes)' }}</h3>
           <p v-if="backtestResult.demo" class="deep-disclosure">This example uses generated prices and the baseline strategy.</p>
+          <p>Net annual return · {{ fmtPct(backtestResult.tearSheet?.netCagrPct) }}
+            <span v-if="backtestResult.tearSheet?.benchmarkCagrPct != null"> · Benchmark {{ fmtPct(backtestResult.tearSheet.benchmarkCagrPct) }}</span>
+          </p>
+          <details :open="!compact"><summary>Review assumptions and costs</summary>
           <div class="deep-metrics">
             <article class="metric-card">
               <span>Yearly Return After Tax</span>
@@ -1275,13 +1543,14 @@ watch(
           <p class="deep-disclosure">
             Historical simulation using current Indian stock tax rules (20% short-term, 12.5% long-term with ₹1.25 lakh yearly exemption) and trading charges. Past results never guarantee future returns.
           </p>
+          </details>
         </section>
       </div>
 
       <!-- TAB 5: Taxes & Privacy -->
       <div v-else-if="activeTab === 'taxes'" class="deep-panel">
         <section v-if="taxLots" class="deep-card">
-          <h3>Your Tax Timing Check (Short-Term vs Long-Term)</h3>
+          <details :open="!compact"><summary>Review lots · {{ taxLotRows.length || "Holding period unknown" }}</summary>
           <p class="deep-disclosure">
             Listed equity with STT: {{ (EQUITY_DELIVERY.stcgRate * 100).toFixed(0) }}% short-term when held {{ EQUITY_DELIVERY.holdingMonthsLong }} months or less; {{ (EQUITY_DELIVERY.ltcgRate * 100).toFixed(1) }}% long-term above ₹{{ EQUITY_DELIVERY.ltcgExemptionInr.toLocaleString('en-IN') }} a year across all holdings; plus {{ (EQUITY_DELIVERY.cessRate * 100).toFixed(0) }}% cess. Surcharge is not estimated without total income. ETF and REIT tax rules: Not available. Lots come from the Zerodha tradebook. No lots means Holding period unknown.
           </p>
@@ -1308,10 +1577,11 @@ watch(
           <p v-else class="deep-disclosure">
             Holding period unknown
           </p>
-        </section>
+        </details></section>
 
         <section class="deep-card">
-          <h3>Your Data &amp; Privacy Controls</h3>
+          <h3>Privacy · {{ valuesHidden ? 'Values hidden' : 'Values visible' }}</h3>
+          <details :open="!compact"><summary>Manage data</summary>
           <p class="deep-disclosure">
             Holdings synced from Kite or Tickertape are stripped of personal details, encrypted with your private key, and kept for up to {{ consent?.retentionMonths || 24 }} months so you can track holding periods. You can pause or permanently delete them anytime.
           </p>
@@ -1336,10 +1606,11 @@ watch(
               Delete All My Saved Data
             </button>
           </div>
+          </details>
         </section>
 
         <section class="deep-card">
-          <h3>Past Signal History</h3>
+          <details :open="!compact"><summary>Past signals</summary>
           <p class="deep-disclosure">
             Tamper-proof log of previous daily stock strength rankings so you can see how scores changed over time.
           </p>
@@ -1364,7 +1635,7 @@ watch(
             </table>
           </div>
           <p v-else class="deep-disclosure">No past signal records published yet.</p>
-        </section>
+        </details></section>
       </div>
     </template>
   </section>
@@ -1542,6 +1813,12 @@ watch(
 }
 
 .deep-search__input {
+  width: 100%;
+  min-width: 0;
+}
+
+.deep-search__field-wrap {
+  position: relative;
   flex: 1 1 min(280px, 100%);
   min-width: 0;
 }
@@ -1570,6 +1847,84 @@ watch(
   font: inherit;
   padding: 0.55rem 0.75rem;
   cursor: pointer;
+}
+
+.deep-pick-list__row--active,
+.deep-pick-list__row:hover,
+.deep-pick-list__row:focus-visible {
+  border-color: var(--accent, #4f46e5);
+  background: color-mix(in srgb, var(--accent, #4f46e5) 8%, var(--surface, white));
+  outline: none;
+}
+
+.deep-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  width: min(100%, 34rem);
+  max-height: 17rem;
+  margin: 0;
+  padding: 0.35rem;
+  gap: 0.2rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface, white);
+  box-shadow: 0 10px 28px rgb(20 35 30 / 16%);
+}
+
+.deep-suggestions .deep-pick-list__hint {
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.deep-suggestions .deep-pick-list__row {
+  padding: 0.48rem 0.6rem;
+  border-color: transparent;
+  border-radius: 0.45rem;
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.deep-suggestions .deep-pick-list__row strong {
+  font-size: 0.9rem;
+}
+
+.deep-suggestions .deep-pick-list__row small {
+  margin-top: 0.12rem;
+  font-size: 0.72rem;
+}
+
+.deep-suggestions .deep-pick-list__row span {
+  display: inline-block;
+  max-width: calc(100% - 7rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.deep-suggestions .deep-pick-list__row--active,
+.deep-suggestions .deep-pick-list__row:hover,
+.deep-suggestions .deep-pick-list__row:focus-visible {
+  border-color: var(--accent, #4f46e5);
+  background: color-mix(in srgb, var(--accent, #4f46e5) 8%, var(--surface, white));
+  outline: none;
+}
+
+@media (max-width: 640px) {
+  .deep-suggestions {
+    width: 100%;
+    max-height: 14rem;
+  }
+}
+
+/* Keep the suggestion panel compact while allowing longer lists to scroll. */
+.deep-suggestions {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .deep-tabs {
@@ -1958,5 +2313,26 @@ watch(
 
 .portfolio-match-bar__stats strong {
   color: var(--ink);
+}
+
+.compact {gap:8px}
+.compact .deep-analysis__head {align-items:center}
+.compact .deep-analysis__title{font-size:1.15rem;margin:0}
+.compact .deep-focus {padding:0;border:none;background:transparent;gap:6px;min-width:0}
+.compact .deep-focus__top{display:block;order:2;font-size:13px}
+.compact summary{cursor:pointer;width:fit-content;padding:3px}
+.compact .deep-focus__header{display:none}
+.compact .deep-search{padding:0;border:none;flex-wrap:nowrap;gap:6px}
+.compact .deep-search__field-wrap{flex:1 1 auto}
+.compact .deep-search input{min-width:0;width:100%}
+.compact .search-caption{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.compact .deep-tabs{padding:0;gap:2px}
+.compact .deep-tab{font-size:13px;padding:7px 9px}
+.compact .deep-panel{min-width:0}
+.tools-toggle{display:none}
+@media(max-width:900px){
+  .tools-toggle{display:block}
+  .compact .signed{display:none}
+  .tool-tab{display:none}
 }
 </style>

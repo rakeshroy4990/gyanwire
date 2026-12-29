@@ -92,7 +92,7 @@ test('HDFCBANK profit-booking uses the analyst sell line and the header shows th
   });
   await mockForecastPlan(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   const forecast = page.getByRole('complementary', { name: 'Portfolio 1Y forecast' });
   await expect(forecast.getByText('Portfolio 1Y forecast')).toBeVisible();

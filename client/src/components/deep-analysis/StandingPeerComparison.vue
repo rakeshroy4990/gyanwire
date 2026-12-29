@@ -6,7 +6,8 @@ defineProps({
 </script>
 
 <template>
-  <div v-if="check.comparisonRows?.length" class="standing-comparison" aria-label="Same-sector peer comparison">
+  <p v-if="check.comparisonRows?.length===1 && check.comparisonRows[0].current">{{ check.comparisonRows[0].symbol }} · No verified comparable companies available yet. Check the reporting periods.</p>
+  <div v-else-if="check.comparisonRows?.length"  class="standing-comparison" aria-label="Same-sector peer comparison">
     <p v-if="check.comparisonSector" class="standing-sector">{{ check.comparisonSector }}</p>
     <div v-if="check.switchDecision" class="standing-decision">
       <div class="standing-decision__header">

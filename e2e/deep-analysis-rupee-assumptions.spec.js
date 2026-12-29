@@ -71,7 +71,7 @@ async function mockPlanApis(page) {
   await page.route('**/api/integrations/tickertape/brief', (route) => route.fulfill(ok({ holdings: [] })));
 }
 
-async function openPlan(page, path = '/share-market/kite/deep-analysis') {
+async function openPlan(page, path = '/share-market/kite/deep-analysis?layout=classic') {
   await mockSignedIn(page);
   await page.addInitScript(() => {
     localStorage.setItem('gyanwire.hideRupees', '0');
@@ -191,7 +191,7 @@ test('Kite cash of zero keeps the buy plan from suggesting a purchase', async ({
     ],
   })));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('RELIANCE');
   await page.getByRole('button', { name: 'Build Stock Plan' }).click();
   await expect(page.getByRole('group', { name: 'Stock Plan filters' })).toBeVisible();
@@ -199,7 +199,7 @@ test('Kite cash of zero keeps the buy plan from suggesting a purchase', async ({
 });
 
 test('Tickertape Deep Analysis shows the same filters and verdict details', async ({ page }) => {
-  await openPlan(page, '/share-market/mcp/deep-analysis');
+  await openPlan(page, '/share-market/mcp/deep-analysis?layout=classic');
   await expect(page.getByRole('button', { name: 'Why this verdict' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'These rupee amounts use your money' })).toHaveCount(0);
 });

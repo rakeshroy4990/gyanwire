@@ -8,7 +8,7 @@ export function useHoldingBrief() {
   const error = ref('');
   let requestId = 0;
 
-  async function load(symbol) {
+  async function load(symbol, selection = null) {
     const ticker = String(symbol || '').trim().toUpperCase();
     const id = ++requestId;
     error.value = '';
@@ -19,11 +19,15 @@ export function useHoldingBrief() {
     }
     loading.value = true;
     try {
-      const data = await fetchHoldingBrief([ticker]);
+      const bse = selection?.exchange === 'BSE';
+      const data = await (bse ? fetchHoldingBrief([ticker], { selection }) : fetchHoldingBrief([ticker]));
       if (id !== requestId) return;
       const rows = data?.holdings || [];
-      const match = rows.find((row) => String(row?.symbol || '').toUpperCase() === ticker);
-      const unlabeled = rows.length === 1 && !String(rows[0]?.symbol || '').trim() ? rows[0] : null;
+      const match = rows.find((row) => String(row?.symbol || '').toUpperCase() === ticker
+        && (!bse || (row.exchange === 'BSE'
+          && (selection.listingId == null || String(row.listingId) === String(selection.listingId))
+          && (!selection.isin || row.isin === selection.isin))));
+      const unlabeled = !bse && rows.length === 1 && !String(rows[0]?.symbol || '').trim() ? rows[0] : null;
       brief.value = match || unlabeled || null;
     } catch (err) {
       if (id !== requestId) return;

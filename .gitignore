@@ -18,3 +18,9 @@ data/lake/
 data/duckdb-spill/
 .duckdb/
 
+
+# Locally supplied exchange archives (not source code)
+/Historical Data/
+
+# Local read-through cache of immutable GCS objects
+data/lake-gcs-cache/

@@ -84,7 +84,7 @@ async function openInfyPlan(page, path) {
   await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible();
 }
 
-for (const path of ['/share-market/kite/deep-analysis', '/share-market/mcp/deep-analysis']) {
+for (const path of ['/share-market/kite/deep-analysis?layout=classic', '/share-market/mcp/deep-analysis?layout=classic']) {
   test(`Stock Plan shows buy-strategy checks on ${path}`, async ({ page }) => {
     await openInfyPlan(page, path);
     await expect(page.getByText('Price Versus Business Value', { exact: true })).toBeVisible();
@@ -167,14 +167,14 @@ async function openSearchedPlan(page, path, symbol, payload, peers = null) {
 }
 
 test('LIC Stock Plan treats zero debt as no reported debt and skips insurer cash ratios', async ({ page }) => {
-  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'LICI', LICI_10Y);
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'LICI', LICI_10Y);
   await expect(page.getByText('Cash Cycle & Hidden Liabilities', { exact: true })).toHaveCount(0);
   await expect(page.getByText(/debt vs own money/i)).toHaveCount(0);
   await expect(page.getByText('Price Versus Business Value', { exact: true })).toBeVisible();
 });
 
 test('bank Stock Plan skips cash-cycle ratios and names the unpublished liability figures', async ({ page }) => {
-  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', HDFC_10Y);
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', HDFC_10Y);
   await expect(page.getByText('Cash Cycle & Hidden Liabilities', { exact: true })).toHaveCount(0);
   await expect(page.getByText('NIM', { exact: true })).toBeVisible();
   await expect(page.getByText(/order book/i)).toHaveCount(0);
@@ -182,7 +182,7 @@ test('bank Stock Plan skips cash-cycle ratios and names the unpublished liabilit
 });
 
 test('HDFCBANK shows price evidence and explains why the company rating is unavailable', async ({ page }) => {
-  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', {
     ...HDFC_10Y,
     marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
     fundamentals: {
@@ -210,7 +210,7 @@ test('HDFCBANK scores filed Finance figures, NII growth and price-to-book value'
     source: filing.source,
     sourceUrl: filing.metricSourceUrls[key] ?? filing.sourceUrl,
   }]));
-  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', {
     ...HDFC_10Y,
     sector: 'NSE/BSE',
     last_raw_close: 859.8,
@@ -245,7 +245,7 @@ test('Standing shows the selected bank plus its top three scored sector peers', 
       industry: 'Banks - Regional', roa_pct: roa,
     },
   });
-  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', {
     ...HDFC_10Y, fundamentals: { ...HDFC_10Y.fundamentals, roa_pct: 1.5 },
   }, [
     bank('ICICIBANK', 2.5), bank('AXISBANK', 0.85), bank('KOTAKBANK', 0.5),
@@ -265,7 +265,7 @@ test('Standing shows the selected bank plus its top three scored sector peers', 
 });
 
 test('Standing remains populated when the peer service is unavailable', async ({ page }) => {
-  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', HDFC_10Y, 'error');
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', HDFC_10Y, 'error');
   const comparison = page.getByRole('table').filter({ hasText: 'Peer score' });
   await expect(comparison.getByRole('row')).toHaveCount(5);
   await expect(comparison.getByRole('row').nth(1)).toContainText('HDFCBANK');
@@ -288,7 +288,7 @@ test('Standing displays actual dated Q2 FY27 bank metrics and three numerical sc
     },
   });
   const selected = asStock(filings.find(row => row.symbol === 'HDFCBANK'));
-  await openSearchedPlan(page, '/share-market/kite/deep-analysis', 'HDFCBANK', {
+  await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', {
     ...HDFC_10Y, ...selected, last_raw_close: 859.8,
     marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
   }, filings.filter(row => row.symbol !== 'HDFCBANK').map(asStock));

@@ -14,7 +14,7 @@ const examples = [
 const stock = ([symbol, revenue_yoy_pct, opm_pct, roe_pct, publishedAt, filingId]) => {
   const metrics = { revenue_yoy_pct, opm_pct, roe_pct };
   const source = 'NSE Integrated Financial Filing (Consolidated)';
-  return { symbol, found: true, fundamentals: {
+  return { symbol, found: true, masterSector: 'Financial Services', masterIndustry: 'Capital Markets', fundamentals: {
     ...metrics, source, as_of_date: '2026-09-30',
     metricEvidence: Object.fromEntries(Object.keys(metrics).map(key => [key, {
       source, period: '2026-09-30', publishedAt,
@@ -48,7 +48,7 @@ test('CAMS uses filed metrics and actual available price history without pausing
   expect(plan.overallRating.score).toEqual(expect.any(Number));
 });
 
-test('explicit business groups survive contradictory vendor classification on filing-backed peers', () => {
+test('master classifications survive contradictory vendor classification on filing-backed peers', () => {
   const current = { ...stock(examples[0]), marketSession: { asOf: '2026-12-27T12:00:00Z' } };
   const peers = examples.slice(1).map(stock);
   // Reproduces the live KFINTECH row: all three metrics were filed, but
@@ -58,6 +58,6 @@ test('explicit business groups survive contradictory vendor classification on fi
   const result = rankStanding({ stock: current, peers });
   expect(result).toMatchObject({ peerCount: 3, sharedPanelSize: 3, score: 76, rankPosition: 4 });
   expect(result.comparisonRows.find(row => row.symbol === 'KFINTECH')).toMatchObject({ peerScore: 89, currentScore: 76, sharedMetrics: 3 });
-  expect(businessTypeFromStock({ symbol: 'THERMAX', fundamentals: { sector: 'Industrials' } })).toBe('order_driven');
+  expect(businessTypeFromStock({ symbol: 'THERMAX', masterIndustry: 'Industrial Machinery', fundamentals: { sector: 'Industrials' } })).toBe('order_driven');
   expect(businessTypeFromStock({ symbol: 'UNMAPPED', fundamentals: { sector: 'Technology', industry: 'Information Technology Services' } })).toBe('it_software');
 });

@@ -1,7 +1,7 @@
 import { BUSINESS_TYPE_OVERRIDES } from './deepAnalysisBusinessOverrides.js';
 import { bankPbModelReference, scoreCompanyMetric, scoreValuationForType } from './deepAnalysisMetricScore.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
-import { referencePeerGroup } from './deepAnalysisPeerGroups.js';
+
 
 const COMPANY_STALE_DAYS = 200;
 
@@ -128,7 +128,7 @@ export function getBusinessType({
   if (!blob || blob === 'nse/bse') return 'unknown';
   if (/\b(etf|reit|bees|gold bond|sovereign gold)\b/.test(blob)) return 'fund_or_trust';
   if (!text(industry) && /^(silver|gold)$/.test(text(sector).toLowerCase())) return 'fund_or_trust';
-  if (/\b(computer age management|depository|registrar)\b/.test(nameBlob)) return 'market_services';
+  if (/\b(depository|registrar)\b/.test(nameBlob)) return 'market_services';
 
   const classified = classifyOperatingBusiness(typeBlob && typeBlob !== 'nse/bse' ? typeBlob : nameBlob, sector, industry);
   if (classified) return classified;
@@ -155,13 +155,13 @@ function classifyOperatingBusiness(blob, sector, industry) {
   if (/\bbanks?\b/.test(blob)) return 'bank';
   if (/\b(nbfc|non[- ]banking|housing finance|mortgage finance|credit services|microfinance)\b/.test(blob)) return 'nbfc';
   if (/\binsurance\b/.test(blob) && !/\bbrokers?\b/.test(blob)) return 'insurer';
-  if (/\b(capital markets|stock exchanges|financial data|depository|registrar|computer age management)\b/.test(blob)) {
+  if (/\b(capital markets|stock exchanges|financial data|depository|registrar)\b/.test(blob)) {
     return 'market_services';
   }
   if (/\b(software|information technology|it services)\b/.test(blob) || /^it$/.test(text(sector).toLowerCase())) {
     return 'it_software';
   }
-  if (/\b(aerospace|defen[cs]e|shipbuilding)\b/.test(blob)) return 'order_driven';
+  if (/\b(industrial machinery|electrical equipment|aerospace|defen[cs]e|shipbuilding)\b/.test(blob)) return 'order_driven';
   if (/\b(lodging|hotel|hospitality|co-?working|rental & leasing)\b/.test(blob)) {
     return 'asset_heavy_services';
   }
@@ -356,6 +356,7 @@ export function sameTypePeerMedians({ businessType, stock, peers = [] } = {}) {
   const pb = [];
   const pev = [];
   for (const peer of peers || []) {
+    if (peer?.valuationOnly) continue;
     const symbol = String(peer?.symbol || '').toUpperCase();
     if (self && symbol && self === symbol) continue;
     if (businessTypeFromStock(peer) !== businessType) continue;
@@ -538,19 +539,14 @@ export function applyBusinessScorecard(checks, {
 
 export function businessTypeFromStock(stock) {
   const fundamentals = stock?.fundamentals || {};
+  const known = value => value != null && !['','unknown','nse/bse','n/a','na','indian stocks','unclassified','other','-'].includes(text(value).toLowerCase());
+  const pick = (...values) => values.find(known);
+  if (fundamentals.nnpa_pct != null && fundamentals.casa_pct != null && fundamentals.cet1_pct != null) return 'bank';
   const classified = getBusinessType({
     symbol: stock?.symbol,
-    sector: fundamentals.sector || stock?.sector,
-    industry: fundamentals.industry || stock?.industry,
+    sector: pick(stock?.masterSector, fundamentals.sector, stock?.sector),
+    industry: pick(stock?.masterIndustry, fundamentals.industry, stock?.industry),
     name: fundamentals.company_name || stock?.name || stock?.companyName,
   });
-  // Explicit symbol memberships represent the actual business, not a data
-  // vendor's broader sector label (e.g. a financial registrar classified as IT).
-  // Keep the manual override file highest priority; industry-inferred groups
-  // may only fill unknown classifications.
-  const manual = BUSINESS_TYPE_OVERRIDES[String(stock?.symbol || '').trim().toUpperCase()];
-  const explicit = referencePeerGroup(stock?.symbol);
-  return manual || explicit?.businessType
-    || (classified === 'unknown' ? referencePeerGroup(stock?.symbol, stock)?.businessType : null)
-    || classified;
+  return classified;
 }

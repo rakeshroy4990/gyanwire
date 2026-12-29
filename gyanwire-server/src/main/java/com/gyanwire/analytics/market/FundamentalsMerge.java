@@ -38,6 +38,11 @@ public final class FundamentalsMerge {
         Map<String, Object> out = new LinkedHashMap<>();
         copyPresent(out, local);
         copyPresent(out, yahoo);
+        if (yahoo!=null && "YAHOO_LIVE_FUNDAMENTALS".equals(yahoo.get("source"))
+                && knownTaxonomy(yahoo.get("sector")) && knownTaxonomy(yahoo.get("industry"))) {
+            out.put("providerSector",yahoo.get("sector"));
+            out.put("providerIndustry",yahoo.get("industry"));
+        }
         if (out.get("pe") == null && tickertape != null && tickertape.get("pe") != null) {
             out.put("pe", tickertape.get("pe"));
         }
@@ -106,6 +111,9 @@ public final class FundamentalsMerge {
                 // Preserve the existing company's verified identity and filing source;
                 // provider observation metadata is separately carried by the field evidence.
                 if ("fetchedAt".equals(key)) out.put(key, value);
+                else if (Set.of("providerSector","providerIndustry").contains(key)
+                        && knownTaxonomy(normalized.get("providerSector")) && knownTaxonomy(normalized.get("providerIndustry"))) out.put(key,value);
+                else if (Set.of("sector","industry").contains(key) && !knownTaxonomy(out.get(key)) && knownTaxonomy(value)) out.put(key, value);
                 else out.putIfAbsent(key, value);
                 continue;
             }
@@ -116,7 +124,7 @@ public final class FundamentalsMerge {
             java.time.LocalDate oldPeriod = date(oldField.get("period"));
             java.time.LocalDate newPeriod = date(newField.get("period"));
             boolean oldVerified = oldPublication != null && !oldPublication.isAfter(asOf)
-                    && oldPeriod != null && !oldPeriod.isAfter(oldPublication) && !oldPeriod.isBefore(asOf.minusDays(200));
+                    && oldPeriod != null && !oldPeriod.isAfter(oldPublication) && !oldPeriod.isBefore(asOf.minusDays((key.startsWith("growth_") || key.startsWith("annual_")) ? 550 : 200));
             boolean newVerified = newPublication != null && !newPublication.isAfter(asOf)
                     && newPeriod != null && !newPeriod.isAfter(newPublication);
             boolean valuation = "pe".equals(key) || "pb".equals(key);
@@ -129,6 +137,11 @@ public final class FundamentalsMerge {
         }
         if (!priorEvidence.isEmpty()) out.put("metricEvidence", priorEvidence);
         return out;
+    }
+
+    private static boolean knownTaxonomy(Object value) {
+        return value != null && !Set.of("", "unknown", "nse/bse", "n/a", "na", "indian stocks", "unclassified", "other", "-")
+                .contains(String.valueOf(value).trim().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static java.time.LocalDate date(Object value) {

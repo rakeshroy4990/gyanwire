@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -36,7 +37,7 @@ public class YahooChartService {
     private static final Duration CACHE_TTL = Duration.ofHours(1);
     private static final Duration SAVED_TTL = Duration.ofMinutes(1);
     private static final Duration FUNDAMENTALS_TTL = Duration.ofDays(1);
-    static final int FUNDAMENTALS_MAP_VERSION = 4;
+    static final int FUNDAMENTALS_MAP_VERSION = 5;
     private static final int MAX_CHARS = 2_000_000;
     private static final TypeReference<List<Map<String, Object>>> BARS = new TypeReference<>() {};
     private static final TypeReference<Map<String, Object>> QUOTE = new TypeReference<>() {};
@@ -165,7 +166,7 @@ public class YahooChartService {
                     // fall through to stale DB backup
                 }
             }
-            if (saved != null && isCurrentMapping(saved)) {
+            if (saved != null && (isCurrentMapping(saved) || mapVersion(saved) == 4)) {
                 Map<String, Object> copy = new LinkedHashMap<>(saved);
                 copy.put("fromCache", true);
                 fundamentalsCache.put(symbol, new CachedFundamentals(Instant.now().plus(SAVED_TTL), copy));
@@ -181,6 +182,22 @@ public class YahooChartService {
 
     public Map<String, Object> savedFundamentals(String rawSymbol) {
         return recallSavedFundamentals(normalizeSymbol(rawSymbol).replaceFirst("\\.(NS|BO)$", ""));
+    }
+
+    public List<String> savedComparableSymbols(String sector, String industry) {
+        return responses.comparableFundamentalSymbols(sector, industry, 100);
+    }
+
+    public List<Map<String,Object>> savedBseValuationPeers(String sector,String industry) {
+        return responses.comparableBseValuations(sector,industry,30);
+    }
+
+    public List<Map<String,Object>> bseValuationCandidates(String sector,String industry) {
+        return responses.bseValuationCandidates(sector,industry,20);
+    }
+
+    public Map<String,Object> observeValuationHistory(Map<String,Object> stock,Instant cutoff) {
+        return ValuationObservationHistory.observe(responses,stock,cutoff);
     }
 
     private Map<String, Object> recallSavedFundamentals(String bare) {
@@ -242,11 +259,115 @@ public class YahooChartService {
             throw new IllegalStateException("Yahoo fundamentals empty");
         }
         try {
-            return mapFundamentals(mapper.readTree(body), bare);
+            var root = mapper.readTree(body);
+            if (bare.endsWith(".BO")) {
+                var identity = root.path("quoteSummary").path("result").path(0).path("quoteType");
+                if (!symbol.equals(identity.path("symbol").asText())
+                        || !java.util.Set.of("BSE","BOM").contains(identity.path("exchange").asText())
+                        || !"EQUITY".equals(identity.path("quoteType").asText()))
+                    throw new IllegalStateException("Unverified BSE listing");
+            }
+            Map<String, Object> mapped = mapFundamentals(root, bare);
+            try {
+                fetchAnnual(encoded, session, mapped);
+            } catch (Exception ignored) { /* keep the successful quote summary */ }
+            mapped.put("annualAttemptAt", Instant.now().toString());
+            return mapped;
         } catch (IllegalStateException ex) {
             throw ex;
         } catch (Exception ex) {
             throw new IllegalStateException("Yahoo fundamentals failed: " + ex.getMessage(), ex);
+        }
+    }
+
+    private void fetchAnnual(String encoded, CrumbSession session, Map<String,Object> mapped) throws Exception {
+        long end = Instant.now().getEpochSecond();
+        long start = LocalDate.now(ZoneOffset.UTC).minusYears(7).atStartOfDay(ZoneOffset.UTC).toEpochSecond();
+        String types = String.join(",", ANNUAL_GROWTH_TYPES.keySet());
+        URI history = URI.create("https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/"
+                + encoded + "?symbol=" + encoded + "&type=" + types + "&period1=" + start + "&period2=" + end
+                + "&crumb=" + URLEncoder.encode(session.crumb(), StandardCharsets.UTF_8));
+        Fetched annual = remote.fetch(history, session.cookie());
+        if (annual != null && annual.body() != null && annual.body().length() <= MAX_CHARS)
+            mapAnnualTimeSeries(mapper.readTree(annual.body()), mapped);
+    }
+
+    // A pre-existing core snapshot can predate annual ingestion. Fetch only
+    // annual fields, once per fresh snapshot. Never refresh the dates of other observations.
+    private final java.util.Set<String> annualInFlight = ConcurrentHashMap.newKeySet();
+    private final java.util.concurrent.Semaphore annualSlots = new java.util.concurrent.Semaphore(2);
+
+    // Directory-resolved BSE equities use their own keys, never the bare NSE cache or alternateListing.
+    private final Map<String,Instant> bseRetryAfter = new ConcurrentHashMap<>();
+
+    /** Exact BSE identity, cache only; never fall back to the same bare NSE ticker. */
+    public Map<String,Object> savedBseFundamentals(String ticker,String code,String isin) {
+        if (ticker == null || !ticker.matches("[A-Z0-9&_-]{1,32}") || code == null || !code.matches("[0-9]{6}")
+                || isin == null || !isin.matches("INE[A-Z0-9]{4}01[A-Z0-9]{2}[0-9]")) return Map.of();
+        String symbol=ticker+".BO";
+        var saved=recallSavedFundamentals("BSE:"+code+":"+isin+":"+symbol);
+        return saved != null && symbol.equals(saved.get("symbol")) && isin.equals(saved.get("isin"))
+                && code.equals(saved.get("bseCode")) ? saved : Map.of();
+    }
+
+    public Map<String,Object> bseFundamentals(String ticker, String code, String isin) {
+        if (ticker == null || !ticker.matches("[A-Z0-9&_-]{1,32}") || code == null || !code.matches("[0-9]{6}")
+                || isin == null || !isin.matches("INE[A-Z0-9]{4}01[A-Z0-9]{2}[0-9]")) return Map.of();
+        String symbol = ticker + ".BO";
+        String key = "BSE:" + code + ":" + isin + ":" + symbol;
+        var saved = recallSavedFundamentals(key);
+        if (saved != null && (!symbol.equals(saved.get("symbol")) || !isin.equals(saved.get("isin"))
+                || !code.equals(saved.get("bseCode")))) saved = null;
+        var fallback = saved == null ? Map.<String,Object>of() : saved;
+        if (isUsableSavedFundamentals(saved) || isProviderCoolingDown()
+                || bseRetryAfter.getOrDefault(key, Instant.EPOCH).isAfter(Instant.now())
+                || !annualInFlight.add(key)) return fallback;
+        if (!annualSlots.tryAcquire()) {
+            annualInFlight.remove(key);
+            return fallback;
+        }
+        try {
+            var facts = fetchFundamentals(symbol, symbol);
+            facts.put("fetchedAt", Instant.now().toString());
+            facts.put("bseCode",code);
+            facts.put("isin",isin);
+            bseRetryAfter.remove(key);
+            responses.remember(fundamentalsKey(key), facts);
+            return facts;
+        } catch (RuntimeException unavailable) {
+            bseRetryAfter.put(key, Instant.now().plus(Duration.ofMinutes(15)));
+            return fallback;
+        } finally {
+            annualSlots.release();
+            annualInFlight.remove(key);
+        }
+    }
+
+    public Map<String,Object> supplementAnnual(String raw, Map<String,Object> saved) {
+        if (!isUsableSavedFundamentals(saved) || saved.containsKey("annualAttemptAt")
+                || saved.containsKey("growth_eps_3y_pct") || isProviderCoolingDown()) return saved;
+        String symbol = normalizeSymbol(raw);
+        if (!symbol.endsWith(".NS") || !annualInFlight.add(symbol)) return saved;
+        if (!annualSlots.tryAcquire()) {
+            annualInFlight.remove(symbol);
+            return saved;
+        }
+        try {
+            String bare = symbol.substring(0, symbol.length()-3);
+            var latest = recallSavedFundamentals(bare);
+            if (latest == null || !java.util.Objects.equals(saved.get("fetchedAt"), latest.get("fetchedAt"))) return saved;
+            if (latest.containsKey("annualAttemptAt")) return latest;
+            var enriched = new LinkedHashMap<>(latest);
+            try {
+                fetchAnnual(URLEncoder.encode(symbol, StandardCharsets.UTF_8), fetchCrumbSession(), enriched);
+            } catch (Exception ignored) { /* keep original timestamps and facts on provider failure */ }
+            enriched.put("annualAttemptAt",Instant.now().toString());
+            responses.remember(fundamentalsKey(bare), enriched);
+            fundamentalsCache.remove(symbol);
+            return enriched;
+        } finally {
+            annualSlots.release();
+            annualInFlight.remove(symbol);
         }
     }
 
@@ -299,7 +420,8 @@ public class YahooChartService {
         out.put("industry", industry);
         out.put("cap_tier", null);
         String asOf = epochDate(stats.path("mostRecentQuarter"));
-        out.put("as_of_date", asOf != null ? asOf : java.time.LocalDate.now(ZoneOffset.UTC).toString());
+        // A retrieval date is not a fiscal reporting period.
+        out.put("as_of_date", asOf);
         out.put("financial_currency", financialCurrency.toUpperCase(Locale.ROOT));
         out.put("ttm_revenue_cr", totalRevenue == null ? null : r2(totalRevenue / 1e7));
         out.put("revenue_yoy_pct", revenueGrowth);
@@ -311,8 +433,10 @@ public class YahooChartService {
         if (dividend == null) dividend = pctInRange(number(summary.path("trailingAnnualDividendYield")), 0, 0.25);
         out.put("dividend_yield_pct", dividend);
         Double pe = firstNumber(summary.path("trailingPE"), stats.path("trailingPE"), financials.path("trailingPE"));
-        if (pe == null) pe = firstNumber(summary.path("forwardPE"), stats.path("forwardPE"), financials.path("forwardPE"));
         out.put("pe", pe);
+        out.put("trailing_pe", pe);
+        out.put("forward_pe", firstNumber(summary.path("forwardPE"), stats.path("forwardPE"), financials.path("forwardPE")));
+        out.put("ebitda_margin_pct", ratioPct(financials.path("ebitdaMargins")));
         out.put("pb", firstNumber(stats.path("priceToBook"), summary.path("priceToBook")));
         out.put("bookValue", number(stats.path("bookValue")));
         out.put("peg", firstNumber(stats.path("pegRatio"), summary.path("pegRatio")));
@@ -330,9 +454,168 @@ public class YahooChartService {
         String sectorName = sector == null ? "" : sector;
         out.put("isFinancial", sectorName.toLowerCase(Locale.ROOT).matches(".*(bank|nbfc|insurance|finance|amc|financial).*"));
         mapStatementFields(first, out);
+        mapAnnualGrowth(first, out);
         out.put("fundamentals_map_version", FUNDAMENTALS_MAP_VERSION);
         out.put("source", "YAHOO_LIVE_FUNDAMENTALS");
         return out;
+    }
+
+    private static final Map<String, String> ANNUAL_GROWTH_TYPES = Map.of(
+            "annualTotalRevenue", "revenue", "annualNetIncome", "profit",
+            "annualDilutedEPS", "eps", "annualOperatingIncome", "operating_income",
+            "annualOperatingCashFlow", "cfo", "annualFreeCashFlow", "fcf",
+            "annualStockholdersEquity", "equity", "annualTotalDebt", "debt",
+            "annualInterestExpense", "interest_expense");
+
+    @SuppressWarnings("unchecked")
+    static void mapAnnualTimeSeries(JsonNode root, Map<String, Object> out) {
+        JsonNode results = root.path("timeseries").path("result");
+        if (!results.isArray()) return;
+        Map<String, Object> evidence = out.get("metricEvidence") instanceof Map<?, ?> existing
+                ? new LinkedHashMap<>((Map<String, Object>) existing) : new LinkedHashMap<>();
+        var annualValues = new LinkedHashMap<String,java.util.TreeMap<LocalDate,Double>>();
+        var annualCurrencies = new LinkedHashMap<String,String>();
+        for (JsonNode series : results) {
+            if (out.get("symbol") instanceof String requested && requested.endsWith(".BO")
+                    && !requested.equals(series.path("meta").path("symbol").path(0).asText())) continue;
+            String type = series.path("meta").path("type").path(0).asText();
+            String metric = ANNUAL_GROWTH_TYPES.get(type);
+            if (metric == null || !series.path(type).isArray()) continue;
+            var dated = new java.util.TreeMap<LocalDate, Double>();
+            String currency = null;
+            boolean inconsistentCurrency = false;
+            for (JsonNode item : series.path(type)) {
+                if (!"12M".equals(item.path("periodType").asText())) continue;
+                Double value = number(item.path("reportedValue"));
+                String reportedCurrency = item.path("currencyCode").asText();
+                if (value == null || reportedCurrency.isBlank()) continue;
+                try {
+                    LocalDate period = LocalDate.parse(item.path("asOfDate").asText());
+                    if (period.isAfter(LocalDate.now(ZoneOffset.UTC))) continue;
+                    if (currency != null && !currency.equals(reportedCurrency)) inconsistentCurrency = true;
+                    currency = reportedCurrency;
+                    dated.put(period, value);
+                } catch (RuntimeException ignored) { /* malformed fiscal date */ }
+            }
+            if (!inconsistentCurrency) {
+                if (!Set.of("debt","interest_expense").contains(metric))
+                    calculateAnnualGrowth(out, evidence, dated, metric, type);
+                if (!dated.isEmpty() && !annualValues.containsKey(metric)) {
+                    annualValues.put(metric, dated);
+                    annualCurrencies.put(metric, currency);
+                }
+            }
+        }
+        annualMargin(out,evidence,annualValues,annualCurrencies,"profit","annual_profit_margin_pct");
+        annualMargin(out,evidence,annualValues,annualCurrencies,"operating_income","annual_operating_margin_pct");
+        var income = annualValues.get("profit");
+        var equity = annualValues.get("equity");
+        if (income != null && equity != null && annualCurrencies.get("profit").equals(annualCurrencies.get("equity"))) {
+            var end = income.lastKey();
+            Double current = equity.get(end), previous = equity.get(end.minusYears(1));
+            if (current != null && previous != null && current > 0 && previous > 0)
+                annualRatio(out,evidence,"annual_roe_pct",end,100*income.get(end)/((current+previous)/2),
+                        "Annual net income / average opening and closing shareholders' equity × 100");
+        }
+        annualRiskRatio(out,evidence,annualValues,annualCurrencies,"debt","equity","annual_debt_to_equity",true,
+                "Year-end total debt / shareholders' equity");
+        annualRiskRatio(out,evidence,annualValues,annualCurrencies,"operating_income","interest_expense","annual_interest_coverage",false,
+                "Annual operating income / interest expense");
+        if (!evidence.isEmpty()) out.put("metricEvidence", evidence);
+    }
+
+    private static void annualRiskRatio(Map<String,Object> out, Map<String,Object> evidence,
+                                        Map<String,java.util.TreeMap<LocalDate,Double>> values, Map<String,String> currencies,
+                                        String numerator,String denominator,String key,boolean nonnegativeNumerator,String calculation) {
+        var amount=values.get(numerator);
+        var base=values.get(denominator);
+        if (amount==null || base==null || !currencies.get(numerator).equals(currencies.get(denominator))) return;
+        var end=amount.lastKey();
+        // Don't pair latest values from different fiscal years or infer zero from an absent item.
+        if (!end.equals(base.lastKey())) return;
+        double n=amount.get(end), d=base.get(end);
+        if (d>0 && (!nonnegativeNumerator || n>=0))
+            annualRatio(out,evidence,key,end,n/d,calculation);
+    }
+
+    private static void annualMargin(Map<String,Object> out, Map<String,Object> evidence,
+                                     Map<String,java.util.TreeMap<LocalDate,Double>> values, Map<String,String> currencies,
+                                     String numerator, String key) {
+        var amount=values.get(numerator);
+        var revenue=values.get("revenue");
+        if (amount==null || revenue==null || !currencies.get(numerator).equals(currencies.get("revenue"))) return;
+        var end=amount.lastKey();
+        Double base=revenue.get(end);
+        if (base!=null && base>0)
+            annualRatio(out,evidence,key,end,100*amount.get(end)/base,"Annual "+numerator+" / annual revenue × 100");
+    }
+
+    private static void annualRatio(Map<String,Object> out,Map<String,Object> evidence,String key,
+                                    LocalDate end,double value,String calculation) {
+        if (!Double.isFinite(value)) return;
+        out.put(key,r2(value));
+        evidence.put(key,Map.of("period",end.toString(),"source","YAHOO_LIVE_FUNDAMENTALS",
+                "basis","annual_statement","calculation",calculation,"retrievedAt",Instant.now().toString()));
+    }
+
+    /** Growth is calculated only from dated annual statements, never price returns
+     * or a trailing-quarter figure. Each field preserves its own comparison period. */
+    private static void mapAnnualGrowth(JsonNode first, Map<String, Object> out) {
+        JsonNode income = first.path("incomeStatementHistory").path("incomeStatementHistory");
+        JsonNode cash = first.path("cashflowStatementHistory").path("cashflowStatements");
+        JsonNode balance = first.path("balanceSheetHistory").path("balanceSheetStatements");
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        annualGrowth(out, evidence, income, "revenue", "totalRevenue");
+        annualGrowth(out, evidence, income, "profit", "netIncome");
+        annualGrowth(out, evidence, income, "eps", "dilutedEPS");
+        annualGrowth(out, evidence, income, "operating_income", "operatingIncome");
+        annualGrowth(out, evidence, cash, "cfo", "totalCashFromOperatingActivities");
+        annualGrowth(out, evidence, cash, "fcf", "freeCashFlow");
+        annualGrowth(out, evidence, balance, "equity", "totalStockholderEquity");
+        if (!evidence.isEmpty()) out.put("metricEvidence", evidence);
+    }
+
+    private static void annualGrowth(Map<String, Object> out, Map<String, Object> evidence,
+                                     JsonNode statements, String metric, String field) {
+        if (!statements.isArray()) return;
+        var dated = new java.util.TreeMap<LocalDate, Double>();
+        for (JsonNode statement : statements) {
+            String period = epochDate(statement.path("endDate"));
+            Double value = number(statement.path(field));
+            if ("freeCashFlow".equals(field) && value == null) {
+                Double operating = number(statement.path("totalCashFromOperatingActivities"));
+                Double capex = number(statement.path("capitalExpenditures"));
+                if (operating != null && capex != null) value = operating - Math.abs(capex);
+            }
+            if (period == null || value == null) continue;
+            LocalDate end = LocalDate.parse(period);
+            if (end.isAfter(LocalDate.now(ZoneOffset.UTC))) continue;
+            dated.put(end, value);
+        }
+        calculateAnnualGrowth(out, evidence, dated, metric, field);
+    }
+
+    private static void calculateAnnualGrowth(Map<String, Object> out, Map<String, Object> evidence,
+                                              java.util.TreeMap<LocalDate, Double> dated, String metric, String field) {
+        if (dated.isEmpty()) return;
+        LocalDate end = dated.lastKey();
+        double current = dated.get(end);
+        for (int years : List.of(1, 3, 5)) {
+            LocalDate start = end.minusYears(years);
+            // Same fiscal year-end, not simply the Nth item of an unordered array.
+            Double base = dated.get(start);
+            if (base == null || base <= 0 || (years > 1 && current < 0)) continue;
+            double cagr = (Math.pow(current / base, 1.0 / years) - 1) * 100;
+            if (!Double.isFinite(cagr)) continue;
+            String key = "growth_" + metric + "_" + years + "y_pct";
+            if (evidence.get(key) instanceof Map<?, ?> existing
+                    && String.valueOf(existing.get("period")).compareTo(end.toString()) > 0) continue;
+            out.put(key, r2(cagr));
+            evidence.put(key, Map.of("period", end.toString(), "comparisonPeriod", start.toString(),
+                    "source", "YAHOO_LIVE_FUNDAMENTALS", "calculation",
+                    "Annual " + field + ": (" + current + " / " + base + ")^(1/" + years + ") - 1",
+                    "basis", "annual_statement"));
+        }
     }
 
     private static void mapStatementFields(JsonNode first, Map<String, Object> out) {
@@ -529,6 +812,37 @@ public class YahooChartService {
         quote.put("lastDividendAmount", lastAmount);
         quote.put("name", companyName(first.path("meta")));
         return quote;
+    }
+
+    /** Uncached, venue-qualified web quote. Never read stored candles or swap exchanges. */
+    public record CurrentQuote(double price, Instant tradedAt, String providerSymbol) {}
+
+    public CurrentQuote currentQuote(String qualifiedSymbol) {
+        if (qualifiedSymbol == null || !qualifiedSymbol.matches("[A-Za-z0-9=&^-]{1,29}\\.(NS|BO)")) return null;
+        try {
+            String encoded = URLEncoder.encode(qualifiedSymbol, StandardCharsets.UTF_8);
+            return currentQuoteFromChart(getJson(URI.create(
+                    "https://query1.finance.yahoo.com/v8/finance/chart/" + encoded
+                            + "?interval=1m&range=1d")), qualifiedSymbol);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    static CurrentQuote currentQuoteFromChart(JsonNode root, String expectedSymbol) {
+        JsonNode result = root.path("chart").path("result");
+        if (!result.isArray() || result.isEmpty()) return null;
+        JsonNode meta = result.get(0).path("meta");
+        if (!expectedSymbol.equalsIgnoreCase(meta.path("symbol").asText())
+                || !"INR".equals(meta.path("currency").asText())) return null;
+        Double price = number(meta.path("regularMarketPrice"));
+        Double epoch = number(meta.path("regularMarketTime"));
+        if (price == null || price <= 0 || epoch == null || epoch <= 0) return null;
+        try {
+            return new CurrentQuote(price, Instant.ofEpochSecond(epoch.longValue()), expectedSymbol);
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     /** Latest traded price from the chart we already proxy. */

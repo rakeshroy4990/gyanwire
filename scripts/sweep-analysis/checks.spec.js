@@ -307,7 +307,7 @@ describe('sweep checks', () => {
     expect(businessTypeFrom({
       sector: 'Technology',
       industry: 'Information Technology Services',
-      name: 'Computer Age Management Services Limited',
+      name: 'Independent Registrar Services Limited',
     })).toBe('market_services');
     expect(businessTypeFrom({ sector: 'Silver', industry: null, name: null })).toBe('fund_or_trust');
   });

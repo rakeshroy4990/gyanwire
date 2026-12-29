@@ -402,10 +402,15 @@ describe('buildDeepAnalysisPlan input guard', () => {
 
 describe('snapshot freshness', () => {
   const session = { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-25' };
+  const webQuote = (price, date = '2026-12-25', exchange = 'NSE') => ({
+    status: 'ok', price, currency: 'INR', exchange, source: 'Yahoo Finance', session: date,
+    tradedAt: `${date}T10:00:00Z`, retrievedAt: '2026-12-26T06:29:00Z',
+  });
 
   it('uses a completed-session price with published book value and rejects a changed share basis', () => {
     const stock = {
       marketSession: session,
+      currentQuote: webQuote(859.8),
       end_date: '2026-12-25',
       last_raw_close: 859.8,
       recentSeries: series([{ date: '2026-12-25', raw: 859.8, adj: 859.8 }]),
@@ -420,29 +425,46 @@ describe('snapshot freshness', () => {
     expect(priceToBook()).toBeNull();
   });
 
-  it('05-A uses a permitted raw quote while retaining the adjusted close separately', () => {
+  it('05-A uses the web quote ahead of broker and historical prices', () => {
     const result = buildStockInput({
       symbol: 'FIXTURE',
       holding: { quantity: 10, price: 861.2, quoteSession: '2026-12-25' },
       stock: {
-        symbol: 'FIXTURE', marketSession: session, end_date: '2026-12-25', last_raw_close: 859.8,
+        symbol: 'FIXTURE', marketSession: session, currentQuote: webQuote(867.4), end_date: '2026-12-25', last_raw_close: 859.8,
       },
     });
-    expect(result.price).toBe(861.2);
+    expect(result.price).toBe(867.4);
     expect(result.snapshot).toMatchObject({
-      executionPrice: { value: 861.2, session: '2026-12-25', source: 'broker' },
+      executionPrice: { value: 867.4, session: '2026-12-25', source: 'web' },
       historicalClose: { value: 859.8, session: '2026-12-25' },
     });
     expect(actionAdviceBlocked(result)).toBe(false);
   });
 
-  it('05-B blocks sizing when the next completed exchange session has no quote or raw close', () => {
+  it('05-B blocks sizing when the web quote is stale even with a broker and history close', () => {
     const result = buildStockInput({
       holding: { price: 861.2, quoteSession: '2026-12-24', quantity: 10 },
-      stock: { marketSession: session, end_date: '2026-12-24', last_raw_close: 859.8 },
+      stock: { marketSession: session, currentQuote: webQuote(862, '2026-12-24'), end_date: '2026-12-25', last_raw_close: 859.8 },
     });
     expect(result.snapshot.executionPrice.status).toBe('stale');
     expect(actionAdviceBlocked(result)).toBe(true);
+  });
+
+  it('never uses even a same-day history or broker price when the web fails', () => {
+    const stock = { symbol: 'FIXTURE', found: true, exchange: 'BSE', marketSession: session,
+      end_date: '2026-12-25', last_raw_close: 859.8, currentQuote: { status: 'missing' } };
+    const holding = { price: 861.2, quoteSession: '2026-12-25', quantity: 10 };
+    const missing = buildStockInput({ stock, holding });
+    expect(missing.price).toBeNull();
+    expect(actionAdviceBlocked(missing)).toBe(true);
+    const plan = buildDeepAnalysisPlan({ stock, holding });
+    expect(plan.position.currentPrice).toBeNull();
+    expect(plan.priceZones.currentPrice).toBeNull();
+    expect(plan.actionAdviceBlocked).toBe(true);
+    stock.currentQuote = webQuote(867.4); // wrong venue
+    expect(buildStockInput({ stock, holding }).price).toBeNull();
+    stock.currentQuote = webQuote(867.4, '2026-12-25', 'BSE');
+    expect(buildStockInput({ stock, holding }).price).toBe(867.4);
   });
 
   it('05-C stamps the period and publication independently and never treats retrieval as publication', () => {
@@ -464,7 +486,7 @@ describe('snapshot freshness', () => {
 
   it('05-D respects explicitly reconciled broker shares and blocks an unresolved adjustment', () => {
     const stock = {
-      marketSession: session, end_date: '2026-12-25', last_raw_close: 50,
+      marketSession: session, currentQuote: webQuote(50), end_date: '2026-12-25', last_raw_close: 50,
       recentSeries: series([
         { date: '2026-12-25', raw: 50, adj: 50 }, { date: '2026-12-24', raw: 100, adj: 50 },
       ]),

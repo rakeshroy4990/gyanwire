@@ -135,10 +135,22 @@ public class QuantAnalyticsController {
         return ResponseEntity.ok(StandardApiResponse.success("OK", out));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private com.gyanwire.analytics.history.ExchangeHistory history;
+
+    @GetMapping("/history/status")
+    public ResponseEntity<StandardApiResponse<Map<String,Object>>> historyStatus() {
+        requireAuthenticatedUser();
+        return ResponseEntity.ok(StandardApiResponse.success("OK",history.stats()));
+    }
+
     @GetMapping("/symbols")
     public ResponseEntity<StandardApiResponse<List<String>>> symbols() {
         requireAuthenticatedUser();
-        return ResponseEntity.ok(StandardApiResponse.success("OK", marketAnalytics.listVerifiedSymbols()));
+        var local=history==null ? List.<String>of() : history.symbols();
+        var all = new java.util.TreeSet<>(local);
+        all.addAll(marketAnalytics.listVerifiedSymbols());
+        return ResponseEntity.ok(StandardApiResponse.success("OK", List.copyOf(all)));
     }
 
     @GetMapping("/symbols/resolve")
@@ -150,17 +162,59 @@ public class QuantAnalyticsController {
             return ResponseEntity.badRequest().body(
                     StandardApiResponse.error("Search text must be 1 to 80 characters.", "VALIDATION_ERROR"));
         }
+        List<Map<String,Object>> matches=history==null ? List.of() : history.search(query);
+        if (!matches.isEmpty()) {
+            // A partial BhavCopy archive must not hide the broader existing NSE directory.
+            var merged = new java.util.ArrayList<Map<String,Object>>(matches);
+            var existing = symbolResolve.resolveCatalog(query);
+            if (existing != null && existing.get("matches") instanceof List<?> rows) {
+                for (Object value : rows) {
+                    if (!(value instanceof Map<?,?> row)) continue;
+                    String symbol = java.util.Objects.toString(row.get("symbol"), "");
+                    String exchange = java.util.Objects.toString(row.get("exchange"), "NSE");
+                    if (symbol.isBlank()) continue;
+                    // NSE catalog represents EQ: preserve other archive series as separate choices.
+                    boolean duplicate = matches.stream().anyMatch(m -> symbol.equalsIgnoreCase(java.util.Objects.toString(m.get("symbol"), ""))
+                            && exchange.equalsIgnoreCase(java.util.Objects.toString(m.get("exchange"), ""))
+                            && (!"NSE".equalsIgnoreCase(exchange) || "EQ".equalsIgnoreCase(java.util.Objects.toString(m.get("series"), ""))));
+                    if (!duplicate) {
+                        var copy = new LinkedHashMap<String,Object>();
+                        row.forEach((k,v) -> copy.put(String.valueOf(k),v));
+                        merged.add(copy);
+                    }
+                }
+            }
+            merged.sort(java.util.Comparator.<Map<String,Object>>comparingInt(m ->
+                    query.equalsIgnoreCase(java.util.Objects.toString(m.get("symbol"), "")) ? 0 :
+                    m.get("priority") instanceof Number n && n.intValue()==0 ? 0 : 1));
+            return ResponseEntity.ok(StandardApiResponse.success("OK",
+                    Map.of("query",query,"unique",merged.size()==1,"matches",merged)));
+        }
         return ResponseEntity.ok(StandardApiResponse.success("OK", symbolResolve.resolve(query)));
+    }
+
+    static Map<String,Object> withoutDirectory(String symbol, Long listingId, String exchange) {
+        if (listingId == null && (exchange.isBlank() || "NSE".equalsIgnoreCase(exchange))) return null;
+        return Map.of("found",false,"symbol",symbol,"message","Listing directory unavailable. Retry this exchange later.");
+    }
+
+    public ResponseEntity<StandardApiResponse<Map<String,Object>>> stock10Y(String symbol,int years) {
+        return stock10Y(symbol,years,null,"");
     }
 
     @GetMapping("/stocks/{symbol}/10y")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> stock10Y(
             @PathVariable String symbol,
-            @RequestParam(defaultValue = "10") int years) {
+            @RequestParam(defaultValue = "10") int years,
+            @RequestParam(required=false) Long listingId, @RequestParam(defaultValue="") String exchange) {
         requireAuthenticatedUser();
         Instant observedAt = Instant.now();
         LocalDate completed = tradingCalendar.latestCompletedSession(observedAt).orElse(null);
-        Map<String, Object> stock = new LinkedHashMap<>(marketAnalytics.analyzeVerifiedStock(symbol, years, completed));
+        var local=history==null ? withoutDirectory(symbol,listingId,exchange) : history.analyze(symbol,listingId,exchange,years,
+                completed==null ? tradingCalendar.todayIst() : completed);
+        Map<String,Object> stock=new LinkedHashMap<>(local!=null ? local :
+                marketAnalytics.analyzeVerifiedStock(symbol,years,completed));
+        stock.put("currentQuote", marketAnalytics.currentWebQuote(stock, exchange, tradingCalendar));
         Map<String, Object> marketSession = new LinkedHashMap<>();
         // The response includes provider observations fetched during the request;
         // their retrieval timestamps must not appear to be after the snapshot.
@@ -169,7 +223,25 @@ public class QuantAnalyticsController {
         marketSession.put("asOf", responseAt.toString());
         marketSession.put("latestCompletedSession", completedAtResponse == null ? null : completedAtResponse.toString());
         stock.put("marketSession", marketSession);
-        return ResponseEntity.ok(StandardApiResponse.success("OK", stock));
+        stock.put("research", ResearchCoverage.describe(stock, responseAt.toString()));
+        var valuationHistory=marketAnalytics.valuationObservationHistory(stock,responseAt);
+        if (valuationHistory!=null && !valuationHistory.isEmpty()) stock.put("valuationHistory",valuationHistory);
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(StandardApiResponse.success("OK", stock));
+    }
+
+    @GetMapping("/stocks/{symbol}/current-quote")
+    public ResponseEntity<StandardApiResponse<Map<String,Object>>> currentQuote(
+            @PathVariable String symbol, @RequestParam(required=false) Long listingId,
+            @RequestParam(defaultValue="") String exchange) {
+        requireAuthenticatedUser();
+        var identity = history == null
+                ? (listingId == null && (exchange.isBlank() || "NSE".equals(exchange))
+                    ? Map.<String,Object>of("symbol",symbol,"exchange","NSE","found",true)
+                    : Map.<String,Object>of("found",false))
+                : history.quoteIdentity(symbol, listingId, exchange);
+        var quote = marketAnalytics.currentWebQuote(identity, exchange, tradingCalendar);
+        return ResponseEntity.ok().header("Cache-Control", "no-store")
+                .body(StandardApiResponse.success("OK", quote));
     }
 
     @GetMapping("/aggregations/sectors")
@@ -181,8 +253,9 @@ public class QuantAnalyticsController {
     @GetMapping("/stocks/peers")
     public ResponseEntity<StandardApiResponse<List<Map<String, Object>>>> savedPeers(
             @RequestParam(required = false) List<String> symbols, @RequestParam(defaultValue = "10") int years,
-            @RequestParam(required = false) String selectedSymbol, @RequestParam(required = false) String sector) {
+            @RequestParam(required=false) Long listingId, @RequestParam(required = false) String selectedSymbol, @RequestParam(required = false) String sector) {
         requireAuthenticatedUser();
+        if (listingId!=null) return ResponseEntity.ok(StandardApiResponse.success("OK",history.peers(listingId,sector)));
         if (selectedSymbol != null && !selectedSymbol.isBlank()) {
             return ResponseEntity.ok(StandardApiResponse.success("OK",
                     marketAnalytics.discoverStandingPeers(selectedSymbol, sector, symbols == null ? List.of() : symbols)));

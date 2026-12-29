@@ -37,7 +37,7 @@ describe('resolveDeepAnalysisSearch', () => {
     expect(result.matches).toEqual(matches);
   });
 
-  it('lets a portfolio holding win over resolve', async () => {
+  it('uses a portfolio holding when the master has no result', async () => {
     const resolveSymbols = vi.fn();
     const result = await resolveDeepAnalysisSearch({
       query: 'Cummins India',
@@ -46,7 +46,7 @@ describe('resolveDeepAnalysisSearch', () => {
       ]),
       resolveSymbols,
     });
-    expect(resolveSymbols).not.toHaveBeenCalled();
+    expect(resolveSymbols).toHaveBeenCalledWith('Cummins India');
     expect(result.kind).toBe('holding');
     expect(result.symbol).toBe('CUMMINSIND');
   });
@@ -97,4 +97,14 @@ describe('instrument identity', () => {
     expect(result.kind).toBe('holding');
     expect(summary.bySymbol.SAME.quantity).toBe(7);
   });
+});
+
+it('preserves exchange and series choices even when a portfolio symbol matches', async () => {
+  const matches = ['NSE','BSE'].map((exchange, i) => ({ listingId: i+1, symbol: 'TEST', exchange, isin: 'INE000000001' }));
+  const result = await resolveDeepAnalysisSearch({
+    query: 'test',
+    portfolioSummary: summarizePortfolioHoldings([{ symbol:'TEST', quantity:2, price:100 }]),
+    resolveSymbols: async () => ({ unique:false, matches }),
+  });
+  expect(result).toMatchObject({ kind:'pick', matches });
 });

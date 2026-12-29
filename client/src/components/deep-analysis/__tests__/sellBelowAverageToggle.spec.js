@@ -8,7 +8,7 @@ describe('Deep Analysis sell-below-average toggle', () => {
   it('keeps the toggle in page memory and passes it into the plan builder', () => {
     expect(page).toContain('allowSellBelowAverage');
     expect(page).toContain('allowSellBelowAverage: allowSellBelowAverage.value');
-    expect(page).toMatch(/watch\(\s*selectedSymbol/);
+    expect(page).toMatch(/watch\(\s*selectedInstrument/);
     expect(plan).toContain('I am willing to sell below my average');
     expect(plan).toContain('Off means sell steps wait until the price is back at your average buy price.');
     expect(plan).toContain('waitForAverageAvailable');

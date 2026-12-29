@@ -15,6 +15,40 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class YahooChartServiceTest {
 
     @Test
+    void annualGrowthUsesDatedFiscalStatementsAndRefusesNegativeBases() throws Exception {
+        var root = new ObjectMapper().readTree("""
+                {"timeseries":{"result":[
+                  {"meta":{"type":["annualDilutedEPS"]},"annualDilutedEPS":[
+                    {"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":20}},
+                    {"asOfDate":"2022-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":10}},
+                    {"asOfDate":"2024-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":16}},
+                    {"asOfDate":"2020-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":5}},
+                    {"asOfDate":"2025-06-30","periodType":"3M","currencyCode":"INR","reportedValue":{"raw":100}}
+                  ]},
+                  {"meta":{"type":["annualNetIncome"]},"annualNetIncome":[
+                    {"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":10}},
+                    {"asOfDate":"2022-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":-5}}
+                  ]},
+                  {"meta":{"type":["annualTotalRevenue"]},"annualTotalRevenue":[
+                    {"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":100}},
+                    {"asOfDate":"2022-03-31","periodType":"12M","currencyCode":"USD","reportedValue":{"raw":50}}
+                  ]}
+                ]}}
+                """);
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        YahooChartService.mapAnnualTimeSeries(root, result);
+        assertThat(result).containsEntry("growth_eps_1y_pct", 25.0)
+                .containsEntry("growth_eps_3y_pct", 25.99)
+                .containsEntry("growth_eps_5y_pct", 31.95)
+                .doesNotContainKeys("growth_profit_3y_pct", "growth_revenue_3y_pct");
+        Map<?, ?> evidence = (Map<?, ?>) result.get("metricEvidence");
+        Map<?, ?> eps = (Map<?, ?>) evidence.get("growth_eps_3y_pct");
+        assertThat(eps.get("period")).isEqualTo("2025-03-31");
+        assertThat(eps.get("comparisonPeriod")).isEqualTo("2022-03-31");
+        assertThat(eps.get("publishedAt")).isNull();
+    }
+
+    @Test
     void separatesSplitBasisFromDividendAdjustedHistoryAndReconstructsPreSplitQuotes() throws Exception {
         var result = new ObjectMapper().readTree("""
                 {"timestamp":[1704067200,1704153600,1704240000],
@@ -198,6 +232,27 @@ class YahooChartServiceTest {
         assertThat(quote.price()).isEqualTo(1927.0);
         assertThat(quote.asOf()).matches("\\d{4}-\\d{2}-\\d{2}");
         assertThat(quote.name()).isEqualTo("Sun Pharmaceutical Industries Limited");
+    }
+
+    @Test
+    void freshExecutionQuoteNeverUsesStoredPricesOrSwitchesVenue() {
+        responses.remember(WebResponseStore.chart("INFY.NS", 3650), List.of(Map.of("close", 1200)));
+        var calls = new java.util.ArrayList<String>();
+        service.useFetcherForTest(uri -> {
+            calls.add(uri.toString());
+            return """
+                {"chart":{"result":[{"meta":{"symbol":"INFY.NS","currency":"INR",
+                "regularMarketPrice":1234.5,"regularMarketTime":1765454400},
+                "indicators":{"quote":[{"close":[999]}]}}]}}
+                """;
+        });
+        assertThat(service.currentQuote("INFY.NS").price()).isEqualTo(1234.5);
+        assertThat(service.currentQuote("INFY.NS").price()).isEqualTo(1234.5);
+        assertThat(service.currentQuote("INFY.BO")).isNull();
+        assertThat(calls).hasSize(3);
+        assertThat(calls.get(2)).contains("INFY.BO");
+        service.useFetcherForTest(uri -> { throw new IllegalStateException("offline"); });
+        assertThat(service.currentQuote("INFY.NS")).isNull();
     }
 
     @Test
@@ -398,7 +453,7 @@ class YahooChartServiceTest {
         assertThat((Double) f.get("debt_to_equity")).isEqualTo(0.0);
         assertThat(f.get("industry")).isEqualTo("Insurance - Life");
         assertThat((Double) f.get("current_ratio")).isCloseTo(6.601, org.assertj.core.data.Offset.offset(0.001));
-        assertThat(f.get("fundamentals_map_version")).isEqualTo(4);
+        assertThat(f.get("fundamentals_map_version")).isEqualTo(5);
         assertThat(f.get("inorganic_ma_flag")).isNull();
     }
 
@@ -459,7 +514,7 @@ class YahooChartServiceTest {
         assertThat((Double) f.get("net_worth")).isCloseTo(90000.0, org.assertj.core.data.Offset.offset(0.01));
         assertThat(f.get("isFinancial")).isEqualTo(false);
         assertThat(f.get("financial_currency")).isEqualTo("INR");
-        assertThat(f.get("fundamentals_map_version")).isEqualTo(4);
+        assertThat(f.get("fundamentals_map_version")).isEqualTo(5);
         assertThat(f.containsKey("inorganic_ma_flag")).isFalse();
     }
 
@@ -710,6 +765,7 @@ class YahooChartServiceTest {
                     quoteSummaryCalls.incrementAndGet();
                     return new YahooChartService.Fetched(summary, null);
                 }
+                if (url.contains("fundamentals-timeseries")) return new YahooChartService.Fetched("{\"timeseries\":{\"result\":[]}}", null);
                 throw new AssertionError("Unexpected provider request " + url);
             }
         });
@@ -732,7 +788,7 @@ class YahooChartServiceTest {
     void reusesSavedGrowthSnapshotEvenWhenValuationDoesNotExist() {
         responses.remember("/api/analytics/fundamentals?symbol=CAMS", Map.of(
                 "revenue_yoy_pct", 12.3, "roe_pct", 20.0, "financial_currency", "INR",
-                "fundamentals_map_version", 4, "fetchedAt", java.time.Instant.now().toString()));
+                "fundamentals_map_version", 5, "fetchedAt", java.time.Instant.now().toString()));
         var reader = new YahooChartService(new ObjectMapper(), responses);
         reader.useFetcherForTest(uri -> { throw new AssertionError("Fresh growth data is already stored"); });
         assertThat(reader.fundamentals("CAMS")).containsEntry("revenue_yoy_pct", 12.3);
@@ -748,7 +804,7 @@ class YahooChartServiceTest {
                 "pe", 12.4,
                 "pb", 1.8,
                 "financial_currency", "INR",
-                "fundamentals_map_version", 4,
+                "fundamentals_map_version", 5,
                 "fetchedAt", java.time.Instant.now().minus(java.time.Duration.ofDays(3)).toString()));
 
         service.clearMemoryForTest();
@@ -814,8 +870,143 @@ class YahooChartServiceTest {
         });
         Map<String, Object> live = service.fundamentals("HDFCBANK");
         assertThat(live.get("fromCache")).isNull();
-        assertThat(live.get("fundamentals_map_version")).isEqualTo(4);
+        assertThat(live.get("fundamentals_map_version")).isEqualTo(5);
         assertThat(live.get("inorganic_ma_flag")).isNull();
         assertThat((Double) live.get("revenue_yoy_pct")).isCloseTo(80.8, org.assertj.core.data.Offset.offset(0.01));
     }
+    @Test
+    void enrichesOldCoreSnapshotOnceWithoutAdvancingItsObservationDate() {
+        var saved = Map.<String,Object>of("financial_currency","INR","fundamentals_map_version",5,
+                "revenue_yoy_pct",12.3,"fetchedAt",java.time.Instant.now().minusSeconds(60).toString());
+        responses.remember("/api/analytics/fundamentals?symbol=TEST", saved);
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        service.useFetcherForTest(uri -> {
+            calls.incrementAndGet();
+            if (!uri.toString().contains("timeseries")) return "fixture";
+            return """
+              {"timeseries":{"result":[{"meta":{"type":["annualDilutedEPS"]},"annualDilutedEPS":[
+                {"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":20}},
+                {"asOfDate":"2022-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":10}}
+              ]}]}}
+              """;
+        });
+        assertThat(service.supplementAnnual("TEST",saved)).containsEntry("growth_eps_3y_pct",25.99)
+                .containsEntry("fetchedAt",saved.get("fetchedAt")).containsEntry("revenue_yoy_pct",12.3);
+        int first = calls.get();
+        assertThat(service.supplementAnnual("TEST",saved)).containsEntry("growth_eps_3y_pct",25.99);
+        assertThat(calls.get()).isEqualTo(first);
+        assertThat(service.supplementAnnual("TEST.BO",saved)).doesNotContainKey("growth_eps_3y_pct");
+    }
+
+    @Test
+    void failedAnnualSupplementKeepsCoreFacts() {
+        var saved = Map.<String,Object>of("financial_currency","INR","fundamentals_map_version",5,
+                "revenue_yoy_pct",0,"fetchedAt",java.time.Instant.now().toString());
+        responses.remember("/api/analytics/fundamentals?symbol=TEST", saved);
+        service.useFetcherForTest(uri -> { throw new IllegalStateException("offline"); });
+        assertThat(service.supplementAnnual("TEST",saved)).containsAllEntriesOf(saved).containsKey("annualAttemptAt");
+    }
+
+    @Test void bseOnlyFactsUseQualifiedIdentityAndIndependentDurableCache() {
+        var count = new java.util.concurrent.atomic.AtomicInteger();
+        service.useFetcherForTest(uri -> {
+            count.incrementAndGet();
+            assertThat(uri.toString()).doesNotContain(".NS");
+            if (!uri.getPath().contains("quoteSummary")) return "test";
+            return """
+                {"quoteSummary":{"result":[{"quoteType":{"symbol":"TEST.BO","exchange":"BSE","quoteType":"EQUITY"},
+                "financialData":{"financialCurrency":"INR","returnOnEquity":{"raw":0.22},"revenueGrowth":{"raw":0.12}}}]}}
+                """;
+        });
+        var facts = service.bseFundamentals("TEST","500001","INE123A01012");
+        assertThat(facts).containsEntry("roe_pct",22d).containsEntry("revenue_yoy_pct",12d);
+        int calls = count.get();
+        var restarted = new YahooChartService(new ObjectMapper(),responses);
+        restarted.useFetcherForTest(uri -> { throw new AssertionError("unexpected provider call"); });
+        assertThat(restarted.bseFundamentals("TEST","500001","INE123A01012")).containsEntry("symbol","TEST.BO");
+        assertThat(restarted.savedBseFundamentals("TEST","500001","INE123A01012")).containsEntry("symbol","TEST.BO");
+        assertThat(restarted.savedBseFundamentals("TEST","500002","INE123A01012")).isEmpty();
+        assertThat(restarted.savedBseFundamentals("TEST","500001","INE123A01013")).isEmpty();
+        assertThat(restarted.savedFundamentals("TEST")).isNull();
+        assertThat(service.bseFundamentals("TEST","500001","")).isEmpty();
+        assertThat(count.get()).isEqualTo(calls);
+        assertThat(service.bseFundamentals("OTHER","500002","INE123A01013")).isEmpty();
+        int afterMismatch = count.get();
+        assertThat(afterMismatch).isGreaterThan(calls);
+        assertThat(service.bseFundamentals("OTHER","500002","INE123A01013")).isEmpty();
+        assertThat(count.get()).isEqualTo(afterMismatch);
+    }
+
+    @Test void annualBseDataMustBelongToSameTickerAndExchange() throws Exception {
+        var out = new java.util.LinkedHashMap<String,Object>();
+        out.put("symbol","TEST.BO");
+        var series = """
+            {"timeseries":{"result":[{"meta":{"symbol":["TEST.NS"],"type":["annualDilutedEPS"]},"annualDilutedEPS":[
+             {"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":20}},
+             {"asOfDate":"2024-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":10}}]}]}}
+            """;
+        YahooChartService.mapAnnualTimeSeries(new ObjectMapper().readTree(series),out);
+        assertThat(out).doesNotContainKey("growth_eps_1y_pct");
+        YahooChartService.mapAnnualTimeSeries(new ObjectMapper().readTree(series.replace("TEST.NS","TEST.BO")),out);
+        assertThat(out).containsEntry("growth_eps_1y_pct",100d);
+    }
+
+    @Test void mapsFinancialHealthFromMatchedAnnualStatementsAndSeparatesValuationBasis() throws Exception {
+        var root = new ObjectMapper().readTree("""
+            {"timeseries":{"result":[
+             {"meta":{"type":["annualTotalRevenue"]},"annualTotalRevenue":[{"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":100}}]},
+             {"meta":{"type":["annualNetIncome"]},"annualNetIncome":[{"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":10}}]},
+             {"meta":{"type":["annualOperatingIncome"]},"annualOperatingIncome":[{"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"USD","reportedValue":{"raw":30}}]},
+             {"meta":{"type":["annualStockholdersEquity"]},"annualStockholdersEquity":[
+              {"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":60}},
+              {"asOfDate":"2024-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":40}}]}
+            ]}}
+            """);
+        var out=new java.util.LinkedHashMap<String,Object>();
+        YahooChartService.mapAnnualTimeSeries(root,out);
+        assertThat(out).containsEntry("annual_profit_margin_pct",10d).containsEntry("annual_roe_pct",20d)
+                .doesNotContainKey("annual_operating_margin_pct");
+        var evidence=(Map<?,?>)((Map<?,?>)out.get("metricEvidence")).get("annual_roe_pct");
+        assertThat(evidence.get("period")).isEqualTo("2025-03-31");
+        assertThat(evidence.get("basis")).isEqualTo("annual_statement");
+        assertThat(evidence.get("publishedAt")).isNull();
+        var snapshot = service.mapFundamentals(new ObjectMapper().readTree("""
+            {"quoteSummary":{"result":[{"financialData":{"financialCurrency":"INR","returnOnEquity":{"raw":0.1},"ebitdaMargins":{"raw":0.14}},
+            "summaryDetail":{"forwardPE":{"raw":12}}}]}}
+            """),"TEST");
+        assertThat(snapshot.get("pe")).isNull();
+        assertThat(snapshot).containsEntry("forward_pe",12d).containsEntry("ebitda_margin_pct",14d);
+    }
+    @Test void annualRiskRatiosRequireSameFiscalYearCurrencyAndValidDenominators() throws Exception {
+        var mapper = new ObjectMapper();
+        String json = """
+            {"timeseries":{"result":[
+             {"meta":{"type":["annualTotalDebt"]},"annualTotalDebt":[{"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":30}}]},
+             {"meta":{"type":["annualStockholdersEquity"]},"annualStockholdersEquity":[{"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":60}}]},
+             {"meta":{"type":["annualOperatingIncome"]},"annualOperatingIncome":[{"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":20}}]},
+             {"meta":{"type":["annualInterestExpense"]},"annualInterestExpense":[{"asOfDate":"2025-03-31","periodType":"12M","currencyCode":"INR","reportedValue":{"raw":5}}]}
+            ]}}
+            """;
+        var out = new java.util.LinkedHashMap<String,Object>();
+        YahooChartService.mapAnnualTimeSeries(mapper.readTree(json),out);
+        assertThat(out).containsEntry("annual_debt_to_equity",.5d).containsEntry("annual_interest_coverage",4d);
+        var evidence=(Map<?,?>)((Map<?,?>)out.get("metricEvidence")).get("annual_debt_to_equity");
+        assertThat(evidence.get("period")).isEqualTo("2025-03-31");
+        assertThat(evidence.get("basis")).isEqualTo("annual_statement");
+        assertThat(evidence.get("publishedAt")).isNull();
+        out.clear();
+        YahooChartService.mapAnnualTimeSeries(mapper.readTree(json.replace("\"raw\":30","\"raw\":0")),out);
+        assertThat(out).containsEntry("annual_debt_to_equity",0d);
+        for (String invalid : java.util.List.of(
+                json.replace("\"raw\":60","\"raw\":-60").replace("\"raw\":5","\"raw\":0"),
+                json.replace("\"currencyCode\":\"INR\",\"reportedValue\":{\"raw\":60","\"currencyCode\":\"USD\",\"reportedValue\":{\"raw\":60")
+                    .replace("\"currencyCode\":\"INR\",\"reportedValue\":{\"raw\":5","\"currencyCode\":\"USD\",\"reportedValue\":{\"raw\":5"),
+                json.replace("annualStockholdersEquity\":[{\"asOfDate\":\"2025-03-31","annualStockholdersEquity\":[{\"asOfDate\":\"2024-03-31")
+                    .replace("annualInterestExpense\":[{\"asOfDate\":\"2025-03-31","annualInterestExpense\":[{\"asOfDate\":\"2024-03-31"))) {
+            out.clear();
+            YahooChartService.mapAnnualTimeSeries(mapper.readTree(invalid),out);
+            assertThat(out).doesNotContainKeys("annual_debt_to_equity","annual_interest_coverage");
+        }
+    }
+
 }

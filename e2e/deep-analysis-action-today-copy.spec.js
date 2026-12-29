@@ -84,7 +84,7 @@ test('a right-sized holding shows Keep holding instead of a ₹0 trade amount', 
   });
   await mockHoldPlan(page);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/share-market/kite/deep-analysis');
+  await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
   await page.getByRole('button', { name: /#2 INFY/ }).click();
   await expect(page.getByText('What to do today')).toBeVisible();

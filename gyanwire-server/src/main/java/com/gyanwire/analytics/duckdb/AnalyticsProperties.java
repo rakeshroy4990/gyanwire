@@ -17,6 +17,7 @@ public class AnalyticsProperties {
     private String localDir = "./data/lake";
     private String gcsBucket = "gyanwire-analytics-lake";
     private String gcsMountDir = "/mnt/lake";
+    private String gcsReadMode = "mount";
     private String gcsEndpoint = "";
     private String memoryLimit = "2GB";
     private int threads = 4;
@@ -75,6 +76,14 @@ public class AnalyticsProperties {
     public void setLocalDir(String localDir) { this.localDir = localDir; }
     public String getGcsBucket() { return gcsBucket; }
     public void setGcsBucket(String gcsBucket) { this.gcsBucket = gcsBucket; }
+    public boolean isGcsSdkCache() { return "sdk_cache".equalsIgnoreCase(gcsReadMode); }
+    public String getGcsReadMode() { return gcsReadMode; }
+    public void setGcsReadMode(String gcsReadMode) {
+        if (!"mount".equalsIgnoreCase(gcsReadMode) && !"sdk_cache".equalsIgnoreCase(gcsReadMode)) {
+            throw new IllegalArgumentException("GCS read mode must be mount or sdk_cache");
+        }
+        this.gcsReadMode = gcsReadMode;
+    }
     public String getGcsMountDir() { return gcsMountDir; }
     public void setGcsMountDir(String gcsMountDir) { this.gcsMountDir = gcsMountDir; }
     public String getGcsEndpoint() { return gcsEndpoint; }

@@ -95,6 +95,8 @@ class Phase4RagLedgerAndFullWiringSpringContextTest {
             ParquetPipelineService.class,
             HistoricalPriceBackfillService.class,
             MarketAnalyticsService.class,
+            com.gyanwire.analytics.history.HistoryLake.class,
+            com.gyanwire.analytics.history.ExchangeHistory.class,
             StockScreenerService.class,
             com.gyanwire.analytics.market.GyanwireRecommendationsService.class,
             DailyQuantReportService.class,
@@ -122,6 +124,11 @@ class Phase4RagLedgerAndFullWiringSpringContextTest {
             QuantAnalyticsController.class
     })
     static class Config {
+        @Bean
+        com.gyanwire.analytics.market.NseFiledFundamentalsService filedFundamentals() {
+            return mock(com.gyanwire.analytics.market.NseFiledFundamentalsService.class);
+        }
+
         @Bean
         JdbcTemplate jdbcTemplate() {
             return mock(JdbcTemplate.class);

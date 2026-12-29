@@ -16,6 +16,7 @@ import {
 } from './deepAnalysisBuyChecks.js';
 import { MIN_SCORE_COVERAGE, weightForCheck, weightsForBusinessType } from './deepAnalysisScoreWeights.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
+import { scoreCompanyMetric } from './deepAnalysisMetricScore.js';
 import { rankStanding } from './deepAnalysisStanding.js';
 import { peerSwitchDecision, peerSwitchScenario } from './deepAnalysisPeerSwitch.js';
 import { applyDecisionToPlan, decidePosition } from './deepAnalysisDecision.js';
@@ -27,6 +28,7 @@ import {
   holdingWithAdjustedAverage,
   priceToFiledBook,
   stockWithAdjustedPrices,
+  companyMetric,
 } from './deepAnalysisStockInput.js';
 import {
   applyBusinessScorecard,
@@ -343,16 +345,19 @@ export function formatSharesLabel(minShares, maxShares) {
   return `about ${lo.toLocaleString('en-IN')}–${hi.toLocaleString('en-IN')} shares`;
 }
 
-export function translateDataSource(source) {
+export function translateDataSource(source, stock = null) {
+  if (stock?.historyIdentity === 'Same issuer, matched by ISIN') return 'Saved history for the same issuer (ISIN matched)';
   switch (String(source || '').toUpperCase()) {
     case 'DUCKDB_LAKE':
       return 'Practice sample data (not real market prices)';
     case 'DUCKDB_YAHOO_CACHE':
       return 'Saved NSE/BSE market history';
     case 'DUCKDB_YAHOO_CACHE_STALE':
-      return 'Offline backup market history';
+      return stock?.provenance?.origin === 'VERIFIED_MARKET' && stock?.end_date && stock?.marketSession?.latestCompletedSession
+        && String(stock.end_date).slice(0, 10) === stock.marketSession.latestCompletedSession
+        ? 'Cached verified market history' : 'Older cached market history';
     case 'YAHOO_LIVE':
-      return 'Live NSE/BSE market history';
+      return 'NSE/BSE market history';
     default:
       return 'Market price history';
   }
@@ -607,7 +612,7 @@ function buildHealthChecks({
   const latestClose = Array.isArray(stock?.recentSeries) && stock.recentSeries.length
     ? num(stock.recentSeries[0]?.raw_close ?? stock.recentSeries[0]?.split_adj_close ?? stock.recentSeries[0]?.close, 0)
     : 0;
-  const effectivePrice = currentPrice > 0 ? currentPrice : latestClose;
+  const effectivePrice = stock?.marketSession ? currentPrice : (currentPrice > 0 ? currentPrice : latestClose);
   const sma50 = num(stock?.sma50, null);
   const sma200 = resolveOneYearAverage(stock);
   const historyYears = num(stock?.trading_days) != null ? num(stock.trading_days) / 252 : null;
@@ -1116,7 +1121,7 @@ function scoreHealthAndOverall({
     scoreRow,
     riskStyle,
   });
-  const businessType = businessTypeFromStock(stock);
+  const businessType = businessTypeFromStock(reportedStock);
   const checks = applyBusinessScorecard(built.checks, {
     businessType,
     fundamentals: stock?.fundamentals || null,
@@ -1131,7 +1136,10 @@ function scoreHealthAndOverall({
   const scoredChecksCount = checks.filter(checkIsUsed).length;
   const uncapped = weightedScore(checks, businessType);
   const decisionScore = uncapped == null ? null : applyRatingCaps(uncapped, checks);
-  const overallScore = coverage.coverageRatio >= MIN_SCORE_COVERAGE ? decisionScore : null;
+  // A price-only scorecard is not a complete company rating when the listing
+  // cannot be classified. Keep the evidence available as market research instead.
+  const classifiedForOverall = !reportedStock?.marketSession || businessType !== 'unknown';
+  const overallScore = classifiedForOverall && coverage.coverageRatio >= MIN_SCORE_COVERAGE ? decisionScore : null;
   let displayChecks = checks;
   let displayCoverage = coverage;
   let provisionalScore = null;
@@ -1147,7 +1155,7 @@ function scoreHealthAndOverall({
     displayChecks = checks.map(check => checkIsUsed(check) ? check : byId.get(check.id) || check);
     providerScoredCount = displayChecks.filter(check => check.provisional && checkIsUsed(check)).length;
     displayCoverage = coverageOf(displayChecks);
-    if (providerScoredCount > 0 && displayCoverage.coverageRatio >= MIN_SCORE_COVERAGE) {
+    if (classifiedForOverall && providerScoredCount > 0 && displayCoverage.coverageRatio >= MIN_SCORE_COVERAGE) {
       const observedScore = weightedScore(displayChecks, businessType);
       provisionalScore = observedScore == null ? null : applyRatingCaps(observedScore, displayChecks);
     }
@@ -1161,6 +1169,56 @@ function scoreHealthAndOverall({
     coverage,
     businessType,
     scoreWeights: weightsForBusinessType(businessType),
+  };
+}
+
+// A research-only baseline is deliberately separate from the sector-specific overall
+// rating and the position decision. Never renormalize missing company checks into a
+// full investment recommendation, and never score an invented neutral price trend.
+const MARKET_RESEARCH_WEIGHTS = { growth: 14, trend: 14, safety: 10, reward: 8, timing: 8 };
+const OPERATING_TYPES = new Set(['order_driven', 'general', 'it_software', 'market_services', 'asset_heavy_services']);
+const CORE_OPERATING_METRICS = [
+  ['revenue_yoy_pct', 'revenueGrowth', 'Revenue growth'],
+  ['opm_pct', 'operatingMargin', 'Operating margin'],
+  ['roe_pct', 'roe', 'Return on equity'],
+];
+
+export function buildCoreResearchRating({ stock, checks, businessType, price }) {
+  if (!stock?.marketSession?.asOf || stock.provenance?.origin !== 'VERIFIED_MARKET'
+      || String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE'
+      || ['SUSPENDED', 'DELISTED'].includes(stock.status)
+      || !(num(stock.trading_days, 0) >= 20)) return null;
+
+  const marketChecks = checks.filter(check => MARKET_RESEARCH_WEIGHTS[check.id] != null
+    && checkIsUsed(check)
+    && (check.id !== 'trend' || (price > 0 && check.statusLabel !== 'Not enough recent price history'
+      && (num(stock.sma50) > 0 || num(stock.sma200) > 0 || num(stock.sma252) > 0))));
+  if (marketChecks.length < 3) return null;
+  const weighted = marketChecks.reduce((total, check) => total + check.score * MARKET_RESEARCH_WEIGHTS[check.id], 0);
+  const weight = marketChecks.reduce((total, check) => total + MARKET_RESEARCH_WEIGHTS[check.id], 0);
+  const marketScore = Math.round(weighted / weight);
+  // Use only verified, recent publication-dated common financial metrics for operating companies.
+  // These supplement (never stand in for) bespoke sector metrics such as book-to-bill or ROCE.
+  const common = OPERATING_TYPES.has(businessType) ? CORE_OPERATING_METRICS.flatMap(([key, id, title]) => {
+    const metric = companyMetric(key, stock.fundamentals, stock.marketSession.asOf, true);
+    const currentDay = String(stock.marketSession.asOf).slice(0, 10);
+    const age = (Date.parse(currentDay) - Date.parse(metric.period)) / 86400000;
+    if (metric.status !== 'ok' || !metric.source || !metric.period || !metric.asOf
+        || metric.period > metric.asOf || !Number.isFinite(age) || age < 0 || age > 200) return [];
+    const score = scoreCompanyMetric(id, metric.value);
+    return score == null ? [] : [{ id, title, value: metric.value, score, period: metric.period, source: metric.source }];
+  }) : [];
+  const companyScore = common.length >= 2
+    ? Math.round(common.reduce((sum, metric) => sum + metric.score, 0) / common.length) : null;
+  const score = companyScore == null ? marketScore : Math.round(0.7 * marketScore + 0.3 * companyScore);
+  return {
+    score, tone: 'mixed', label: companyScore == null ? 'Market research' : 'Core research',
+    marketScore, companyScore, marketChecks: marketChecks.length, companyChecks: common,
+    marketCheckTitles: marketChecks.map(check => check.title),
+    summary: companyScore == null
+      ? `${marketChecks.length} of 5 market checks scored from available verified price history and the current quote where relevant.`
+      : `Market rating ${marketScore}/100 (70%) and common financial rating ${companyScore}/100 (30%); ${marketChecks.length}/5 market and ${common.length}/3 financial checks.`,
+    basisNote: 'Research only. Sector-specific company quality, valuation and peer checks are still required for the full rating.',
   };
 }
 
@@ -1790,7 +1848,7 @@ export function buildDeepAnalysisPlan({
     : 0;
   const stockHistoryPrice = num(stock.last_raw_close) || fallbackSeriesPrice || 0;
   const currentPrice = stockInput.snapshot
-    ? (stockInput.price ?? stockHistoryPrice)
+    ? stockInput.price
     : ((brokerPrice != null && brokerPrice > 0) ? brokerPrice : stockHistoryPrice);
 
   // If live broker price diverges from historical close (e.g., corporate bonus/split or offline fallback),
@@ -1819,9 +1877,9 @@ export function buildDeepAnalysisPlan({
     };
   const marketMood = translateMarketRegime(regime?.regime);
 
-  // Overall rating uses the same history close as Recommendations, unless a split-scale
-  // broker price is required to read unadjusted lake history.
-  const ratingUsesHistoryClose = priceScale === 1 && stockHistoryPrice > 0;
+  // Live plans use the web quote for price-sensitive checks. Historical-only callers
+  // retain the original recommendation scoring basis.
+  const ratingUsesHistoryClose = !stockInput.snapshot && priceScale === 1 && stockHistoryPrice > 0;
   const ratingPrice = ratingUsesHistoryClose ? stockHistoryPrice : currentPrice;
   const ratingStock = ratingUsesHistoryClose ? stock : alignedStock;
   const ratingRecent = ratingUsesHistoryClose
@@ -1938,7 +1996,9 @@ export function buildDeepAnalysisPlan({
         score: null,
         label: 'Not enough data',
         tone: 'mixed',
-        summary: coverage.coverageApplicable === 0
+        summary: sourceStock?.marketSession && ratingBusinessType === 'unknown'
+          ? 'Business classification is unverified. A full company rating requires a verified business type and company-specific checks.'
+          : coverage.coverageApplicable === 0
           ? 'There are no applicable checks to score.'
           : `${displayCoverage.coverageUsed} of ${displayCoverage.coverageApplicable} applicable checks scored. At least ${Math.ceil(displayCoverage.coverageApplicable * MIN_SCORE_COVERAGE)} are needed for an overall rating.`,
         scoredChecksCount: displayCoverage.coverageUsed,
@@ -1969,10 +2029,15 @@ export function buildDeepAnalysisPlan({
       : { score: overallScore, label: 'Mixed', tone: verdictCode, summary: 'Mixed overall — neither clearly strong nor clearly weak, so size carefully.', scoredChecksCount, totalChecksCount, basisNote, ...coverage };
   })();
 
+  const researchRating = overallScore == null
+    ? buildCoreResearchRating({ stock: sourceStock, checks, businessType: ratingBusinessType, price: stockInput.price })
+    : null;
+
   // 2. Position sizing & rupee base
   const ownedShares = Math.max(0, num(holding?.quantity, 0) || 0);
   const ownedValue = ownedShares > 0
-    ? (num(holding?.value) || (currentPrice > 0 ? ownedShares * currentPrice : 0))
+    ? (stockInput.snapshot ? (currentPrice > 0 ? ownedShares * currentPrice : 0)
+      : (num(holding?.value) || (currentPrice > 0 ? ownedShares * currentPrice : 0)))
     : 0;
   const owned = ownedShares > 0 && ownedValue > 0;
   const avgBuyPrice = num(holding?.averagePrice);
@@ -2821,7 +2886,7 @@ export function buildDeepAnalysisPlan({
     sector: stock.sector && stock.sector !== 'NSE/BSE' ? stock.sector : 'Indian Stocks',
     yearsRequested: history.years,
     historyLabel: history.label,
-    dataSourceLabel: translateDataSource(stock.source),
+    dataSourceLabel: translateDataSource(stock.source, sourceStock),
     isSampleData: String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE',
     asOfDate: stock.end_date ? String(stock.end_date).slice(0, 10) : '',
     verdict: {
@@ -2832,6 +2897,7 @@ export function buildDeepAnalysisPlan({
       summary: verdictMeta.summary,
     },
     overallRating,
+    researchRating,
     action,
     position: {
       owned,
@@ -2879,7 +2945,7 @@ export function buildDeepAnalysisPlan({
     tradebookLots: openLots,
   };
 
-  const hasRating = plan.overallRating?.score != null;
+  const hasRating = overallScore != null;
   const resolvedUserCap = userCap != null ? userCap : (profile.maxSinglePct / 100);
   const resolvedRatingCap = ratingCap != null
     ? ratingCap
@@ -2887,7 +2953,7 @@ export function buildDeepAnalysisPlan({
   const decision = decidePosition({
     qty: stockInput.heldQty ?? ownedShares,
     sellableQty: stockInput.sellableQty ?? ownedShares,
-    price: stockInput.price ?? currentPrice,
+    price: stockInput.snapshot ? stockInput.price : (stockInput.price ?? currentPrice),
     portfolioValue: stockInput.portfolioValue ?? totalPortfolioInr,
     ratingCap: resolvedRatingCap,
     userCap: resolvedUserCap,

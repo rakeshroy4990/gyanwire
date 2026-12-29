@@ -1,5 +1,6 @@
 package com.gyanwire.config;
 
+import com.gyanwire.auth.AuthException;
 import com.gyanwire.research.ResearchException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
@@ -22,6 +23,44 @@ import static org.mockito.Mockito.when;
 class ApiExceptionHandlerTest {
 
     private final ApiExceptionHandler handler = new ApiExceptionHandler();
+
+    @Test
+    void missingAccessCookieReturns401WithoutStackTrace(CapturedOutput output) {
+        var request = new MockHttpServletRequest("GET", "/api/auth/me");
+        var response = handler.auth(new AuthException("Not authenticated.", "AUTH_UNAUTHORIZED", 401), request);
+        assertThat(response.getStatusCode().value()).isEqualTo(401);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getErrorCode()).isEqualTo("AUTH_UNAUTHORIZED");
+        assertThat(output).contains("GET /api/auth/me 401 AUTH_UNAUTHORIZED Not authenticated.")
+                .doesNotContain("AuthException", "WARN");
+    }
+
+    @Test
+    void invalidRefreshCookieReturns401WithoutStackTrace(CapturedOutput output) {
+        var request = new MockHttpServletRequest("POST", "/api/auth/refresh");
+        var response = handler.auth(new AuthException("Refresh token is invalid.", "AUTH_REFRESH_INVALID", 401), request);
+        assertThat(response.getStatusCode().value()).isEqualTo(401);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getErrorCode()).isEqualTo("AUTH_REFRESH_INVALID");
+        assertThat(output).contains("POST /api/auth/refresh 401 AUTH_REFRESH_INVALID Refresh token is invalid.")
+                .doesNotContain("AuthException", "WARN");
+    }
+
+    @Test
+    void failedSignInStillLogsWarning(CapturedOutput output) {
+        var request = new MockHttpServletRequest("POST", "/api/auth/login");
+        var response = handler.auth(new AuthException("Invalid email or password", "AUTH_INVALID_CREDENTIALS", 401), request);
+        assertThat(response.getStatusCode().value()).isEqualTo(401);
+        assertThat(output).contains("POST /api/auth/login 401 AUTH_INVALID_CREDENTIALS", "AuthException");
+    }
+
+    @Test
+    void unexpectedAuthServerFailureStillLogsStack(CapturedOutput output) {
+        var request = new MockHttpServletRequest("GET", "/api/auth/me");
+        var response = handler.auth(new AuthException("Unexpected failure", "AUTH_ERROR", 500), request);
+        assertThat(response.getStatusCode().value()).isEqualTo(500);
+        assertThat(output).contains("GET /api/auth/me 500 AUTH_ERROR", "AuthException");
+    }
 
     @Test
     void logsTheRequestStatusCodeAndStack(CapturedOutput output) {

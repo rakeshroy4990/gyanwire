@@ -1,13 +1,15 @@
 import { expect, test, vi } from 'vitest';
 import { useQuantAnalytics } from '../useQuantAnalytics.js';
-import { fetchSavedStockPeers, fetchStock10YAnalytics, generateDeepAnalysisMemo } from '../../services/analytics.service.js';
+import { fetchSavedStockPeers, fetchStock10YAnalytics, fetchCurrentStockQuote, generateDeepAnalysisMemo } from '../../services/analytics.service.js';
 
 vi.mock('../../services/analytics.service.js', async importOriginal => ({
   ...(await importOriginal()),
   fetchStock10YAnalytics: vi.fn(),
+  fetchCurrentStockQuote: vi.fn(),
   fetchSavedStockPeers: vi.fn().mockResolvedValue([]),
   fetchSectorAggregation: vi.fn().mockResolvedValue(null),
   generateDeepAnalysisMemo: vi.fn(),
+  askQuantRag: vi.fn(),
 }));
 
 function deferred() {
@@ -69,4 +71,82 @@ test('standing discovers peers for a selected stock with no holding or reference
   await analytics.loadPeerStocks([], 10, { symbol: 'SEARCHED', fundamentals: { sector: 'Chemicals' } });
   expect(fetchSavedStockPeers).toHaveBeenCalledWith([], 10, 'SEARCHED', 'Chemicals');
   expect(analytics.peerStocks.value).toEqual([peer]);
+});
+
+test('refuses a response for another exchange or listing ID even with the same ticker', async () => {
+  const analytics = useQuantAnalytics();
+  const selected = { listingId: 21, exchange: 'NSE', isin: 'INE040A01034' };
+  fetchStock10YAnalytics.mockReset().mockResolvedValueOnce({
+    found: true, symbol: 'HDFCBANK', listingId: 22, exchange: 'BSE', isin: selected.isin,
+  }).mockResolvedValueOnce({ found: true, symbol: 'HDFCBANK', ...selected });
+  await analytics.loadStock10Y('HDFCBANK', 10, selected);
+  expect(analytics.stock10Y.value).toBeNull();
+  expect(analytics.error.value).toContain('did not match');
+  await analytics.loadStock10Y('HDFCBANK', 10, selected);
+  expect(analytics.stock10Y.value).toMatchObject(selected);
+});
+
+test('refuses incorrect issuer identity even when the ticker and exchange agree', async () => {
+  const analytics = useQuantAnalytics();
+  fetchStock10YAnalytics.mockReset().mockResolvedValueOnce({
+    found: true, symbol: 'HDFCBANK', listingId: 21, exchange: 'NSE', isin: 'INEWRONG',
+  });
+  await analytics.loadStock10Y('HDFCBANK', 10, { listingId: 21, exchange: 'NSE', isin: 'INE040A01034' });
+  expect(analytics.stock10Y.value).toBeNull();
+  expect(analytics.error.value).toContain('did not match');
+});
+
+test('quote refresh only updates the active listing and clears the quote on web failure', async () => {
+  const session = { latestCompletedSession: '2026-12-28' };
+  const first = { found: true, symbol: 'A', listingId: 1, exchange: 'NSE', marketSession: session, currentQuote: { status: 'ok', price: 123 } };
+  const second = { ...first, symbol: 'B', listingId: 2, currentQuote: { status: 'ok', price: 200 } };
+  fetchStock10YAnalytics.mockReset().mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+  const pending = deferred();
+  fetchCurrentStockQuote.mockReset().mockReturnValueOnce(pending.promise);
+  const analytics = useQuantAnalytics();
+  await analytics.loadStock10Y('A');
+  const refresh = analytics.refreshCurrentQuote();
+  await analytics.loadStock10Y('B');
+  pending.resolve({ status: 'ok', price: 999 });
+  await refresh;
+  expect(analytics.stock10Y.value.currentQuote.price).toBe(200);
+  fetchCurrentStockQuote.mockRejectedValueOnce(new Error('offline'));
+  await analytics.refreshCurrentQuote();
+  expect(analytics.stock10Y.value.currentQuote).toEqual({ status: 'missing' });
+  expect(analytics.stock10Y.value.symbol).toBe('B');
+});
+
+test('venue switch rejects late results even after a failed second request', async () => {
+  const a = useQuantAnalytics();
+  const delayed = deferred();
+  fetchStock10YAnalytics.mockReset().mockReturnValueOnce(delayed.promise).mockRejectedValueOnce(new Error('offline'));
+  const old = a.loadStock10Y('S', 10, { listingId: 1, exchange: 'NSE' });
+  await a.loadStock10Y('S', 3, { listingId: 2, exchange: 'BSE' });
+  delayed.resolve({ symbol:'S', found:true, listingId:1, exchange:'NSE' });
+  await old;
+  expect(a.stock10Y.value).toBeNull();
+  expect(a.error.value).toBe('offline');
+});
+test('failed peers can retry without clearing the stock', async () => {
+  const a = useQuantAnalytics();
+  fetchStock10YAnalytics.mockResolvedValueOnce({symbol:'S',found:true});
+  await a.loadStock10Y('S');
+  fetchSavedStockPeers.mockRejectedValueOnce(new Error('timeout')).mockResolvedValueOnce([]);
+  await a.loadPeerStocks(['P']);
+  expect(a.peerState.value).toBe('failed');
+  expect(a.stock10Y.value.symbol).toBe('S');
+  await a.loadPeerStocks(['P']);
+  expect(a.peerState.value).toBe('empty');
+});
+
+test('10 changing stocks clears a delayed assistant answer',async()=>{
+  const previous=deferred();
+  const {askQuantRag}=await import('../../services/analytics.service.js');
+  askQuantRag.mockReturnValueOnce(previous.promise);
+  const a=useQuantAnalytics();
+  const pending=a.queryRag('test','A');
+  a.clearStockSelection();
+  previous.resolve({answer:'A'});
+  await pending;
+  expect(a.ragAnswer.value).toBeNull();
 });

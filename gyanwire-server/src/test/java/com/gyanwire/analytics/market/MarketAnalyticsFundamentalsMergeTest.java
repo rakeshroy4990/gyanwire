@@ -10,6 +10,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class MarketAnalyticsFundamentalsMergeTest {
     @Test
+    void fillsOnlyUnknownTaxonomyWithoutReplacingKnownClassification() {
+        var day=LocalDate.parse("2026-12-29");
+        var provider=Map.<String,Object>of("sector","Basic Materials","industry","Steel");
+        var result=FundamentalsMerge.overlayEvidence(Map.of("sector","NSE/BSE","industry","Unknown"),provider,day);
+        assertThat(result).containsEntry("sector","Basic Materials").containsEntry("industry","Steel");
+        var known=FundamentalsMerge.overlayEvidence(Map.of("sector","Technology","industry","Software"),provider,day);
+        assertThat(known).containsEntry("sector","Technology").containsEntry("industry","Software");
+    }
+
+    @Test
+    void preservesProviderTaxonomyAsASeparateCoherentPair() {
+        var day=LocalDate.parse("2026-12-29");
+        var provider=Map.<String,Object>of("sector","Basic Materials","industry","Specialty Chemicals","source","YAHOO_LIVE_FUNDAMENTALS");
+        var result=FundamentalsMerge.overlayEvidence(Map.of("sector","Chemicals","industry","Other chemicals"),provider,day);
+        assertThat(result).containsEntry("sector","Chemicals").containsEntry("industry","Other chemicals")
+                .containsEntry("providerSector","Basic Materials").containsEntry("providerIndustry","Specialty Chemicals");
+    }
+    @Test
     @SuppressWarnings("unchecked")
     void usesPublishedDatabaseRevenueBeforeProviderObservationAndMergesAllOtherFields() throws Exception {
         var catalog = org.mockito.Mockito.mock(com.gyanwire.analytics.duckdb.LakeCatalogRepository.class);
@@ -33,7 +51,7 @@ class MarketAnalyticsFundamentalsMergeTest {
                             "revenue_yoy_pct", 12.3)));
             var cached = Map.<String, Object>of("revenue_yoy_pct", 99.0, "roe_pct", 20.0,
                     "as_of_date", period, "source", "YAHOO_LIVE_FUNDAMENTALS",
-                    "fetchedAt", now.toString(), "financial_currency", "INR", "fundamentals_map_version", 4);
+                    "fetchedAt", now.toString(), "financial_currency", "INR", "fundamentals_map_version", 5);
             org.mockito.Mockito.when(yahoo.savedFundamentals("CAMS")).thenReturn(cached);
             var market = new MarketAnalyticsService(duck, storage, catalog, null, null, provider, null);
             var stock = Map.<String, Object>of("symbol", "CAMS", "found", true);
@@ -59,7 +77,7 @@ class MarketAnalyticsFundamentalsMergeTest {
         org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(yahoo);
         var market = new MarketAnalyticsService(null, null, catalog, null, null, provider, null);
         var live = Map.<String, Object>of("revenue_yoy_pct", 14.0, "opm_pct", 30.0, "source", "YAHOO_LIVE_FUNDAMENTALS",
-                "fetchedAt", java.time.Instant.now().toString(), "financial_currency", "INR", "fundamentals_map_version", 4);
+                "fetchedAt", java.time.Instant.now().toString(), "financial_currency", "INR", "fundamentals_map_version", 5);
         org.mockito.Mockito.when(yahoo.fundamentals("CAMS")).thenReturn(live);
         var result = (Map<String, Object>) market.attachSelectedFundamentals(Map.of("symbol", "CAMS", "found", true)).get("fundamentals");
         assertThat(result).containsEntry("revenue_yoy_pct", 14.0).containsEntry("opm_pct", 30.0);

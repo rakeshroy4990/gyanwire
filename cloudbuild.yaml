@@ -38,6 +38,12 @@ substitutions:
   _VITE_BACKEND_URL: https://gyanwire-r5eanyyt6a-el.a.run.app
   _VITE_GOOGLE_OAUTH_CLIENT_ID: 1023853361537-d6n3qjsic736ga3p140va3gq1iqtq4is.apps.googleusercontent.com
   _UI_ORIGIN: ""
+  _HISTORY_BUCKET: gyanwire-analytics-lake
+  _HISTORY_JOB: gyanwire-history-ingest
+  _HISTORY_SERVICE_ACCOUNT: 1023853361537-compute@developer.gserviceaccount.com
+  # Keep ingestion disabled until the authorized source and pilot are approved.
+  _HISTORY_ARCHIVE_AUTHORIZED: "false"
+  _HISTORY_ARCHIVE_DIRECTORY: ""
 
 options:
   logging: CLOUD_LOGGING_ONLY
@@ -91,6 +97,13 @@ steps:
           printf 'UI_ORIGIN: %s\n' "${_UI_ORIGIN}" >> "$${ENV_FILE}"
         fi
 
+        HISTORY_FLAGS=()
+        if [ -n "${_HISTORY_BUCKET}" ]; then
+          grep -vE '^(DUCKDB_LAKE_PROVIDER|DUCKDB_LAKE_GCS_BUCKET|DUCKDB_LAKE_GCS_READ_MODE|APP_RUNTIME_MODE|MARKET_ARCHIVE_INCREMENTAL):' "$${ENV_FILE}" > history-env.yaml
+          printf 'APP_RUNTIME_MODE: combined\nDUCKDB_LAKE_PROVIDER: gcs\nDUCKDB_LAKE_GCS_READ_MODE: mount\nMARKET_ARCHIVE_INCREMENTAL: "false"\nDUCKDB_LAKE_GCS_BUCKET: %s\n' "${_HISTORY_BUCKET}" >> history-env.yaml
+          ENV_FILE=history-env.yaml
+          HISTORY_FLAGS=(--execution-environment=gen2 --add-volume=name=marketlake,type=cloud-storage,bucket=${_HISTORY_BUCKET},readonly=true --add-volume-mount=volume=marketlake,mount-path=/mnt/lake)
+        fi
         gcloud run deploy "${_SERVICE}" \
           --project="${PROJECT_ID}" \
           --region="${_REGION}" \
@@ -103,11 +116,38 @@ steps:
           --max-instances="${_MAX_INSTANCES}" \
           --port=8080 \
           --timeout=300 \
+          "$${HISTORY_FLAGS[@]}" \
           --cpu-boost \
           --cpu-throttling \
           --startup-probe=httpGet.path=/api/health,httpGet.port=8080,periodSeconds=5,timeoutSeconds=3,failureThreshold=36 \
           --env-vars-file="$${ENV_FILE}" \
           --set-secrets=SPRING_DATASOURCE_URL=gyanwire-spring-datasource-url:latest,SPRING_DATASOURCE_USERNAME=gyanwire-spring-datasource-username:latest,SPRING_DATASOURCE_PASSWORD=gyanwire-spring-datasource-password:latest,JWT_SECRET=gyanwire-jwt-secret:latest,LLM_API_KEY=gyanwire-llm-api-key:latest,MCP_API_KEY=gyanwire-mcp-api-key:latest,GITHUB_TOKEN=gyanwire-github-token:latest \
+          --quiet
+
+  - id: deploy-history-job
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    waitFor: [deploy]
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        if [ -z "${_HISTORY_BUCKET}" ]; then
+          echo "Historical worker deployment disabled without a configured GCS bucket."
+          exit 0
+        fi
+        # Same immutable image as the app; standalone history runner, no API or other scheduled tasks.
+        gcloud run jobs deploy "${_HISTORY_JOB}" \
+          --project="${PROJECT_ID}" --region="${_REGION}" \
+          --image="${_LOCATION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE}:${BUILD_ID}" \
+          --service-account="${_HISTORY_SERVICE_ACCOUNT}" \
+          --tasks=1 --parallelism=1 --max-retries=0 --cpu=1 --memory=2Gi --task-timeout=900s \
+          --add-volume=name=historylake,type=cloud-storage,bucket=${_HISTORY_BUCKET},readonly=true \
+          --add-volume-mount=volume=historylake,mount-path=/mnt/lake \
+          --set-env-vars="DUCKDB_LAKE_GCS_BUCKET=${_HISTORY_BUCKET},MARKET_ARCHIVE_AUTHORIZED=${_HISTORY_ARCHIVE_AUTHORIZED},MARKET_ARCHIVE_DIRECTORY=${_HISTORY_ARCHIVE_DIRECTORY}" \
+          --set-secrets=SPRING_DATASOURCE_URL=gyanwire-spring-datasource-url:latest,SPRING_DATASOURCE_USERNAME=gyanwire-spring-datasource-username:latest,SPRING_DATASOURCE_PASSWORD=gyanwire-spring-datasource-password:latest \
+          --command=java \
+          --args='-XX:MaxRAMPercentage=45.0,-Dloader.main=com.gyanwire.analytics.history.HistoryIngestionMain,-cp,/app/app.jar,org.springframework.boot.loader.launch.PropertiesLauncher,sync' \
           --quiet
 
 images:

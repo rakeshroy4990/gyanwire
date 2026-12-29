@@ -27,7 +27,7 @@ describe('getBusinessType', () => {
     expect(getBusinessType({
       sector: 'Technology',
       industry: 'Information Technology Services',
-      name: 'Computer Age Management Services Limited',
+      name: 'Independent Registrar Services Limited',
     })).toBe('market_services');
     expect(getBusinessType({
       sector: 'Technology',

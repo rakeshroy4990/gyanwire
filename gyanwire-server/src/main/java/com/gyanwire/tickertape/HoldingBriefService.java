@@ -91,6 +91,83 @@ public class HoldingBriefService {
         return body;
     }
 
+    /** Listing-level cache is isolated from ticker-level portfolio research. */
+    public Map<String,Object> lookupListing(UUID userId, Map<String,Object> listing) {
+        if (userId == null) throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
+        String symbol=String.valueOf(listing.getOrDefault("symbol",""));
+        String code=String.valueOf(listing.getOrDefault("bseCode","")), isin=String.valueOf(listing.getOrDefault("isin",""));
+        if (!"BSE".equals(listing.get("venue")) || !code.matches("[0-9]{6}") || !isin.matches("INE[A-Z0-9]{9}")
+                || !(listing.get("listingId") instanceof Number) || symbol.isBlank()) return Map.of("holdings",List.of());
+        String key="BSE:"+code+":"+isin+":"+symbol;
+        Map<String,Object> row;
+        Future<Map<String,Object>> pending=workers.submit(() -> {
+            synchronized (refreshLocks[(key.hashCode() & Integer.MAX_VALUE) % refreshLocks.length]) {
+                Cached local=cache.get(key);
+                if(local!=null && local.until().isAfter(Instant.now())) return current(local.row());
+                var saved=responses.recallFresh(WebResponseStore.brief(key),MAP,FRESH)
+                        .filter(r -> Boolean.TRUE.equals(r.get("researchIdentityVerified")));
+                if(saved.isPresent()) return current(saved.get());
+                var fresh=bseBrief(listing,code,isin);
+                boolean hit=Boolean.TRUE.equals(fresh.get("researchIdentityVerified"))
+                        && "available".equals(fresh.get("researchStatus"));
+                cache.put(key,new Cached(Instant.now().plus(hit?FRESH:MISS),fresh));
+                if(hit) responses.remember(WebResponseStore.brief(key),fresh);
+                return fresh;
+            }
+        });
+        try { row=pending.get(25,TimeUnit.SECONDS); }
+        catch(Exception ex) { pending.cancel(true); row=blank(symbol); row.put("researchStatus","provider_unavailable"); }
+        var result=new LinkedHashMap<>(row);
+        result.put("symbol",symbol);
+        result.put("listingId",listing.get("listingId"));
+        result.put("exchange","BSE");
+        result.put("isin",isin);
+        return Map.of("holdings",List.of(result));
+    }
+
+    private Map<String,Object> bseBrief(Map<String,Object> listing,String code,String isin) {
+        String symbol=String.valueOf(listing.get("symbol")), company=java.util.Objects.toString(listing.get("companyName"),"");
+        var row=blank(symbol);
+        row.put("name",company);
+        row.put("sector",java.util.Objects.toString(listing.get("sector"),""));
+        row.put("providerExchange","BSE");
+        String root="https://api.moneycontrol.com/mcapi/v1/";
+        String issuer=java.util.Objects.toString(listing.get("issuerSymbol"),"");
+        if (!issuer.isBlank() && SYMBOL.matcher(issuer).matches()) {
+            // Directory proves the same issuer; the provider's NSE observation remains labelled NSE.
+            var nse=refreshIfNeeded(issuer);
+            if (Boolean.TRUE.equals(nse.get("researchIdentityVerified")) &&
+                    (!java.util.Objects.toString(nse.get("target"),"").isBlank()
+                     || !java.util.Objects.toString(nse.get("median"),"").isBlank()
+                     || !asRows(nse.get("notes")).isEmpty())) {
+                var mapped=new LinkedHashMap<>(nse);
+                mapped.put("providerExchange","NSE");
+                mapped.put("researchStatus","available");
+                return mapped;
+            }
+        }
+        String id=HoldingBriefTexts.verifiedBseScId(fetch(root+"stock/search?query="+encode(code)),code,isin);
+        if(id.isEmpty() && !company.isBlank())
+            id=HoldingBriefTexts.verifiedBseScId(fetch(root+"stock/search?query="+encode(company)),code,isin);
+        if(id.isEmpty()) { row.put("researchStatus","identity_unavailable"); return row; }
+        row.put("researchIdentityVerified",true);
+        String sc=encode(id);
+        var target=CompletableFuture.supplyAsync(() -> HoldingBriefTexts.target(fetch(root+"stock/estimates/price-forecast?scId="+sc+"&ex=B&deviceType=W")),io);
+        var consensus=CompletableFuture.supplyAsync(() -> HoldingBriefTexts.consensus(fetch(root+"stock/estimates/analyst-rating?deviceType=W&scId="+sc+"&ex=B")),io);
+        var ideas=CompletableFuture.supplyAsync(() -> fetch(root+"broker-research/stock-ideas?scId="+sc+"&start=0&limit=200"),io);
+        try { CompletableFuture.allOf(target,consensus,ideas).get(15,TimeUnit.SECONDS); }
+        catch(Exception ex) { /* independent completed evidence remains usable */ }
+        var t=finished(target,new HoldingBriefTexts.Target("","",""));
+        var c=finished(consensus,new HoldingBriefTexts.Consensus("","",List.of()));
+        var n=finished(ideas,null);
+        row.put("target",t.mean()); row.put("high",t.high()); row.put("low",t.low());
+        row.put("consensus",c.label()); row.put("analysts",c.analysts()); row.put("ratings",c.ratings());
+        row.put("calls",HoldingBriefTexts.recentNotes(HoldingBriefTexts.calls(n),java.time.LocalDate.now()));
+        row.put("notes",HoldingBriefTexts.recentNotes(HoldingBriefTexts.notes(n),java.time.LocalDate.now()));
+        row.put("researchStatus",t.mean().isBlank() && c.label().isBlank() && asRows(row.get("notes")).isEmpty()?"no_targets":"available");
+        return row;
+    }
+
     public Map<String, Object> lookupSaved(UUID userId, List<String> symbols) {
         if (userId == null) throw new ResearchException("Sign in to connect Tickertape.", "AUTH_UNAUTHORIZED", 401);
         return Map.of("holdings", normalize(symbols, 100).stream().map(symbol -> {
@@ -113,11 +190,11 @@ public class HoldingBriefService {
 
     private Map<String, Object> refreshIfNeeded(String symbol) {
         Cached cached = cache.get(symbol);
-        if (cached != null && cached.until().isAfter(Instant.now()) && named(cached.row())) {
+        if (cached != null && cached.until().isAfter(Instant.now()) && named(cached.row()) && cached.row().containsKey("researchLinks")) {
             return current(cached.row());
         }
         var storedFresh = responses.recallFresh(WebResponseStore.brief(symbol), MAP, FRESH)
-                .filter(row -> named(row) && useful(row));
+                .filter(row -> named(row) && useful(row) && row.containsKey("researchLinks"));
         if (storedFresh.isPresent()) return current(storedFresh.get());
         CompletableFuture<JsonNode> infoFuture = CompletableFuture.supplyAsync(
                 () -> fetch(infoUrl(symbol)), io);
@@ -127,22 +204,21 @@ public class HoldingBriefService {
                 io);
         CompletableFuture<JsonNode> searchFuture = CompletableFuture.supplyAsync(
                 () -> fetch("https://api.moneycontrol.com/mcapi/v1/stock/search?query=" + encode(symbol)), io);
-        CompletableFuture<HoldingBriefTexts.Target> targetFuture = searchFuture.thenApplyAsync(search -> {
-            String scId = HoldingBriefTexts.scId(search, symbol);
+        CompletableFuture<String> verifiedId = searchFuture.thenCombineAsync(infoFuture, (search, info) ->
+                HoldingBriefTexts.verifiedScId(search, symbol, HoldingBriefTexts.companyName(info, symbol)), io);
+        CompletableFuture<HoldingBriefTexts.Target> targetFuture = verifiedId.thenApplyAsync(scId -> {
             if (scId.isEmpty()) return new HoldingBriefTexts.Target("", "", "");
             return HoldingBriefTexts.target(fetch(
                     "https://api.moneycontrol.com/mcapi/v1/stock/estimates/price-forecast?scId="
                             + encode(scId) + "&ex=N&deviceType=W"));
         }, io);
-        CompletableFuture<HoldingBriefTexts.Consensus> consensusFuture = searchFuture.thenApplyAsync(search -> {
-            String scId = HoldingBriefTexts.scId(search, symbol);
+        CompletableFuture<HoldingBriefTexts.Consensus> consensusFuture = verifiedId.thenApplyAsync(scId -> {
             if (scId.isEmpty()) return new HoldingBriefTexts.Consensus("", "", List.of());
             return HoldingBriefTexts.consensus(fetch(
                     "https://api.moneycontrol.com/mcapi/v1/stock/estimates/analyst-rating?deviceType=W&scId="
                             + encode(scId) + "&ex=N"));
         }, io);
-        CompletableFuture<JsonNode> ideasFuture = searchFuture.thenApplyAsync(search -> {
-            String scId = HoldingBriefTexts.scId(search, symbol);
+        CompletableFuture<JsonNode> ideasFuture = verifiedId.thenApplyAsync(scId -> {
             if (scId.isEmpty()) return null;
             return fetch(
                     "https://api.moneycontrol.com/mcapi/v1/broker-research/stock-ideas?scId="
@@ -160,10 +236,14 @@ public class HoldingBriefService {
             }
         }, io);
 
+        CompletableFuture<List<Map<String, String>>> researchFuture = infoFuture.thenApplyAsync(info ->
+                researchLinks(HoldingBriefTexts.companyName(info, symbol)), io)
+                .exceptionally(ex -> List.of()).completeOnTimeout(List.of(), 12, TimeUnit.SECONDS);
+
         boolean complete = false;
         try {
             CompletableFuture.allOf(
-                    infoFuture, targetFuture, consensusFuture, callsFuture, notesFuture, storiesFuture, medianFuture)
+                    infoFuture, targetFuture, consensusFuture, callsFuture, notesFuture, storiesFuture, medianFuture, researchFuture)
                     .get(20, TimeUnit.SECONDS);
             complete = true;
         } catch (Exception ex) {
@@ -176,6 +256,8 @@ public class HoldingBriefService {
             notesFuture.cancel(true);
             storiesFuture.cancel(true);
             medianFuture.cancel(true);
+            verifiedId.cancel(true);
+            researchFuture.cancel(true);
         }
 
         JsonNode info = finished(infoFuture, null);
@@ -201,6 +283,8 @@ public class HoldingBriefService {
         row.put("calls", HoldingBriefTexts.recentNotes(calls, java.time.LocalDate.now()));
         row.put("notes", HoldingBriefTexts.recentNotes(notes, java.time.LocalDate.now()));
         row.put("stories", HoldingBriefTexts.recentStories(stories, Instant.now()));
+        row.put("researchLinks", finished(researchFuture, List.of()));
+        row.put("researchIdentityVerified", !finished(verifiedId, "").isBlank());
         boolean hit = useful(row);
         Map<String, Object> stored = Map.copyOf(shallow(row));
         Map<String, Object> previous = recallBrief(symbol);
@@ -210,7 +294,16 @@ public class HoldingBriefService {
             responses.remember(WebResponseStore.brief(symbol), stored);
             return stored;
         }
-        if (previous != null) return markSaved(symbol, previous);
+        if (previous != null) {
+            // Preserve the saved brief on partial provider failure, but do not discard
+            // fresh independent discovery for the same verified issuer.
+            if (!name.isBlank() && name.equalsIgnoreCase(String.valueOf(previous.get("name")))
+                    && !asRows(stored.get("researchLinks")).isEmpty()) {
+                previous = new LinkedHashMap<>(previous);
+                previous.put("researchLinks", stored.get("researchLinks"));
+            }
+            return markSaved(symbol, previous);
+        }
         if (complete) {
             cache.put(symbol, new Cached(Instant.now().plus(MISS), stored));
         }
@@ -246,6 +339,8 @@ public class HoldingBriefService {
         copy.put("calls", HoldingBriefTexts.recentNotes(asRows(row.get("calls")), java.time.LocalDate.now()));
         copy.put("notes", HoldingBriefTexts.recentNotes(asRows(row.get("notes")), java.time.LocalDate.now()));
         copy.put("stories", HoldingBriefTexts.recentStories(asRows(row.get("stories")), Instant.now()));
+        if (row.containsKey("researchLinks"))
+            copy.put("researchLinks", recentResearchLinks(asRows(row.get("researchLinks")), Instant.now()));
         return copy;
     }
 
@@ -265,7 +360,7 @@ public class HoldingBriefService {
             Object value = row.get(key);
             if (value instanceof String text && !text.isBlank()) score++;
         }
-        for (String key : List.of("stories", "calls", "notes", "ratings")) {
+        for (String key : List.of("stories", "calls", "notes", "ratings", "researchLinks")) {
             Object value = row.get(key);
             if (value instanceof List<?> list && !list.isEmpty()) score++;
         }
@@ -278,7 +373,7 @@ public class HoldingBriefService {
             Object value = row.get(key);
             if (value instanceof String text && !text.isBlank()) return true;
         }
-        for (String key : List.of("stories", "calls", "notes", "ratings")) {
+        for (String key : List.of("stories", "calls", "notes", "ratings", "researchLinks")) {
             Object value = row.get(key);
             if (value instanceof List<?> list && !list.isEmpty()) return true;
         }
@@ -316,6 +411,7 @@ public class HoldingBriefService {
         copy.put("calls", List.copyOf((List<?>) row.get("calls")));
         copy.put("notes", List.copyOf((List<?>) row.get("notes")));
         copy.put("stories", List.copyOf((List<?>) row.get("stories")));
+        copy.put("researchLinks", List.copyOf((List<?>) row.get("researchLinks")));
         return copy;
     }
 
@@ -375,8 +471,47 @@ public class HoldingBriefService {
         return false;
     }
 
+    private List<Map<String, String>> researchLinks(String company) {
+        String name = company == null ? "" : company.replaceAll("(?i)\\b(limited|ltd|private|pvt)\\b", "")
+                .replace("\"", "").trim();
+        if (name.length() < 3) return List.of();
+        String query = "\"" + name + "\" (\"price target\" OR \"target price\" OR brokerage OR \"research report\")";
+        return researchLinksFrom(itemsOf(query, 365), name, Instant.now());
+    }
+
+    static List<Map<String, String>> researchLinksFrom(List<FeedParser.Item> items, String name, Instant now) {
+        Map<String, Map<String, String>> unique = new LinkedHashMap<>();
+        for (FeedParser.Item item : items) {
+            String title = item.title() == null ? "" : item.title().trim();
+            if (!HoldingBriefTexts.mentionsHolding(title, "", name)) continue;
+            if (!Pattern.compile("(?i)price target|target price|target of|brokerage|research report|equity research").matcher(title).find()) continue;
+            String link = item.link() == null ? "" : item.link().trim();
+            try {
+                var uri = java.net.URI.create(link);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) continue;
+            } catch (RuntimeException ex) { continue; }
+            Instant date = PublishedDates.parse(item.publishedRaw());
+            if (date == null || date.isAfter(now) || date.isBefore(now.minus(Duration.ofDays(365)))) continue;
+            String source = title.contains(" - ") ? title.substring(title.lastIndexOf(" - ") + 3) : "Research coverage";
+            unique.putIfAbsent(link, Map.of("title", title, "url", link, "publishedAt", date.toString(), "source", source));
+        }
+        return recentResearchLinks(new ArrayList<>(unique.values()), now);
+    }
+
+    private static List<Map<String, String>> recentResearchLinks(List<Map<String, String>> rows, Instant now) {
+        return rows.stream().filter(row -> {
+            Instant date = PublishedDates.parse(row.get("publishedAt"));
+            return date != null && !date.isAfter(now) && !date.isBefore(now.minus(Duration.ofDays(365)));
+        }).sorted(java.util.Comparator.comparing((Map<String, String> row) -> row.get("publishedAt")).reversed())
+                .limit(5).toList();
+    }
+
     private List<FeedParser.Item> itemsOf(String query) {
-        String url = "https://news.google.com/rss/search?q=" + encode(query + " when:30d")
+        return itemsOf(query, 30);
+    }
+
+    private List<FeedParser.Item> itemsOf(String query, int days) {
+        String url = "https://news.google.com/rss/search?q=" + encode(query + " when:" + days + "d")
                 + "&hl=en-IN&gl=IN&ceid=IN:en";
         FeedFetcher.Fetch fetch = feeds.fetch(url, null, null);
         if (fetch == null || fetch.items() == null) return List.of();
@@ -428,6 +563,8 @@ public class HoldingBriefService {
         row.put("calls", List.of());
         row.put("notes", List.of());
         row.put("stories", List.of());
+        row.put("researchLinks", List.of());
+        row.put("researchIdentityVerified", false);
         return row;
     }
 

@@ -186,6 +186,69 @@ describe('Task 4 area scores and coverage', () => {
   });
 });
 
+describe('first-load core research rating', () => {
+  const session = { asOf:'2026-12-28T13:00:00Z', latestCompletedSession:'2026-12-28' };
+  const quote = { status:'ok', exchange:'NSE', price:100, currency:'INR', session:'2026-12-28',
+    tradedAt:'2026-12-28T10:00:00Z', retrievedAt:'2026-12-28T12:59:00Z', source:'Yahoo Finance' };
+  const filing = { period:'2026-09-30', publishedAt:'2026-11-12', source:'NSE Integrated Financial Filing' };
+  const industrial = (overrides = {}) => priceStock({
+    symbol:'FIRSTLOAD', exchange:'NSE', sector:'Industrials', industry:'Aerospace & Defense',
+    source:'DUCKDB_YAHOO_CACHE_STALE', provenance:{origin:'VERIFIED_MARKET'}, marketSession:session,
+    end_date:'2026-12-28', currentQuote:quote,
+    fundamentals:{sector:'Industrials', industry:'Aerospace & Defense', revenue_yoy_pct:14.85,
+      opm_pct:19.46, roe_pct:16.58, metricEvidence:{revenue_yoy_pct:filing,opm_pct:filing,roe_pct:filing}},
+    ...overrides,
+  });
+
+  it('uses price history and actual filed financial checks without pretending specialized metrics exist', () => {
+    const plan = planFor(industrial());
+    expect(plan.businessType).toBe('order_driven');
+    expect(plan.overallRating.score).toBeNull();
+    expect(plan.researchRating).toMatchObject({ label:'Core research', marketChecks:5, companyScore:expect.any(Number) });
+    expect(plan.researchRating.companyChecks.map(metric => metric.id)).toEqual(['revenueGrowth','operatingMargin','roe']);
+    expect(plan.researchRating.score).toBe(Math.round(0.7 * plan.researchRating.marketScore + 0.3 * plan.researchRating.companyScore));
+    expect(plan.healthChecks.find(check => check.id === 'orderBook').score).toBeNull();
+    expect(plan.actionAdviceBlocked).toBe(true);
+    expect(plan.decision.state).toBe('BLOCKED');
+  });
+
+  it('provides a market-only rating when company data is missing without using a neutral placeholder as evidence', () => {
+    const plan = planFor(industrial({fundamentals:null, currentQuote:{status:'missing'}}));
+    expect(plan.researchRating).toMatchObject({label:'Market research',marketChecks:4,companyScore:null,companyChecks:[]});
+    expect(plan.researchRating.marketCheckTitles).not.toContain('Price Direction Right Now');
+    expect(plan.actionAdviceBlocked).toBe(true);
+    expect(plan.position.currentPrice).toBeNull();
+  });
+
+  it('never promotes an unclassified listing with complete market checks to an overall company rating', () => {
+    const plan = planFor(industrial({symbol:'UNCLASSIFIED', sector:'NSE/BSE', industry:null, fundamentals:null}));
+    expect(plan.businessType).toBe('unknown');
+    expect(plan.overallRating.score).toBeNull();
+    expect(plan.overallRating.summary).toContain('Business classification is unverified');
+    expect(plan.researchRating).toMatchObject({label:'Market research', marketChecks:5, companyScore:null});
+    expect(plan.actionAdviceBlocked).toBe(true);
+    expect(plan.verdict.summary).toContain('verified business type');
+    expect(plan.decision.state).toBe('BLOCKED');
+  });
+
+  it('does not rate unverified sample data or a one-day archive', () => {
+    expect(planFor(industrial({provenance:{origin:'UNKNOWN'}})).researchRating).toBeNull();
+    expect(planFor(industrial({trading_days:1})).researchRating).toBeNull();
+  });
+
+  it('does not pass stale, future or undated company metrics into the core score', () => {
+    const stock = industrial();
+    stock.fundamentals.metricEvidence = {
+      revenue_yoy_pct:{...filing, period:'2025-09-30'},
+      opm_pct:{...filing,publishedAt:'2027-01-01'},
+      roe_pct:{...filing,publishedAt:null},
+    };
+    const plan = planFor(stock);
+    expect(plan.researchRating.companyChecks).toEqual([]);
+    expect(plan.researchRating.label).toBe('Market research');
+  });
+});
+
 describe('Task 4 scorecard checks', () => {
   it('scores a sourced sales-growth check and leaves a metric with no existing formula unscored', () => {
     const plan = planFor(priceStock({

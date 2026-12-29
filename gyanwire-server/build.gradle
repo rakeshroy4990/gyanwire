@@ -41,6 +41,7 @@ dependencies {
     implementation 'io.opentelemetry:opentelemetry-sdk:1.43.0'
     implementation 'io.opentelemetry:opentelemetry-exporter-logging:1.43.0'
     implementation 'com.razorpay:razorpay-java:1.4.8'
+    implementation 'org.apache.commons:commons-csv:1.12.0'
     implementation 'org.duckdb:duckdb_jdbc:1.2.1'
     implementation 'com.google.cloud:google-cloud-storage:2.48.2'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
@@ -163,4 +164,28 @@ tasks.named('bootRun', org.springframework.boot.gradle.tasks.run.BootRun) { boot
         env.put('APP_AUTH_JWT_SECRET', env.get('JWT_SECRET'))
     }
     bootRun.environment = env
+}
+
+// Local-only worker: same datasource configuration as bootRun, without starting Spring
+// or scheduling unrelated jobs. Explicit authorization and a local file mirror are mandatory for writes.
+tasks.register('historyLocal', JavaExec) {
+    group = 'analytics'
+    description = 'Validate or run a bounded file-based history pilot locally against the shared GCS lake and database'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.gyanwire.analytics.history.HistoryIngestionMain'
+    workingDir = project.projectDir
+    Map<String, Object> env = new LinkedHashMap<>(System.getenv())
+    loadDotEnv(file("${project.projectDir}/.env")).each { String k, String v -> env.put(k, v) }
+    loadDotEnv(file("${project.projectDir}/../.env")).each { String k, String v -> env.putIfAbsent(k, v) }
+    env.put('HISTORY_LOCAL_EXECUTION', 'true')
+    if (System.getenv('GW_HISTORY_FRESH_CACHE')) {
+        env.put('DUCKDB_LAKE_GCS_MOUNT_DIR', System.getenv('GW_HISTORY_FRESH_CACHE'))
+    }
+    env.put('MARKET_ARCHIVE_AUTHORIZED', System.getenv('GW_HISTORY_LOCAL_APPLY') == 'true' ? 'true' : 'false')
+    env.put('MARKET_ARCHIVE_DIRECTORY', System.getenv('GW_HISTORY_LOCAL_MIRROR') ?: '')
+    ['GW_HISTORY_BATCH_SESSIONS','GW_HISTORY_BATCH_FROM','GW_HISTORY_BATCH_TO'].each { k ->
+        env.put(k, System.getenv(k) ?: '')
+    }
+    environment = env
+    args 'validate'
 }

@@ -185,22 +185,38 @@ function resolvePrice({ holding, stock, history }) {
     ?? positiveNumber(stock?.last_raw_close);
 }
 
+/** The same quote validity rule powers the stock header and the execution-price model. */
+export function currentWebQuote(stock, fallbackExchange = null) {
+  const quote = stock?.currentQuote;
+  const completed = isoDate(stock?.marketSession?.latestCompletedSession);
+  const quoteSession = isoDate(quote?.session);
+  const quotePrice = positiveNumber(quote?.price);
+  const expectedExchange = stock?.exchange || fallbackExchange || 'NSE';
+  return quote?.status === 'ok' && quotePrice != null && quoteSession
+    && quote.exchange === expectedExchange && quote.currency === 'INR'
+    && (!completed || quoteSession >= completed)
+    && Number.isFinite(Date.parse(quote.tradedAt))
+    && Number.isFinite(Date.parse(quote.retrievedAt))
+    && Date.parse(quote.tradedAt) <= Date.parse(quote.retrievedAt)
+    ? { ...quote, price: quotePrice, session: quoteSession } : null;
+}
+
 function marketSnapshot({ holding, stock, history, priceAsOf, brief, context }) {
   if (!stock?.marketSession) return null;
   const completed = isoDate(stock.marketSession.latestCompletedSession);
-  const permitted = session => Boolean(completed && session === completed);
   const brokerQuote = positiveNumber(holding?.price);
   const brokerSession = isoDate(holding?.quoteSession);
   const lastRawClose = positiveNumber(stock.last_raw_close);
-  const executionPrice = brokerQuote != null && permitted(brokerSession)
-    ? { value: brokerQuote, session: brokerSession, source: 'broker', status: 'ok' }
-    : lastRawClose != null && permitted(priceAsOf)
-      ? { value: lastRawClose, session: priceAsOf, source: 'last_completed_close', status: 'ok' }
-      : { value: null, session: priceAsOf, source: null, status: completed && priceAsOf ? 'stale' : 'missing' };
+  const quote = currentWebQuote(stock, context?.exchange);
+  const quoteSession = isoDate(stock.currentQuote?.session);
+  const executionPrice = quote
+    ? { value: quote.price, session: quote.session, source: 'web', status: 'ok', provider: quote.source,
+        tradedAt: quote.tradedAt, retrievedAt: quote.retrievedAt, exchange: quote.exchange }
+    : { value: null, session: null, source: null, status: stock.currentQuote?.status === 'stale' || (quoteSession && completed && quoteSession < completed) ? 'stale' : 'missing' };
   return {
     account: context?.account ?? null,
     instrument: { symbol: stock.symbol ?? null, exchange: context?.exchange ?? null, isin: context?.isin ?? null },
-    policy: 'market-session-v1',
+    policy: 'web-quote-v2',
     revision: stock.provenance?.datasetRevision ?? null,
     asOf: stock.marketSession.asOf ?? null,
     latestCompletedSession: completed,
@@ -418,7 +434,7 @@ export function buildStockInput({
     sellableQty: buckets.sellableQty,
     avgPrice,
     price,
-    priceAsOf,
+    priceAsOf: snapshot ? snapshot.executionPrice.session : priceAsOf,
     snapshot,
     lotSize: toNumber(lotSize ?? holding?.lotSize ?? stock?.lotSize),
     portfolioValue: toNumber(portfolioValue),
@@ -507,13 +523,17 @@ export function blockPlanActionAdvice(plan, input, ratingBlocked = false) {
   const reason = input?.snapshot?.adjustmentUnresolved
     ? 'Corporate-action adjustments are unresolved. Verify the broker quantity and cost before sizing.'
     : input?.snapshot?.executionPrice?.status === 'stale'
-    ? 'No price is available for the latest completed market session. Sizing is paused.'
+    ? 'The web quote is out of date. Price-based advice is paused.'
     : missingPrice
-    ? 'Price is not available, so no action advice is shown.'
+    ? 'A current web quote is not available, so no action advice is shown.'
     : inputBlocked
     ? 'Share quantity is not available, so no action advice is shown.'
     : plan.overallRating?.provisional
     ? 'A provisional current rating is available, but too few publication-verified checks support trade sizing.'
+    : plan.businessType === 'unknown' && ratingBlocked
+    ? 'Full trade sizing requires a verified business type and company-specific checks.'
+    : plan.researchRating
+    ? `Research rating is available. Full trade sizing needs ${Math.ceil(plan.overallRating.coverageApplicable * 0.6)} of ${plan.overallRating.coverageApplicable} company and market checks; ${plan.overallRating.coverageUsed} are currently scored.`
     : 'Too few checks could be scored to suggest a trade or holding size.';
   return {
     ...plan,
@@ -576,6 +596,7 @@ export function blockPlanActionAdvice(plan, input, ratingBlocked = false) {
       shares: input?.heldQty ?? plan.position?.shares ?? null,
       owned: (input?.heldQty ?? plan.position?.shares ?? 0) > 0,
       currentPrice: input?.price ?? null,
+      ...(missingPrice ? { currentValue: null, profitLossInr: null, profitLossPct: null, currentWeightPct: null } : {}),
       avgBuyPrice: input?.avgPrice ?? plan.position?.avgBuyPrice ?? null,
     },
     priceZones: {

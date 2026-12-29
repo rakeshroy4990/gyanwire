@@ -1,4 +1,5 @@
 <script setup>
+import FinancialGrowthCard from './FinancialGrowthCard.vue';
 import StandingPeerComparison from './StandingPeerComparison.vue';
 import { computed, ref } from 'vue';
 import { Info } from '@lucide/vue';
@@ -16,10 +17,12 @@ import {
 import { scoreLabel } from '../../utils/deepAnalysisScoreLabel.js';
 import { displayPrivateValue, maskPositionText } from '../../utils/rupeePrivacy.js';
 
-const YEAR_OPTIONS = [10, 5, 3, 1];
+const YEAR_OPTIONS = [20, 15, 10, 5, 3, 1];
 
 const props = defineProps({
+  compact: Boolean,
   plan: { type: Object, default: null },
+  financialGrowth: { type: Object, default: null },
   sectorAgg: { type: Object, default: null },
   loading: { type: Boolean, default: false },
   years: { type: Number, default: 10 },
@@ -46,10 +49,10 @@ const emit = defineEmits([
 const openSections = ref({
   hero: true,
   rating: true,
-  zones: true,
-  staggered: true,
-  steps: true,
-  guardrails: true,
+  zones: !props.compact,
+  staggered: !props.compact,
+  steps: !props.compact,
+  guardrails: !props.compact,
   sectors: true,
 });
 const staggeredTabChoice = ref(null);
@@ -70,7 +73,9 @@ const ratingSections = computed(() => {
 });
 
 function toggleSection(key) {
-  openSections.value[key] = !openSections.value[key];
+  const open = !openSections.value[key];
+  if (props.compact) openSections.value = {};
+  openSections.value[key] = open;
 }
 
 const comfortProfile = computed(
@@ -80,6 +85,13 @@ const comfortProfile = computed(
 const comfortCapNote = computed(
   () => `Keep any one company under ${comfortProfile.value.maxSinglePct}% of your portfolio.`,
 );
+
+const historyStatus = computed(() => {
+  if (props.loading) return `Checking the last ${props.years} ${props.years === 1 ? 'year' : 'years'}…`;
+  const effectiveYears = props.plan?.yearsRequested ?? props.years;
+  const checked = props.plan?.historyLabel || `${effectiveYears} ${effectiveYears === 1 ? 'year' : 'years'}`;
+  return `Verdict uses ${checked} of available history.`;
+});
 
 function bucketKey(b) {
   return `${b?.sector || ''}|${b?.cap_tier || ''}`;
@@ -135,8 +147,16 @@ function isScored(item) {
   return item?.hasData !== false && item?.score != null;
 }
 
+function displayedRating(plan) {
+  return plan?.overallRating?.score != null ? plan.overallRating : (plan?.researchRating || plan?.overallRating);
+}
+
 function headlineScore(plan) {
-  return plan?.overallRating?.score == null ? null : plan.overallRating.score;
+  return displayedRating(plan)?.score ?? null;
+}
+
+function ratingTitle(plan) {
+  return displayedRating(plan) === plan?.researchRating && plan?.researchRating ? 'Research rating' : 'Overall rating';
 }
 
 function weightTitle(plan, id) {
@@ -147,7 +167,7 @@ function weightTitle(plan, id) {
 
 <template>
   <div v-if="plan" class="plan-wrap">
-    <div class="filter-bar" role="group" aria-label="Stock Plan filters">
+    <div v-if="!compact" class="filter-bar" role="group" aria-label="Stock Plan filters">
       <div class="filter-bar__group">
         <span id="history-filter-label" class="filter-bar__label">Judge this stock using</span>
         <div class="seg-group" role="group" aria-labelledby="history-filter-label">
@@ -165,6 +185,7 @@ function weightTitle(plan, id) {
           </button>
         </div>
         <small>Longer history includes more crashes, so growth and worst-fall scores can change.</small>
+        <small class="history-status" role="status" aria-live="polite">{{ historyStatus }}</small>
       </div>
 
       <div class="filter-bar__group">
@@ -191,12 +212,12 @@ function weightTitle(plan, id) {
     </div>
 
     <!-- 1. Decision Hero: Verdict + Action + Rupee Ranges -->
-    <section class="hero-card" :class="toneClass" aria-label="Stock verdict and next step summary">
+    <section class="hero-card" :class="toneClass" :aria-label="compact ? 'Position and rating details' : 'Stock verdict and next step summary'" >
       <div class="hero-card__top">
         <div class="hero-card__bar">
-          <div class="pill-row">
+          <div v-if="!compact" class="pill-row">
             <span class="status-pill" :class="`status-pill--${plan.verdict.code}`">
-              {{ plan.verdict.score == null ? 'Not enough data' : `${plan.verdict.label} · ${plan.verdict.score}/100` }}
+              {{ plan.verdict.score == null ? (headlineScore(plan) == null ? 'Not enough data' : `${displayedRating(plan).label} · ${headlineScore(plan)}/100`) : `${plan.verdict.label} · ${plan.verdict.score}/100` }}
             </span>
             <span class="status-pill status-pill--action" :class="`status-pill--${plan.action.tone}`">
               {{ plan.action.badge }}
@@ -230,7 +251,7 @@ function weightTitle(plan, id) {
         </div>
         <div class="hero-card__meta">
           <span>{{ plan.symbol }} · {{ plan.sector }}</span>
-          <span v-if="plan.asOfDate">Updated {{ plan.asOfDate }}</span>
+          <span v-if="plan.asOfDate">History through {{ plan.asOfDate }}</span>
           <span>{{ plan.dataSourceLabel }}</span>
           <span v-if="marketProvenance?.provider">
             {{ marketProvenance.provider }}
@@ -246,25 +267,15 @@ function weightTitle(plan, id) {
           Live prices for {{ plan.symbol }} could not be loaded, so this plan uses practice sample prices.
           Do not trade on these numbers. Try again in a few minutes.
         </p>
-        <div v-if="plan.stockInput?.snapshot" class="hero-card__meta">
-          <span v-if="plan.stockInput.snapshot.historicalClose.value != null">
-            Adjusted history close {{ formatPricePlain(plan.stockInput.snapshot.historicalClose.value) }}
-            · {{ plan.stockInput.snapshot.historicalClose.session }}
-          </span>
-          <span v-if="plan.stockInput.snapshot.executionPrice.status === 'ok'">
-            {{ plan.stockInput.snapshot.executionPrice.source === 'broker' ? 'Broker quote' : 'Last completed session close' }}
-            {{ formatPricePlain(plan.stockInput.snapshot.executionPrice.value) }}
-            · {{ plan.stockInput.snapshot.executionPrice.session }}
-          </span>
-        </div>
         <button
           type="button"
           class="section-head__trigger hero-card__headline"
           :aria-expanded="openSections.hero"
           @click="toggleSection('hero')"
         >
-          <h3>{{ plan.action.title }}</h3>
-          <p>{{ privateCopy(plan.action.subtitle) }}</p>
+          <h3 v-if="!compact">{{ plan.action.title }}</h3>
+          <h3 v-else>Position details</h3>
+          <p v-if="!compact || !plan.actionAdviceBlocked">{{ privateCopy(plan.action.subtitle) }}</p>
         </button>
       </div>
 
@@ -320,13 +331,13 @@ function weightTitle(plan, id) {
 
         <article class="money-box">
           <span class="money-box__label">What you hold right now</span>
-          <template v-if="plan.position.owned">
+          <template v-if="plan.position.owned && plan.position.currentValue != null">
             <strong class="money-box__value">
               {{ maskableInr(plan.position.currentValue) }}
             </strong>
             <span class="money-box__sub">
               {{ valuesHidden ? '•••' : plan.position.shares.toLocaleString('en-IN') }} shares ·
-              {{ plan.position.currentWeightPct.toFixed(1) }}% of portfolio
+              <template v-if="plan.position.currentWeightPct != null">{{ plan.position.currentWeightPct.toFixed(1) }}% of portfolio</template>
             </span>
             <p class="money-box__note">
               <template v-if="plan.position.avgBuyPrice != null">
@@ -366,16 +377,16 @@ function weightTitle(plan, id) {
     </section>
 
     <StockForecastCard
-      v-if="(!plan.actionAdviceBlocked || plan.ratingAdviceBlocked) && stockForecast && stockForecast.symbol === plan.symbol"
+      v-if="!compact && stockForecast && stockForecast.symbol === plan.symbol"
       :view="stockForecast"
     />
 
     <AnalystTargetsCard
-      v-if="(!plan.actionAdviceBlocked || plan.ratingAdviceBlocked) && analystTargets && analystTargets.symbol === plan.symbol"
-      :view="analystTargets"
+      v-if="analystTargets && analystTargets.symbol === plan.symbol"
+      :view="plan.actionAdviceBlocked && !plan.ratingAdviceBlocked ? { ...analystTargets, rank: null, buying: '', holding: '', selling: '' } : analystTargets"
     />
 
-    <section class="card rating-card" aria-label="Stock rating by core area">
+    <section v-if="!compact" class="card rating-card" aria-label="Stock rating by core area">
       <div class="section-head rating-card__head">
         <button
           type="button"
@@ -404,39 +415,50 @@ function weightTitle(plan, id) {
       <div v-if="openSections.rating" class="section-body">
         <aside
           class="overall-rating"
-          :class="`overall-rating--${plan.overallRating?.tone || plan.verdict.code}`"
-          :aria-label="headlineScore(plan) == null ? 'Overall rating: Not enough data' : `Overall rating: ${headlineScore(plan)} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
+          :class="`overall-rating--${displayedRating(plan)?.tone || plan.verdict.code}`"
+          :aria-label="headlineScore(plan) == null ? 'Overall rating: Not enough data' : `${ratingTitle(plan)}: ${headlineScore(plan)} out of 100, ${displayedRating(plan)?.label || plan.verdict.label}`"
         >
           <div class="overall-rating__metric">
-            <span class="overall-rating__label">Overall rating</span>
+            <span class="overall-rating__label">{{ ratingTitle(plan) }}</span>
             <span class="overall-rating__score-row">
               <strong v-if="headlineScore(plan) == null" class="overall-rating__score">Not enough data</strong>
               <template v-else>
                 <strong class="overall-rating__score">{{ headlineScore(plan) }}<small>/100</small></strong>
-                <span class="status-pill" :class="`status-pill--${plan.overallRating?.tone || plan.verdict.code}`">
-                  {{ plan.overallRating?.label || plan.verdict.label }}
+                <span class="status-pill" :class="`status-pill--${displayedRating(plan)?.tone || plan.verdict.code}`">
+                  {{ displayedRating(plan)?.label || plan.verdict.label }}
                 </span>
               </template>
             </span>
-            <span v-if="headlineScore(plan) != null" class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${headlineScore(plan)} out of 100`">
+            <span v-if="headlineScore(plan) != null" class="score-track overall-rating__track" role="img" :aria-label="`${ratingTitle(plan)} bar: ${headlineScore(plan)} out of 100`">
               <span
                 class="score-fill"
-                :class="`score-fill--${plan.overallRating?.tone || plan.verdict.code}`"
+                :class="`score-fill--${displayedRating(plan)?.tone || plan.verdict.code}`"
                 :style="{ width: `${headlineScore(plan)}%` }"
               />
             </span>
           </div>
-          <div v-if="plan.overallRating?.summary || plan.overallRating?.basisNote" class="overall-rating__copy">
-            <span v-if="plan.overallRating?.summary" class="overall-rating__summary">{{ plan.overallRating.summary }}</span>
-            <span v-if="plan.overallRating?.basisNote" class="overall-rating__basis">{{ plan.overallRating.basisNote }}</span>
+          <div v-if="displayedRating(plan)?.summary || displayedRating(plan)?.basisNote" class="overall-rating__copy">
+            <span v-if="displayedRating(plan)?.summary" class="overall-rating__summary">{{ displayedRating(plan).summary }}</span>
+            <span v-if="displayedRating(plan)?.basisNote" class="overall-rating__basis">{{ displayedRating(plan).basisNote }}</span>
             <span v-if="headlineScore(plan) == null && plan.overallRating?.availableEvidenceScore != null" class="overall-rating__summary">
               Available-evidence score: {{ plan.overallRating.availableEvidenceScore }}/100 (partial assessment, not an overall rating).
             </span>
-            <span v-if="headlineScore(plan) == null && plan.overallRating?.missingCheckTitles?.length" class="overall-rating__basis">
+            <span v-if="plan.overallRating?.score == null && plan.researchRating" class="overall-rating__basis">
+              Applicable checks: {{ plan.overallRating.coverageUsed }} / {{ plan.overallRating.coverageApplicable }} checks.
+            </span>
+            <span v-if="plan.overallRating?.score == null && plan.overallRating?.missingCheckTitles?.length" class="overall-rating__basis">
               Still unscored: {{ plan.overallRating.missingCheckTitles.join(', ') }}.
             </span>
           </div>
         </aside>
+
+        <div v-if="plan.overallRating?.score == null && plan.researchRating?.companyChecks?.length" class="checks-grid" aria-label="Common financial research checks">
+          <article v-for="metric in plan.researchRating.companyChecks" :key="metric.id" class="check-card">
+            <div class="check-card__top"><strong>{{ metric.title }}</strong><span>{{ metric.score }}/100</span></div>
+            <p>{{ metric.value.toFixed(2) }}% · {{ metric.period }}</p>
+            <small>{{ metric.source }}</small>
+          </article>
+        </div>
 
         <p v-if="!ratingSections.length" class="rating-empty" role="status">
           Area ratings could not be loaded for {{ plan.symbol }} yet. Refresh prices to try again.
@@ -478,6 +500,7 @@ function weightTitle(plan, id) {
             >
               <span class="score-fill" :class="`score-fill--${section.tone}`" :style="{ width: `${section.score}%` }" />
             </div>
+            <FinancialGrowthCard v-if="section.id === 'growth'" :growth="financialGrowth" />
             <div class="checks-grid">
               <article v-for="check in section.checks" :key="check.id" class="check-card" :class="{ 'check-card--standing': check.id === 'peerRank' }">
                 <div class="check-card__top">
@@ -525,7 +548,7 @@ function weightTitle(plan, id) {
           <p>
             Exact price levels to help you avoid buying at stretched peaks or panicking on small dips.
             <template v-if="plan.priceZones.low52w && plan.priceZones.high52w">
-              1-year range: {{ formatPricePlain(plan.priceZones.low52w) }} to {{ formatPricePlain(plan.priceZones.high52w) }}.
+              Observed trading range (up to 1 year): {{ formatPricePlain(plan.priceZones.low52w) }} to {{ formatPricePlain(plan.priceZones.high52w) }}.
             </template>
             <template v-else>
               1-year high and low need daily trading ranges, which are not available for this stock yet.
@@ -858,7 +881,7 @@ function weightTitle(plan, id) {
           <p>{{ privateCopy(plan.guardrails.taxNote) }}</p>
         </article>
         <ul v-if="plan.checklist?.length" class="checklist">
-          <li v-for="(item, idx) in plan.checklist" :key="idx">{{ item.text }}</li>
+          <li v-for="(item, idx) in plan.checklist" :key="idx">{{ privateCopy(item.text) }}</li>
         </ul>
         <p v-else class="deep-disclosure">No checks triggered for this stock.</p>
       </div>
@@ -875,35 +898,38 @@ function weightTitle(plan, id) {
       </p>
       <aside
         class="overall-rating"
-        :class="`overall-rating--${plan.overallRating?.tone || plan.verdict.code}`"
-        :aria-label="headlineScore(plan) == null ? 'Overall rating: Not enough data' : `Overall rating: ${headlineScore(plan)} out of 100, ${plan.overallRating?.label || plan.verdict.label}`"
+        :class="`overall-rating--${displayedRating(plan)?.tone || plan.verdict.code}`"
+        :aria-label="headlineScore(plan) == null ? 'Overall rating: Not enough data' : `${ratingTitle(plan)}: ${headlineScore(plan)} out of 100, ${displayedRating(plan)?.label || plan.verdict.label}`"
       >
         <div class="overall-rating__metric">
-          <span class="overall-rating__label">Overall rating</span>
+          <span class="overall-rating__label">{{ ratingTitle(plan) }}</span>
           <span class="overall-rating__score-row">
             <strong v-if="headlineScore(plan) == null" class="overall-rating__score">Not enough data</strong>
             <template v-else>
               <strong class="overall-rating__score">{{ headlineScore(plan) }}<small>/100</small></strong>
-              <span class="status-pill" :class="`status-pill--${plan.overallRating?.tone || plan.verdict.code}`">
-                {{ plan.overallRating?.label || plan.verdict.label }}
+              <span class="status-pill" :class="`status-pill--${displayedRating(plan)?.tone || plan.verdict.code}`">
+                {{ displayedRating(plan)?.label || plan.verdict.label }}
               </span>
             </template>
           </span>
-          <span v-if="headlineScore(plan) != null" class="score-track overall-rating__track" role="img" :aria-label="`Overall rating bar: ${headlineScore(plan)} out of 100`">
+          <span v-if="headlineScore(plan) != null" class="score-track overall-rating__track" role="img" :aria-label="`${ratingTitle(plan)} bar: ${headlineScore(plan)} out of 100`">
             <span
               class="score-fill"
-              :class="`score-fill--${plan.overallRating?.tone || plan.verdict.code}`"
+              :class="`score-fill--${displayedRating(plan)?.tone || plan.verdict.code}`"
               :style="{ width: `${headlineScore(plan)}%` }"
             />
           </span>
         </div>
-        <div v-if="plan.overallRating?.summary || plan.overallRating?.basisNote" class="overall-rating__copy">
-          <span v-if="plan.overallRating?.summary" class="overall-rating__summary">{{ plan.overallRating.summary }}</span>
-          <span v-if="plan.overallRating?.basisNote" class="overall-rating__basis">{{ plan.overallRating.basisNote }}</span>
+        <div v-if="displayedRating(plan)?.summary || displayedRating(plan)?.basisNote" class="overall-rating__copy">
+          <span v-if="displayedRating(plan)?.summary" class="overall-rating__summary">{{ displayedRating(plan).summary }}</span>
+          <span v-if="displayedRating(plan)?.basisNote" class="overall-rating__basis">{{ displayedRating(plan).basisNote }}</span>
           <span v-if="headlineScore(plan) == null && plan.overallRating?.availableEvidenceScore != null" class="overall-rating__summary">
             Available-evidence score: {{ plan.overallRating.availableEvidenceScore }}/100 (partial assessment, not an overall rating).
           </span>
-          <span v-if="headlineScore(plan) == null && plan.overallRating?.missingCheckTitles?.length" class="overall-rating__basis">
+          <span v-if="plan.overallRating?.score == null && plan.researchRating" class="overall-rating__basis">
+              Applicable checks: {{ plan.overallRating.coverageUsed }} / {{ plan.overallRating.coverageApplicable }} checks.
+            </span>
+            <span v-if="plan.overallRating?.score == null && plan.overallRating?.missingCheckTitles?.length" class="overall-rating__basis">
             Still unscored: {{ plan.overallRating.missingCheckTitles.join(', ') }}.
           </span>
         </div>
@@ -970,6 +996,11 @@ function weightTitle(plan, id) {
 .filter-bar__group small {
   font-size: 0.78rem;
   line-height: 1.4;
+}
+
+.filter-bar__group .history-status {
+  color: var(--accent-text);
+  font-weight: 650;
 }
 
 .filter-bar__refresh {

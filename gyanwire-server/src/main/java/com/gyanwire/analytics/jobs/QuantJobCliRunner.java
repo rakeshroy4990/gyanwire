@@ -21,6 +21,10 @@ public class QuantJobCliRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(QuantJobCliRunner.class);
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.gyanwire.analytics.history.ExchangeSync exchangeSync;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.gyanwire.analytics.history.MarketReferenceImport referenceImport;
     private final AnalyticsProperties props;
     private final QuantJobDispatcher dispatcher;
 
@@ -30,7 +34,7 @@ public class QuantJobCliRunner implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) {
+    public void run(ApplicationArguments args) throws Exception {
         if (!props.isJobOnly()) {
             return;
         }
@@ -47,6 +51,16 @@ public class QuantJobCliRunner implements ApplicationRunner {
             }
         }
         log.info("QuantJobCliRunner starting job={} mode={}", jobName, props.getRuntimeMode());
+        if ("exchange-reference".equals(jobName)) {
+            referenceImport.load(java.nio.file.Path.of(java.util.Objects.requireNonNull(params.get("directory"))));
+            return;
+        }
+        if ("exchange-history".equals(jobName)) {
+            exchangeSync.run(params.getOrDefault("mode","pilot"),
+                    java.time.LocalDate.parse(params.getOrDefault("date",java.time.LocalDate.now(TradingCalendarService.IST).toString())),
+                    Integer.parseInt(params.getOrDefault("limit","20")));
+            return;
+        }
         dispatcher.dispatch(jobName, params);
     }
 }

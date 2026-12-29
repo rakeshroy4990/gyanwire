@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HexFormat;
@@ -29,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -47,6 +49,7 @@ public class MarketAnalyticsService {
     private static final int YAHOO_PARQUET_FRESH_DAYS = 3;
     private static final int STANDING_PEER_TARGET = 3;
     private static final int STANDING_PEER_FETCH_LIMIT = 5;
+    private final Map<String,LocalDate> bseValuationRefreshDay = new ConcurrentHashMap<>();
     private final Set<String> flatRangeRefreshAttempted = ConcurrentHashMap.newKeySet();
 
     private final DuckDbEngine duckDb;
@@ -102,7 +105,9 @@ public class MarketAnalyticsService {
     public Map<String, Object> analyzeVerifiedStock(String rawSymbol, int years, LocalDate latestCompletedSession) {
         Map<String, Object> stock = IssuerFilings.attach(analyzeStock(rawSymbol, years, true, true, latestCompletedSession),
                 LocalDate.now(TradingCalendarService.IST));
-        return attachSelectedFundamentals(stock);
+        // Replay of a warm price window without a session cut-off stays offline.
+        boolean refresh = latestCompletedSession != null || !"DUCKDB_YAHOO_CACHE".equals(stock.get("source"));
+        return attachSelectedFundamentals(stock, refresh);
     }
 
     private Map<String, Object> analyzeStock(String rawSymbol, int years, boolean verifiedOnly) {
@@ -126,14 +131,48 @@ public class MarketAnalyticsService {
 
     List<Map<String, Object>> discoverStandingPeers(String rawSymbol, String rawSector,
                                                      List<String> referenceSymbols, LocalDate asOf) {
+        return discoverStandingPeers(rawSymbol,rawSector,referenceSymbols,asOf,null);
+    }
+
+    public List<Map<String,Object>> discoverBseStandingPeers(String symbol,String code,String isin) {
+        YahooChartService yahoo=yahooChartProvider==null?null:yahooChartProvider.getIfAvailable();
+        if (yahoo==null) return List.of();
+        // Selected listing has no unique NSE match. Read its specific cache
+        // identity; the peer scan itself is over canonical NSE issuer symbols.
+        Map<String,Object> facts=yahoo.savedBseFundamentals(symbol,code,isin);
+        if (facts==null || standingSector(facts.get("sector")).isEmpty() || standingSector(facts.get("industry")).isEmpty()) return List.of();
+        return discoverStandingPeers(symbol, null, List.of(), LocalDate.now(TradingCalendarService.IST), facts);
+    }
+
+    public Map<String,Object> valuationObservationHistory(Map<String,Object> stock,Instant cutoff) {
+        try {
+            YahooChartService yahoo=yahooChartProvider==null?null:yahooChartProvider.getIfAvailable();
+            return yahoo==null?Map.of():yahoo.observeValuationHistory(stock,cutoff);
+        } catch (RuntimeException ignored) { return Map.of(); }
+    }
+
+    private List<Map<String, Object>> discoverStandingPeers(String rawSymbol, String rawSector,
+                                                     List<String> referenceSymbols, LocalDate asOf, Map<String,Object> exactBseFacts) {
         String selected = DuckDbQueryGuard.requireSymbol(rawSymbol);
-        Map<String, Object> selectedSaved = null;
-        try { selectedSaved = findSavedFundamentals(selected); }
+        Map<String, Object> selectedSaved = exactBseFacts;
+        try { if (exactBseFacts==null) selectedSaved = findSavedFundamentals(selected); }
         catch (RuntimeException ignored) { /* issuer filings remain available */ }
-        Map<String, Object> selectedRow = standingRow(selected, selectedSaved, asOf);
-        Object storedSector = selectedRow.get("fundamentals") instanceof Map<?, ?> selectedFundamentals
-                ? selectedFundamentals.get("sector") : null;
-        String sector = standingSector(storedSector);
+        Map<String, Object> selectedRow = exactBseFacts!=null?Map.of("fundamentals",exactBseFacts):standingRow(selected, selectedSaved, asOf);
+        Map<?,?> selectedFacts=selectedRow.get("fundamentals") instanceof Map<?,?> f?f:Map.of();
+        YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
+        if (exactBseFacts==null && yahoo!=null) {
+            try {
+                Map<String,Object> saved=yahoo.savedFundamentals(selected);
+                if (saved!=null && "YAHOO_LIVE_FUNDAMENTALS".equals(saved.get("source"))
+                        && !standingSector(saved.get("sector")).isEmpty() && !standingSector(saved.get("industry")).isEmpty()) {
+                    var taxonomy=new LinkedHashMap<String,Object>();
+                    taxonomy.put("providerSector",saved.get("sector"));
+                    taxonomy.put("providerIndustry",saved.get("industry"));
+                    selectedFacts=taxonomy;
+                }
+            } catch (RuntimeException ignored) { /* saved filing taxonomy remains usable */ }
+        }
+        String sector = standingTaxonomy(selectedFacts,"sector");
         if (sector.isEmpty()) sector = standingSector(rawSector);
         Set<String> references = new java.util.LinkedHashSet<>();
         for (String raw : referenceSymbols.stream().limit(12).toList()) {
@@ -142,6 +181,17 @@ public class MarketAnalyticsService {
         }
         Set<String> candidates = new java.util.LinkedHashSet<>(references);
         candidates.addAll(IssuerFilings.symbolsForSector(sector, asOf));
+        String industry = standingTaxonomy(selectedFacts,"industry");
+        // The cache contains searched issuers without price history. Retrieve
+        // exact-industry symbols before scanning the limited price universe.
+        if (yahoo != null && !sector.isEmpty() && !industry.isEmpty()) {
+            try {
+                for (String candidate : yahoo.savedComparableSymbols(sector, industry)) {
+                    try { candidates.add(DuckDbQueryGuard.requireSymbol(candidate)); }
+                    catch (IllegalArgumentException ignored) { /* invalid cached symbol */ }
+                }
+            } catch (RuntimeException ignored) { /* retain existing discovery sources */ }
+        }
         Map<String, Map<String, Object>> localBySymbol = new LinkedHashMap<>();
         if (!sector.isEmpty()) {
             // The local fundamentals snapshot may include companies without price history.
@@ -175,9 +225,6 @@ public class MarketAnalyticsService {
         Map<String, Map<String, Object>> rows = new LinkedHashMap<>();
         Set<String> ready = new java.util.LinkedHashSet<>();
         Set<String> currentLocalSymbols = new java.util.LinkedHashSet<>();
-        YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
-        String industry = selectedRow.get("fundamentals") instanceof Map<?, ?> f
-                ? standingSector(f.get("industry")) : "";
         // First pass: exhaust saved records before spending any provider requests.
         for (String candidate : candidates.stream().limit(500).toList()) {
             try {
@@ -199,7 +246,7 @@ public class MarketAnalyticsService {
                 }
                 if (references.contains(candidate)) row = attachPeerPublished(row, candidate, asOf, false);
                 if (!(row.get("fundamentals") instanceof Map<?, ?> available)) continue;
-                if (!references.contains(candidate) && !sector.equals(standingSector(available.get("sector")))) continue;
+                if (!references.contains(candidate) && !sector.equals(standingTaxonomy(available,"sector"))) continue;
                 if (!references.contains(candidate) && isStandingComparator(candidate, references, sector, industry, available)) {
                     row = attachPeerPublished(row, candidate, asOf, false);
                 }
@@ -259,7 +306,114 @@ public class MarketAnalyticsService {
                 }
             }
         }
-        return new ArrayList<>(rows.values());
+        var result=new ArrayList<>(rows.values());
+        if (yahoo!=null && !sector.isEmpty() && !industry.isEmpty()) {
+            try {
+                var bsePeers=new LinkedHashMap<String,Map<String,Object>>();
+                for (var peer:yahoo.savedBseValuationPeers(sector,industry)) {
+                    if (!eligibleBseIdentity(peer,selected,exactBseFacts)) continue;
+                    if (peer.get("fundamentals") instanceof Map<?,?> raw)
+                        bsePeers.putIfAbsent(String.valueOf(peer.get("isin")),bseValuationRow(peer,raw));
+                }
+                if (exactBseFacts!=null) {
+                    try { fillBseValuationShortfall(yahoo,selected,exactBseFacts,sector,industry,result,bsePeers); }
+                    catch (RuntimeException ignored) { /* preserve available cached peers */ }
+                }
+                result.addAll(bsePeers.values());
+            } catch (RuntimeException ignored) { /* optional cache, do not block other peers */ }
+        }
+        return result;
+    }
+
+    private static boolean eligibleBseIdentity(Map<String,Object> peer,String selected,Map<String,Object> selectedFacts) {
+        return peer.get("isin") instanceof String isin && !isin.isBlank() && !selected.equals(peer.get("symbol"))
+                && (selectedFacts==null || !Objects.equals(selectedFacts.get("isin"),isin));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String,Object> bseValuationRow(Map<String,Object> peer,Map<?,?> raw) {
+        var normalized=new LinkedHashMap<>(peer);
+        normalized.put("found",true);
+        normalized.put("exchange","BSE");
+        normalized.put("issuerSymbol",peer.get("symbol")+".BO");
+        normalized.put("valuationOnly",true);
+        normalized.put("fundamentals",FundamentalsMerge.merge(null,(Map<String,Object>)raw,null));
+        return normalized;
+    }
+
+    /** At most two additional BSE-only provider attempts per issuer/day. Read
+     * cached industry candidates first; directory classification alone cannot score. */
+    private void fillBseValuationShortfall(YahooChartService yahoo,String selected,Map<String,Object> selectedFacts,
+                                          String sector,String industry,List<Map<String,Object>> nsePeers,
+                                          Map<String,Map<String,Object>> bsePeers) {
+        LocalDate today=LocalDate.now(java.time.ZoneOffset.UTC);
+        if (yahoo.isProviderCoolingDown() || !hasCurrentComparableMultiple(selectedFacts,today)
+                || hasThreeComparableMultiples(selectedFacts,nsePeers,bsePeers.values(),today)) return;
+        String issuer=Objects.toString(selectedFacts.get("isin"),"");
+        if (issuer.isBlank()) return;
+        // Atomic once-per-day admission even if several browser tabs request peers.
+        if (today.equals(bseValuationRefreshDay.put(issuer,today))) return;
+        var candidates=new LinkedHashMap<String,Map<String,Object>>(bsePeers);
+        for (var peer:yahoo.bseValuationCandidates(sector,industry)) {
+            if (eligibleBseIdentity(peer,selected,selectedFacts))
+                candidates.putIfAbsent(String.valueOf(peer.get("isin")),peer);
+        }
+        int attempts=0;
+        for (var peer:candidates.values()) {
+            if (attempts>=2 || yahoo.isProviderCoolingDown()
+                    || hasThreeComparableMultiples(selectedFacts,nsePeers,bsePeers.values(),today)) break;
+            String symbol=Objects.toString(peer.get("symbol"),""),code=Objects.toString(peer.get("bseCode"),""),isin=Objects.toString(peer.get("isin"),"");
+            if (!symbol.matches("[A-Z0-9&_-]{1,32}") || !code.matches("[0-9]{6}") || !isin.matches("INE[A-Z0-9]{4}01[A-Z0-9]{2}[0-9]")) continue;
+            Map<String,Object> saved=yahoo.savedBseFundamentals(symbol,code,isin);
+            if (YahooChartService.isUsableSavedFundamentals(saved)) continue;
+            attempts++;
+            try {
+                var refreshed=yahoo.bseFundamentals(symbol,code,isin);
+                if (refreshed==null || !isin.equals(refreshed.get("isin")) || !code.equals(refreshed.get("bseCode"))
+                        || !(symbol+".BO").equals(refreshed.get("symbol")) || !"YAHOO_LIVE_FUNDAMENTALS".equals(refreshed.get("source"))
+                        || !sector.equals(standingTaxonomy(refreshed,"sector")) || !industry.equals(standingTaxonomy(refreshed,"industry"))) continue;
+                bsePeers.put(isin,bseValuationRow(peer,refreshed));
+            } catch (RuntimeException ignored) { /* preserve last valid snapshot */ }
+        }
+    }
+
+    private static boolean hasCurrentComparableMultiple(Map<?,?> facts,LocalDate today) {
+        return List.of("trailing_pe","pb").stream().anyMatch(k->multipleDate(facts,k,today)!=null);
+    }
+
+    private static boolean hasThreeComparableMultiples(Map<?,?> selected,List<Map<String,Object>> nsePeers,
+                                                       java.util.Collection<Map<String,Object>> bsePeers,LocalDate today) {
+        var candidates=new ArrayList<>(nsePeers);candidates.addAll(bsePeers);
+        for (String key:List.of("trailing_pe","pb")) {
+            String stamp=multipleDate(selected,key,today);
+            if (stamp==null) continue;
+            var distinct=new java.util.HashSet<String>();
+            for (var peer:candidates) {
+                if (!(peer.get("fundamentals") instanceof Map<?,?> facts)
+                        || !Objects.equals(standingTaxonomy(selected,"sector"),standingTaxonomy(facts,"sector"))
+                        || !Objects.equals(standingTaxonomy(selected,"industry"),standingTaxonomy(facts,"industry"))
+                        || !stamp.equals(multipleDate(facts,key,today))) continue;
+                String issuer=Objects.toString(peer.get("isin"),Objects.toString(facts.get("isin"),""));
+                String symbol=Objects.toString(peer.get("symbol"),"");
+                if (!issuer.isBlank()) distinct.add(issuer);
+                else if (!symbol.isBlank()) distinct.add(symbol);
+            }
+            if (distinct.size()>=3) return true;
+        }
+        return false;
+    }
+
+    /** Conservative admission check; the UI still checks distinct issuer, model and valuation basis. */
+    private static String multipleDate(Map<?,?> facts,String key,LocalDate today) {
+        if (!(facts.get(key) instanceof Number n) || !Double.isFinite(n.doubleValue()) || n.doubleValue()<=0) return null;
+        if (facts.get(key.equals("pb")?"bookValue":"eps_ttm") instanceof Number d && d.doubleValue()<=0) return null;
+        Map<?,?> e=facts.get("metricEvidence") instanceof Map<?,?> all && all.get(key) instanceof Map<?,?> field?field:Map.of();
+        Object source=e.containsKey("source")?e.get("source"):facts.get("source");
+        Object period=e.containsKey("period")?e.get("period"):facts.get("as_of_date");
+        Object retrieved=e.containsKey("retrievedAt")?e.get("retrievedAt"):facts.get("fetchedAt");
+        if (!"YAHOO_LIVE_FUNDAMENTALS".equals(source) || e.get("publishedAt")!=null) return null;
+        LocalDate p=parseDate(period), observed=parseDate(retrieved);
+        return p!=null && today.equals(observed) && !p.isAfter(today) && !p.isBefore(today.minusDays(200))?p+":"+observed:null;
     }
 
     @SuppressWarnings("unchecked")
@@ -296,6 +450,10 @@ public class MarketAnalyticsService {
     /** Selected stock only: published DB data first, then the shared cached provider pipeline. */
     @SuppressWarnings("unchecked")
     Map<String, Object> attachSelectedFundamentals(Map<String, Object> stock) {
+        return attachSelectedFundamentals(stock, true);
+    }
+
+    private Map<String, Object> attachSelectedFundamentals(Map<String, Object> stock, boolean refresh) {
         if (!Boolean.TRUE.equals(stock.get("found"))) return stock;
         String symbol = String.valueOf(stock.get("symbol"));
         LocalDate asOf = LocalDate.now(TradingCalendarService.IST);
@@ -305,7 +463,7 @@ public class MarketAnalyticsService {
         fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, published, asOf);
         if (nseFiledFundamentals != null) {
             fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, nseFiledFundamentals.saved(symbol, asOf), asOf);
-            if (!hasPublishedQuality(fundamentals, asOf)) {
+            if (refresh && !hasPublishedQuality(fundamentals, asOf)) {
                 fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, nseFiledFundamentals.fundamentals(symbol, asOf), asOf);
             }
         }
@@ -314,7 +472,12 @@ public class MarketAnalyticsService {
             try {
                 Map<String, Object> provider = yahoo.savedFundamentals(symbol);
                 fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, provider, asOf);
-                if (!YahooChartService.isUsableSavedFundamentals(provider) && !yahoo.isProviderCoolingDown()) {
+                if (refresh && YahooChartService.isUsableSavedFundamentals(provider) && !provider.containsKey("annualAttemptAt")
+                        && !provider.containsKey("growth_eps_3y_pct")) {
+                    var enriched = yahoo.supplementAnnual(symbol, provider);
+                    if (enriched != null) fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, enriched, asOf);
+                }
+                if (refresh && !YahooChartService.isUsableSavedFundamentals(provider) && !yahoo.isProviderCoolingDown()) {
                     provider = yahoo.fundamentals(symbol);
                     // A failed refresh must still return the previous database fields.
                     fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, provider, asOf);
@@ -362,15 +525,30 @@ public class MarketAnalyticsService {
         return multiple instanceof Number n && Double.isFinite(n.doubleValue()) && n.doubleValue() > 0;
     }
 
-    private static Map<String, Object> mergeStandingFundamentals(Map<String, Object> local,
+    static Map<String, Object> mergeStandingFundamentals(Map<String, Object> local,
                                                                  Map<String, Object> provider,
                                                                  boolean currentLocal) {
         if (!currentLocal || provider == null) return FundamentalsMerge.merge(local, provider, null);
         // Do not displace current verified company metrics with market snapshots.
         // Keep provider retrieval evidence on the market multiples themselves.
         Map<String, Object> valuation = new LinkedHashMap<>();
-        for (String key : List.of("pe", "pb", "fetchedAt", "source")) {
+        for (String key : List.of("pe", "trailing_pe", "forward_pe", "pb", "eps_ttm", "bookValue", "fetchedAt", "source")) {
             if (provider.get(key) != null) valuation.put(key, provider.get(key));
+        }
+        provider.forEach((key, value) -> {
+            if (key.startsWith("growth_") || key.startsWith("annual_")) {
+                if (value != null) valuation.put(key, value);
+            }
+        });
+        // Preserve original per-field period and retrieval date even when the
+        // local financial statement is more recent. Do not borrow its dates.
+        Map<String,Object> normalized = FundamentalsMerge.merge(null, provider, null);
+        if (normalized != null && normalized.get("metricEvidence") instanceof Map<?,?> fields) {
+            valuation.put("metricEvidence", fields);
+        }
+        if (normalized!=null && normalized.get("providerSector")!=null && normalized.get("providerIndustry")!=null) {
+            valuation.put("providerSector",normalized.get("providerSector"));
+            valuation.put("providerIndustry",normalized.get("providerIndustry"));
         }
         for (String key : List.of("sector", "industry")) {
             if ((local == null || local.get(key) == null) && provider.get(key) != null) valuation.put(key, provider.get(key));
@@ -381,10 +559,16 @@ public class MarketAnalyticsService {
     private static boolean isStandingComparator(String candidate, Set<String> references,
                                                 String sector, String industry, Map<?, ?> fundamentals) {
         if (references.contains(candidate)) return true;
-        if (sector.isEmpty() || !sector.equals(standingSector(fundamentals.get("sector")))) return false;
+        if (sector.isEmpty() || !sector.equals(standingTaxonomy(fundamentals,"sector"))) return false;
         // When a curated group exists, do not let a different business in the
         // same broad sector satisfy the peer quota.
-        return industry.isEmpty() ? references.isEmpty() : industry.equals(standingSector(fundamentals.get("industry")));
+        return industry.isEmpty() ? references.isEmpty() : industry.equals(standingTaxonomy(fundamentals,"industry"));
+    }
+
+    private static String standingTaxonomy(Map<?,?> facts,String field) {
+        if (!standingSector(facts.get("providerSector")).isEmpty() && !standingSector(facts.get("providerIndustry")).isEmpty())
+            return standingSector(facts.get(field.equals("sector")?"providerSector":"providerIndustry"));
+        return standingSector(facts.get(field));
     }
 
     private static boolean hasCurrentStandingMetrics(Map<String, Object> row, LocalDate asOf) {
@@ -428,7 +612,7 @@ public class MarketAnalyticsService {
     private Map<String, Object> analyzeStock(String rawSymbol, int years, boolean verifiedOnly, boolean allowWeb,
                                              LocalDate latestCompletedSession) {
         String symbol = DuckDbQueryGuard.requireSymbol(rawSymbol);
-        int lookbackYears = Math.max(1, Math.min(years, 15));
+        int lookbackYears = Math.max(1, Math.min(years, 50));
 
         // 1. Write-through DuckDB Yahoo cache Parquet (real NSE/BSE data, 0 external web calls if fresh)
         var cacheDataset = catalog.findActiveDataset(DATASET_YAHOO_PRICES_CACHE)
@@ -748,7 +932,243 @@ public class MarketAnalyticsService {
     }
 
     private Map<String, Object> computeFromRawBars(String symbol, List<Map<String, Object>> bars, int lookbackYears, boolean verifiedOnly) {
-        LocalDate cutoff = LocalDate.now().minusYears(lookbackYears);
+        return computeBars(symbol,bars,lookbackYears,verifiedOnly,LocalDate.now().minusYears(lookbackYears),false);
+    }
+
+    public Map<String,Object> attachLocalExchangeFacts(Map<String,Object> row, LocalDate asOf) {
+        if (!"NSE".equals(row.get("exchange")) || !Boolean.TRUE.equals(row.get("found"))) return row;
+        var enriched = attachPeerPublished(IssuerFilings.attach(row,asOf),String.valueOf(row.get("symbol")),asOf,false);
+        if (enriched.get("fundamentals") instanceof Map<?,?> facts && !facts.isEmpty()) enriched.put("referenceOnly",false);
+        return enriched;
+    }
+
+    /**
+     * An exchange archive is supplementary until it can support a complete adjusted window.
+     * Keep its exact candles separate; never concatenate raw exchange closes with adjusted
+     * provider history. An ISIN match allows sharing issuer facts only.
+     */
+    public Map<String,Object> restoreListingAnalysis(Map<String,Object> archive, String series,
+                                                     String bseCode, String issuerSymbol, int years, LocalDate end) {
+        var result = new LinkedHashMap<>(archive);
+        String symbol = String.valueOf(archive.get("symbol"));
+        String venue = String.valueOf(archive.get("exchange"));
+        boolean eligible = !Set.of("SUSPENDED", "DELISTED").contains(String.valueOf(archive.get("status")));
+        boolean completeArchive = archive.get("coverage") instanceof Map<?,?> c && "TOTAL_RETURN".equals(c.get("basis"))
+                && num(c.get("missingArchives")) == 0 && usableHistory(archive,end);
+        if (eligible && !completeArchive && ("BSE".equals(venue) || "NSE".equals(venue) && "EQ".equals(series))) {
+            Map<String,Object> historical = null;
+            try {
+                // Existing verified lake is reusable only when its overlapping OHLCV identifies this listing.
+                var saved = analyzeSavedStock(symbol, years);
+                if (usableHistory(saved, end) && matchesArchive(saved.get("recentSeries"), archive.get("ohlcv"), true)) historical = saved;
+            } catch (RuntimeException ex) { log.debug("Saved listing history unavailable for {}", symbol); }
+            // A fresh but short slice must not prevent trying a longer, exchange-qualified series.
+            if (historical == null || !isFreshEndDate(historical.get("end_date"), end)
+                    || !WindowReturn.coversYears(parseDate(historical.get("start_date")),parseDate(historical.get("end_date")),years)) {
+                var yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
+                if (yahoo != null) {
+                    List<String> keys = "NSE".equals(venue) ? List.of(symbol + ".NS")
+                            : bseCode != null && bseCode.matches("[0-9]+")
+                            ? List.of(bseCode + ".BO", symbol + ".BO") : List.of(symbol + ".BO");
+                    for (String key : keys.stream().distinct().toList()) {
+                        try {
+                            var read = readYahooBars(yahoo, key, 3650);
+                            var bars = new java.util.TreeMap<LocalDate,Map<String,Object>>();
+                            for (var bar : read.bars()) {
+                                LocalDate date = parseDate(bar.get("date"));
+                                if (date != null && !date.isAfter(end) && positiveOrNull(bar.get("rawClose")) != null
+                                        && positiveOrNull(bar.get("close")) != null) bars.put(date, bar);
+                            }
+                            // Require the exchange ticker/code explicitly; if dates overlap, reject conflicting closes.
+                            // A BSE ticker alias (rather than its numeric exchange code) also needs an overlap.
+                            boolean requireMatch = "BSE".equals(venue) && !key.equals(bseCode + ".BO");
+                            if (!matchesQualifiedArchive(new ArrayList<>(bars.values()), archive.get("ohlcv"), requireMatch)) continue;
+                            if (bars.size() < 20) continue;
+                            var candidate = computeBars(symbol, new ArrayList<>(bars.values()), years, true, end.minusYears(years), true);
+                            if (!usableHistory(candidate, end)) continue;
+                            candidate.put("source", read.fromCache() ? "DUCKDB_YAHOO_CACHE_STALE" : "YAHOO_LIVE");
+                            candidate.put("provenance", Map.of("origin", LakeCatalogRepository.VERIFIED_MARKET_ORIGIN,
+                                    "provider", "Yahoo Finance (" + key + ")", "effectiveDate", candidate.get("end_date")));
+                            var candidateEnd = parseDate(candidate.get("end_date"));
+                            var currentEnd = historical == null ? null : parseDate(historical.get("end_date"));
+                            if (currentEnd == null || candidateEnd.isAfter(currentEnd)
+                                    || (candidateEnd.equals(currentEnd) && num(candidate.get("trading_days")) > num(historical.get("trading_days"))))
+                                historical = candidate;
+                            if (isFreshEndDate(historical.get("end_date"), end)
+                                    && WindowReturn.coversYears(parseDate(historical.get("start_date")),parseDate(historical.get("end_date")),years)) break;
+                        } catch (RuntimeException ex) { log.debug("Qualified history unavailable for {}", key); }
+                    }
+                }
+            }
+            if (historical != null) {
+                // Optional benchmark failures must not hide already usable stock history.
+                try { historical = finishWindow(historical, years, true); }
+                catch (RuntimeException ex) { log.debug("Benchmark unavailable for {}", symbol); }
+                result = new LinkedHashMap<>(historical);
+                // Only listing identity and metadata are copied, never archival metrics or coverage.
+                for (String field : List.of("listingId","symbol","exchange","series","bseCode","isin","companyName","sector","industry",
+                        "masterSector","masterIndustry","status","listedOn","delistedOn"))
+                    if (archive.get(field) != null) result.put(field, archive.get(field));
+                result.put("exchangeSnapshot", archive);
+                result.put("analysisBasis", "VERIFIED_HISTORY");
+
+            }
+        }
+        // Company-level facts may be shared across exchanges only after an exact issuer match.
+        if (issuerSymbol != null && !issuerSymbol.isBlank()) {
+            try {
+                var issuer = new LinkedHashMap<String,Object>();
+                issuer.put("found", true);
+                issuer.put("symbol", issuerSymbol);
+                if (result.get("fundamentals") != null) issuer.put("fundamentals", result.get("fundamentals"));
+                if (archive.get("fundamentals") instanceof Map<?,?> archivedFacts) {
+                    @SuppressWarnings("unchecked") var prior = (Map<String,Object>) issuer.get("fundamentals");
+                    @SuppressWarnings("unchecked") var facts = (Map<String,Object>) archivedFacts;
+                    issuer.put("fundamentals", FundamentalsMerge.overlayEvidence(prior, facts, end));
+                }
+                issuer = new LinkedHashMap<>(attachSelectedFundamentals(IssuerFilings.attach(issuer, end)));
+                if (issuer.get("fundamentals") != null) result.put("fundamentals", issuer.get("fundamentals"));
+                result.put("issuerSymbol", issuerSymbol);
+            } catch (RuntimeException ex) { log.debug("Issuer facts unavailable for {}", issuerSymbol); }
+        }
+        if (eligible && "BSE".equals(venue) && archive.get("listingId") != null
+                && (issuerSymbol == null || issuerSymbol.isBlank()) && yahooChartProvider != null) {
+            try {
+                var yahoo = yahooChartProvider.getIfAvailable();
+                if (yahoo != null) {
+                    String isin = Objects.toString(archive.get("isin"), "");
+                    var facts = yahoo.bseFundamentals(symbol, bseCode, isin);
+                    if (facts != null && isin.equals(facts.get("isin")) && (symbol + ".BO").equals(facts.get("symbol"))
+                            && Objects.equals(bseCode, facts.get("bseCode"))) {
+                        result.put("issuerSymbol", symbol + ".BO");
+                        result.put("fundamentals", FundamentalsMerge.overlayEvidence(null, facts, end));
+                    }
+                }
+            } catch (RuntimeException unavailable) { log.debug("BSE company data unavailable for {}", symbol); }
+        }
+        return result;
+    }
+
+    /** Current execution price is a separate web observation, not a historical analytics field. */
+    public Map<String,Object> currentWebQuote(Map<String,Object> stock, String requestedExchange,
+                                              TradingCalendarService calendar) {
+        String symbol = java.util.Objects.toString(stock.get("symbol"), "");
+        String exchange = java.util.Objects.toString(stock.get("exchange"), requestedExchange);
+        if (exchange == null || exchange.isBlank()) exchange = "NSE";
+        if (!Set.of("NSE", "BSE").contains(exchange) || symbol.isBlank()
+                || Set.of("SUSPENDED", "DELISTED").contains(String.valueOf(stock.get("status")))
+                || ("NSE".equals(exchange) && stock.get("series") != null && !"EQ".equals(stock.get("series")))
+                || (!Boolean.TRUE.equals(stock.get("found")) && stock.get("listingId") == null)) {
+            return Map.of("status", "missing");
+        }
+        YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
+        if (yahoo == null) return Map.of("status", "missing");
+        String code = java.util.Objects.toString(stock.get("bseCode"), "");
+        // A BSE numeric security code is preferred; the exact selected ticker is the only alternative.
+        List<String> keys = "NSE".equals(exchange) ? List.of(symbol + ".NS")
+                : code.matches("[0-9]+") ? List.of(code + ".BO", symbol + ".BO") : List.of(symbol + ".BO");
+        boolean stale = false;
+        for (String key : keys.stream().distinct().toList()) {
+            var quote = yahoo.currentQuote(key);
+            if (quote == null) continue;
+            var retrievedAt = java.time.Instant.now();
+            var local = retrievedAt.atZone(TradingCalendarService.IST);
+            var tradeDay = quote.tradedAt().atZone(TradingCalendarService.IST).toLocalDate();
+            var completed = calendar.latestCompletedSession(retrievedAt).orElse(null);
+            boolean todayTrading = calendar.isTradingDay(local.toLocalDate());
+            if (!isCurrentQuote(quote.tradedAt(), retrievedAt, completed, todayTrading)) {
+                stale = true;
+                continue;
+            }
+            return Map.of("status", "ok", "price", quote.price(), "currency", "INR",
+                    "source", "Yahoo Finance", "providerSymbol", quote.providerSymbol(),
+                    "exchange", exchange, "session", tradeDay.toString(),
+                    "tradedAt", quote.tradedAt().toString(), "retrievedAt", retrievedAt.toString());
+        }
+        return Map.of("status", stale ? "stale" : "missing");
+    }
+
+    static boolean isCurrentQuote(java.time.Instant tradedAt, java.time.Instant retrievedAt,
+                                  LocalDate completed, boolean todayTrading) {
+        if (tradedAt == null || tradedAt.isAfter(retrievedAt)) return false;
+        var now = retrievedAt.atZone(TradingCalendarService.IST);
+        LocalDate session = tradedAt.atZone(TradingCalendarService.IST).toLocalDate();
+        if (session.isAfter(now.toLocalDate()) || (completed != null && session.isBefore(completed))) return false;
+        if (!session.equals(now.toLocalDate()) && (completed == null || !session.equals(completed))) return false;
+        // During regular trading, permit delayed web quotes but not old sessions or an aged intraday quote.
+        if (todayTrading && !now.toLocalTime().isBefore(java.time.LocalTime.of(9, 45))) {
+            if (!session.equals(now.toLocalDate())) return false;
+            if (now.toLocalTime().isBefore(java.time.LocalTime.of(15, 30))
+                    && java.time.Duration.between(tradedAt, retrievedAt).compareTo(java.time.Duration.ofMinutes(30)) > 0) return false;
+        }
+        return true;
+    }
+
+    private static boolean usableHistory(Map<String,Object> row, LocalDate end) {
+        if (row == null || !Boolean.TRUE.equals(row.get("found")) || num(row.get("trading_days")) < 20) return false;
+        LocalDate last = parseDate(row.get("end_date"));
+        return last != null && !last.isAfter(end) && positiveOrNull(row.get("last_raw_close")) != null;
+    }
+
+    static boolean matchesArchive(Object provider, Object archive, boolean requireOverlap) {
+        return compareArchive(provider, archive, requireOverlap, true);
+    }
+
+    static boolean matchesQualifiedArchive(Object provider, Object archive, boolean requireOverlap) {
+        return compareArchive(provider, archive, requireOverlap, false);
+    }
+
+    private static boolean compareArchive(Object provider, Object archive, boolean requireOverlap, boolean full) {
+        if (!(provider instanceof List<?> rows) || !(archive instanceof List<?> originals)) return !requireOverlap;
+        var byDate = new java.util.HashMap<LocalDate,Map<?,?>>();
+        for (Object item : rows) if (item instanceof Map<?,?> row) {
+            LocalDate date = parseDate(row.containsKey("date") ? row.get("date") : row.get("trade_date"));
+            if (date != null) byDate.put(date, row);
+        }
+        int matches = 0;
+        for (Object item : originals) if (item instanceof Map<?,?> raw) {
+            var row = byDate.get(parseDate(raw.get("date")));
+            if (row == null) continue;
+            if (!samePrice(row.containsKey("raw_close") ? row.get("raw_close") : row.get("rawClose"), raw.get("rawClose"))) return false;
+            if (full && (!samePrice(row.get("raw_high"),raw.get("high")) || !samePrice(row.get("raw_low"),raw.get("low"))
+                    || !(row.get("volume") instanceof Number v) || !(raw.get("volume") instanceof Number w)
+                    || v.longValue() != w.longValue())) return false;
+            matches++;
+        }
+        return matches > 0 || !requireOverlap;
+    }
+
+    private static boolean samePrice(Object a, Object b) {
+        return a instanceof Number x && b instanceof Number y && x.doubleValue() > 0 && y.doubleValue() > 0
+                && Math.abs(x.doubleValue() - y.doubleValue()) <= 0.011;
+    }
+
+    public Map<String,Object> exchangeAnalytics(String symbol,List<Map<String,Object>> bars,int years,
+                                                LocalDate cutoff,boolean adjusted,boolean continuous) {
+        var row=computeBars(symbol,bars,years,true,cutoff,true);
+        if (adjusted && continuous) finishWindow(row,years,false);
+        else {
+            for (String field:List.of("cagrPct","annualizedVolPct","sharpeVsRf65","maxDrawdownPct",
+                    "drawdownRecovered","rsi14","sma50","sma200","sma252","adv20_inr","first_tr_close","last_tr_close"))
+                row.put(field,null);
+        }
+        if (bars.size()<3) row.put("annualizedVolPct",null);
+        if (bars.size()<20) row.put("adv20_inr",null);
+        if (!adjusted) {
+            var recent=new ArrayList<Map<String,Object>>();
+            for (var b:bars.subList(Math.max(0,bars.size()-260),bars.size())) {
+                recent.add(Map.of("trade_date",b.get("date"),"raw_close",b.get("rawClose"),
+                        "raw_high",b.get("high"),"raw_low",b.get("low"),"volume",b.get("volume")));
+            }
+            Collections.reverse(recent);
+            row.put("recentSeries",recent);
+        }
+        row.put("source","EXCHANGE_PARQUET");
+        return row;
+    }
+
+    private Map<String,Object> computeBars(String symbol,List<Map<String,Object>> bars,int lookbackYears,
+                                           boolean verifiedOnly,LocalDate cutoff,boolean exchange) {
         List<Map<String, Object>> window = new ArrayList<>();
         for (Map<String, Object> b : bars) {
             String ds = b.get("date") == null ? "" : String.valueOf(b.get("date")).trim();
@@ -901,7 +1321,7 @@ public class MarketAnalyticsService {
         out.put("sharpeVsRf65", sharpe == null ? null : r2(sharpe));
         out.put("sharpeRiskFreeRatePct", WindowReturn.RISK_FREE_RATE * 100.0);
         out.put("recentSeries", recent);
-        Map<String, Object> fundamentals = findFundamentals(symbol, verifiedOnly);
+        Map<String, Object> fundamentals = exchange ? null : findFundamentals(symbol, verifiedOnly);
         if (fundamentals != null) {
             out.put("fundamentals", fundamentals);
         }

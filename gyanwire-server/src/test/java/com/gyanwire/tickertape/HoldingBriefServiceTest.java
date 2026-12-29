@@ -31,6 +31,28 @@ import static org.mockito.Mockito.when;
 class HoldingBriefServiceTest {
 
     @Test
+    void researchDiscoveryKeepsDatedRelevantLinksWithoutExtractingTargets() {
+        var now = java.time.Instant.parse("2026-12-28T12:00:00Z");
+        var links = HoldingBriefService.researchLinksFrom(List.of(
+                new FeedParser.Item("Thermax price target - Research Desk", "https://example.com/a", "2026-06-01T10:00:00Z", ""),
+                new FeedParser.Item("Other Industries price target - Research Desk", "https://example.com/b", "2026-06-01T10:00:00Z", ""),
+                new FeedParser.Item("Thermax price target - Research Desk", "https://example.com/c", "", ""),
+                new FeedParser.Item("Thermax price target - Research Desk", "https://example.com/d", "2027-01-01T10:00:00Z", "")
+        ), "Thermax", now);
+        assertThat(links).hasSize(1);
+        assertThat(links.get(0)).containsEntry("url", "https://example.com/a").doesNotContainKey("target");
+    }
+
+    @Test
+    void neverUsesTheFirstUnrelatedMoneycontrolSearchHit() throws Exception {
+        var root = new ObjectMapper().readTree("""
+                {"success":1,"data":[{"id":"OTHER","shortName":"Other Industries"},{"id":"HA","shortName":"Hindustan Aeronautics"}]}
+                """);
+        assertThat(HoldingBriefTexts.verifiedScId(root, "HAL", "Hindustan Aeronautics Limited")).isEqualTo("HA");
+        assertThat(HoldingBriefTexts.verifiedScId(root, "CAMS", "Computer Age Management Services Ltd")).isEmpty();
+    }
+
+    @Test
     void savedPortfolioLookupNeverCallsProviders() {
         responses.remember(com.gyanwire.cache.WebResponseStore.brief("INFY"),
                 Map.of("symbol", "INFY", "name", "Infosys", "target", "1250"));
@@ -85,6 +107,43 @@ class HoldingBriefServiceTest {
                 ),
                 null
         ));
+    }
+
+    @Test
+    void exactBseResearchUsesExchangeSpecificRequestsAndIsolatedCache() {
+        var listing=Map.<String,Object>of("listingId",81L,"symbol","INFY","venue","BSE",
+                "bseCode","500001","isin","INE123A01012","companyName","Another issuer");
+        when(pages.get(contains("query=500001"))).thenReturn("""
+                {"success":1,"data":[{"id":"WRONG","bseCode":"500002"},{"id":"RIGHT","bseCode":"500001","isin":"INE123A01012"}]}
+                """);
+        var user=UUID.randomUUID();
+        var result=briefs.lookupListing(user,listing);
+        var row=(Map<?,?>)((List<?>)result.get("holdings")).get(0);
+        assertThat(row.get("symbol")).isEqualTo("INFY");
+        assertThat(row.get("exchange")).isEqualTo("BSE");
+        assertThat(row.get("listingId")).isEqualTo(81L);
+        assertThat(row.get("researchIdentityVerified")).isEqualTo(true);
+        assertThat(row.get("target")).isEqualTo("1193");
+        briefs.lookupListing(user,listing);
+        verify(pages,times(1)).get(contains("query=500001"));
+        verify(pages,times(2)).get(contains("scId=RIGHT&ex=B"));
+        verify(pages,org.mockito.Mockito.never()).get(contains("scId=WRONG"));
+        verify(pages,org.mockito.Mockito.never()).get(contains("stockanalysis.com"));
+        assertThat(briefs.lookupSaved(user,List.of("INFY")).toString()).doesNotContain("1193");
+    }
+
+    @Test
+    void conflictingBseIdentifiersCannotLoadTargets() throws Exception {
+        var json=new ObjectMapper().readTree("""
+                {"success":1,"data":[{"id":"WRONG","bseCode":"500001","isin":"INE999A01012"}]}
+                """);
+        assertThat(HoldingBriefTexts.verifiedBseScId(json,"500001","INE123A01012")).isEmpty();
+        when(pages.get(contains("query=500001"))).thenReturn(json.toString());
+        var row=(Map<?,?>)((List<?>)briefs.lookupListing(UUID.randomUUID(),Map.of(
+                "listingId",81L,"symbol","BSETEST","venue","BSE","bseCode","500001","isin","INE123A01012")).get("holdings")).get(0);
+        assertThat(row.get("researchStatus")).isEqualTo("identity_unavailable");
+        assertThat(row.get("target")).isEqualTo("");
+        verify(pages,org.mockito.Mockito.never()).get(contains("price-forecast"));
     }
 
     @Test

@@ -39,12 +39,9 @@ LLM_STAGE_PLAN_B: "false"
 LLM_STAGE_WHATIF: "false"
 LLM_STAGE_NEWS_CLASSIFY: "true"
 LLM_STAGE_QUANT_DEEP_ANALYSIS: "false"
-# Single-service Cloud Run mode using writable /tmp tmpfs until GCS bucket
-# (gyanwire-analytics-lake), GCS FUSE (/mnt/lake), and Cloud Run Job
-# (gyanwire-quant-job) are provisioned. Once provisioned, switch to:
-# APP_RUNTIME_MODE=api, DUCKDB_LAKE_PROVIDER=gcs, QUANT_JOB_DISPATCHER=cloud_run_jobs,
-# QUANT_KMS_PROVIDER=gcp_kms, QUANT_LEDGER_SIGNER_PROVIDER=gcp_kms,
-# QUANT_LEDGER_ANCHOR_PROVIDER=gcs_worm.
+# Base configuration. Cloud Build overlays production GCS settings and the read-only
+# mount while keeping combined mode for existing analytics writers. The separate
+# history job uses the same image and database without the web application.
 APP_RUNTIME_MODE: combined
 DUCKDB_LAKE_PROVIDER: local
 DUCKDB_LAKE_LOCAL_DIR: /tmp/gyanwire-lake
