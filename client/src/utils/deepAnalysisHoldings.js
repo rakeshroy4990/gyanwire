@@ -80,11 +80,24 @@ function holdingAveragePrice(row, quantity, currentValue) {
   return null;
 }
 
+function holdingInvestedValue(row, quantity) {
+  const explicit = toNumber(row?.investedValue ?? row?.invested ?? row?.costBasis);
+  if (explicit != null && explicit >= 0) return explicit;
+  const avg = toNumber(row?.averagePrice ?? row?.average ?? row?.average_price ?? row?.avgPrice);
+  if (quantity > 0 && avg != null && avg > 0) return quantity * avg;
+  // Only infer cost from a genuine current value and P&L, not from an average-price fallback.
+  const current = toNumber(row?.value ?? row?.currentValue ?? row?.marketValue ?? row?.current);
+  const price = holdingPrice(row);
+  const market = current != null && current > 0 ? current : (quantity > 0 && price > 0 ? quantity * price : null);
+  const pnl = toNumber(row?.pnl);
+  return market != null && pnl != null && market - pnl >= 0 ? market - pnl : null;
+}
+
 /**
- * Ranks a user's connected Kite/Tickertape holdings by market value (largest portfolio weight first),
- * deduplicates by bare NSE/BSE ticker symbol, and returns up to `limit` top holdings (default 5).
+ * Ranks holdings by market value or original invested capital, keeping market-value weights.
+ * Deduplicates by listing identity and returns up to `limit` holdings (default 5).
  */
-export function rankTopHoldings(holdings, limit = 5) {
+export function rankTopHoldings(holdings, limit = 5, { rankBy = 'market' } = {}) {
   if (!Array.isArray(holdings) || !holdings.length) return [];
   const merged = new Map();
   let totalValue = 0;
@@ -92,32 +105,46 @@ export function rankTopHoldings(holdings, limit = 5) {
   for (const row of holdings) {
     const symbol = normalizeSearchSymbol(row?.symbol ?? row?.tradingsymbol ?? row?.ticker);
     if (!symbol) continue;
+    const exchange = String(row?.exchange || '').trim().toUpperCase();
+    const isin = String(row?.isin || '').trim().toUpperCase();
+    const key = `${symbol}|${exchange}|${isin}`;
     const value = holdingMarketValue(row);
     const quantity = toNumber(row?.quantity ?? row?.qty) || 0;
+    const investedValue = holdingInvestedValue(row, quantity);
     totalValue += value;
-    const existing = merged.get(symbol);
+    const existing = merged.get(key);
     if (existing) {
       existing.value += value;
       existing.quantity += quantity;
+      existing.investedValue = existing.investedValue == null || investedValue == null
+        ? null : existing.investedValue + investedValue;
     } else {
-      merged.set(symbol, {
+      merged.set(key, {
         symbol,
+        exchange,
+        isin,
         name: String(row?.name || row?.company || symbol).trim(),
         value,
         quantity,
+        investedValue,
       });
     }
   }
 
+  const rankValue = rankBy === 'invested' ? 'investedValue' : 'value';
   return [...merged.values()]
-    .sort((a, b) => (b.value - a.value) || a.symbol.localeCompare(b.symbol))
+    .filter(item => rankBy !== 'invested' || (item.quantity > 0 && item.investedValue > 0))
+    .sort((a, b) => (b[rankValue] - a[rankValue]) || a.symbol.localeCompare(b.symbol))
     .slice(0, Math.max(1, limit))
     .map((item, idx) => ({
       rank: idx + 1,
       symbol: item.symbol,
+      exchange: item.exchange,
+      isin: item.isin,
       name: item.name,
       value: item.value,
       quantity: item.quantity,
+      investedValue: item.investedValue,
       weightPct: totalValue > 0 ? Math.round((item.value / totalValue) * 1000) / 10 : null,
     }));
 }
@@ -149,9 +176,10 @@ export function summarizePortfolioHoldings(holdings) {
 
     const existing = merged.get(symbol);
     if (existing) {
-      const bothVerified = Boolean(existing.isin && isin);
       const differentVenues = existing.exchange && exchange && existing.exchange !== exchange;
-      if ((bothVerified && existing.isin !== isin) || (differentVenues && !bothVerified)) {
+      // A shared ISIN identifies the issuer, not the venue where the shares were bought.
+      // Keep venue-specific lots from inheriting whichever exchange happened to arrive first.
+      if ((existing.isin && isin && existing.isin !== isin) || differentVenues) {
         conflicts.add(symbol);
         merged.delete(symbol);
         continue;

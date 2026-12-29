@@ -25,6 +25,15 @@ describe('financial business growth', () => {
     expect(growthMetricScore(-100)).toBe(0);
     expect(growthMetricScore(200)).toBe(10);
   });
+  it('uses complete provider taxonomy rather than directory placeholders and deduplicates issuers',()=>{
+    const stocked = company('SELF');
+    stocked.isin='INESELF';stocked.masterSector='NSE/BSE';stocked.masterIndustry='unknown';
+    Object.assign(stocked.fundamentals,{providerSector:'Basic Materials',providerIndustry:'Specialty Chemicals'});
+    const a={...company('A',30),isin:'INEA'}, b={...company('B',10),isin:'INEB'}, c={...company('C',15),isin:'INEC'};
+    const duplicate={...a,symbol:'A.BO'}, wrong=company('WRONG',99);
+    wrong.fundamentals.industry='Other Chemicals';
+    expect(buildFinancialGrowth({stock:stocked,peers:[a,b,c,duplicate,wrong],asOf})).toMatchObject({rank:2,candidateCount:3});
+  });
   it('does not score missing data as zero or manufacture a rank', () => {
     const stock = company('SELF');
     for (const key of Object.keys(stock.fundamentals.metricEvidence).slice(1)) delete stock.fundamentals[key];
@@ -41,6 +50,16 @@ describe('financial business growth', () => {
     const stock = company('SELF');
     for (const e of Object.values(stock.fundamentals.metricEvidence)) e.retrievedAt = '2026-12-28T15:01:00Z';
     expect(buildFinancialGrowth({ stock, asOf }).score).toBeNull();
+  });
+  it('recovers verified quarterly profit and diluted EPS without claiming an annual CAGR',()=>{
+    const stock={symbol:'NEW',found:true,fundamentals:{sector:'Basic Materials',industry:'Specialty Chemicals',
+      reported_profit_yoy_pct:20,diluted_eps_yoy_pct:10,metricEvidence:{}}};
+    for(const key of ['reported_profit_yoy_pct','diluted_eps_yoy_pct']) stock.fundamentals.metricEvidence[key]={
+      period:'2026-09-30',publishedAt:'2026-10-28',source:'NSE filing',calculation:'Quarterly YoY'};
+    const growth=buildFinancialGrowth({stock,asOf});
+    expect(growth.rows.find(r=>r.id==='profit').primary).toMatchObject({value:20,verified:true});
+    expect(growth.rows.find(r=>r.id==='eps').values.recent).toMatchObject({value:10,verified:true});
+    expect(growth.rows.find(r=>r.id==='eps').values[3]).toBeNull();
   });
   it('uses lender growth measures without treating banking cash flow as industrial cash flow', () => {
     const stock = company('YESBANK');

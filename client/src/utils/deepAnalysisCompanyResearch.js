@@ -60,6 +60,8 @@ const money = v => Number(v.toFixed(2)).toLocaleString('en-IN');
 
 function signal(v,type) {
   if (type==='profit') return v<0?'Negative':v===0?'Zero':'Positive';
+  if (type==='solvency') return 'Review insurer capital adequacy';
+  if (type==='persistency') return 'Review policy retention';
   if (type==='interest') return v<1?'Below 1x interest cover':'Check debt servicing';
   if (type==='liquidity') return v<1?'Below 1x liquidity':'Check liquidity needs';
   return 'Compare leverage';
@@ -74,7 +76,8 @@ function check(o,title,value,meaning) {
 export function buildCompanyResearch(stock, model) {
   const result={finance:[],value:[]};
   if (!resolvedIssuer(stock) || model==='fund_or_trust' || stock?.isSampleData) return result;
-  const defs=[...ANY_BUSINESS,...(OPERATING_MODELS.has(model)?OPERATING:[])];
+  const insurer=model==='insurer' ? [['premium_growth_pct','Premium growth','%','profit'],['vnb_margin_pct','VNB margin','%','profit'],['persistency_pct','Persistency','%','persistency'],['solvency_ratio','Solvency ratio','x','solvency']] : [];
+  const defs=[...insurer,...ANY_BUSINESS,...(OPERATING_MODELS.has(model)?OPERATING:[])];
   for (const [key,title,unit,type] of defs) {
     const o=currentCompanyObservation(stock,key);
     if (!o || (['debt','liquidity'].includes(type) && o.value<0)) continue;

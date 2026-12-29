@@ -8,7 +8,7 @@ defineProps({
 <template>
   <p v-if="check.comparisonRows?.length===1 && check.comparisonRows[0].current">{{ check.comparisonRows[0].symbol }} · No verified comparable companies available yet. Check the reporting periods.</p>
   <div v-else-if="check.comparisonRows?.length"  class="standing-comparison" aria-label="Same-sector peer comparison">
-    <p v-if="check.comparisonSector" class="standing-sector">{{ check.comparisonSector }}</p>
+    <p v-if="check.comparisonSector" class="standing-sector">{{ check.comparisonSector }}<template v-if="check.peerClassification"> · {{ check.peerClassification.industry }} · <a :href="check.peerClassification.sourceUrl" target="_blank" rel="noopener noreferrer">Source</a></template></p>
     <div v-if="check.switchDecision" class="standing-decision">
       <div class="standing-decision__header">
         <strong>{{ check.switchDecision.action }}</strong>
@@ -39,7 +39,7 @@ defineProps({
         <thead>
           <tr>
             <th scope="col">Company</th>
-            <th scope="col">Quality score</th>
+            <th scope="col">{{ check.provisional ? 'Research score' : 'Quality score' }}</th>
             <th scope="col">Gap vs current</th>
             <th scope="col">Valuation snapshot</th>
             <th scope="col">Relative business strengths / weaknesses</th>
@@ -50,6 +50,8 @@ defineProps({
             <th scope="row">
               {{ row.symbol }}
               <small v-if="row.current">Current stock</small>
+              <small v-else-if="row.relatedPeer">Related business · context only</small>
+              <small v-else-if="row.peerClassification">Direct peer</small>
               <small v-else-if="row.referenceOnly">Reference peer</small>
             </th>
             <td>{{ (row.current ? row.currentScore : row.peerScore) == null ? 'Not available' : (row.current ? row.currentScore : row.peerScore) + '/100' }}</td>
@@ -102,7 +104,9 @@ defineProps({
     </details>
     <p v-if="check.comparisonRows.length === 1" class="standing-note" role="status">No verified comparable companies available yet. The selected stock remains visible.</p>
     <p v-else-if="check.comparisonRows.length < 4" class="standing-note">Only {{ check.comparisonRows.length - 1 }} relevant comparator(s) available.</p>
-    <p class="standing-note">Top 3 available peers by shared business metrics. Each gap uses the same metrics as the current stock; an overall rank requires a common panel. Valuations are separate from business quality and are provider snapshots, not execution quotes.</p>
+    <p v-if="check.provisional" class="standing-note">{{ check.statusLabel }}</p>
+    <p v-else-if="check.peerClassification" class="standing-note">Related businesses are context only, excluded from industry valuation and rank.</p>
+    <p v-else class="standing-note">Rank requires a common metric panel; valuation snapshots are separate from business quality.</p>
   </div>
 </template>
 

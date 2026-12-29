@@ -1,0 +1,6 @@
+[
+  {"isin":"INE596I01020","symbol":"CAMS","group":"Financial infrastructure","industry":"Registrar & transfer agency","model":"market_services","sourceUrl":"https://www.camsonline.com/about-cams/overview/overview"},
+  {"isin":"INE138Y01010","symbol":"KFINTECH","group":"Financial infrastructure","industry":"Registrar & transfer agency","model":"market_services","sourceUrl":"https://www.kfintech.com/"},
+  {"isin":"INE736A01011","symbol":"CDSL","group":"Financial infrastructure","industry":"Securities depository","model":"market_services","sourceUrl":"https://www.cdslindia.com/about/overview.html"},
+  {"isin":"INE301001023","symbol":"NSDL","group":"Financial infrastructure","industry":"Securities depository","model":"market_services","sourceUrl":"https://nsdl.com/about-us/our-story"}
+]

@@ -3585,6 +3585,20 @@ a.btn {
     min-height: var(--header-h);
   }
 
+  /* Keep the primary navigation on one swipeable row on narrow screens. */
+  .site-header__nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .site-header__nav::-webkit-scrollbar {
+    display: none;
+  }
+
   .site-header__rule {
     display: none;
   }

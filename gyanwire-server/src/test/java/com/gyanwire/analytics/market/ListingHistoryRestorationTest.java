@@ -68,6 +68,17 @@ class ListingHistoryRestorationTest {
         assertTrue(result.get("provenance").toString().contains("500001.BO"));
         verify(yahoo,never()).bars("TEST.NS",3650);
     }
+    @Test void longerRecentHistoryWinsOverOneMonthWithSlightlyNewerClose() {
+        var recentShort = saved(864);
+        recentShort.put("trading_days", 22);
+        var recentLong = saved(864);
+        recentLong.put("trading_days", 1000);
+        recentLong.put("end_date", DAY.minusDays(1).toString());
+        assertTrue(MarketAnalyticsService.preferListingHistory(recentLong,recentShort,DAY));
+        assertFalse(MarketAnalyticsService.preferListingHistory(recentShort,recentLong,DAY));
+        recentLong.put("end_date", DAY.minusDays(8).toString());
+        assertFalse(MarketAnalyticsService.preferListingHistory(recentLong,recentShort,DAY));
+    }
     @Test void incompleteOrConflictingQualifiedSeriesCannotReplaceArchive() {
         assertFalse(MarketAnalyticsService.matchesQualifiedArchive(List.of(candle(865)),List.of(candle(864)),false));
         assertFalse(MarketAnalyticsService.matchesArchive(List.of(),List.of(candle(864)),true));

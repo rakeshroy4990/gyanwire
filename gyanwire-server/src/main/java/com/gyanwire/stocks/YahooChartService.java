@@ -59,6 +59,7 @@ public class YahooChartService {
     };
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, CachedQuote> quotes = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CachedQuote> trailingDividends = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, CachedFundamentals> fundamentalsCache = new ConcurrentHashMap<>();
 
     public YahooChartService(ObjectMapper mapper, WebResponseStore responses) {
@@ -102,6 +103,7 @@ public class YahooChartService {
     void clearMemoryForTest() {
         cache.clear();
         quotes.clear();
+        trailingDividends.clear();
         fundamentalsCache.clear();
     }
 
@@ -125,6 +127,66 @@ public class YahooChartService {
             if (saved != null) return saved;
             throw ex;
         }
+    }
+
+    /** Exact listing, rolling 365-day event history. Never use the cross-venue quote cache. */
+    public Map<String, Object> trailingDividendQuote(String rawSymbol) {
+        if (rawSymbol == null || !rawSymbol.toUpperCase(Locale.ROOT).matches("[A-Z0-9=&^-]{1,29}\\.(NS|BO)")) {
+            throw new IllegalArgumentException("An exchange-qualified symbol is required");
+        }
+        String symbol = normalizeSymbol(rawSymbol.toUpperCase(Locale.ROOT));
+        Instant now = Instant.now();
+        CachedQuote hit = trailingDividends.get(symbol);
+        if (hit != null && hit.until().isAfter(now)) return hit.body();
+        String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
+        JsonNode chart = getJson(URI.create("https://query1.finance.yahoo.com/v8/finance/chart/" + encoded
+                + "?interval=1d&events=div&period1=" + now.minus(Duration.ofDays(372)).getEpochSecond()
+                + "&period2=" + now.getEpochSecond()));
+        Map<String, Object> body = mapTrailingDividendQuote(chart, symbol, now);
+        trailingDividends.put(symbol, new CachedQuote(now.plus(CACHE_TTL), body));
+        return body;
+    }
+
+    Map<String, Object> mapTrailingDividendQuote(JsonNode root, String symbol, Instant now) {
+        JsonNode result = root.path("chart").path("result");
+        JsonNode chart = result.path(0);
+        JsonNode meta = chart.path("meta");
+        if (!symbol.equalsIgnoreCase(meta.path("symbol").asText()) || !"INR".equals(meta.path("currency").asText())) {
+            throw new IllegalStateException("Dividend listing or currency could not be verified");
+        }
+        long cutoff = now.minus(Duration.ofDays(365)).getEpochSecond();
+        long end = now.getEpochSecond();
+        long earliest = Long.MAX_VALUE, latest = Long.MIN_VALUE;
+        for (JsonNode date : chart.path("timestamp")) {
+            long when = date.asLong(0);
+            if (when > 0 && when <= end) {
+                earliest = Math.min(earliest, when);
+                latest = Math.max(latest, when);
+            }
+        }
+        // Do not turn missing/truncated chart history into a zero payout.
+        if (earliest == Long.MAX_VALUE || earliest > cutoff + Duration.ofDays(7).toSeconds()
+                || latest < end - Duration.ofDays(7).toSeconds()) {
+            throw new IllegalStateException("Full trailing dividend window unavailable");
+        }
+        JsonNode events = chart.path("events").path("dividends");
+        if (!events.isMissingNode() && !events.isObject()) throw new IllegalStateException("Invalid dividend events");
+        for (JsonNode event : events) {
+            Double amount = number(event.path("amount"));
+            if (event.path("date").asLong(0) <= 0 || amount == null || amount <= 0) {
+                throw new IllegalStateException("Invalid dividend event");
+            }
+        }
+        Map<String, Object> body = mapDividends(root, now);
+        if (body.get("dividendPerShare") == null) {
+            body.put("dividendPerShare", 0.0);
+            body.put("dividendYield", 0.0);
+        }
+        body.put("providerSymbol", symbol);
+        body.put("dividendBasis", "TRAILING_365_DAY_EVENTS");
+        body.put("windowStart", Instant.ofEpochSecond(cutoff).atZone(ZoneOffset.UTC).toLocalDate().toString());
+        body.put("windowEnd", now.atZone(ZoneOffset.UTC).toLocalDate().toString());
+        return body;
     }
 
     /**

@@ -107,10 +107,29 @@ describe('independent financial research verdicts',()=>{
     expect(result.valuationGap).toMatchObject({reason:'peers',metric:'Trailing P/E',count:2,required:3});
     const plan={businessType:'general',actionAdviceBlocked:true,action:{},ratingSections:[]};
     const row=peerState=>buildAnalysisSummary({stock:selected,availability:analysisAvailability(selected),plan,peerStocks:peers,peerState}).rows.find(r=>r.id==='value');
-    expect(row('ready')).toMatchObject({label:'Unscored',actionLabel:'2/3 peers · Review'});
+    expect(row('ready')).toMatchObject({label:'Peer comparison',actionLabel:'Compare direct peers'});
     expect(row('loading').actionLabel).not.toContain('2/3');
     expect(row('failed').actionLabel).not.toContain('2/3');
     expect(row('idle').actionLabel).not.toContain('2/3');
+  });
+  it('shows one matched direct valuation without scoring related infrastructure or software issuers',()=>{
+    const make=(symbol,isin,industry,v)=>stock(symbol,{pb:v},{sector:'Technology',industry:'Information Technology Services',
+      isin,peerClassification:{group:'Financial infrastructure',industry,model:'market_services',sourceUrl:'https://example.com/issuer'}});
+    const selected=make('REG','INE111A01012','Registrar & transfer agency',12);
+    const direct=make('REG2','INE222A01012','Registrar & transfer agency',10);
+    const related=make('DEP','INE333A01012','Securities depository',5);
+    const wrong=stock('SOFTWARE',{pb:3},{sector:'Technology',industry:'Information Technology Services'});
+    const peers=[direct,related,wrong];
+    expect(businessTypeFromStock(selected)).toBe('market_services');
+    const r=buildResearchVerdicts(selected,'market_services',peers);
+    expect(r.value).toBeNull();
+    expect(r.valuationGap).toMatchObject({count:1,required:3,partialCheck:{score:null,comparison:{partial:true,median:10,peers:[{symbol:'REG2',value:10}]}}});
+    const plan={businessType:'market_services',actionAdviceBlocked:true,action:{},ratingSections:[]};
+    const row=()=>buildAnalysisSummary({stock:selected,availability:analysisAvailability(selected),plan,peerStocks:peers,peerState:'ready'}).rows.find(x=>x.id==='value');
+    expect(row()).toMatchObject({label:'Peer comparison',actionLabel:'Compare direct peers'});
+    direct.fundamentals.metricEvidence.pb={...evidence,retrievedAt:'2026-12-27T10:00:00Z'};
+    expect(row()).toMatchObject({label:'Limited peers',actionLabel:'1 direct · Review'});
+    expect(sameTypePeerMedians({stock:selected,businessType:'market_services',peers}).peerPbMedian).toBeNull();
   });
   it('rejects generic P/E, even with three matching generic P/E peers',()=>{
     expect(buildResearchVerdicts(stock('SELF',{pe:15}),'general',comparable('pe')).value).toBeNull();

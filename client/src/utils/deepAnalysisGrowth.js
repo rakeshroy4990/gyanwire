@@ -1,5 +1,6 @@
 import { resolvedIssuer } from "./deepAnalysisAvailability.js";
 // A research-only financial growth score. Never feeds trade sizing or price-based ratings.
+import { comparableTaxonomy, knownTaxonomy } from './deepAnalysisTaxonomy.js';
 import { businessTypeFromStock } from './deepAnalysisBusinessType.js';
 
 const annual = (id, label, weight, recent = null) => ({ id, label, weight, recent, annual: true });
@@ -40,9 +41,8 @@ const iso = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0,
 const age = (end, start) => end && start ? (Date.parse(end) - Date.parse(start)) / day : NaN;
 const norm = v => String(v || '').trim().toLowerCase();
 const identity = stock => norm(stock?.symbol);
-const sector = stock => norm(stock?.masterSector || stock?.fundamentals?.sector || stock?.sector);
-const industry = stock => norm(stock?.masterIndustry || stock?.fundamentals?.industry || stock?.industry);
-const validSector = v => v && !['unknown', 'nse/bse', 'n/a', 'indian stocks'].includes(v);
+const sector = stock => comparableTaxonomy(stock)?.[0] || norm([stock?.fundamentals?.sector,stock?.masterSector,stock?.sector].find(knownTaxonomy));
+const validSector = knownTaxonomy;
 
 // Absolute scoring calibrated so 0% = 4, 10% = 6, 20% = 8, 30% = 10.
 // Losses and extreme base effects cannot dominate the score.
@@ -88,6 +88,10 @@ function profile(stock, cutoff, type) {
       values[years] = observation(stock, `growth_${def.id}_${years}y_pct`, cutoff, years);
     }
     if (def.recent) values.recent = observation(stock, def.recent, cutoff);
+    // Separate filing-based quarterly measures are a fallback; never synthesize
+    // diluted EPS from net profit or substitute YTD growth for a quarter.
+    if (def.id==='profit' && !values.recent) values.recent=observation(stock,'reported_profit_yoy_pct',cutoff);
+    if (def.id==='eps') values.recent=observation(stock,'diluted_eps_yoy_pct',cutoff);
     // One score per economic measure; prefer durable growth rather than counting
     // overlapping time windows three times. Never substitute a missing figure with zero.
     const primary = values[3] || values[5] || values[1] || values.recent || null;
@@ -128,13 +132,16 @@ export function buildFinancialGrowth({ stock, peers = [], asOf = new Date().toIS
   const rows = profile(stock, cutoff, type);
   const overall = weighted(rows);
   const candidates = new Map();
+  const selectedTaxonomy = comparableTaxonomy(stock);
+  const seenIsins = new Set([stock.isin].filter(Boolean));
   for (const peer of peers || []) {
-    if (peer?.valuationOnly) continue;
+    if (peer?.valuationOnly || peer?.relatedPeer) continue;
     const sym = identity(peer);
-    if (!sym || sym === identity(stock) || candidates.has(sym) || peer.referenceOnly
-      || !validSector(sector(stock)) || sector(stock) !== sector(peer)
-      || !industry(stock) || industry(stock) !== industry(peer)
+    const peerTaxonomy = comparableTaxonomy(peer);
+    if (!sym || sym === identity(stock) || candidates.has(sym) || peer.referenceOnly || (peer.isin && seenIsins.has(peer.isin))
+      || !selectedTaxonomy || !peerTaxonomy || selectedTaxonomy.some((v,i)=>v!==peerTaxonomy[i])
       || classify(peer) !== type) continue;
+    if (peer.isin) seenIsins.add(peer.isin);
     // The peer request can complete after the selected-stock snapshot.
     const other = profile(peer, asOf, type);
     const matching = rows.filter(row => row.primary && other.some(o => o.id === row.id &&

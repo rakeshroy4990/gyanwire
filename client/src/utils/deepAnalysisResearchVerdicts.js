@@ -3,6 +3,7 @@ import { currentCompanyObservation } from './deepAnalysisCompanyResearch.js';
 import { businessTypeFromStock } from './deepAnalysisBusinessType.js';
 import { scoreCompanyMetric } from './deepAnalysisMetricScore.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
+import { comparableTaxonomy } from './deepAnalysisTaxonomy.js';
 import { historicalValuation } from './deepAnalysisHistoricalValuation.js';
 
 const operating = new Set(['general','market_services','it_software','order_driven','asset_heavy_services']);
@@ -10,18 +11,8 @@ const finance = new Set(['bank','nbfc']);
 const clean = v => String(v || '').trim().toLowerCase();
 const known = v => v && !['unknown','nse/bse','n/a','na','indian stocks','unclassified','other','-'].includes(clean(v));
 const firstKnown = (...values) => values.find(known) || '';
-// Prefer the provider's complete taxonomy pair for relative comparison, rather
-// than combining a broad exchange sector with a narrower provider industry.
-function taxonomy(stock) {
-  const f=stock?.fundamentals || {};
-  if (known(f.providerSector) && known(f.providerIndustry)) return [clean(f.providerSector),clean(f.providerIndustry)];
-  if (known(f.sector) && known(f.industry)) return [clean(f.sector),clean(f.industry)];
-  if (known(stock?.masterSector) && known(stock?.masterIndustry)) return [clean(stock.masterSector),clean(stock.masterIndustry)];
-  if (known(stock?.sector) && known(stock?.industry)) return [clean(stock.sector),clean(stock.industry)];
-  return null;
-}
-
 export function researchBusinessType(stock, model=businessTypeFromStock(stock)) {
+  if (stock?.isin && stock.peerClassification?.sourceUrl && stock.peerClassification.model===model) return model;
   const f=stock?.fundamentals || {};
   const industry=firstKnown(f.providerIndustry,f.industry,stock?.masterIndustry,stock?.industry);
   const sector=firstKnown(f.providerSector,f.sector,stock?.masterSector,stock?.sector);
@@ -35,6 +26,7 @@ export function researchBusinessType(stock, model=businessTypeFromStock(stock)) 
   if (model!=='unknown') return model;
   // No fallback for financial companies, trusts, ambiguous or unclassified issuers.
   if (financialTaxonomy || /\b(finance|finvest|financial services|investments?)\b/i.test(name)) return model;
+  if (/^(basic materials|industrials|consumer cyclical|consumer defensive|healthcare|technology|communication services|utilities|energy|real estate)$/i.test(sector) && known(industry)) return 'general';
   if (/\b(steel|aluminium|aluminum|copper|metal fabrication|cement|building materials|textile|specialty chemicals|paper|packaging|mining|electric utilities|utilities|telecom equipment|electronic components|engineering & construction|industrial distribution)\b/i.test(industry)) return 'general';
   return model;
 }
@@ -121,7 +113,7 @@ function peerValuation(stock,model,peers,gap) {
     gap.reason='classification';
     return null;
   }
-  const tax=taxonomy(stock);
+  const tax=comparableTaxonomy(stock);
   if(!tax) { gap.reason='industry'; return null; }
   const keys=finance.has(model)?[['pb','P/B']]:model==='insurer'?[['pev','P/EV'],['p_ev','P/EV'],['price_to_ev','P/EV']]:[['trailing_pe','Trailing P/E'],['pb','P/B']];
   const cutoff=stock.marketSession?.asOf;
@@ -137,10 +129,10 @@ function peerValuation(stock,model,peers,gap) {
     if (key==='trailing_pe' && eps && eps.value<=0 || key==='pb' && book && book.value<=0) continue;
     const seen=new Set(selfIds); const matches=[];
     for(const peer of peers || []) {
-      if (peer?.isSampleData || peer?.status==='DELISTED' || peer?.status==='SUSPENDED' || peer?.referenceOnly) continue;
+      if (peer?.isSampleData || peer?.status==='DELISTED' || peer?.status==='SUSPENDED' || peer?.referenceOnly || peer?.relatedPeer) continue;
       const identity=ids(peer);
       if(!identity.length || identity.some(id=>seen.has(id))) continue;
-      const peerTax=taxonomy(peer);
+      const peerTax=comparableTaxonomy(peer);
       if(!peerTax || peerTax.some((v,i)=>v!==tax[i]) || researchBusinessType(peer)!==model) continue;
       const snapshot={...peer,marketSession:{asOf:cutoff}};
       const other=currentCompanyObservation(snapshot,key);
@@ -151,8 +143,19 @@ function peerValuation(stock,model,peers,gap) {
       identity.forEach(id=>seen.add(id));
       matches.push({symbol:peer.symbol,value:other.value});
     }
-    if (gap.count==null || matches.length>gap.count)
+    if (gap.count==null || matches.length>gap.count) {
       Object.assign(gap,{reason:'peers',metric:title,count:matches.length,required:3});
+      if (matches.length) {
+        const sorted=matches.map(m=>m.value).sort((a,b)=>a-b), i=Math.floor(sorted.length/2);
+        const median=sorted.length%2?sorted[i]:(sorted[i-1]+sorted[i])/2;
+        gap.partialCheck={id:'research_direct_peer',title:'Direct peer '+title,
+          headlineValue:obs.value.toFixed(2)+'x vs '+median.toFixed(2)+'x',score:null,status:'ok',hasData:true,
+          evidenceBasis:'company_research',statusLabel:'Unscored comparison',period:obs.period,source:obs.source,asOf:obs.asOf,
+          comparison:{type:'peer',metric:key,label:title,current:obs.value,median,symbol:stock.symbol,peers:matches,
+            period:obs.period,source:obs.source,observed:obs.asOf,partial:true},
+          plainMeaning:'Matched direct peer observation only. Three eligible issuers are required for a relative score.'};
+      }
+    }
     if(matches.length<3) continue;
     const sorted=matches.map(m=>m.value).sort((a,b)=>a-b), i=Math.floor(sorted.length/2);
     const median=sorted.length%2?sorted[i]:(sorted[i-1]+sorted[i])/2;

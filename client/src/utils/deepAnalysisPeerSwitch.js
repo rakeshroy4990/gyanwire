@@ -16,7 +16,7 @@ const sameValuation = (a, b) => a && b && a.label === b.label && a.observation =
 export function peerSwitchDecision(ranked) {
   const policy = PEER_SWITCH_POLICY;
   const current = ranked.comparisonRows?.[0];
-  const peers = (ranked.comparisonRows || []).slice(1).filter(row => row.peerScore != null);
+  const peers = (ranked.comparisonRows || []).slice(1).filter(row => row.peerScore != null && !row.relatedPeer);
   const best = peers[0];
   const bestSymbols = best ? peers.filter(row => row.peerScore === best.peerScore).map(row => row.symbol) : [];
   const base = { switchPct: 0, bestSymbol: best?.symbol ?? null, bestSymbols, gap: best?.gap ?? null, policy };

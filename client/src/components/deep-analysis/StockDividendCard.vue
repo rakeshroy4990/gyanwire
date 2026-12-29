@@ -33,6 +33,11 @@ const yieldRating = computed(() => {
   if (value >= 1) return '45/100 · Modest';
   return value > 0 ? '25/100 · Low' : '0/100 · No yield';
 });
+const costYield = computed(() => {
+  const avg = props.plan.position?.avgBuyPrice;
+  if (!props.plan.position?.owned || !(avg > 0) || dividendPerShare.value == null) return null;
+  return displayPrivateValue(dividendPerShare.value / avg * 100, props.valuesHidden, v => `${v.toFixed(2)}%`, '••••%');
+});
 const holdingDividend = computed(() => {
   const shares = props.plan.position?.shares;
   if (!props.plan.position?.owned || !(shares > 0) || dividendPerShare.value == null) return null;
@@ -53,12 +58,16 @@ const holdingDividend = computed(() => {
           <dd>{{ formatPricePlain(dividendPerShare) }}</dd>
         </div>
         <div v-if="holdingDividend != null">
-          <dt>Annual dividend at your current share count</dt>
+          <dt>Estimated annual gross income at your current share count</dt>
           <dd>{{ holdingDividend }}</dd>
         </div>
         <div>
           <dt>Yield at current share price</dt>
           <dd>{{ yieldPct == null ? 'Unavailable' : `${yieldPct.toFixed(2)}%` }}</dd>
+        </div>
+        <div v-if="costYield != null">
+          <dt>Dividend yield on your purchase cost</dt>
+          <dd>{{ costYield }}</dd>
         </div>
         <div>
           <dt>Dividend yield rating</dt>
@@ -69,7 +78,7 @@ const holdingDividend = computed(() => {
       <p v-else-if="yieldPct == null">A current share price is needed to calculate yield.</p>
       <p v-else>
         Yield uses {{ formatPricePlain(price) }} per share<template v-if="plan.stockInput?.snapshot?.executionPrice.session"> on {{ plan.stockInput.snapshot.executionPrice.session }}</template>.
-        The rating measures trailing yield using Yahoo Finance dividend data. Future payouts can change.
+        The rating measures trailing yield using Yahoo Finance dividend data. Future payouts can change; this is not your actual dividend receipt history.
       </p>
     </template>
   </article>

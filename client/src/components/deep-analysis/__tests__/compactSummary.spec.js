@@ -59,3 +59,20 @@ describe('compact review',()=>{
     expect(html).not.toContain('Strong');
   });
 });
+
+it('shows personal impacts on every compact row, even when company evidence is missing, and masks private figures',async()=>{
+  const stock=analysisFixture('complete');
+  const holding={quantity:123,averagePrice:100,weightPct:7.4};
+  const dividend={status:'ready',data:{providerSymbol:`${stock.symbol}.NS`,dividendBasis:'TRAILING_365_DAY_EVENTS',dividendPerShare:5,windowStart:'2025-12-29',windowEnd:'2026-12-29'}};
+  const props={holding,dividend,forecast:{symbol:stock.symbol,status:'ready',risePct:15,dateBasis:'consensus'},growth:null,hidden:false};
+  const html=await render('complete',props);
+  expect(html).toContain('Held 123 shares');
+  expect(html).toContain('Annual run-rate');
+  expect(html).toContain('₹615');
+  expect(html).toContain('Yield on cost 5.00%');
+  expect(html.match(/class="position-impact"/g)).toHaveLength(7);
+  const masked=await render('complete',{...props,hidden:true});
+  expect(masked).not.toContain('Held 123 shares');
+  expect(masked).not.toContain('₹615');
+  expect(masked).toContain('Yield on cost ••••%');
+});

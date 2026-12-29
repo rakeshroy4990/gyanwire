@@ -220,6 +220,8 @@ const INDEPENDENT_OBSERVED_CHECKS = new Set([
   'salesGrowth', 'revenueGrowth', 'ccGrowth', 'aumGrowth', 'premiumGrowth', 'operatingMargin',
   'ebitMargin', 'ebitdaMargin', 'roe', 'roce', 'nim', 'roa', 'gnpa', 'nnpa',
   'cet1', 'casa', 'costToIncome', 'interestCover', 'debtEquity', 'workingCapitalDays',
+  'creditCost', 'capitalRatio', 'vnbMargin', 'persistency', 'solvency', 'receivableDays',
+  'occupancy', 'attrition', 'clientConcentration',
 ]);
 
 function liveProviderObservation(raw, key, asOf) {
@@ -356,7 +358,7 @@ export function sameTypePeerMedians({ businessType, stock, peers = [] } = {}) {
   const pb = [];
   const pev = [];
   for (const peer of peers || []) {
-    if (peer?.valuationOnly) continue;
+    if (peer?.valuationOnly || peer?.relatedPeer || (stock?.peerClassification && peer?.peerClassification?.industry !== stock.peerClassification.industry)) continue;
     const symbol = String(peer?.symbol || '').toUpperCase();
     if (self && symbol && self === symbol) continue;
     if (businessTypeFromStock(peer) !== businessType) continue;
@@ -538,6 +540,8 @@ export function applyBusinessScorecard(checks, {
 }
 
 export function businessTypeFromStock(stock) {
+  const classifiedModel=stock?.peerClassification?.model;
+  if (stock?.isin && stock.peerClassification?.sourceUrl && TYPES.has(classifiedModel)) return classifiedModel;
   const fundamentals = stock?.fundamentals || {};
   const known = value => value != null && !['','unknown','nse/bse','n/a','na','indian stocks','unclassified','other','-'].includes(text(value).toLowerCase());
   const pick = (...values) => values.find(known);

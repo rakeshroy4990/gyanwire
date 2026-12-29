@@ -26,6 +26,26 @@ class ExchangeHistoryTest {
         assertEquals(false, history.analyze("UNIMPORTED", 123L, "NSE", 10, day).get("found"));
     }
 
+    @Test void verifiedIssuerGroupSeparatesDirectAndRelatedWithoutTickerGuessing() {
+        var jdbc=org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var market=org.mockito.Mockito.mock(MarketAnalyticsService.class);
+        var selected=Map.<String,Object>of("id",1L,"symbol","CAMS","isin","INE596I01020","venue","BSE");
+        var direct=Map.<String,Object>of("id",2L,"symbol","KFINTECH","isin","INE138Y01010","venue","NSE");
+        var related=Map.<String,Object>of("id",3L,"symbol","CDSL","isin","INE736A01011","venue","NSE");
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE id=?"),org.mockito.ArgumentMatchers.eq(1L))).thenReturn(List.of(selected));
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE isin=?"),org.mockito.ArgumentMatchers.eq("INE138Y01010"))).thenReturn(List.of(direct));
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE isin=?"),org.mockito.ArgumentMatchers.eq("INE736A01011"))).thenReturn(List.of(related));
+        org.mockito.Mockito.when(market.classifiedPeer(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class)))
+                .thenAnswer(inv->new LinkedHashMap<>(inv.<Map<String,Object>>getArgument(0)));
+        var rows=new ExchangeHistory(jdbc,null,market).peers(1L,"Technology");
+        assertEquals(List.of("KFINTECH","CDSL"),rows.stream().map(r->r.get("symbol")).toList());
+        assertEquals(false,rows.get(0).get("relatedPeer"));
+        assertEquals(true,rows.get(1).get("relatedPeer"));
+        assertEquals("Registrar & transfer agency",((Map<?,?>)rows.get(0).get("peerClassification")).get("industry"));
+        assertTrue(IssuerPeerGroups.classification("UNKNOWN").isEmpty());
+        org.mockito.Mockito.verify(market,org.mockito.Mockito.never()).discoverStandingPeers(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyList());
+    }
+
     @Test void formatsAndRenames() throws Exception {
         var n=BhavCopy.parse(NSE,day,(header+row).getBytes()).get(0);
         var b=BhavCopy.parse(BSE,day,(header+row).getBytes()).get(0);

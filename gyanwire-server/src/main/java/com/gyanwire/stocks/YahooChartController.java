@@ -40,11 +40,12 @@ public class YahooChartController {
     }
 
     @GetMapping("/api/stocks/quote")
-    public ResponseEntity<StandardApiResponse<Map<String, Object>>> quote(@RequestParam String symbol) {
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> quote(@RequestParam String symbol,
+            @RequestParam(defaultValue = "false") boolean exactTrailing) {
         try {
             String normalized = charts.normalizeSymbol(symbol);
             String bare = normalized.replaceFirst("\\.(NS|BO)$", "");
-            Map<String, Object> quote = new LinkedHashMap<>(charts.quote(symbol));
+            Map<String, Object> quote = new LinkedHashMap<>(exactTrailing ? charts.trailingDividendQuote(symbol) : charts.quote(symbol));
             quote.put("symbol", bare);
             return ResponseEntity.ok(StandardApiResponse.success("OK", quote));
         } catch (IllegalArgumentException ex) {

@@ -619,6 +619,9 @@ function buildHealthChecks({
   const shortHistory = historyYears != null && historyYears < 1;
   const hasOneYearAverage = sma200 > 0 && !shortHistory;
   const hasTrendData = effectivePrice > 0 && (sma50 > 0 || hasOneYearAverage);
+  // A live short sample can describe observed fluctuations, but cannot establish long-term safety.
+  const enoughRiskHistory = !stock?.marketSession || (num(stock.trading_days, 0) >= 200
+    && Date.parse(stock.end_date) - Date.parse(stock.start_date) >= 350 * 86400000);
   const sharpeRiskFreeRatePct = num(stock?.sharpeRiskFreeRatePct, SHARPE_RISK_FREE_RATE_PCT);
   const partialSharpe = !returnWindowCovered && actualCagr != null && vol > 0
     ? (actualCagr - sharpeRiskFreeRatePct) / vol : null;
@@ -706,7 +709,8 @@ function buildHealthChecks({
   }
 
   // 3. Price calmness & safety
-  const hasSafetyData = vol != null && maxDd != null;
+  const observedSafety = vol != null && vol >= 0 && maxDd != null && maxDd <= 0 && maxDd >= -100;
+  const hasSafetyData = observedSafety && enoughRiskHistory;
   const absDd = hasSafetyData ? Math.abs(maxDd) : null;
   const safetyTaste = SAFETY_TASTE[tasteId(riskStyle)];
   const volPenalty = hasSafetyData ? Math.max(0, (vol - safetyTaste.volStart) * safetyTaste.volMult) : 0;
@@ -714,7 +718,7 @@ function buildHealthChecks({
   const safetyScore = hasSafetyData ? clamp(Math.round(92 - volPenalty - ddPenalty), 15, 95) : null;
   const safetyTone = !hasSafetyData ? 'mixed' : (safetyScore >= 65 ? 'good' : (safetyScore >= 42 ? 'mixed' : 'caution'));
   const safetyStatus = !hasSafetyData
-    ? 'Swing history unavailable'
+    ? observedSafety ? 'Short-window observation — unscored' : 'Swing history unavailable'
     : (safetyScore >= 65 ? 'Calm & steady' : (safetyScore >= 42 ? 'Normal ups & downs' : 'Bumpy / high swings'));
   const worstRemaining = hasSafetyData ? Math.max(5000, Math.round(100000 * (1 - absDd / 100))) : null;
   const recovered = stock?.drawdownRecovered;
@@ -727,7 +731,7 @@ function buildHealthChecks({
         : `In its worst historical slump, ₹1,00,000 temporarily dropped to about ${formatInrPlain(worstRemaining)}.`));
 
   // 4. Reward vs safe bank FD
-  const hasRewardData = sharpe != null;
+  const hasRewardData = sharpe != null && enoughRiskHistory;
   const fdScore = hasRewardData ? clamp(Math.round(45 + sharpe * 42), 12, 95) : null;
   const fdTone = !hasRewardData ? 'mixed' : (sharpe >= 0.55 ? 'good' : (sharpe >= 0.2 ? 'mixed' : 'caution'));
   const fdStatus = !hasRewardData
@@ -804,7 +808,8 @@ function buildHealthChecks({
     {
       id: 'trend',
       title: 'Price Direction Right Now',
-      score: trendScore,
+      score: stock?.marketSession && !hasTrendData ? null : trendScore,
+      hasData: !stock?.marketSession || hasTrendData,
       tone: trendTone,
       statusLabel: trendStatus,
       headlineValue: !hasTrendData
@@ -823,18 +828,15 @@ function buildHealthChecks({
       score: safetyScore,
       tone: safetyTone,
       statusLabel: safetyStatus,
-      headlineValue: hasSafetyData
-        ? (shortHistory
-          ? `±${Math.round(vol)}% typical swing · ${Math.round(maxDd)}% worst fall`
-          : `±${Math.round(vol)}% typical yearly swing · ${Math.round(maxDd)}% worst fall`)
+      headlineValue: observedSafety
+        ? `${Math.round(vol)}% annualized volatility · ${Math.round(maxDd)}% observed drawdown`
         : 'Swing history unavailable',
-      plainMeaning: hasSafetyData
-        ? (shortHistory
-          ? `The share price has moved roughly ±${Math.round(vol)}%. Its deepest peak-to-bottom fall was ${Math.round(absDd)}%.`
-          : `In a normal year, the share price moves roughly ±${Math.round(vol)}%. Its deepest peak-to-bottom fall was ${Math.round(absDd)}%.`)
+      plainMeaning: observedSafety
+        ? `Annualized volatility is ${Math.round(vol)}%; the deepest peak-to-bottom fall in the observed ${history?.label || 'price window'} was ${Math.round(Math.abs(maxDd))}%. ${enoughRiskHistory ? 'These are historical observations, not future loss limits.' : 'At least 200 sessions spanning roughly one year are needed to score risk; this short window does not establish safety.'}`
         : 'Swing and worst-fall figures are not available for this stock yet.',
       exampleSentence: safetyExample,
-      hasData: hasSafetyData,
+      hasData: observedSafety,
+      status: observedSafety ? 'ok' : 'missing',
     },
     {
       id: 'reward',
@@ -1098,6 +1100,7 @@ function standingCheck(stock, peers, asOfToday, reportedStock = stock) {
     peerCount: ranked.peerCount,
     comparisonRows: ranked.comparisonRows,
     comparisonSector: ranked.sector,
+    peerClassification: ranked.peerClassification, directCount: ranked.directCount, relatedCount: ranked.relatedCount,
     switchDecision: peerSwitchDecision(ranked),
   };
 }

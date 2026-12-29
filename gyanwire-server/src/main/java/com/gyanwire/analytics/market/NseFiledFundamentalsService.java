@@ -38,7 +38,7 @@ public class NseFiledFundamentalsService {
     private static final DateTimeFormatter NSE_DATE = new DateTimeFormatterBuilder()
             .parseCaseInsensitive().appendPattern("dd-MMM-uuuu").toFormatter(Locale.ENGLISH);
     private static final Duration TTL = Duration.ofHours(24);
-    private static final List<String> METRICS = List.of("revenue_yoy_pct", "opm_pct", "roe_pct");
+    private static final List<String> METRICS = List.of("revenue_yoy_pct", "opm_pct", "roe_pct", "reported_profit_yoy_pct", "diluted_eps_yoy_pct");
     private final WebResponseStore store;
     private final ObjectMapper mapper;
     private final Function<URI, String> fetch;
@@ -55,11 +55,20 @@ public class NseFiledFundamentalsService {
         this.fetch = fetch;
     }
 
-    private static String key(String symbol) { return "/api/analytics/nse-filed-fundamentals?v=1&symbol=" + symbol; }
+    private static String key(String symbol) { return "/api/analytics/nse-filed-fundamentals?v=2&symbol=" + symbol; }
 
     public Map<String, Object> saved(String rawSymbol, LocalDate asOf) {
         String symbol = DuckDbQueryGuard.requireSymbol(rawSymbol);
-        return store.recall(key(symbol), MAP).filter(row -> valid(row, asOf)).orElse(null);
+        return store.recall(key(symbol), MAP).filter(row -> valid(row, asOf))
+                .or(() -> store.recall("/api/analytics/nse-filed-fundamentals?v=1&symbol=" + symbol, MAP).filter(row -> valid(row, asOf)))
+                .orElse(null);
+    }
+
+    /** Selected issuer only: a legacy cached statement may lack recent EPS/profit. */
+    boolean needsGrowthRefresh(String rawSymbol, LocalDate asOf) {
+        String symbol = DuckDbQueryGuard.requireSymbol(rawSymbol);
+        return store.recallFresh(key(symbol), MAP, TTL).filter(row -> valid(row, asOf)).isEmpty()
+                && saved(symbol, asOf) != null;
     }
 
     public Map<String, Object> fundamentals(String rawSymbol, LocalDate asOf) {
@@ -130,6 +139,16 @@ public class NseFiledFundamentalsService {
                 add(row, evidence, "opm_pct", (now.revenue() - now.expenses() + now.financeCost())/now.revenue()*100, current, null);
             }
         }
+        // Compare the exact same quarterly line items, not year-to-date profit or
+        // basic EPS. The prior filing's publication and comparison URL are retained.
+        if (prior != null && previous != null && prior.scope().equals(current.scope())
+                && prior.period().equals(current.period().minusYears(1))) {
+            if (now.quarterProfit()!=null && previous.quarterProfit()!=null && previous.quarterProfit()>0
+                    && now.unit()==previous.unit())
+                add(row,evidence,"reported_profit_yoy_pct",(now.quarterProfit()/previous.quarterProfit()-1)*100,current,prior);
+            if (now.dilutedEps()!=null && previous.dilutedEps()!=null && previous.dilutedEps()>0)
+                add(row,evidence,"diluted_eps_yoy_pct",(now.dilutedEps()/previous.dilutedEps()-1)*100,current,prior);
+        }
         if (now.equity() != null && now.equity() > 0 && beginning != null && beginning.equity() != null
                 && beginning.equity() > 0 && now.unit() == beginning.unit() && now.ytdProfit() != null && now.fiscalStart() != null) {
             long months = ChronoUnit.MONTHS.between(now.fiscalStart(), current.period().plusDays(1));
@@ -154,6 +173,8 @@ public class NseFiledFundamentalsService {
         field.put("calculation", switch (key) {
             case "revenue_yoy_pct" -> "Quarterly operating revenue vs same quarter last year";
             case "opm_pct" -> "(Operating revenue - total expenses + finance cost) / operating revenue";
+            case "reported_profit_yoy_pct" -> "Reported total quarterly profit vs same quarter last year";
+            case "diluted_eps_yoy_pct" -> "Reported quarterly diluted EPS vs same quarter last year";
             default -> "Annualized fiscal-year-to-date total profit / average opening and closing total equity";
         });
         evidence.put(key, field);
@@ -180,7 +201,9 @@ public class NseFiledFundamentalsService {
         if (unit == 0) return null;
         return new Statement(num(cell(doc, "Revenue from operations", 0)), num(cell(doc, "Total expenses", 0)),
                 num(cell(doc, "Finance costs", 0)), num(cell(doc, "Total profit (loss) for period", 1)),
-                num(cell(doc, "Total equity", 0)), date(cell(doc, "Date of start of financial year", 0)), unit);
+                num(cell(doc, "Total equity", 0)), date(cell(doc, "Date of start of financial year", 0)), unit,
+                num(cell(doc, "Total profit (loss) for period", 0)),
+                num(cell(doc, "Diluted earnings per share", 0)));
     }
 
     // Match a complete table-cell label, not a substring or table header.
@@ -241,5 +264,10 @@ public class NseFiledFundamentalsService {
     }
 
     record Filing(LocalDate period, LocalDate published, String scope, String url) {}
-    record Statement(Double revenue, Double expenses, Double financeCost, Double ytdProfit, Double equity, LocalDate fiscalStart, int unit) {}
+    record Statement(Double revenue, Double expenses, Double financeCost, Double ytdProfit, Double equity,
+                     LocalDate fiscalStart, int unit, Double quarterProfit, Double dilutedEps) {
+        Statement(Double revenue, Double expenses, Double financeCost, Double ytdProfit, Double equity, LocalDate fiscalStart, int unit) {
+            this(revenue,expenses,financeCost,ytdProfit,equity,fiscalStart,unit,null,null);
+        }
+    }
 }

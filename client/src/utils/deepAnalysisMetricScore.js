@@ -117,6 +117,49 @@ export function scoreCompanyMetric(id, value, fundamentals = null) {
   if (id === 'cet1') return amount >= 14 ? 86 : (amount >= 11 ? 65 : (amount >= 8 ? 46 : 25));
   if (id === 'casa' && amount >= 0 && amount <= 100) return amount >= 40 ? 84 : (amount >= 30 ? 60 : 34);
   if (id === 'interestCover') return interestScore(amount);
+  // Sector-specific ratios that were previously displayed as reported but
+  // unscored. These are transparent research bands, not regulatory tests or
+  // return forecasts. Percent fields use percentage points; ratio fields use
+  // the provider's reported multiple.
+  if (id === 'creditCost') {
+    if (amount < 0) return null;
+    return amount <= 1 ? 84 : amount <= 2 ? 64 : amount <= 3 ? 42 : 24;
+  }
+  if (id === 'capitalRatio') {
+    if (amount < 0) return null;
+    return amount >= 18 ? 86 : amount >= 15 ? 72 : amount >= 12 ? 54 : amount >= 9 ? 36 : 22;
+  }
+  if (id === 'vnbMargin') {
+    return amount >= 30 ? 86 : amount >= 25 ? 74 : amount >= 15 ? 56 : amount >= 8 ? 38 : 24;
+  }
+  if (id === 'persistency') {
+    if (amount < 0 || amount > 100) return null;
+    return amount >= 90 ? 86 : amount >= 80 ? 70 : amount >= 70 ? 52 : amount >= 60 ? 34 : 20;
+  }
+  if (id === 'solvency') {
+    if (amount <= 0) return null;
+    return amount >= 2 ? 86 : amount >= 1.7 ? 72 : amount >= 1.5 ? 56 : amount >= 1.25 ? 38 : 22;
+  }
+  if (id === 'receivableDays') {
+    if (amount < 0) return null;
+    return amount <= 45 ? 82 : amount <= 75 ? 66 : amount <= 120 ? 46 : 26;
+  }
+  if (id === 'occupancy') {
+    if (amount < 0 || amount > 100) return null;
+    return amount >= 90 ? 84 : amount >= 80 ? 68 : amount >= 65 ? 50 : amount >= 50 ? 34 : 22;
+  }
+  if (id === 'attrition') {
+    if (amount < 0 || amount > 100) return null;
+    return amount <= 8 ? 84 : amount <= 12 ? 68 : amount <= 18 ? 48 : amount <= 25 ? 30 : 18;
+  }
+  if (id === 'clientConcentration') {
+    if (amount < 0 || amount > 100) return null;
+    return amount <= 10 ? 84 : amount <= 20 ? 70 : amount <= 35 ? 52 : amount <= 50 ? 34 : 18;
+  }
+  if (id === 'leaseAdjustedDebt') {
+    if (amount < 0) return null;
+    return amount <= 0.5 ? 82 : amount <= 1 ? 66 : amount <= 2 ? 46 : 26;
+  }
   if (id === 'debtEquity') {
     return amount <= 0.2 ? 90 : (amount <= 0.6 ? 78 : (amount <= 1.2 ? 58 : 30));
   }

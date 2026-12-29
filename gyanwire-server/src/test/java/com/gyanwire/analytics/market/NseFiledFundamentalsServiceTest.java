@@ -124,6 +124,19 @@ class NseFiledFundamentalsServiceTest {
     }
 
     @Test
+    void derivesOnlyComparableQuarterlyProfitAndDilutedEps() {
+        var current=new NseFiledFundamentalsService.Filing(LocalDate.parse("2026-09-30"),LocalDate.parse("2026-10-29"),"Consolidated",CURRENT);
+        var prior=new NseFiledFundamentalsService.Filing(LocalDate.parse("2025-09-30"),LocalDate.parse("2025-10-29"),"Consolidated",PRIOR);
+        var now=new NseFiledFundamentalsService.Statement(null,null,null,500d,null,null,100000,120d,4d);
+        var before=new NseFiledFundamentalsService.Statement(null,null,null,100d,null,null,100000,100d,2d);
+        var result=NseFiledFundamentalsService.derive(current,now,prior,before,null,null);
+        assertThat(result).containsEntry("reported_profit_yoy_pct",20d).containsEntry("diluted_eps_yoy_pct",100d);
+        var loss=new NseFiledFundamentalsService.Statement(null,null,null,100d,null,null,100000,-100d,-2d);
+        assertThat(NseFiledFundamentalsService.derive(current,now,prior,loss,null,null))
+                .doesNotContainKeys("reported_profit_yoy_pct","diluted_eps_yoy_pct");
+    }
+
+    @Test
     void rejectsWrongSymbolAndFutureFiling() {
         var record = new NseFiledFundamentalsService.Filing(LocalDate.parse("2026-09-30"), LocalDate.parse("2026-10-29"), "Consolidated", CURRENT);
         assertThat(NseFiledFundamentalsService.parseStatement(filing("30-09-2026","120","78","6","50","220"), record, "OTHER")).isNull();

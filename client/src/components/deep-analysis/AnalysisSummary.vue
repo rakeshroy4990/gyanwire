@@ -13,7 +13,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['growth','retry','refresh','retrySource']);
 const expandedId = ref(null);
-const main = computed(()=>props.summary.rows.filter(r=>!['missing','unsupported'].includes(r.state)));
+const main = computed(()=>props.summary.rows.filter(r=>r.portfolioImpact || !['missing','unsupported'].includes(r.state)));
 const gaps = computed(()=>props.summary.rows.filter(r=>!main.value.includes(r)));
 const triggers = new Map();
 function toggle(id) {
@@ -41,7 +41,8 @@ function close() {
         <span>{{ summary.hero.reason }}</span>
         <button type="button" :ref="el=>triggers.set('plan',el)" :aria-expanded="expandedId==='plan'" aria-controls="analysis-plan" @click="toggle('plan')">{{ expandedId==='plan' ? 'Close' : summary.hero.blocked ? 'Review evidence' : 'Review plan' }}</button>
       </div>
-      <slot name="holding"/>
+      <p v-if="summary.impact" class="position-overview">{{ summary.impact.headline }}</p>
+      <slot v-else name="holding"/>
       <p v-if="plan?.isSampleData"  role="alert">Practice prices only. Do not trade.</p>
       <template v-if="!summary.hero.blocked">
         <p v-for="item in plan.checklist?.filter(i=>i.triggered)" :key="item.text" role="status">{{ maskPositionText(item.text,hidden) }}</p>
@@ -66,21 +67,25 @@ function close() {
         @click="row.state==='failed' ? emit('retrySource',row.id) : toggle(row.id)">
         <strong>{{ row.title }}</strong>
         <span class="signal" :class="row.tone">{{ row.provisional ? 'Provisional · ' : '' }}{{ row.label }}</span>
-        <span class="reason">{{ row.reason }}</span>
+        <span class="reason">{{ row.reason }}<small v-if="row.portfolioImpact" class="position-impact">{{ row.portfolioImpact.headline }}</small></span>
         <span class="link">{{ expandedId===row.id ? 'Close' : row.actionLabel }}</span>
       </button>
       <div v-show="expandedId===row.id" :id="'analysis-'+row.id" class="evidence">
         <template v-if="expandedId===row.id">
+          <p v-if="row.portfolioImpact" class="position-detail">{{ row.portfolioImpact.detail }}</p>
           <template v-if="row.id==='growth'">
-            <p v-for="metric in growth.rows.filter(m=>m.primary).slice(0,2)" :key="metric.id">{{ metric.label }} · {{ metric.primary.value.toFixed(1) }}% · {{ metric.primary.period }} · {{ metric.primary.source }}</p>
-            <p v-if="growth.score==null">A score needs two metrics covering at least 50% of the model.</p>
+            <p v-for="metric in (growth?.rows || []).filter(m=>m.primary).slice(0,2)" :key="metric.id">{{ metric.label }} · {{ metric.primary.value.toFixed(1) }}% · {{ metric.primary.period }} · {{ metric.primary.source }}</p>
+            <p v-if="growth?.score==null">A score needs two metrics covering at least 50% of the model.</p>
             <button type="button" @click="emit('growth')">All growth periods and sources</button>
           </template>
           <template v-else-if="row.id==='outlook'">
             <StockForecastCard :view="forecast"/>
             <AnalystTargetsCard v-if="targets" :view="targets"/>
           </template>
-          <StockDividendCard v-else-if="row.id==='dividend'" :quote="dividend" :plan="plan || {isSampleData:true}" :values-hidden="hidden"/>
+          <template v-else-if="row.id==='dividend'">
+            <p v-if="row.dividendObservation">{{ row.dividendObservation.value.toFixed(2) }}% provider-reported yield · {{ row.dividendObservation.source }} · {{ row.dividendObservation.asOf }}. Issuer-level observation; annual payout and payment history are not verified for this listing.</p>
+            <StockDividendCard v-if="dividend && !row.portfolioImpact" :quote="dividend" :plan="plan || {isSampleData:true}" :values-hidden="hidden"/>
+          </template>
           <StandingPeerComparison v-else-if="row.id==='standing' && row.comparison" :check="row.comparison" :values-hidden="hidden"/>
           <ResearchEvidencePanel v-else-if="row.id==='finance' || row.id==='value'" :row="row"/>
           <template v-else>
@@ -105,8 +110,12 @@ function close() {
       <div id="analysis-gaps" v-show="expandedId==='gaps'" class="evidence">
         <div v-for="row in gaps" :key="row.id">
           <p><strong>{{ row.title }}</strong> · {{ row.reason }}</p>
+          <p v-if="row.portfolioImpact" class="position-detail">{{ row.portfolioImpact.headline }} · {{ row.portfolioImpact.detail }}</p>
           <button v-if="row.id==='growth'" @click="emit('growth')">Inspect periods</button>
-          <AnalystTargetsCard v-else-if="row.id==='outlook' && targets" :view="targets"/>
+          <template v-else-if="row.id==='outlook'">
+            <StockForecastCard v-if="forecast" :view="forecast"/>
+            <AnalystTargetsCard v-if="targets" :view="targets"/>
+          </template>
           <p v-else-if="row.id==='standing'">Review industry and reporting periods in company filings.</p>
           <template v-else-if="row.checks?.length">
             <p>Check {{ row.checks.map(c=>c.title).join(', ') }}</p>
@@ -135,6 +144,9 @@ button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 button.analysis-row{width:100%;display:grid;grid-template-columns:1.1fr 1.3fr 2.6fr 1fr;align-items:center;gap:6px 14px;border-bottom:1px solid var(--line);font-size:14px;padding:14px 10px;text-decoration:none}
 .analysis-row:hover,.analysis-row[aria-expanded=true],.evidence{background:color-mix(in srgb,currentColor 5%,transparent)}
 .signal{font-weight:600}
+.position-impact{display:block;margin-top:4px;color:var(--ink-soft,currentColor);font-size:.87em;font-weight:600}
+.position-overview,.position-detail{font-size:13px;color:var(--ink-soft,currentColor)}
+.position-detail{padding:6px 0 10px;border-bottom:1px solid var(--line)}
 .good{color:light-dark(#076343,#66dbaa)}
 .caution{color:light-dark(#922a16,#ffa597)}
 .link{text-align:right;text-decoration:underline;text-underline-offset:3px}

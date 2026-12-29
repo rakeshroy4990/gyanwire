@@ -16,6 +16,6 @@ async function send(path, signal) {
 }
 
 /** Trailing dividend per share, yield and ex-dividend date for one NSE or BSE listing. */
-export function fetchDividendQuote(symbol, { signal } = {}) {
-  return send(`/api/stocks/quote?symbol=${encodeURIComponent(symbol)}`, signal);
+export function fetchDividendQuote(symbol, { signal, exactTrailing = false } = {}) {
+  return send(`/api/stocks/quote?symbol=${encodeURIComponent(symbol)}${exactTrailing ? '&exactTrailing=true' : ''}`, signal);
 }

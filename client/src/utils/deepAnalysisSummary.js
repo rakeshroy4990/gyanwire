@@ -1,10 +1,13 @@
-import { buildCompanyResearch } from './deepAnalysisCompanyResearch.js';
+import { buildCompanyResearch, currentCompanyObservation } from './deepAnalysisCompanyResearch.js';
 import { buildResearchVerdicts, researchBusinessType } from './deepAnalysisResearchVerdicts.js';
 import { companyMetric } from './deepAnalysisStockInput.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
 import { stockForecastHeadline, trendForecastSuppressed } from './deepAnalysisStockForecast.js';
 import { businessTypeFromStock, buildCompanyScorecard } from './deepAnalysisBusinessType.js';
 import { MIN_SCORE_COVERAGE } from './deepAnalysisScoreWeights.js';
+import { buildPortfolioImpact } from './deepAnalysisPortfolioImpact.js';
+import { limitedHealth, limitedValuation, limitedStanding } from './deepAnalysisLimitedResearch.js';
+import { comparableTaxonomy } from './deepAnalysisTaxonomy.js';
 import { maskPositionText } from './rupeePrivacy.js';
 
 export function growthBand(score) {
@@ -33,7 +36,7 @@ function area(section, title, action) {
   };
 }
 
-export function buildAnalysisSummary({stock, availability, plan, growth, forecast, peers, peerStocks, peerState, dividend, hidden}) {
+export function buildAnalysisSummary({stock, availability, plan, growth, forecast, peers, peerStocks, peerState, dividend, hidden, holding, portfolio, researchAsOf}) {
   if (!availability.identified) return null;
   const model = plan?.businessType || businessTypeFromStock(stock);
   const rating = plan?.overallRating?.score != null ? plan.overallRating : plan?.researchRating;
@@ -74,9 +77,14 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
     const checks = buildCompanyScorecard({ businessType:model, fundamentals, asOfToday });
     sections.set('finance',{id:'finance',checks});
   }
-  const researchAllowed=availability.issuer && !plan?.isSampleData;
-  const companyResearch=researchAllowed ? buildCompanyResearch(stock,researchBusinessType(stock,model)) : {finance:[],value:[]};
-  const verdicts=researchAllowed ? buildResearchVerdicts(stock,model,peerStocks) : {};
+  const researchAllowed=availability.issuer && !availability.inactive && !plan?.isSampleData;
+  const researchModel=researchBusinessType(stock,model==='unknown'?businessTypeFromStock(stock):model);
+  // Peer requests may finish after the initial stock snapshot. Only the live
+  // research view uses the later observation cutoff; the action plan is unchanged.
+  const researchStock=stock?.marketSession?.asOf && Date.parse(researchAsOf)>Date.parse(stock.marketSession.asOf)
+    ? {...stock,marketSession:{...stock.marketSession,asOf:researchAsOf}} : stock;
+  const companyResearch=researchAllowed ? buildCompanyResearch(researchStock,researchModel) : {finance:[],value:[]};
+  const verdicts=researchAllowed ? buildResearchVerdicts(researchStock,researchModel,peerStocks) : {};
   for (const [id,title,action] of [['finance','Financial health','Inspect checks'],['value','Valuation','Check basis'],['price','Price & risk','View history'],['standing','Peer standing','Compare']]) {
     const section=sections.get(id) || {id,checks:[]};
     const row=area(section,title,action);
@@ -123,6 +131,21 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
       // or failed requests as proof that zero comparable peers exist.
       if (['ready','empty'].includes(peerState) && gap?.reason==='peers') {
         row.actionLabel=gap.count+'/'+gap.required+' peers · Review';
+        if (stock.peerClassification) {
+          const direct=(peerStocks || []).filter(p=>!p.relatedPeer && p.peerClassification?.group===stock.peerClassification.group
+            && p.peerClassification?.industry===stock.peerClassification.industry && p.isin!==stock.isin);
+          const directCount=new Set(direct.map(p=>p.isin).filter(Boolean)).size;
+          if (directCount>0 && directCount<gap.required) {
+            row.label='Limited peers';
+            row.actionLabel=`${directCount} direct · Review`;
+          }
+        }
+        if (gap.partialCheck) {
+          row.label='Peer comparison';
+          row.reason=gap.partialCheck.headlineValue+' · Unscored';
+          row.actionLabel='Compare direct peers';
+          row.checks=[gap.partialCheck,...row.checks];
+        }
         row.method=gap.count+' eligible '+gap.metric+' peers; '+gap.required+' required. Same industry, source, fiscal period and observation day. '+row.method;
       } else if (gap?.reason==='multiple') {
         row.actionLabel='Check multiple basis';
@@ -130,11 +153,20 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
         row.actionLabel='Check industry';
       }
     }
+    if (researchAllowed && section.score==null && !verdicts[id] && ['finance','value'].includes(id)) {
+      const fallback=id==='finance' ? limitedHealth(researchStock,researchModel) : limitedValuation(researchStock,researchModel,['ready','empty'].includes(peerState)?verdicts.valuationGap?.partialCheck:null);
+      if (fallback) {
+        const ids=new Set(fallback.checks.map(c=>c.id));
+        Object.assign(row,fallback,{checks:[...fallback.checks,...row.checks.filter(c=>!ids.has(c.id))]});
+      }
+    }
     if (id==='value' && verdicts.historical?.checks?.length) {
       const existing=new Set(row.checks.map(c=>c.id));
       row.checks=[...row.checks,...verdicts.historical.checks.filter(c=>!existing.has(c.id))];
     }
     if (id==='price') {
+      const shortRisk=section.checks.find(c=>c.id==='safety' && c.hasData && c.score==null && c.statusLabel?.includes('Short-window'));
+      if (shortRisk) Object.assign(row,{state:'partial',label:'Limited history',tone:'',provisional:false,reason:shortRisk.headlineValue,method:'Short-window risk observations are not a long-term safety rating.'});
       const returns=sections.get('growth')?.checks.find(c=>c.id==='growth');
       if (returns) row.checks=[...row.checks,{...returns,title:'Historical share returns'}];
       if (availability.restricted) Object.assign(row,{state:'partial',label:availability.history,reason:'Price actions paused'});
@@ -142,8 +174,22 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
     if (id==='standing') {
       const comparison=section.checks.find(c=>c.id==='peerRank') || peers;
       row.comparison=comparison;
+      if (comparison?.score!=null) Object.assign(row,{state:'ready',label:comparison.statusLabel || row.label,
+        tone:scoreLabel(comparison.score).tone,reason:`${comparison.score}/100 comparable business quality`,actionLabel:'Compare'});
       if (comparison?.comparisonRows?.some(r=>!r.current) && row.state==='missing')
-        Object.assign(row,{state:'partial',label:'Unranked',reason:'Limited common measures'});
+        Object.assign(row,{state:'partial',label:comparison.peerClassification?'Peer review':'Unranked',reason:comparison.peerClassification ? `${comparison.directCount} direct · ${comparison.relatedCount} related · No rank` : 'Limited common measures'});
+      if (researchAllowed && section.score==null && comparison?.score==null && peerState!=='loading' && peerState!=='failed') {
+        const fallback=limitedStanding(researchStock,peerStocks,researchModel,researchStock?.marketSession?.asOf);
+        if (fallback) Object.assign(row,fallback);
+        else if (['ready','empty'].includes(peerState)) {
+          const tax=comparableTaxonomy(researchStock);
+          const direct=(peerStocks||[]).filter(p=>!p.relatedPeer && !p.referenceOnly && !p.isSampleData &&
+            tax && comparableTaxonomy(p)?.every((v,i)=>v===tax[i]));
+          Object.assign(row,{state:'partial',label:'Rank unavailable',reason:!tax?'Industry classification missing':
+            direct.length?`${new Set(direct.map(p=>p.isin||p.symbol)).size} same-industry candidate(s) · no matching dated metric`: 'No eligible same-industry peers returned',
+            actionLabel:'Compare evidence'});
+        }
+      }
       if (peerState==='failed' || peerState==='loading')
         Object.assign(row,{state:peerState,label:peerState==='failed'?'Request failed':'Loading',reason:'Peer data pending',actionLabel:peerState==='failed'?'Retry peers':'Details'});
     }
@@ -152,13 +198,25 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
   const headline = stockForecastHeadline(forecast);
   const extreme = !headline && trendForecastSuppressed(forecast);
   if (forecast && !availability.inactive) rows.push({id:'outlook',title:'1-year outlook',
-    label:headline?.label || (extreme?'Unreliable trend':'Unavailable'),reason:headline?.basis || (extreme?'Extreme extrapolation':forecast.analystReason==='undated'?'Undated targets':'No usable forecast'),
+    label:headline?.label || (extreme?'Unreliable trend':'Unavailable'),reason:headline?.basis || (extreme?'Extreme extrapolation':({undated:'Undated targets',stale:'Stale analyst targets',future:'Future-dated targets',low_coverage:'Fewer than three analysts',invalid:'Invalid analyst targets',missing_target:'No published analyst targets'})[forecast.analystReason] || 'No usable forecast'),
     state:headline?'ready':extreme?'partial':forecast.status==='error'?'failed':forecast.status==='loading'?'loading':'missing',actionLabel:extreme?'Review history':'See assumptions'});
   const rawAmount = dividend?.data?.dividendPerShare;
   const amount = typeof rawAmount==='string' && rawAmount.trim() ? Number(rawAmount) : rawAmount;
-  if (dividend) rows.push({id:'dividend',title:'Dividend',label:amount!=null && Number.isFinite(amount) && amount>=0?'₹'+amount.toFixed(2)+'/share':'Unavailable',
-    reason:dividend.status==='error'?'Request failed':dividend.data?.fromCache?'Saved annual payout':'Past 12 months',state:Number.isFinite(amount)&&amount>=0?'ready':dividend.status==='loading'?'loading':dividend.status==='error'?'failed':'missing',actionLabel:'Check payout'});
-  return {hero,rows:rows.map(r=>({
+  const payoutAvailable = Number.isFinite(amount) && amount>=0;
+  const yieldObservation = researchAllowed ? currentCompanyObservation(stock,'dividend_yield_pct') : null;
+  const yieldAvailable = yieldObservation && yieldObservation.value>=0 && yieldObservation.value<=100;
+  if (dividend || researchAllowed) {
+    const pending=dividend?.status==='loading';
+    const fallback=!payoutAvailable && !pending && yieldAvailable;
+    rows.push({id:'dividend',title:'Dividend',label:payoutAvailable?'₹'+amount.toFixed(2)+'/share':fallback?yieldObservation.value.toFixed(2)+'% yield':'Unavailable',
+      reason:payoutAvailable?(dividend.data?.fromCache?'Saved annual payout':'Past 12 months'):fallback?'Provider yield · payout unverified':dividend?.status==='error'?'Request failed':'No verified annual payout',
+      state:payoutAvailable?'ready':pending?'loading':fallback?'partial':dividend?.status==='error'?'failed':'missing',actionLabel:'Check payout',
+      dividendObservation:fallback?yieldObservation:null,asOf:fallback?yieldObservation.asOf:null,
+    });
+  }
+  const impact = buildPortfolioImpact({stock,availability,plan,growth,forecast,dividend,peerStocks,hidden,holding,portfolio});
+  return {hero,impact,rows:rows.map(r=>({
+    portfolioImpact:impact?.rows[r.id],
     actionId:r.id, evidenceIds:[], asOf:null, provisional:false, ...r,
     ...(r.state==='loading' ? { label:'Loading', reason:'Checking sources' } : {}),
     ...(r.state==='failed' ? {actionLabel:r.id==='standing'?'Retry peers':'Retry'} : {}),

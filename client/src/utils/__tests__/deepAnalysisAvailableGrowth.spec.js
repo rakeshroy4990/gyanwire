@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { buildAnalysisSummary } from '../deepAnalysisSummary.js';
+import { analysisAvailability } from '../deepAnalysisAvailability.js';
 import { buildDeepAnalysisPlan } from '../deepAnalysisPlan.js';
 import { requestedWindowReturn, availableHistoryReturn } from '../deepAnalysisReturns.js';
 
@@ -15,6 +17,18 @@ const company = (symbol, sector, industry) => ({
   },
 });
 describe('stock-agnostic available growth', () => {
+  it.each(['INSURER','BANK','INDUSTRIAL'])('does not award a short-history safety or neutral trend score for %s',symbol=>{
+    const stock={...company(symbol,'Basic Materials','Specialty Chemicals'),start_date:'2026-12-01',
+      end_date:'2026-12-24',trading_days:18,sma50:null,sma252:null,annualizedVolPct:15,maxDrawdownPct:-3};
+    const plan=buildDeepAnalysisPlan({stock});
+    expect(plan.healthChecks.find(check=>check.id==='trend')).toMatchObject({score:null,hasData:false});
+    expect(plan.healthChecks.find(check=>check.id==='safety')).toMatchObject({score:null,hasData:true,statusLabel:'Short-window observation — unscored'});
+    expect(plan.healthChecks.find(check=>check.id==='reward').score).toBeNull();
+    const summary=buildAnalysisSummary({stock,plan,availability:analysisAvailability(stock),forecast:{status:'unavailable',analystReason:'stale'}});
+    expect(summary.rows.find(r=>r.id==='price')).toMatchObject({label:'Limited history',state:'partial'});
+    expect(summary.rows.find(r=>r.id==='outlook').reason).toBe('Stale analyst targets');
+  });
+
   it.each([
     ['CAMS', 'Financial Services', 'Financial Data & Stock Exchanges'],
     ['NEWCHEM', 'Basic Materials', 'Specialty Chemicals'],
@@ -40,8 +54,8 @@ describe('stock-agnostic available growth', () => {
     }
     const plan = buildDeepAnalysisPlan({ stock, holding: { quantity: 100, sellableQty: 100, price: 875, averagePrice: 700 } });
     expect(plan.overallRating).toMatchObject({
-      provisional: true, score: expect.any(Number), coverageUsed: 8, coverageApplicable: 11,
-      verifiedCoverage: { coverageUsed: 5, coverageApplicable: 11 },
+      provisional: true, score: expect.any(Number), coverageUsed: 7, coverageApplicable: 11,
+      verifiedCoverage: { coverageUsed: 4, coverageApplicable: 11 },
     });
     expect(plan.overallRating.label).toMatch(/^Provisional/);
     expect(plan.overallRating.basisNote).toContain('filing-based trade sizing remains paused');

@@ -61,7 +61,7 @@ function band(c){return Number.isFinite(c.score)?scoreLabel(c.score):null;}
     <section v-if="chart" class="comparison-card" :aria-label="chart.type==='history'?'Historical valuation comparison':'Peer valuation comparison'">
       <div class="comparison-head">
         <div>
-          <span class="small">{{ chart.label }} · {{ chart.type==='peer'?'Peer median':'Own median' }}</span>
+          <span class="small">{{ chart.label }} · {{ chart.type==='peer'?(chart.partial?'Direct peer benchmark':'Peer median'):'Own median' }}</span>
           <div class="comparison-values"><strong>{{ unit(chart.current) }}</strong><span>vs {{ unit(chart.median) }}</span></div>
         </div>
         <div class="difference"><strong>{{ deltaText }}</strong><span>vs median</span></div>
@@ -78,7 +78,7 @@ function band(c){return Number.isFinite(c.score)?scoreLabel(c.score):null;}
       </div>
       <div class="comparison-foot">
         <span><i class="legend-line"/> Median</span>
-        <span>{{ chart.type==='peer' ? chart.peers.length+' provider-classified industry peers' : chart.count+' prior months' }} · Relative, not fair value</span>
+        <span>{{ chart.type==='peer' ? (chart.partial ? chart.peers.length+' direct peer(s) · Limited sample' : chart.peers.length+' industry peers') : chart.count+' prior months' }} · Relative, not fair value</span>
       </div>
     </section>
 

@@ -463,7 +463,8 @@ public class MarketAnalyticsService {
         fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, published, asOf);
         if (nseFiledFundamentals != null) {
             fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, nseFiledFundamentals.saved(symbol, asOf), asOf);
-            if (refresh && !hasPublishedQuality(fundamentals, asOf)) {
+            if (refresh && (!hasPublishedQuality(fundamentals, asOf)
+                    || nseFiledFundamentals.needsGrowthRefresh(symbol, asOf))) {
                 fundamentals = FundamentalsMerge.overlayEvidence(fundamentals, nseFiledFundamentals.fundamentals(symbol, asOf), asOf);
             }
         }
@@ -536,7 +537,11 @@ public class MarketAnalyticsService {
             if (provider.get(key) != null) valuation.put(key, provider.get(key));
         }
         provider.forEach((key, value) -> {
-            if (key.startsWith("growth_") || key.startsWith("annual_")) {
+            // Preserve current local metrics, but retain sourced provider gaps
+            // (e.g. ROA, EBITDA margin, liquidity and capital ratios) for research.
+            if (value instanceof Number && (local == null || local.get(key) == null)) {
+                valuation.put(key, value);
+            } else if (key.startsWith("growth_") || key.startsWith("annual_")) {
                 if (value != null) valuation.put(key, value);
             }
         });
@@ -935,6 +940,41 @@ public class MarketAnalyticsService {
         return computeBars(symbol,bars,lookbackYears,verifiedOnly,LocalDate.now().minusYears(lookbackYears),false);
     }
 
+    /** Read issuer facts for a directory-verified peer without fetching price history. */
+    public Map<String,Object> classifiedPeer(Map<String,Object> listing,LocalDate asOf) {
+        String symbol=Objects.toString(listing.get("symbol"),""),venue=Objects.toString(listing.get("venue"),"");
+        String isin=Objects.toString(listing.get("isin"),""),code=Objects.toString(listing.get("bse_code"),"");
+        var row=new LinkedHashMap<String,Object>();
+        row.put("symbol",symbol);row.put("exchange",venue);row.put("isin",isin);
+        row.put("found",true);row.put("listingId",listing.get("id"));
+        row.put("companyName",listing.get("company"));row.put("referenceOnly",true);
+        YahooChartService yahoo=yahooChartProvider==null?null:yahooChartProvider.getIfAvailable();
+        if("NSE".equals(venue)) {
+            Map<String,Object> saved=null;
+            try { saved=findSavedFundamentals(symbol); } catch(RuntimeException ignored) {}
+            if(yahoo!=null) try {
+                var provider=yahoo.savedFundamentals(symbol);
+                if(!YahooChartService.isUsableSavedFundamentals(provider)&&!yahoo.isProviderCoolingDown()) provider=yahoo.fundamentals(symbol);
+                saved=FundamentalsMerge.merge(saved,provider,null);
+            }catch(RuntimeException ignored){}
+            if(saved!=null)row.put("fundamentals",saved);
+            row.put("issuerSymbol",symbol);
+            try { row=new LinkedHashMap<>(attachPeerPublished(IssuerFilings.attach(row,asOf),symbol,asOf,true)); }
+            catch(RuntimeException ignored){}
+        }else if("BSE".equals(venue)&&yahoo!=null) {
+            try {
+                var facts=yahoo.savedBseFundamentals(symbol,code,isin);
+                if(!YahooChartService.isUsableSavedFundamentals(facts)&&!yahoo.isProviderCoolingDown()) facts=yahoo.bseFundamentals(symbol,code,isin);
+                if(facts!=null&&isin.equals(facts.get("isin"))&&code.equals(facts.get("bseCode"))&&(symbol+".BO").equals(facts.get("symbol"))) {
+                    row.put("fundamentals",FundamentalsMerge.merge(null,facts,null));
+                    row.put("issuerSymbol",symbol+".BO");
+                }
+            }catch(RuntimeException ignored){}
+        }
+        if(row.get("fundamentals") instanceof Map<?,?> facts&&!facts.isEmpty())row.put("referenceOnly",false);
+        return row;
+    }
+
     public Map<String,Object> attachLocalExchangeFacts(Map<String,Object> row, LocalDate asOf) {
         if (!"NSE".equals(row.get("exchange")) || !Boolean.TRUE.equals(row.get("found"))) return row;
         var enriched = attachPeerPublished(IssuerFilings.attach(row,asOf),String.valueOf(row.get("symbol")),asOf,false);
@@ -989,11 +1029,7 @@ public class MarketAnalyticsService {
                             candidate.put("source", read.fromCache() ? "DUCKDB_YAHOO_CACHE_STALE" : "YAHOO_LIVE");
                             candidate.put("provenance", Map.of("origin", LakeCatalogRepository.VERIFIED_MARKET_ORIGIN,
                                     "provider", "Yahoo Finance (" + key + ")", "effectiveDate", candidate.get("end_date")));
-                            var candidateEnd = parseDate(candidate.get("end_date"));
-                            var currentEnd = historical == null ? null : parseDate(historical.get("end_date"));
-                            if (currentEnd == null || candidateEnd.isAfter(currentEnd)
-                                    || (candidateEnd.equals(currentEnd) && num(candidate.get("trading_days")) > num(historical.get("trading_days"))))
-                                historical = candidate;
+                            if (preferListingHistory(candidate, historical, end)) historical = candidate;
                             if (isFreshEndDate(historical.get("end_date"), end)
                                     && WindowReturn.coversYears(parseDate(historical.get("start_date")),parseDate(historical.get("end_date")),years)) break;
                         } catch (RuntimeException ex) { log.debug("Qualified history unavailable for {}", key); }
@@ -1102,6 +1138,24 @@ public class MarketAnalyticsService {
                     && java.time.Duration.between(tradedAt, retrievedAt).compareTo(java.time.Duration.ofMinutes(30)) > 0) return false;
         }
         return true;
+    }
+
+    // A one-session freshness difference must not discard years of verified history.
+    // Both candidates have already passed the same-listing/archive identity checks.
+    static boolean preferListingHistory(Map<String,Object> candidate, Map<String,Object> current, LocalDate end) {
+        if (!usableHistory(candidate,end)) return false;
+        if (!usableHistory(current,end)) return true;
+        LocalDate candidateEnd = parseDate(candidate.get("end_date"));
+        LocalDate currentEnd = parseDate(current.get("end_date"));
+        boolean candidateRecent = !candidateEnd.isBefore(end.minusDays(7));
+        boolean currentRecent = !currentEnd.isBefore(end.minusDays(7));
+        if (candidateRecent != currentRecent) return candidateRecent;
+        if (candidateRecent) {
+            double candidateDays = num(candidate.get("trading_days")), currentDays = num(current.get("trading_days"));
+            if (candidateDays != currentDays) return candidateDays > currentDays;
+        }
+        return candidateEnd.isAfter(currentEnd)
+                || candidateEnd.equals(currentEnd) && num(candidate.get("trading_days")) > num(current.get("trading_days"));
     }
 
     private static boolean usableHistory(Map<String,Object> row, LocalDate end) {

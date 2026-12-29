@@ -15,6 +15,29 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class YahooChartServiceTest {
 
     @Test
+    void exactTrailingDividendUsesOnlySelectedListingAndRollingEvents() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        YahooChartService service = new YahooChartService(mapper, new MemoryWebResponseStore());
+        var now = java.time.Instant.parse("2026-12-29T12:00:00Z");
+        long end = now.getEpochSecond(), cutoff = end - 365L * 86400;
+        var root = mapper.readTree("""
+                {"chart":{"result":[{"meta":{"symbol":"CAMS.NS","currency":"INR","regularMarketPrice":700},
+                "timestamp":[%d,%d],"events":{"dividends":{
+                "a":{"date":%d,"amount":9},"b":{"date":%d,"amount":3},
+                "old":{"date":%d,"amount":100},"future":{"date":%d,"amount":100}}}}]}}
+                """.formatted(cutoff, end-86400, cutoff+86400, end-86400, cutoff-86400, end+86400));
+        var quote = service.mapTrailingDividendQuote(root,"CAMS.NS",now);
+        assertThat(quote).containsEntry("dividendPerShare",12.0).containsEntry("providerSymbol","CAMS.NS")
+                .containsEntry("dividendBasis","TRAILING_365_DAY_EVENTS");
+        assertThatThrownBy(()->service.mapTrailingDividendQuote(root,"CAMS.BO",now)).isInstanceOf(IllegalStateException.class);
+        var chart = (com.fasterxml.jackson.databind.node.ObjectNode) root.path("chart").path("result").path(0);
+        chart.remove("events");
+        assertThat(service.mapTrailingDividendQuote(root,"CAMS.NS",now)).containsEntry("dividendPerShare",0.0);
+        chart.remove("timestamp");
+        assertThatThrownBy(()->service.mapTrailingDividendQuote(root,"CAMS.NS",now)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void annualGrowthUsesDatedFiscalStatementsAndRefusesNegativeBases() throws Exception {
         var root = new ObjectMapper().readTree("""
                 {"timeseries":{"result":[

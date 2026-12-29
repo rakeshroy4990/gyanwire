@@ -42,6 +42,7 @@ import {
   translateScoreStance,
 } from '../../utils/deepAnalysisPlan.js';
 import { EQUITY_DELIVERY } from '../../services/strategy/taxRates.js';
+import { dividendProviderSymbol, holdingForAnalysis } from '../../utils/deepAnalysisPortfolioImpact.js';
 import { fetchDividendQuote } from '../../services/stockQuote.service.js';
 import {
   holdingPeriodLabel,
@@ -54,7 +55,6 @@ import {
 const route = useRoute();
 const compact = computed(() => import.meta.env.VITE_COMPACT_ANALYSIS !== 'false' && route.query.layout !== 'classic');
 const toolsOpen = ref(false);
-const holdingsPicker = ref(null);
 const { isAuthenticated, userId, openLoginPopup } = useAuth();
 const { profile, model, results: kiteResults, savedAt: brokerSavedAt } = useShareMarket();
 const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
@@ -112,6 +112,8 @@ const resolvedCompanyName = computed(() => selectedInstrument.value.companyName)
 const searchQuery = ref('');
 const pickMatches = ref([]);
 const searchSuggestions = ref([]);
+const suggestionsOpen = ref(true);
+const deepSearchFieldWrap = ref(null);
 const suggestionsLoading = ref(false);
 const suggestionsSearched = ref(false);
 const suggestionsFailed = ref(false);
@@ -188,6 +190,7 @@ const topHoldings = computed(() => rankTopHoldings(
     !portfolioSummary.value.identityConflicts?.includes(normalizeSearchSymbol(row.symbol))
   )),
   5,
+  { rankBy: profile.value.id === 'kite' ? 'invested' : 'market' },
 ));
 const effectiveBudgetInr = computed(() => (
   portfolioSummary.value.totalValue > 0 ? portfolioSummary.value.totalValue : 500000
@@ -210,7 +213,9 @@ const activeHolding = computed(
   },
 );
 const selectedIdentityConflict = computed(() =>
-  !selectedInstrument.value.listingId && portfolioSummary.value.identityConflicts?.includes(selectedSymbol.value),
+  !selectedInstrument.value.listingId
+    && !(selectedInstrument.value.exchange && selectedInstrument.value.isin)
+    && portfolioSummary.value.identityConflicts?.includes(selectedSymbol.value),
 );
 
 const isSelectedInTop5 = computed(
@@ -302,7 +307,7 @@ const historyOnly = computed(() => availability.value.identified && availability
 const researchStanding = computed(() => {
   if (!historyOnly.value || !availability.value.issuer) return null;
   const ranked = rankStanding({ stock: stock10Y.value, peers: peerStocks.value });
-  return { comparisonRows: ranked.comparisonRows, comparisonSector: ranked.sector, statusLabel: ranked.statusLabel, score: ranked.score };
+  return { comparisonRows: ranked.comparisonRows, comparisonSector: ranked.sector, statusLabel: ranked.statusLabel, score: ranked.score, peerClassification: ranked.peerClassification, directCount: ranked.directCount, relatedCount: ranked.relatedCount };
 });
 const financialGrowth = computed(() => availability.value.issuer && stock10Y.value?.symbol === selectedSymbol.value
   ? buildFinancialGrowth({ stock: stock10Y.value, peers: peerStocks.value }) : null);
@@ -339,11 +344,8 @@ const planMatchesSelection = computed(() => {
 const dividendQuote = ref(null);
 const dividendRevision = ref(0);
 const dividendListing = computed(() => {
-  if (!isAuthenticated.value || !availability.value.issuer || availability.value.inactive || (!planMatchesSelection.value && stock10Y.value?.exchange !== 'NSE')) return '';
-  // Dividend quotes may otherwise fall back across venues; restrict to a verified NSE issuer.
-  if (stock10Y.value?.listingId && stock10Y.value.exchange !== 'NSE') return '';
-  const exchange = selectedInstrument.value.exchange?.toUpperCase();
-  return `${selectedSymbol.value}${exchange === 'BSE' ? '.BO' : ''}`;
+  if (!isAuthenticated.value || !availability.value.issuer || availability.value.inactive) return '';
+  return dividendProviderSymbol(stock10Y.value);
 });
 
 watch([userId, dividendListing, dividendRevision], async ([, listing], _previous, onCleanup) => {
@@ -353,8 +355,9 @@ watch([userId, dividendListing, dividendRevision], async ([, listing], _previous
   onCleanup(() => request.abort());
   dividendQuote.value = { status: 'loading' };
   try {
-    const data = await fetchDividendQuote(listing, { signal: request.signal });
-    if (!request.signal.aborted) dividendQuote.value = { status: 'ready', data };
+    const data = await fetchDividendQuote(listing, { signal: request.signal, exactTrailing: true });
+    if (!request.signal.aborted) dividendQuote.value = data?.providerSymbol === listing && data?.dividendBasis === 'TRAILING_365_DAY_EVENTS'
+      ? { status: 'ready', data } : { status: 'error' };
   } catch {
     if (!request.signal.aborted) dividendQuote.value = { status: 'error' };
   }
@@ -411,7 +414,8 @@ const stockForecast = computed(() => ({
 const summary = computed(() => buildAnalysisSummary({
   stock:stock10Y.value, availability:availability.value, plan:stockPlan.value,
   growth:financialGrowth.value, forecast:availability.value.issuer ? stockForecast.value : null,
-  peers:researchStanding.value, peerStocks:peerStocks.value, peerState:peerState.value, dividend:dividendQuote.value, hidden:valuesHidden.value,
+  peers:researchStanding.value, peerStocks:peerStocks.value, peerState:peerState.value, researchAsOf:new Date().toISOString(), dividend:dividendQuote.value, hidden:valuesHidden.value,
+  holding:holdingForAnalysis(stock10Y.value,portfolioSummary.value), portfolio:portfolioSummary.value,
 }));
 
 const marketMoodInfo = computed(() => translateMarketRegime(scoreboard.value?.regime?.regime));
@@ -431,6 +435,7 @@ watch(searchQuery, (raw) => {
   clearTimeout(suggestionTimer);
   activeSuggestion.value = -1;
   searchSuggestions.value = [];
+  suggestionsOpen.value = true;
   suggestionsSearched.value = false;
   suggestionsFailed.value = false;
   suggestionsLoading.value = false;
@@ -529,7 +534,6 @@ async function selectStock(rawSymbol, { companyName = '', exchange = '', series 
   if (markUserChoice) {
     userHasChosenSymbol.value = true;
     if (searchQuery.value !== sym) acceptSearchText(sym);
-    if (compact.value && holdingsPicker.value) holdingsPicker.value.open = false;
     toolsOpen.value = false;
   }
   searchNotice.value = '';
@@ -543,7 +547,8 @@ async function selectStock(rawSymbol, { companyName = '', exchange = '', series 
   memoSymbol.value = sym;
   pickMatches.value = [];
   if (switchToPlan) activeTab.value = 'plan';
-  if (!listingId && portfolioSummary.value.identityConflicts?.includes(sym)) {
+  if (!listingId && !(selectedInstrument.value.exchange && selectedInstrument.value.isin)
+      && portfolioSummary.value.identityConflicts?.includes(sym)) {
     searchNotice.value = `Conflicting listings for ${sym}. Verify the instrument in your broker account.`;
     return;
   }
@@ -738,14 +743,19 @@ function refreshVisibleQuote() {
     refreshCurrentQuote();
   }
 }
+function closeSuggestionsOnOutsidePointer(event) {
+  if (!deepSearchFieldWrap.value?.contains(event.target)) suggestionsOpen.value = false;
+}
 onMounted(() => {
   initializeWhenSignedIn();
   quoteTimer = window.setInterval(refreshVisibleQuote, 60_000);
   document.addEventListener('visibilitychange', refreshVisibleQuote);
+  document.addEventListener('pointerdown', closeSuggestionsOnOutsidePointer);
 });
 onUnmounted(() => {
   window.clearInterval(quoteTimer);
   document.removeEventListener('visibilitychange', refreshVisibleQuote);
+  document.removeEventListener('pointerdown', closeSuggestionsOnOutsidePointer);
 });
 
 watch(userId, () => {
@@ -821,46 +831,30 @@ watch(
 
       <!-- Stock Selector: Top 5 User Holdings + Search Any NSE/BSE Stock -->
       <section class="deep-card deep-focus" aria-label="Choose a stock to analyze">
-        <details ref="holdingsPicker" v-if="topHoldings.length" class="deep-focus__top" :open="!compact">
-          <summary>Top holdings</summary>
-          <div class="deep-focus__header">
-            <h3>Start with Your Top 5 Holdings</h3>
-            <span v-if="topHoldings.length" class="deep-focus__hint">
-              Largest positions first · tap any holding to see your exact next steps
-            </span>
-            <span v-else class="deep-focus__hint">
-              Connect {{ profile.title }} to see your top 5 holdings here, or search any stock below
-            </span>
-          </div>
-
-          <div v-if="topHoldings.length" class="top-holdings" role="list" aria-label="Top 5 portfolio holdings">
-            <div
-              v-for="holding in topHoldings"
-              :key="holding.symbol"
-              role="listitem"
-            >
+        <div v-if="topHoldings.length" class="deep-focus__top">
+          <span class="top-holdings__label">{{ profile.id === 'kite' ? 'Top 5 by invested amount' : 'Top 5 by market value' }}</span>
+          <div class="top-holdings" role="list" :aria-label="profile.id === 'kite' ? 'Top 5 portfolio holdings by invested amount' : 'Top 5 portfolio holdings by current market value'">
+            <div v-for="holding in topHoldings" :key="[holding.symbol, holding.exchange, holding.isin].join(':')" role="listitem">
               <button
                 type="button"
                 class="holding-pill"
-                :class="{ 'holding-pill--active': selectedSymbol === holding.symbol }"
-                :aria-current="selectedSymbol === holding.symbol ? 'true' : undefined"
-                @click="selectStock(holding.symbol, { switchToPlan: true })"
+                :class="{ 'holding-pill--active': selectedSymbol === holding.symbol &&
+                  (!selectedInstrument.exchange || selectedInstrument.exchange === holding.exchange) }"
+                :aria-current="selectedSymbol === holding.symbol &&
+                  (!selectedInstrument.exchange || selectedInstrument.exchange === holding.exchange) ? 'true' : undefined"
+                :title="profile.id === 'kite' ? 'Invested: ' + fmtPrivatePrice(holding.investedValue) : undefined"
+                @click="selectStock(holding.symbol, { exchange: holding.exchange, isin: holding.isin, switchToPlan: true })"
               >
-                <span class="holding-pill__rank">#{{ holding.rank }}</span>
                 <strong class="holding-pill__sym">{{ holding.symbol }}</strong>
-                <span v-if="holding.weightPct != null" class="holding-pill__weight">
-                  {{ holding.weightPct.toFixed(1) }}%
-                </span>
-                <span v-if="holding.value > 0" class="holding-pill__val">
-                  {{ fmtMaskInr(holding.value) }}
-                </span>
+                <span v-if="holding.exchange" class="holding-pill__exchange">{{ holding.exchange }}</span>
+                <span v-if="holding.weightPct != null" class="holding-pill__weight" :title="'Current portfolio weight: ' + holding.weightPct.toFixed(1) + '%'" :aria-label="'Current portfolio weight: ' + holding.weightPct.toFixed(1) + '%'">{{ holding.weightPct.toFixed(1) }}%</span>
               </button>
             </div>
           </div>
-        </details>
+        </div>
 
         <form class="deep-search" @submit.prevent="onSearchSubmit">
-          <div class="deep-search__field-wrap">
+          <div ref="deepSearchFieldWrap" class="deep-search__field-wrap">
             <label class="deep-field deep-search__input">
               <span class="search-caption">Search Indian stocks by ticker, company name, ISIN or BSE code</span>
               <input
@@ -871,11 +865,12 @@ watch(
                 role="combobox"
                 aria-autocomplete="list"
                 aria-controls="deep-stock-suggestions"
-                :aria-expanded="searchSuggestions.length > 0 || suggestionsLoading || suggestionsSearched"
+                :aria-expanded="suggestionsOpen && (searchSuggestions.length > 0 || suggestionsLoading || suggestionsSearched)"
+                @focus="suggestionsOpen = true"
                 @keydown="onSuggestionKeydown"
               />
             </label>
-            <div v-if="searchQuery.trim().length >= 3 && (searchSuggestions.length || suggestionsLoading || suggestionsSearched)" class="deep-pick-list deep-suggestions" id="deep-stock-suggestions" role="listbox" aria-label="Stock suggestions">
+            <div v-if="suggestionsOpen && searchQuery.trim().length >= 3 && (searchSuggestions.length || suggestionsLoading || suggestionsSearched)" class="deep-pick-list deep-suggestions" id="deep-stock-suggestions" role="listbox" aria-label="Stock suggestions">
               <p v-if="suggestionsLoading" class="deep-pick-list__hint" role="status">Searching…</p>
               <p v-else-if="suggestionsSearched && !searchSuggestions.length" class="deep-pick-list__hint" role="status">{{ suggestionsFailed ? 'Search is temporarily unavailable. Press Enter to continue.' : 'No matches. Try a ticker or company name.' }}</p>
               <template v-else>
@@ -891,8 +886,11 @@ watch(
                   @mouseenter="activeSuggestion = index"
                   @click="chooseResolvedMatch(match)"
                 >
-                  <strong>{{ match.symbol }}</strong><span v-if="match.companyName"> · {{ match.companyName }}</span>
-                  <small>{{ [match.exchange, match.series, match.bseCode].filter(Boolean).join(' · ') }}</small>
+                  <span class="deep-suggestion__title">
+                    <strong>{{ match.symbol }}</strong>
+                    <span v-if="match.companyName" class="deep-suggestion__company">{{ match.companyName }}</span>
+                  </span>
+                  <small class="deep-suggestion__meta">{{ [match.exchange, match.series, match.bseCode].filter(Boolean).join(' · ') }}</small>
                 </button>
               </template>
             </div>
@@ -914,9 +912,13 @@ watch(
             role="option"
             @click="chooseResolvedMatch(match)"
           >
-            <strong>{{ match.symbol }}</strong>
-            <span v-if="match.companyName"> · {{ match.companyName }}</span>
-            <span v-if="match.exchange"> · {{ match.exchange }} {{ match.series }} {{ match.bseCode }} {{ match.isin }}</span>
+            <span class="deep-suggestion__title">
+              <strong>{{ match.symbol }}</strong>
+              <span v-if="match.companyName" class="deep-suggestion__company">{{ match.companyName }}</span>
+            </span>
+            <small v-if="match.exchange || match.series || match.bseCode || match.isin" class="deep-suggestion__meta">
+              {{ [match.exchange, match.series, match.bseCode, match.isin].filter(Boolean).join(' · ') }}
+            </small>
           </button>
         </div>
 
@@ -1792,6 +1794,16 @@ watch(
   color: var(--ink-soft);
 }
 
+.holding-pill__exchange {
+  padding: 0.12rem 0.38rem;
+  border-radius: 999px;
+  background: var(--canvas);
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 .holding-pill__weight {
   font-size: 0.78rem;
   color: var(--accent-text);
@@ -1881,6 +1893,10 @@ watch(
 }
 
 .deep-suggestions .deep-pick-list__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
   padding: 0.48rem 0.6rem;
   border-color: transparent;
   border-radius: 0.45rem;
@@ -1892,18 +1908,34 @@ watch(
   font-size: 0.9rem;
 }
 
-.deep-suggestions .deep-pick-list__row small {
-  margin-top: 0.12rem;
-  font-size: 0.72rem;
+.deep-suggestion__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
 }
 
-.deep-suggestions .deep-pick-list__row span {
-  display: inline-block;
-  max-width: calc(100% - 7rem);
+.deep-suggestion__title strong {
+  flex: none;
+}
+
+.deep-suggestion__company {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: bottom;
   white-space: nowrap;
+}
+
+.deep-suggestions .deep-pick-list__row .deep-suggestion__meta {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.12rem;
+  font-size: 0.72rem;
 }
 
 .deep-suggestions .deep-pick-list__row--active,
@@ -2319,7 +2351,12 @@ watch(
 .compact .deep-analysis__head {align-items:center}
 .compact .deep-analysis__title{font-size:1.15rem;margin:0}
 .compact .deep-focus {padding:0;border:none;background:transparent;gap:6px;min-width:0}
-.compact .deep-focus__top{display:block;order:2;font-size:13px}
+.compact .deep-focus__top{display:flex;flex-direction:row;align-items:center;gap:8px;order:2;min-width:0;font-size:13px}
+.top-holdings__label{font-size:12px;color:var(--ink-soft);white-space:nowrap;font-weight:600}
+.compact .top-holdings{gap:6px;min-width:0;flex-wrap:wrap}
+.compact .holding-pill{padding:5px 10px;gap:6px;font-size:12px}
+.compact .holding-pill__weight{font-size:11px}
+@media(max-width:540px){.compact .deep-focus__top{align-items:flex-start;flex-direction:column;gap:4px}}
 .compact summary{cursor:pointer;width:fit-content;padding:3px}
 .compact .deep-focus__header{display:none}
 .compact .deep-search{padding:0;border:none;flex-wrap:nowrap;gap:6px}

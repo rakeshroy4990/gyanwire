@@ -50,6 +50,7 @@ describe('same-sector standing', () => {
 
   it('withholds scores for unpublished and future peer data in a dated market snapshot', () => {
     const current = { ...stock('SELF', 15), marketSession: { asOf: '2026-12-26T06:30:00Z' } };
+    current.fundamentals.metricEvidence = { revenue_yoy_pct: { source: 'TEST_FIXTURE', period: '2026-09-30', publishedAt: '2026-11-01' } };
     const published = stock('PUBLISHED', 40);
     published.fundamentals.metricEvidence = { revenue_yoy_pct: { source: 'TEST_FIXTURE', period: '2026-09-30', publishedAt: '2026-11-01' } };
     const future = stock('FUTURE', 50);
@@ -58,6 +59,23 @@ describe('same-sector standing', () => {
     expect(result.comparisonRows[1]).toMatchObject({ symbol: 'PUBLISHED', peerScore: expect.any(Number) });
     expect(result.comparisonRows.slice(2).every(row => row.peerScore === null)).toBe(true);
     expect(result.score).toBeNull();
+    delete current.fundamentals.metricEvidence;
+    expect(rankStanding({stock:current,peers:[published]}).comparisonRows[1].peerScore).toBeNull();
   });
 
+  it('uses verified issuer classification to exclude software peers and separate related businesses', () => {
+    const cls = (industry) => ({ group:'Financial infrastructure',industry,model:'market_services',sourceUrl:'https://example.com/issuer' });
+    const entry = (symbol,isin,industry,sales) => ({
+      ...stock(symbol,sales,'Technology','Information Technology Services'),isin,peerClassification:cls(industry),
+    });
+    const current=entry('REG','INE111A01012','Registrar & transfer agency',15);
+    const direct=entry('OTHERREG','INE222A01012','Registrar & transfer agency',20);
+    const related=entry('DEP','INE333A01012','Securities depository',99);
+    const second=entry('DEP2','INE444A01012','Securities depository',98);
+    const result=rankStanding({stock:current,peers:[stock('SOFTWARE',100,'Technology','Information Technology Services'),related,second,direct,
+      {...direct,symbol:'DUPLICATE'}],asOfToday});
+    expect(result.comparisonRows.map(r=>r.symbol)).toEqual(['REG','OTHERREG','DEP','DEP2']);
+    expect(result).toMatchObject({score:null,peerCount:1,directCount:1,relatedCount:2,sector:'Financial infrastructure'});
+    expect(result.comparisonRows[2]).toMatchObject({relatedPeer:true,valuationGapPct:null});
+  });
 });

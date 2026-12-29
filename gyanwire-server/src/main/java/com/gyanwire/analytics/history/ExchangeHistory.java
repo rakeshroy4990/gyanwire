@@ -96,9 +96,46 @@ public class ExchangeHistory {
     public List<Map<String,Object>> peers(long id, String sector) {
         var selected = jdbc.queryForList("SELECT * FROM market_directory WHERE id=?",id);
         if (selected.size() == 1) {
+            var selectedListing=selected.get(0);
+            var classification=IssuerPeerGroups.classification(selectedListing.get("isin"));
+            if(!classification.isEmpty()) {
+                // Use exact issuer membership, never the provider's conflicting sector.
+                var verified=new ArrayList<Map<String,Object>>();
+                for(String isin:IssuerPeerGroups.peerIsins(selectedListing.get("isin"))) {
+                    var listings=jdbc.queryForList("""
+                        SELECT * FROM market_directory WHERE isin=? AND delisted_on IS NULL
+                          AND status NOT IN ('SUSPENDED','DELISTED') AND (venue='BSE' OR (venue='NSE' AND series='EQ'))
+                        ORDER BY CASE WHEN venue='NSE' THEN 0 ELSE 1 END,id LIMIT 3
+                        """,isin);
+                    // Accept one unambiguous preferred listing only.
+                    if(listings.isEmpty()) continue;
+                    var candidate=listings.get(0);
+                    if(listings.stream().filter(l->Objects.equals(l.get("venue"),candidate.get("venue"))).count()!=1) continue;
+                    var peer=analytics.classifiedPeer(candidate,LocalDate.now(com.gyanwire.analytics.jobs.TradingCalendarService.IST));
+                    var peerClass=IssuerPeerGroups.classification(isin);
+                    peer.put("peerClassification",peerClass);
+                    peer.put("relatedPeer",!Objects.equals(classification.get("industry"),peerClass.get("industry")));
+                    verified.add(peer);
+                }
+                return verified;
+            }
             String issuer = issuerSymbol(selected.get(0));
             if (issuer != null) {
-                var discovered = analytics.discoverStandingPeers(issuer, sector, List.of());
+                // Seed discovery from the exchange directory's exact industry,
+                // even when those issuers have never been searched in the app.
+                // The analytics service bounds provider requests; the client
+                // still verifies each candidate's complete taxonomy and evidence.
+                var references = jdbc.queryForList("""
+                    SELECT DISTINCT ON (p.isin) p.symbol
+                    FROM market_directory p JOIN market_directory m ON m.id=?
+                    WHERE p.venue='NSE' AND p.series='EQ' AND p.isin IS NOT NULL AND p.isin<>m.isin
+                      AND p.delisted_on IS NULL AND p.status NOT IN ('SUSPENDED','DELISTED')
+                      AND lower(trim(p.sector))=lower(trim(m.sector))
+                      AND lower(trim(p.industry))=lower(trim(m.industry))
+                      AND lower(trim(m.industry)) NOT IN ('','unknown','nse/bse','n/a','na','unclassified','other','-')
+                    ORDER BY p.isin,p.last_seen DESC LIMIT 12
+                    """,String.class,id);
+                var discovered = analytics.discoverStandingPeers(issuer, sector, references);
                 if (!discovered.isEmpty()) return discovered;
             } else if ("BSE".equals(selected.get(0).get("venue"))) {
                 var m=selected.get(0);
@@ -207,8 +244,13 @@ public class ExchangeHistory {
         result.put("listedOn",m.get("listed_on"));
         result.put("delistedOn",m.get("delisted_on"));
         var archive = analytics.attachLocalExchangeFacts(result,end);
-        return analytics.restoreListingAnalysis(archive, Objects.toString(m.get("series"),""),
+        var restored=analytics.restoreListingAnalysis(archive, Objects.toString(m.get("series"),""),
                 Objects.toString(m.get("bse_code"),""), issuerSymbol(m), span, stop);
+        var classification=IssuerPeerGroups.classification(m.get("isin"));
+        if(classification.isEmpty())return restored;
+        var enriched=new LinkedHashMap<>(restored);
+        enriched.put("peerClassification",classification);
+        return enriched;
     }
 
     private static LocalDate date(Map<String,Object> m,String k) { return LocalDate.parse(m.get(k).toString()); }

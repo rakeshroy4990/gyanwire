@@ -9,6 +9,14 @@ import java.util.Map;
  */
 public final class StockPlanRating {
 
+    private static boolean spansRiskYear(Map<String,Object> stock) {
+        try {
+            var start = java.time.LocalDate.parse(String.valueOf(stock.get("start_date")).substring(0,10));
+            var end = java.time.LocalDate.parse(String.valueOf(stock.get("end_date")).substring(0,10));
+            return java.time.temporal.ChronoUnit.DAYS.between(start,end) >= 350;
+        } catch (RuntimeException ignored) { return false; }
+    }
+
     private StockPlanRating() {}
 
     public static Integer score(Map<String, Object> stock, Map<String, Object> scoreRow) {
@@ -32,6 +40,9 @@ public final class StockPlanRating {
         Double rsi = num(stock.get("rsi14"));
         Double sharpe = num(stock.get("sharpeVsRf65"));
 
+        boolean live = stock.get("marketSession") instanceof Map<?,?>;
+        Double days = num(stock.get("trading_days"));
+        boolean enoughRiskHistory = !live || (days != null && days >= 200 && spansRiskYear(stock));
         List<Check> checks = new ArrayList<>();
         boolean hasGrowthData = cagr != null;
         checks.add(new Check("growth", hasGrowthData ? clamp(Math.round(40 + cagr * 2.6), 10, 98) : null, hasGrowthData));
@@ -54,9 +65,9 @@ public final class StockPlanRating {
         } else {
             trendScore = 24;
         }
-        checks.add(new Check("trend", (double) trendScore, true));
+        checks.add(new Check("trend", !live || hasTrendData ? (double) trendScore : null, !live || hasTrendData));
 
-        boolean hasSafetyData = vol != null && maxDd != null;
+        boolean hasSafetyData = enoughRiskHistory && vol != null && vol >= 0 && maxDd != null && maxDd <= 0 && maxDd >= -100;
         Double safetyScore = null;
         if (hasSafetyData) {
             double absDd = Math.abs(maxDd);
@@ -67,7 +78,7 @@ public final class StockPlanRating {
         }
         checks.add(new Check("safety", safetyScore, hasSafetyData));
 
-        boolean hasRewardData = sharpe != null;
+        boolean hasRewardData = sharpe != null && enoughRiskHistory;
         checks.add(new Check("reward", hasRewardData ? (double) clamp(Math.round(45 + sharpe * 42), 12, 95) : null, hasRewardData));
 
         boolean hasTimingData = rsi != null;
