@@ -183,6 +183,10 @@ describe('Task 4 area scores and coverage', () => {
     expect(plan.overallRating.coverageUsed / plan.overallRating.coverageApplicable).toBeGreaterThanOrEqual(0.6);
     expect(plan.overallRating.score).toEqual(expect.any(Number));
     expect(plan.overallRating.label).not.toBe('Not enough data');
+    expect(plan.ratingBreakdown.score).toBe(plan.overallRating.score);
+    const stage=plan.ratingBreakdown.stages[0];
+    expect(stage.factors.reduce((sum,f)=>sum+f.points,0)).toBeCloseTo(stage.rawScore);
+    expect(plan.ratingBreakdown.score).toBe(Math.min(plan.ratingBreakdown.beforeCap,plan.ratingBreakdown.cap ?? 100));
   });
 });
 
@@ -205,6 +209,14 @@ describe('first-load core research rating', () => {
     expect(plan.businessType).toBe('order_driven');
     expect(plan.overallRating.score).toBeNull();
     expect(plan.researchRating).toMatchObject({ label:'Core research', marketChecks:5, companyScore:expect.any(Number) });
+    const breakdown = plan.researchRating.breakdown;
+    expect(breakdown.stages.map(s=>s.share)).toEqual([70,30]);
+    for (const stage of breakdown.stages) {
+      expect(stage.factors.reduce((sum,f)=>sum+f.weightPct,0)).toBeCloseTo(100);
+      expect(stage.factors.reduce((sum,f)=>sum+f.points,0)).toBeCloseTo(stage.rawScore);
+      expect(Math.round(stage.rawScore)).toBe(stage.score);
+    }
+    expect(breakdown.score).toBe(plan.researchRating.score);
     expect(plan.researchRating.companyChecks.map(metric => metric.id)).toEqual(['revenueGrowth','operatingMargin','roe']);
     expect(plan.researchRating.score).toBe(Math.round(0.7 * plan.researchRating.marketScore + 0.3 * plan.researchRating.companyScore));
     expect(plan.healthChecks.find(check => check.id === 'orderBook').score).toBeNull();
@@ -215,6 +227,10 @@ describe('first-load core research rating', () => {
   it('provides a market-only rating when company data is missing without using a neutral placeholder as evidence', () => {
     const plan = planFor(industrial({fundamentals:null, currentQuote:{status:'missing'}}));
     expect(plan.researchRating).toMatchObject({label:'Market research',marketChecks:4,companyScore:null,companyChecks:[]});
+    expect(plan.researchRating.breakdown.stages).toHaveLength(1);
+    expect(plan.researchRating.breakdown.stages[0].factors).toHaveLength(4);
+    expect(plan.researchRating.breakdown.stages[0].factors.some(f=>f.id==='trend')).toBe(false);
+    expect(plan.researchRating.breakdown.stages[0].score).toBe(plan.researchRating.score);
     expect(plan.researchRating.marketCheckTitles).not.toContain('Price Direction Right Now');
     expect(plan.actionAdviceBlocked).toBe(true);
     expect(plan.position.currentPrice).toBeNull();

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portfolio risk fixture</title></head>
+<body><main id="fixture" style="max-width:900px;margin:auto;padding:12px"></main><script type="module">
+import '../src/styles.css';
+import {createApp,h,ref} from 'vue';
+import AnalysisSummary from '../src/components/deep-analysis/AnalysisSummary.vue';
+import {buildAnalysisSummary} from '../src/utils/deepAnalysisSummary.js';
+const stock={symbol:'SYNTHETIC',exchange:'NSE',isin:'TEST001',found:true,coverage:{basis:'TOTAL_RETURN',missingArchives:0},maxDrawdownPct:-35};
+const holding={symbol:stock.symbol,exchange:stock.exchange,isin:stock.isin,quantity:100,averagePrice:80};
+const hidden=ref(false),cap=ref(8),quote=ref(true),theme=ref('light');
+createApp({render:()=>{
+  const plan={actionAdviceBlocked:true,action:{subtitle:'Synthetic decision'},overallRating:{score:80,label:'Good'},
+    position:{owned:true,shares:100,portfolioBaseInr:100000,maxSinglePct:cap.value,riskLabel:'Synthetic profile'}};
+  const summary=buildAnalysisSummary({stock,availability:{identified:true,issuer:false,restricted:false,quote:quote.value?{price:100}:null},
+    holding,portfolio:{totalValue:100000},plan,hidden:hidden.value});
+  return h('div',[h('h1','Synthetic portfolio risk'),
+    h('button',{onClick:()=>hidden.value=!hidden.value},'Toggle privacy'),
+    h('button',{onClick:()=>quote.value=!quote.value},'Toggle quote'),
+    h('button',{onClick:()=>{theme.value=theme.value==='light'?'dark':'light';document.documentElement.dataset.theme=theme.value}},'Switch theme'),
+    h('label',['Configured cap ',h('select',{value:cap.value,onChange:e=>cap.value=Number(e.target.value)},[8,10,12.5,15].map(n=>h('option',{value:n},n+'%')))]),
+    h(AnalysisSummary,{stock,plan,summary,hidden:hidden.value,years:10,riskStyle:'synthetic'})]);
+}}).mount('#fixture');
+</script></body></html>

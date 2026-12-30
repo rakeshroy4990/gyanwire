@@ -11,7 +11,7 @@ describe('independent company research',()=>{
     const stock=sample({roe_pct:13,opm_pct:14,pe:25,pb:2});
     const plan={businessType:'unknown',actionAdviceBlocked:true,action:{},ratingSections:[]};
     const result=buildAnalysisSummary({stock,availability:analysisAvailability(stock),plan});
-    expect(result.rows.find(r=>r.id==='finance')).toMatchObject({state:'partial',label:'Unscored',reason:expect.stringContaining('13%')});
+    expect(result.rows.find(r=>r.id==='finance')).toMatchObject({state:'partial',label:'ROE · 55/100',provisional:true,reason:expect.stringContaining('13%')});
     expect(result.rows.find(r=>r.id==='value')).toMatchObject({state:'partial',label:'Unscored'});
     expect(result.hero.blocked).toBe(true);
     expect(result.hero.label).toBe('Unrated');

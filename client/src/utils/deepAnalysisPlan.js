@@ -140,18 +140,45 @@ export function coverageOf(checks = []) {
   };
 }
 
-function weightedScore(checks, businessType) {
-  let weightedSum = 0;
-  let weightTotal = 0;
-  for (const check of checks || []) {
-    if (!checkIsUsed(check)) continue;
-    const weight = weightForCheck(businessType, check.id);
-    if (weight == null) continue;
-    weightedSum += check.score * weight;
-    weightTotal += weight;
-  }
+function weightedFactors(checks, weightOf) {
+  const factors = (checks || []).filter(checkIsUsed).flatMap(check => {
+    const weight = weightOf(check.id);
+    return weight == null ? [] : [{
+      id: check.id, title: check.title, score: check.score, weight,
+      evidence: check.headlineValue || check.statusLabel, period: check.period,
+      provisional: Boolean(check.provisional), meaning: check.plainMeaning,
+    }];
+  });
+  const weightTotal = factors.reduce((sum, factor) => sum + factor.weight, 0);
   if (!weightTotal) return null;
-  return clamp(Math.round(weightedSum / weightTotal), 1, 99);
+  const rawScore = factors.reduce((sum, factor) => sum + factor.score * factor.weight, 0) / weightTotal;
+  return {
+    rawScore,
+    factors: factors.map(factor => ({
+      ...factor, weightPct: 100 * factor.weight / weightTotal,
+      points: factor.score * factor.weight / weightTotal,
+    })),
+  };
+}
+
+function weightedScore(checks, businessType) {
+  const breakdown = weightedFactors(checks, id => weightForCheck(businessType, id));
+  return breakdown ? clamp(Math.round(breakdown.rawScore), 1, 99) : null;
+}
+
+function overallScoreBreakdown(checks, businessType, score, provisional) {
+  if (score == null) return null;
+  const breakdown = weightedFactors(checks, id => weightForCheck(businessType, id));
+  if (!breakdown) return null;
+  const beforeCap = clamp(Math.round(breakdown.rawScore), 1, 99);
+  const cap = applyRatingCaps(100, checks);
+  return {
+    kind: provisional ? 'provisional' : 'verified', score, businessType,
+    beforeCap, cap: cap < 100 ? cap : null,
+    capReason: cap < 100 ? 'Valuation missing or scored below 45/100; maximum overall score is 70.' : null,
+    stages: [{ label: 'Industry-specific checks', share: 100, score: beforeCap, ...breakdown }],
+    missing: checks.filter(check => checkIsApplicable(check) && !checkIsUsed(check)).map(check => check.title),
+  };
 }
 
 export function groupHealthChecksIntoSections(checks = [], businessType = 'general') {
@@ -1098,6 +1125,8 @@ function standingCheck(stock, peers, asOfToday, reportedStock = stock) {
       : 'A same-type rank needs at least 3 peers that share the same scored metrics. Available comparison companies are shown even when a score is unavailable.',
     exampleSentence: '',
     peerCount: ranked.peerCount,
+    rankPosition: ranked.rankPosition,
+    rankTied: ranked.rankTied,
     comparisonRows: ranked.comparisonRows,
     comparisonSector: ranked.sector,
     peerClassification: ranked.peerClassification, directCount: ranked.directCount, relatedCount: ranked.relatedCount,
@@ -1197,9 +1226,8 @@ export function buildCoreResearchRating({ stock, checks, businessType, price }) 
     && (check.id !== 'trend' || (price > 0 && check.statusLabel !== 'Not enough recent price history'
       && (num(stock.sma50) > 0 || num(stock.sma200) > 0 || num(stock.sma252) > 0))));
   if (marketChecks.length < 3) return null;
-  const weighted = marketChecks.reduce((total, check) => total + check.score * MARKET_RESEARCH_WEIGHTS[check.id], 0);
-  const weight = marketChecks.reduce((total, check) => total + MARKET_RESEARCH_WEIGHTS[check.id], 0);
-  const marketScore = Math.round(weighted / weight);
+  const market = weightedFactors(marketChecks, id => MARKET_RESEARCH_WEIGHTS[id]);
+  const marketScore = Math.round(market.rawScore);
   // Use only verified, recent publication-dated common financial metrics for operating companies.
   // These supplement (never stand in for) bespoke sector metrics such as book-to-bill or ROCE.
   const common = OPERATING_TYPES.has(businessType) ? CORE_OPERATING_METRICS.flatMap(([key, id, title]) => {
@@ -1218,6 +1246,18 @@ export function buildCoreResearchRating({ stock, checks, businessType, price }) 
     score, tone: 'mixed', label: companyScore == null ? 'Market research' : 'Core research',
     marketScore, companyScore, marketChecks: marketChecks.length, companyChecks: common,
     marketCheckTitles: marketChecks.map(check => check.title),
+    breakdown: {
+      kind: companyScore == null ? 'market' : 'core', score,
+      stages: [
+        { label: 'Market checks', share: companyScore == null ? 100 : 70, score: marketScore, ...market },
+        ...(companyScore == null ? [] : [{
+          label: 'Common financial checks', share: 30, score: companyScore,
+          ...weightedFactors(common.map(metric => ({ ...metric, headlineValue: `${metric.value}%` })), () => 1),
+        }]),
+      ],
+      missing: checks.filter(check => MARKET_RESEARCH_WEIGHTS[check.id] != null
+        && !marketChecks.includes(check)).map(check => check.title),
+    },
     summary: companyScore == null
       ? `${marketChecks.length} of 5 market checks scored from available verified price history and the current quote where relevant.`
       : `Market rating ${marketScore}/100 (70%) and common financial rating ${companyScore}/100 (30%); ${marketChecks.length}/5 market and ${common.length}/3 financial checks.`,
@@ -2061,7 +2101,8 @@ export function buildDeepAnalysisPlan({
   );
   const waitingForAverage = waitForAverageAvailable && !allowSellBelowAverage;
 
-  const portfolioBaseInr = Math.max(
+  const missingPortfolio = snapshotContext && !(num(totalPortfolioInr) > 0);
+  const portfolioBaseInr = snapshotContext ? Math.max(0, num(totalPortfolioInr) || 0) : Math.max(
     50000,
     Math.round(num(totalPortfolioInr) > 0 ? num(totalPortfolioInr) : (ownedValue > 0 ? Math.max(ownedValue * 5, 500000) : 500000)),
   );
@@ -2070,7 +2111,7 @@ export function buildDeepAnalysisPlan({
     Math.round(
       cashAvailableInr != null && num(cashAvailableInr) != null
         ? num(cashAvailableInr)
-        : portfolioBaseInr * profile.defaultCashShare,
+        : snapshotContext ? 0 : portfolioBaseInr * profile.defaultCashShare,
     ),
   );
   const currentWeightPct = owned && portfolioBaseInr > 0
@@ -2781,30 +2822,30 @@ export function buildDeepAnalysisPlan({
   const checklist = [];
   if (owned && currentWeightPct > profile.maxSinglePct) {
     checklist.push({
-      triggered: true,
+      triggered: true, kind: 'configured-cap',
       text: `Warning: ${symbol} is already ${currentWeightPct.toFixed(1)}% of your stock portfolio (above your ${profile.maxSinglePct}% comfort limit). Avoid adding more.`,
     });
   } else if (owned && ownedValue > targetValueMaxInr) {
     checklist.push({
-      triggered: true,
+      triggered: true, kind: 'rating-cap',
       text: `Warning: ${symbol} is ${currentWeightPct.toFixed(1)}% of your stock portfolio today, above the ${targetMaxPct}% safe size for this rating. Avoid adding more.`,
     });
   }
   if (raw.adv20Cr > 0 && raw.adv20Cr < 10) {
     checklist.push({
-      triggered: true,
+      triggered: true, kind: 'liquidity',
       text: `Smaller daily volume (~₹${raw.adv20Cr.toFixed(1)} crore/day): Always set a fixed maximum price (limit order) instead of a blind market order so you never overpay.`,
     });
   }
   if (vix != null && vix >= 22) {
     checklist.push({
-      triggered: true,
+      triggered: true, kind: 'market-risk',
       text: `Overall market mood is ${marketMood.label} (fear index at ${vix.toFixed(1)} — nervous). ${marketMood.shortNote}`,
     });
   }
   if (verdictCode === 'caution' && owned) {
     checklist.push({
-      triggered: true,
+      triggered: true, kind: 'rating-risk',
       text: `Follow Your Exact Next Steps to reduce ${symbol}. This is a sell plan for a weak rating, not a profit trim.`,
     });
   }
@@ -2901,6 +2942,9 @@ export function buildDeepAnalysisPlan({
     },
     overallRating,
     researchRating,
+    verifiedCoverage: coverage,
+    ratingBreakdown: overallScoreBreakdown(overallScore == null ? displayChecks : checks,
+      ratingBusinessType, overallScore ?? provisionalScore, overallScore == null),
     action,
     position: {
       owned,
@@ -2936,6 +2980,7 @@ export function buildDeepAnalysisPlan({
       taxBadge: owned ? taxBadgeForLots(openLots, taxAsOf, EQUITY_DELIVERY) : taxBadgeForLots([], taxAsOf, EQUITY_DELIVERY),
       concentrationNote,
       marketMoodLabel: marketMood.label,
+      marketMoodCode: regime?.regime ?? null,
       marketMoodTone: marketMood.tone,
       marketMoodNote,
       liquidityNote,
@@ -2975,6 +3020,7 @@ export function buildDeepAnalysisPlan({
       zoneState: decided.priceZones.zoneState === 'ADD' ? 'HOLD' : decided.priceZones.zoneState,
     };
   }
-  const blocked = blockPlanActionAdvice(decided, stockInput, ratingBlocked && decision.state !== 'OVER_CAP');
+  const blocked = blockPlanActionAdvice(decided, stockInput, ratingBlocked && decision.state !== 'OVER_CAP',
+    missingPortfolio ? 'Portfolio value unavailable. Refresh holdings before sizing a position.' : '');
   return positionIsLoss(blocked?.position) ? rewriteLosingPositionCopy(blocked) : blocked;
 }

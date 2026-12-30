@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comparison entry fixture</title></head>
+<body><main id="entry" style="margin:20px auto;max-width:1180px;padding:0 12px"></main>
+<script type="module">
+import '../src/styles.css';
+import {createApp} from 'vue';
+import {createPinia} from 'pinia';
+import {routeLocationKey} from 'vue-router';
+import {useAuthSessionStore} from '../src/stores/authSession.store.js';
+import DeepAnalysis from '../src/pages/tickertape/TickertapeDeepAnalysis.vue';
+const stocks=['HDFCBANK','CAMS','THERMAX','SHARDACROP','LICI'].map((symbol,index)=>({
+  symbol,found:true,companyName:symbol+' Ltd',exchange:index===0?'BSE':'NSE',series:'EQ',
+  isin:'SYNTHETIC'+index,listingId:100+index,source:'Fixture',sector:'Financial services',
+  trading_days:2000,end_date:'2026-12-24',last_raw_close:800,annualizedVolPct:21,maxDrawdownPct:-32,
+  coverage:{basis:'TOTAL_RETURN',missingArchives:0},sma50:750,sma200:710,rsi14:51,cagrPct:12
+}));
+window.fetch=async url=>{
+  const path=new URL(url,location.href).pathname;
+  let data={};
+  if(path.endsWith('/symbols'))data=stocks.map(s=>s.symbol);
+  if(path.endsWith('/resolve'))data={matches:stocks};
+  if(path.endsWith('/peers')||path.endsWith('/tax-lots'))data=[];
+  if(path.endsWith('/10y'))data=stocks.find(s=>s.symbol===path.split('/').at(-2));
+  if(path.endsWith('/data'))data={saved:true,results:[{name:'get_holdings',ok:true,data:stocks.map((s,i)=>({...s,tradingsymbol:s.symbol,quantity:10-i,average_price:700,last_price:800}))}]};
+  if(path.endsWith('/status'))data={connected:true};
+  return Response.json({success:true,data});
+};
+const store=createPinia();
+useAuthSessionStore(store).userId='ui-fixture';
+createApp(DeepAnalysis).use(store).provide(routeLocationKey,{name:'kite-deep-analysis',query:{}}).mount('#entry');
+</script></body></html>

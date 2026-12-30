@@ -1,0 +1,25 @@
+<!doctype html><html data-theme="light" lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Detailed analysis status verification</title></head>
+<body><main id="fixture" style="max-width:1000px;margin:auto;padding:12px"></main><script type="module">
+import '../src/styles.css';
+import {h,createApp,ref} from 'vue';
+import FinancialGrowthCard from '../src/components/deep-analysis/FinancialGrowthCard.vue';
+import ResearchEvidencePanel from '../src/components/deep-analysis/ResearchEvidencePanel.vue';
+import StandingPeerComparison from '../src/components/deep-analysis/StandingPeerComparison.vue';
+import StockForecastCard from '../src/components/deep-analysis/StockForecastCard.vue';
+import StockDividendCard from '../src/components/deep-analysis/StockDividendCard.vue';
+import AnalystTargetsCard from '../src/components/deep-analysis/AnalystTargetsCard.vue';
+const theme=ref('light'),hidden=ref(false);
+const metric=(id,title,headlineValue,score)=>({id,title,headlineValue,score,status:'ok',hasData:true,period:'2026-09-30',source:'Synthetic filing'});
+const growthMetric=(key,value)=>({key,value,period:'2026-03-31',verified:true,source:'Synthetic filing'});
+const growth={symbol:'TEST',type:'general',score:6.3,coverage:67,candidateCount:0,rows:[{id:'revenue',label:'Revenue',weight:25,score:8,primary:growthMetric('3y',20),values:{recent:growthMetric('recent',-5),3:growthMetric('3y',20)},acceleration:-25},{id:'cash',label:'Operating cash flow',weight:12,score:null,values:{}}]};
+const peers={score:75,comparisonRows:[{symbol:'TEST',current:true,currentScore:75,metrics:[{id:'roe',label:'ROE',score:80,period:'2026-09-30'}]},...['A','B','C'].map((symbol,i)=>({symbol,peerScore:[70,75,90][i],currentScore:75,sharedMetrics:1,metrics:[{id:'roe',label:'ROE',score:[90,70,80][i],period:'2026-09-30'}]}))]};
+createApp({render:()=>h('div',[h('h1','Synthetic detail cards'),h('button',{onClick:()=>{theme.value=theme.value==='light'?'dark':'light';document.documentElement.dataset.theme=theme.value}},'Switch theme'),h('button',{onClick:()=>hidden.value=!hidden.value},'Toggle privacy'),
+h(FinancialGrowthCard,{growth}),
+h(ResearchEvidencePanel,{row:{id:'finance',checks:[metric('roe','Return on equity','22%',80),metric('debtEquity','Debt/equity','2.5x',30),metric('cashFlow','Cash flow','Positive',null)]}}),
+h(ResearchEvidencePanel,{row:{id:'value',checks:[{...metric('pe','P/E','45x',40),comparison:{type:'peer',metric:'pe',label:'P/E',symbol:'TEST',current:45,median:30,peers:[{symbol:'A',value:30},{symbol:'B',value:31},{symbol:'C',value:29}]}}]}}),
+h(StandingPeerComparison,{check:peers,valuesHidden:hidden.value}),
+h(StockForecastCard,{view:{symbol:'TEST',status:'ready',risePct:-12,dateBasis:'consensus',asOf:'2026-12-01'}}),
+h(AnalystTargetsCard,{view:{symbol:'TEST',status:'ready',rank:'Hold',asOf:'2026-12-01',priceLabel:'₹100',holding:'₹95–105'}}),
+h(StockDividendCard,{quote:{status:'ready',data:{dividendPerShare:5,dividendBasis:'TRAILING_365_DAY_EVENTS',windowStart:'2025-12-30',windowEnd:'2026-12-30'}},plan:{position:{owned:true,shares:100,currentPrice:100,avgBuyPrice:80}},valuesHidden:hidden.value})
+])}).mount('#fixture');
+</script></body></html>

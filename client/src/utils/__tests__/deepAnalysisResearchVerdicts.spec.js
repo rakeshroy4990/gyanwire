@@ -107,7 +107,7 @@ describe('independent financial research verdicts',()=>{
     expect(result.valuationGap).toMatchObject({reason:'peers',metric:'Trailing P/E',count:2,required:3});
     const plan={businessType:'general',actionAdviceBlocked:true,action:{},ratingSections:[]};
     const row=peerState=>buildAnalysisSummary({stock:selected,availability:analysisAvailability(selected),plan,peerStocks:peers,peerState}).rows.find(r=>r.id==='value');
-    expect(row('ready')).toMatchObject({label:'Peer comparison',actionLabel:'Compare direct peers'});
+    expect(row('ready')).toMatchObject({label:'Peer comparison · 68/100',provisional:true,actionLabel:'Compare direct peers'});
     expect(row('loading').actionLabel).not.toContain('2/3');
     expect(row('failed').actionLabel).not.toContain('2/3');
     expect(row('idle').actionLabel).not.toContain('2/3');
@@ -126,7 +126,7 @@ describe('independent financial research verdicts',()=>{
     expect(r.valuationGap).toMatchObject({count:1,required:3,partialCheck:{score:null,comparison:{partial:true,median:10,peers:[{symbol:'REG2',value:10}]}}});
     const plan={businessType:'market_services',actionAdviceBlocked:true,action:{},ratingSections:[]};
     const row=()=>buildAnalysisSummary({stock:selected,availability:analysisAvailability(selected),plan,peerStocks:peers,peerState:'ready'}).rows.find(x=>x.id==='value');
-    expect(row()).toMatchObject({label:'Peer comparison',actionLabel:'Compare direct peers'});
+    expect(row()).toMatchObject({label:'Peer comparison · 46/100',provisional:true,actionLabel:'Compare direct peers'});
     direct.fundamentals.metricEvidence.pb={...evidence,retrievedAt:'2026-12-27T10:00:00Z'};
     expect(row()).toMatchObject({label:'Limited peers',actionLabel:'1 direct · Review'});
     expect(sameTypePeerMedians({stock:selected,businessType:'market_services',peers}).peerPbMedian).toBeNull();

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Analysis status verification</title></head>
+<body><main id="fixture" style="max-width:900px;margin:auto;padding:12px"></main>
+<script type="module">
+import '../src/styles.css';
+import {createApp,h,ref} from 'vue';
+import AnalysisStatus from '../src/components/deep-analysis/AnalysisStatus.vue';
+import AnalysisSummary from '../src/components/deep-analysis/AnalysisSummary.vue';
+import {historicalRiskWarning} from '../src/utils/deepAnalysisAttention.js';
+import {analysisStatus,STATUS_LABELS} from '../src/utils/deepAnalysisStatus.js';
+const cases=[
+  {id:'growth',state:'ready',score:6.3,provisional:true,title:'Business growth',label:'Healthy · 6.3/10'},
+  {id:'finance',state:'ready',score:82,title:'Financial health',label:'Strong · 82/100'},
+  {id:'value',state:'ready',score:56,title:'Valuation',label:'Mixed · 56/100'},
+  {id:'price',state:'ready',score:44,title:'Price & risk',label:'Weak · 44/100'},
+  {id:'standing',state:'partial',score:91,tone:'good',title:'Peer standing',label:'Unranked'},
+  {id:'outlook',state:'ready',title:'1-year outlook',label:'+12% · Projected'},
+  {id:'dividend',state:'ready',title:'Dividend',label:'₹5/share'},
+];
+const mode=ref('complete');
+const severe=ref(false);
+const sample={symbol:'TEST',coverage:{basis:'TOTAL_RETURN',missingArchives:0},trading_days:500,start_date:'2024-01-01',end_date:'2026-12-24',maxDrawdownPct:-84};
+const theme=ref('light');
+function changeTheme(){theme.value=theme.value==='light'?'dark':'light';document.documentElement.dataset.theme=theme.value;}
+createApp({render:()=>h('div',[
+  h('h1','Synthetic status verification'),
+  h('button',{onClick:changeTheme},'Switch theme'),
+  h('button',{onClick:()=>mode.value=mode.value==='complete'?'partial':'complete'},'Toggle peer availability'),
+  h('button',{onClick:()=>mode.value='last'},'Show lowest-ranked strong peer'),
+  h('button',{onClick:()=>severe.value=!severe.value},'Toggle severe drawdown'),
+  h('div',{style:'display:flex;flex-wrap:wrap;gap:8px;margin:12px 0'},Object.keys(STATUS_LABELS).map(status=>h(AnalysisStatus,{status}))),
+  h(AnalysisSummary,{stock:{...sample,exchange:'NSE',found:true},summary:{
+    hero:{title:'Example decision',label:'Mixed · 56/100',status:'mixed',reason:'Synthetic test data',model:'unknown',blocked:true},
+    warnings:severe.value?[historicalRiskWarning({stock:sample,availability:{identified:true},row:{id:'price',state:'ready',checks:[{id:'safety',status:'ok',hasData:true,score:10}]}})]:[],
+    rows:cases.map(c=>{
+      const row=c.id==='standing'&&mode.value==='last'?{...c,state:'ready',score:79,label:'#4 of 4 same-type companies',comparison:{score:79,rankEligible:true,rankPosition:4,peerCount:3}}:c.id==='standing'&&mode.value==='complete'?{...c,state:'ready',score:75,label:'Strong · 75/100'}:c;
+      return {...row,status:analysisStatus(row),reason:'Synthetic evidence',actionLabel:'Details',checks:[]};
+    })},years:10,riskStyle:'balanced'})
+])}).mount('#fixture');
+</script></body></html>

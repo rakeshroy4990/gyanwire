@@ -24,18 +24,18 @@ export function fetchAvailableSymbols() {
   return send('/api/analytics/symbols');
 }
 
-export function resolveAnalyticsSymbol(query) {
+export function resolveAnalyticsSymbol(query, signal) {
   const q = new URLSearchParams({ q: String(query || '') });
-  return send(`/api/analytics/symbols/resolve?${q.toString()}`);
+  return send(`/api/analytics/symbols/resolve?${q.toString()}`, { signal });
 }
 
 export const fetchHistoryStatus = () => send('/api/analytics/history/status');
 
-export function fetchStock10YAnalytics(symbol, years = 10, listing = null) {
+export function fetchStock10YAnalytics(symbol, years = 10, listing = null, signal) {
   const q = new URLSearchParams({ years: String(years) });
   if (listing?.listingId) q.set('listingId', listing.listingId);
   if (listing?.exchange) q.set('exchange', listing.exchange);
-  return send(`/api/analytics/stocks/${encodeURIComponent(symbol)}/10y?${q.toString()}`);
+  return send(`/api/analytics/stocks/${encodeURIComponent(symbol)}/10y?${q.toString()}`, { signal });
 }
 
 export function fetchCurrentStockQuote(symbol, listing = null) {
@@ -45,12 +45,12 @@ export function fetchCurrentStockQuote(symbol, listing = null) {
   return send(`/api/analytics/stocks/${encodeURIComponent(symbol)}/current-quote?${q}`, { cache: 'no-store' });
 }
 
-export function fetchSavedStockPeers(symbols, years, selectedSymbol = null, sector = null, listingId = null) {
+export function fetchSavedStockPeers(symbols, years, selectedSymbol = null, sector = null, listingId = null, signal) {
   const q = new URLSearchParams({ symbols: symbols.join(','), years: String(years) });
   if (selectedSymbol) q.set('selectedSymbol', selectedSymbol);
   if (listingId) q.set('listingId', listingId);
   if (sector) q.set('sector', sector);
-  return send(`/api/analytics/stocks/peers?${q}`);
+  return send(`/api/analytics/stocks/peers?${q}`, { signal });
 }
 
 export function fetchSectorAggregation() {

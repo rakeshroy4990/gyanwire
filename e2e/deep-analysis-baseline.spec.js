@@ -15,8 +15,8 @@ test('01-A signed-out entry is isolated', async ({ page }) => {
 test('01-A signed-in entry uses only fixture holdings', async ({ page }) => {
   const unexpected = await mockDeepAnalysisBaseline(page, { signedIn: true });
   await page.goto(url);
-  await page.getByText('Top holdings',{exact:true}).click();
-  await expect(page.getByRole('button', { name: /HDFCBANK/ })).toBeVisible();
+  const holdings = page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' });
+  await expect(holdings.getByRole('button', { name: 'HDFCBANK', exact: true })).toBeVisible();
   expect(unexpected).toEqual([]);
 });
 

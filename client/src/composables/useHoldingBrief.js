@@ -8,7 +8,7 @@ export function useHoldingBrief() {
   const error = ref('');
   let requestId = 0;
 
-  async function load(symbol, selection = null) {
+  async function load(symbol, selection = null, signal) {
     const ticker = String(symbol || '').trim().toUpperCase();
     const id = ++requestId;
     error.value = '';
@@ -20,7 +20,7 @@ export function useHoldingBrief() {
     loading.value = true;
     try {
       const bse = selection?.exchange === 'BSE';
-      const data = await (bse ? fetchHoldingBrief([ticker], { selection }) : fetchHoldingBrief([ticker]));
+      const data = signal ? await fetchHoldingBrief([ticker], { selection, signal }) : await (bse ? fetchHoldingBrief([ticker], { selection }) : fetchHoldingBrief([ticker]));
       if (id !== requestId) return;
       const rows = data?.holdings || [];
       const match = rows.find((row) => String(row?.symbol || '').toUpperCase() === ticker

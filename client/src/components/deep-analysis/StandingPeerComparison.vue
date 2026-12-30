@@ -1,14 +1,20 @@
 <script setup>
-defineProps({
+import {computed} from 'vue';
+import AnalysisStatus from './AnalysisStatus.vue';
+import {ratingStatus} from '../../utils/deepAnalysisStatus.js';
+import {peerRankSummary} from '../../utils/deepAnalysisDetailStatus.js';
+const props=defineProps({
   check: { type: Object, required: true },
   valuesHidden: { type: Boolean, default: false },
 });
+const rank=computed(()=>peerRankSummary(props.check));
 </script>
 
 <template>
   <p v-if="check.comparisonRows?.length===1 && check.comparisonRows[0].current">{{ check.comparisonRows[0].symbol }} · No verified comparable companies available yet. Check the reporting periods.</p>
   <div v-else-if="check.comparisonRows?.length"  class="standing-comparison" aria-label="Same-sector peer comparison">
     <p v-if="check.comparisonSector" class="standing-sector">{{ check.comparisonSector }}<template v-if="check.peerClassification"> · {{ check.peerClassification.industry }} · <a :href="check.peerClassification.sourceUrl" target="_blank" rel="noopener noreferrer">Source</a></template></p>
+    <div v-if="rank" class="standing-note"><AnalysisStatus :status="rank.status" :label="(rank.tied?'Tied ':'')+'#'+rank.rank+' of '+rank.total+' · Top '+Math.ceil(rank.top)+'%'"/> · Comparable displayed sample<p v-if="rank.metrics.length">{{ rank.metrics.map(m=>m.label+' #'+m.rank+'/'+m.total).join(' · ') }}</p></div>
     <div v-if="check.switchDecision" class="standing-decision">
       <div class="standing-decision__header">
         <strong>{{ check.switchDecision.action }}</strong>
@@ -54,7 +60,7 @@ defineProps({
               <small v-else-if="row.peerClassification">Direct peer</small>
               <small v-else-if="row.referenceOnly">Reference peer</small>
             </th>
-            <td>{{ (row.current ? row.currentScore : row.peerScore) == null ? 'Not available' : (row.current ? row.currentScore : row.peerScore) + '/100' }}</td>
+            <td><AnalysisStatus :status="ratingStatus(row.current ? row.currentScore : row.peerScore)" :label="(row.current ? row.currentScore : row.peerScore)==null?'Not available':(row.current ? row.currentScore : row.peerScore)+'/100'" :provisional="check.provisional"/></td>
             <td>
               <span v-if="row.current">Baseline</span>
               <strong v-else-if="row.gap != null" :class="row.gap > 0 ? 'standing-positive' : row.gap < 0 ? 'standing-negative' : ''">{{ row.gap > 0 ? '+' : '' }}{{ row.gap }} pts</strong>

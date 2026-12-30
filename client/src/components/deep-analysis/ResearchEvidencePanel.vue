@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { scoreLabel } from '../../utils/deepAnalysisScoreLabel.js';
+import AnalysisStatus from './AnalysisStatus.vue';
+import {checkStatus,relativeMultiple} from '../../utils/deepAnalysisDetailStatus.js';
 
 const props=defineProps({row:{type:Object,required:true}});
 const usable=computed(()=> (props.row.checks || []).filter(c=>c.hasData!==false && c.headlineValue
@@ -53,7 +54,8 @@ const evidenceGroups=computed(()=>{
   }
   return [...groups.values()].map(g=>({...g,metrics:[...g.metrics].join(', ')}));
 });
-function band(c){return Number.isFinite(c.score)?scoreLabel(c.score):null;}
+function band(c){return checkStatus(c)!=='unknown';}
+const relative=computed(()=>relativeMultiple(chart.value));
 </script>
 
 <template>
@@ -64,7 +66,7 @@ function band(c){return Number.isFinite(c.score)?scoreLabel(c.score):null;}
           <span class="small">{{ chart.label }} · {{ chart.type==='peer'?(chart.partial?'Direct peer benchmark':'Peer median'):'Own median' }}</span>
           <div class="comparison-values"><strong>{{ unit(chart.current) }}</strong><span>vs {{ unit(chart.median) }}</span></div>
         </div>
-        <div class="difference"><strong>{{ deltaText }}</strong><span>vs median</span></div>
+        <div class="difference"><AnalysisStatus v-if="relative" :status="relative.status" :label="deltaText+' · '+relative.label"/><span>vs median · not fair value</span></div>
       </div>
       <div class="bar-chart" aria-label="Multiple comparison">
         <div v-for="item in rows" :key="item.symbol" class="bar-row" :class="{selected:item.current}">
@@ -87,19 +89,19 @@ function band(c){return Number.isFinite(c.score)?scoreLabel(c.score):null;}
         <span class="metric-label">{{ shortTitle(metric) }}</span>
         <strong class="metric-value">{{ metric.headlineValue }}</strong>
         <template v-if="band(metric)">
-          <div class="mini-score"><div class="meter" aria-hidden="true"><div :class="band(metric).tone" :style="{width:Math.max(0,Math.min(100,metric.score))+'%'}"/></div>
-            <span :class="band(metric).tone">{{ metric.score }}/100</span></div>
+          <div class="mini-score"><div class="meter" aria-hidden="true"><div :data-da-status="checkStatus(metric)" :style="{width:Math.max(0,Math.min(100,metric.score))+'%'}"/></div>
+            <AnalysisStatus :status="checkStatus(metric)" :label="metric.score+'/100'" :provisional="metric.provisional"/></div>
         </template>
-        <span v-else-if="metric.signal" class="small">{{ metric.signal }}</span>
+        <AnalysisStatus v-else status="unknown" :label="metric.signal?metric.signal+' · Unscored':'Unscored'"/>
       </div>
     </div>
     <details v-if="usable.length || row.method" class="research-disclosure">
       <summary>Evidence &amp; sources <span v-if="metrics.length>primary.length"> · +{{ metrics.length-primary.length }} metrics</span></summary>
       <div v-if="metrics.length>primary.length" class="additional-metrics">
-        <div v-for="metric in metrics.slice(primary.length)" :key="metric.id"><span>{{ shortTitle(metric) }}</span><strong>{{ metric.headlineValue }}</strong></div>
+        <div v-for="metric in metrics.slice(primary.length)" :key="metric.id"><span>{{ shortTitle(metric) }}</span><strong>{{ metric.headlineValue }} <AnalysisStatus :status="checkStatus(metric)" :label="band(metric)?metric.score+'/100':'Unscored'" :provisional="metric.provisional"/></strong></div>
       </div>
       <div v-if="comparisons.length>1" class="additional-metrics">
-        <div v-for="other in comparisons.slice(1)" :key="other.type+other.metric"><span>{{ other.label }} · {{ other.type==='history'?'Own history':'Peer comparison' }}</span><strong>{{ unit(other.current) }} vs {{ unit(other.median) }}</strong></div>
+        <div v-for="other in comparisons.slice(1)" :key="other.type+other.metric"><span>{{ other.label }} · {{ other.type==='history'?'Own history':'Peer comparison' }}</span><strong>{{ unit(other.current) }} vs {{ unit(other.median) }} <AnalysisStatus :status="relativeMultiple(other)?.status" :label="relativeMultiple(other)?.label"/></strong></div>
       </div>
       <div v-if="chart && chart.peers.length>6" class="additional-metrics">
         <div v-for="peer in chart.peers.slice(6)" :key="peer.symbol"><span>{{ peer.symbol }}</span><strong>{{ unit(peer.value) }}</strong></div>
@@ -152,7 +154,7 @@ function band(c){return Number.isFinite(c.score)?scoreLabel(c.score):null;}
 .metric-value{font-size:18px;line-height:1.25;overflow-wrap:anywhere;letter-spacing:-.01em}
 .mini-score{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:11px;white-space:nowrap}
 .meter{height:4px;background:color-mix(in srgb,currentColor 12%,transparent);border-radius:3px;flex:1;overflow:hidden}
-.meter>div{height:100%;background:currentColor;border-radius:3px}
+.meter>div{height:100%;background:var(--da-signal,currentColor);border-radius:3px}
 .good{color:light-dark(#08764e,#6ed9a8)}.mixed{color:light-dark(#8b6417,#e4be72)}.caution{color:light-dark(#ac392c,#ff9e90)}
 .research-disclosure{border-top:1px solid var(--rp-line);padding:9px 2px 0}
 summary{cursor:pointer;font-size:13px;color:var(--rp-muted);font-weight:600;list-style-position:inside}

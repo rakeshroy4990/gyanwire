@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workspace status verification</title></head>
+<body><button type="button" id="fixture-theme" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Switch fixture theme</button><main id="entry" style="margin:20px auto;max-width:1180px;padding:0 12px"></main>
+<script type="module">
+import '../src/styles.css';
+import {createApp} from 'vue';
+import {createPinia} from 'pinia';
+import {routeLocationKey} from 'vue-router';
+import {useAuthSessionStore} from '../src/stores/authSession.store.js';
+import {h} from 'vue';
+import {useRupeePrivacy} from '../src/composables/useRupeePrivacy.js';
+import {useKiteMcp} from '../src/composables/useKiteMcp.js';
+import DeepAnalysis from '../src/pages/tickertape/TickertapeDeepAnalysis.vue';
+const stocks=['HDFCBANK','CAMS','THERMAX','CUMMINSIND','OLECTRA','HAL','LICI','YESBANK','SILVERBEES','BSEONLY'].map((symbol,index)=>({
+  symbol,found:true,companyName:symbol+' Ltd',exchange:index===9?'BSE':'NSE',series:'EQ',
+  isin:'SYNTHETIC'+index,listingId:100+index,source:'Fixture',sector:'Financial services',
+  trading_days:2000,end_date:'2026-12-24',last_raw_close:800,annualizedVolPct:index%3===0?42:21,maxDrawdownPct:index%3===0?-45:-22,
+  coverage:{basis:'TOTAL_RETURN',missingArchives:0},sma50:750,sma200:710,rsi14:51,cagrPct:12
+}));
+window.fixtureCalls=[];
+window.fetch=async (url,options={})=>{
+  const path=new URL(url,location.href).pathname;
+  let data={};
+  window.fixtureCalls.push(path);
+  if(path.endsWith('/symbols'))data=stocks.map(s=>s.symbol);
+  if(path.endsWith('/resolve'))data={matches:stocks};
+  if(path.endsWith('/peers'))data=[];
+  if(path.endsWith('/tax-lots'))data={lots:[]};
+  if(path.endsWith('/brief'))data={holdings:stocks.map(s=>({symbol:s.symbol,median:700}))};
+  if(path.endsWith('/aggregations/sectors'))data={buckets:[
+    {sector:'Synthetic positive',cap_tier:'LARGE',stock_count:3,avg_total_return_pct:20,avg_ann_vol_pct:40,total_adv20_cr:0,top_stocks:[{symbol:'CAMS',total_return_pct:15,ann_vol_pct:null,adv20_cr:0}]},
+    {sector:'Synthetic decline',cap_tier:'MID',stock_count:4,avg_total_return_pct:-20,avg_ann_vol_pct:20,total_adv20_cr:10},
+    {sector:'Synthetic sparse',cap_tier:'SMALL',stock_count:2,avg_total_return_pct:20,avg_ann_vol_pct:10,total_adv20_cr:null}
+  ]};
+  if(path.endsWith('/screener'))data={results:[
+    {symbol:'CAMS',sector:'Synthetic',ttm_revenue_cr:1000,revenue_yoy_pct:25,roe_pct:18,opm_pct:15,debt_to_equity:0,promoter_holding_pct:50},
+    {symbol:'THERMAX',sector:'Synthetic',ttm_revenue_cr:50,revenue_yoy_pct:5,roe_pct:10,opm_pct:-5,debt_to_equity:2,promoter_holding_pct:null},
+    {symbol:'OLECTRA',sector:'Synthetic',ttm_revenue_cr:null,revenue_yoy_pct:null,roe_pct:null,opm_pct:null,debt_to_equity:null,promoter_holding_pct:null}
+  ]};
+  if(path.endsWith('/reports/daily'))data={asOf:'2026-12-24',breadth:{advancers:100,decliners:300,pct_above_sma200:35},macro:{INDIA_VIX:25,NIFTY_500_TRI:null}};
+  if(path.endsWith('/signals/scoreboard'))data={regime:{regime:'BEAR_RISK_OFF'},scores:[
+    {symbol:'CAMS',compositeScore:82,hysteresisState:'ENTER',targetWeight:0.05,momentumZ:0.5,qualityZ:-0.8},
+    {symbol:'OLECTRA',compositeScore:null,hysteresisState:null,targetWeight:null,momentumZ:null,qualityZ:null}
+  ]};
+  if(path.endsWith('/rag/query'))data={verifiedNumbers:false,answer:'Synthetic unverified answer.'};
+  if(path.endsWith('/deep-memo'))data={citationCount:2,executiveSummary:'Synthetic summary.',risks:['Synthetic risk.']};
+  if(path.endsWith('/backtest/sandbox'))data={origin:'DEMO',result:{tearSheet:{netCagrPct:12,maxDrawdownPct:-55},totalCostsInr:null,totalTaxesInr:0}};
+  if(path.endsWith('/backtest/run'))data={tearSheet:{netCagrPct:-12,maxDrawdownPct:-55},totalCostsInr:0,totalTaxesInr:0};
+  if(path.endsWith('/ledger'))data=[{id:1,symbol:'CAMS',signal_date:'2026-12-24',composite_score:80,row_hash:'fixture-hash-123456'},{id:2,symbol:'OLECTRA',signal_date:'2026-12-24',composite_score:null,row_hash:null}];
+  if(path.endsWith('/privacy/consent')) data={retentionMonths:24};
+  if(path.endsWith('/privacy/erase'))return Response.json({success:false,message:'Fixture blocks erasure'},{status:403});
+  if(path.endsWith('/10y'))data=stocks.find(s=>s.symbol===path.split('/').at(-2));
+  if(path.endsWith('/data'))data={saved:true,results:[{name:'get_holdings',ok:true,data:stocks.map((s,i)=>({...s,tradingsymbol:s.symbol,quantity:10-i,average_price:700,last_price:800}))}]};
+  if(path.endsWith('/status'))data={connected:true};
+  return Response.json({success:true,data});
+};
+const store=createPinia();
+useAuthSessionStore(store).userId='ui-fixture';
+createApp({setup(){useKiteMcp().load();const privacy=useRupeePrivacy();return()=>h('div',[h('button',{onClick:privacy.toggle},privacy.hidden.value?'Show fixture values':'Hide fixture values'),h(DeepAnalysis)])}}).use(store).provide(routeLocationKey,{name:'kite-deep-analysis',query:{layout:new URLSearchParams(location.search).get('layout')||'classic'}}).mount('#entry');
+</script></body></html>

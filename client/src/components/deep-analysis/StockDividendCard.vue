@@ -1,4 +1,5 @@
 <script setup>
+import AnalysisStatus from './AnalysisStatus.vue';
 import { computed } from 'vue';
 import { formatInrPlain, formatPricePlain } from '../../utils/deepAnalysisPlan.js';
 import { displayPrivateValue } from '../../utils/rupeePrivacy.js';
@@ -18,8 +19,9 @@ const dividendPerShare = computed(() => {
 const price = computed(() => {
   const snapshot = props.plan.stockInput?.snapshot;
   if (snapshot) return snapshot.executionPrice.status === 'ok' ? snapshot.executionPrice.value : null;
-  return props.plan.isSampleData ? null : props.plan.position.currentPrice;
+  return props.plan.isSampleData ? null : props.plan.position?.currentPrice;
 });
+const verifiedTrailing=computed(()=>props.quote.status==='ready'&&props.quote.data?.dividendBasis==='TRAILING_365_DAY_EVENTS'&&props.quote.data?.windowStart&&props.quote.data?.windowEnd);
 const fromSavedQuote = computed(() => props.quote.data?.fromCache === true);
 const yieldPct = computed(() => {
   if (dividendPerShare.value == null || !(price.value > 0) || fromSavedQuote.value) return null;
@@ -54,16 +56,16 @@ const holdingDividend = computed(() => {
     <template v-else>
       <dl>
         <div>
-          <dt>Dividend per share, last 12 months</dt>
-          <dd>{{ formatPricePlain(dividendPerShare) }}</dd>
+          <dt>{{ verifiedTrailing ? 'Dividend per share, last 12 months' : 'Reported dividend per share' }}</dt>
+          <dd><AnalysisStatus :status="verifiedTrailing?'info':'unknown'" :label="formatPricePlain(dividendPerShare)"/></dd>
         </div>
         <div v-if="holdingDividend != null">
-          <dt>Estimated annual gross income at your current share count</dt>
-          <dd>{{ holdingDividend }}</dd>
+          <dt>{{ verifiedTrailing?'Estimated annual gross income at your current share count':'Indicative income at current share count · payout basis unverified' }}</dt>
+          <dd><AnalysisStatus :status="valuesHidden?'unknown':verifiedTrailing&&dividendPerShare>0?'positive':'info'" :label="holdingDividend"/></dd>
         </div>
         <div>
           <dt>Yield at current share price</dt>
-          <dd>{{ yieldPct == null ? 'Unavailable' : `${yieldPct.toFixed(2)}%` }}</dd>
+          <dd><AnalysisStatus :status="yieldPct==null?'unknown':'info'" :label="yieldPct==null?'Unavailable':yieldPct.toFixed(2)+'%'"/></dd>
         </div>
         <div v-if="costYield != null">
           <dt>Dividend yield on your purchase cost</dt>
@@ -71,9 +73,12 @@ const holdingDividend = computed(() => {
         </div>
         <div>
           <dt>Dividend yield rating</dt>
-          <dd>{{ yieldRating ?? 'Unrated' }}</dd>
+          <dd><AnalysisStatus :status="yieldRating?'info':'unknown'" :label="yieldRating??'Unrated'"/></dd>
         </div>
       </dl>
+      <p v-if="verifiedTrailing">{{ quote.data.windowStart }} to {{ quote.data.windowEnd }} · trailing payout events.</p>
+      <p v-else><AnalysisStatus status="unknown" label="Payout basis unverified"/> Provider observation only.</p>
+      <p><AnalysisStatus status="unknown" label="Payout change unavailable"/> Prior comparable payout window is required to establish a reduction or suspension.</p>
       <p v-if="fromSavedQuote">Last saved dividend data. A fresh dividend quote is needed to score the yield.</p>
       <p v-else-if="yieldPct == null">A current share price is needed to calculate yield.</p>
       <p v-else>

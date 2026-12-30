@@ -28,14 +28,15 @@ export function fetchTickertapeSaved() {
   return send('/api/integrations/tickertape/data');
 }
 
-export function fetchHoldingBrief(symbols, { cachedOnly = false, selection = null } = {}) {
+export function fetchHoldingBrief(symbols, { cachedOnly = false, selection = null, signal } = {}) {
   if (selection?.exchange === 'BSE' && symbols.length === 1) {
     const query = new URLSearchParams({ symbol: symbols[0] });
     if (selection.listingId != null) query.set('listingId', selection.listingId);
     if (selection.isin) query.set('isin', selection.isin);
-    return send('/api/integrations/tickertape/brief/listing?' + query);
+    return send('/api/integrations/tickertape/brief/listing?' + query, { signal });
   }
   return send('/api/integrations/tickertape/brief', {
+    signal,
     method: 'POST',
     body: JSON.stringify(cachedOnly ? { symbols, cachedOnly } : { symbols }),
   });

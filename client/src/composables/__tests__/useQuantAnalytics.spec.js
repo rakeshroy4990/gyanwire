@@ -20,12 +20,25 @@ vi.mock('../../services/analytics.service.js', () => ({
   requestDpdpErasure: vi.fn(),
 }));
 
-import { fetchGyanwireRecommendations, fetchMultiFactorScoreboard, fetchSectorAggregation, fetchStock10YAnalytics } from '../../services/analytics.service.js';
+import { runStockScreener, fetchGyanwireRecommendations, fetchMultiFactorScoreboard, fetchSectorAggregation, fetchStock10YAnalytics } from '../../services/analytics.service.js';
 import { useQuantAnalytics } from '../useQuantAnalytics.js';
 
 describe('useQuantAnalytics sector aggregation deduplication', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('ties filter colours to submitted criteria, not the editable form', async () => {
+    let resolve;
+    runStockScreener.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
+    const qa = useQuantAnalytics();
+    const criteria = { minRoePct: 15 };
+    const pending = qa.loadScreener(criteria);
+    criteria.minRoePct = 40;
+    resolve({ results: [{ symbol: 'TEST', roe_pct: 20 }] });
+    await pending;
+    expect(qa.screenerResult.value.appliedCriteria).toEqual({ minRoePct: 15 });
+    expect(qa.screenerResult.value.results[0].roe_pct).toBe(20);
   });
 
   it('fetches sector aggregation once per session across multiple stock switches and clears on reset', async () => {

@@ -1,4 +1,6 @@
 <script setup>
+import AnalysisStatus from './AnalysisStatus.vue';
+import {sectorStatus,observation,observedDirection,volatilityStatus,observedInfo} from '../../utils/deepAnalysisWorkspaceStatus.js';
 import { ref } from 'vue';
 import { sectorAverageText } from '../../utils/deepAnalysisTax.js';
 
@@ -63,14 +65,9 @@ function formatCapTier(raw) {
               </td>
               <td data-label="Company Size">{{ formatCapTier(bucket.cap_tier) }}</td>
               <td data-label="Stocks Checked">{{ bucket.stock_count }}</td>
-              <td
-                data-label="Average Total Return"
-                :class="sectorAverageText(bucket) === 'Not available' ? '' : (Number(bucket.avg_total_return_pct) >= 0 ? 'txt-good' : 'txt-caution')"
-              >
-                {{ sectorAverageText(bucket) }}
-              </td>
-              <td data-label="Typical Yearly Swing">{{ sectorAverageText(bucket, 'avg_ann_vol_pct') }}</td>
-              <td data-label="Daily Trading Volume (₹ Cr)">₹{{ Number(bucket.total_adv20_cr || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 }) }} Cr</td>
+              <td data-label="Average Total Return"><AnalysisStatus :status="sectorStatus(bucket)" :label="sectorStatus(bucket)==='unknown'?'Not available':sectorAverageText(bucket)"/></td>
+              <td data-label="Typical Yearly Swing"><AnalysisStatus :status="sectorStatus(bucket,'avg_ann_vol_pct')" :label="sectorStatus(bucket,'avg_ann_vol_pct')==='unknown'?'Not available':sectorAverageText(bucket,'avg_ann_vol_pct')"/></td>
+              <td data-label="Daily Trading Volume (₹ Cr)"><AnalysisStatus :status="observedInfo(bucket.total_adv20_cr,{min:0})" :label="observation(bucket.total_adv20_cr)==null?'Unavailable':'₹'+Number(bucket.total_adv20_cr).toLocaleString('en-IN',{maximumFractionDigits:1})+' Cr'"/></td>
             </tr>
             <tr v-if="selectedSectorKey === bucketKey(bucket)" class="sector-detail-row">
               <td colspan="6">
@@ -84,16 +81,11 @@ function formatCapTier(raw) {
                       <div class="sector-stock-card__top">
                         <span class="sector-stock-card__rank">#{{ sIdx + 1 }}</span>
                         <strong class="sector-stock-card__sym">{{ stock.symbol }}</strong>
-                        <span
-                          class="sector-stock-card__ret"
-                          :class="Number(stock.total_return_pct) >= 0 ? 'txt-good' : 'txt-caution'"
-                        >
-                          {{ Number(stock.total_return_pct) >= 0 ? '+' : '' }}{{ Number(stock.total_return_pct || 0).toFixed(1) }}%
-                        </span>
+                        <AnalysisStatus :status="observedDirection(stock.total_return_pct)" :label="observation(stock.total_return_pct)==null?'Unavailable':(Number(stock.total_return_pct)>=0?'+':'')+Number(stock.total_return_pct).toFixed(1)+'%'"/>
                       </div>
                       <div class="sector-stock-card__meta">
-                        <span>Yearly swing: ±{{ Number(stock.ann_vol_pct || 0).toFixed(1) }}%</span>
-                        <span>Daily vol: ₹{{ Number(stock.adv20_cr || 0).toLocaleString('en-IN', { maximumFractionDigits: 1 }) }} Cr</span>
+                        <span>Yearly swing: <AnalysisStatus :status="volatilityStatus(observation(stock.ann_vol_pct))" :label="observation(stock.ann_vol_pct)==null?'Unavailable':'±'+Number(stock.ann_vol_pct).toFixed(1)+'%'"/></span>
+                        <span>Daily vol: <AnalysisStatus :status="observedInfo(stock.adv20_cr,{min:0})" :label="observation(stock.adv20_cr)==null?'Unavailable':'₹'+Number(stock.adv20_cr).toLocaleString('en-IN',{maximumFractionDigits:1})+' Cr'"/></span>
                       </div>
                       <button
                         type="button"
@@ -138,7 +130,7 @@ function formatCapTier(raw) {
 .sector-stocks { display: flex; flex-direction: column; gap: 0.7rem; }
 .sector-stocks__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.45rem; }
 .sector-stocks__head span, .sector-stock-card__meta, .sector-stocks__empty { font-size: 0.8rem; color: var(--ink-soft); }
-.sector-stocks__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 0.65rem; }
+.sector-stocks__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(215px,100%), 1fr)); gap: 0.65rem; }
 .sector-stock-card { padding: 0.7rem 0.8rem; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 0.45rem; }
 .sector-stock-card__top { display: flex; align-items: center; gap: 0.45rem; }
 .sector-stock-card__rank { font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.42rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }

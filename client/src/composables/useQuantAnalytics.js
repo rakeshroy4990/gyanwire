@@ -200,7 +200,9 @@ export function useQuantAnalytics() {
 
   async function loadScreener(criteria) {
     return runGuarded(async () => {
-      screenerResult.value = await runStockScreener(criteria);
+      const appliedCriteria = { ...criteria };
+      const result = await runStockScreener(appliedCriteria);
+      screenerResult.value = result ? { ...result, appliedCriteria } : result;
       return screenerResult.value;
     });
   }

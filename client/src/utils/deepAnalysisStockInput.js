@@ -514,13 +514,13 @@ export function holdingWithAdjustedAverage(holding, stock) {
   return { ...holding, averagePrice: avgPrice };
 }
 
-export function blockPlanActionAdvice(plan, input, ratingBlocked = false) {
+export function blockPlanActionAdvice(plan, input, ratingBlocked = false, sizingBlock = '') {
   const inputBlocked = actionAdviceBlocked(input);
-  if (!plan || (!inputBlocked && !ratingBlocked)) {
+  if (!plan || (!inputBlocked && !ratingBlocked && !sizingBlock)) {
     return plan ? { ...plan, stockInput: input, actionAdviceBlocked: false } : plan;
   }
   const missingPrice = input?.price == null;
-  const reason = input?.snapshot?.adjustmentUnresolved
+  const reason = sizingBlock || (input?.snapshot?.adjustmentUnresolved
     ? 'Corporate-action adjustments are unresolved. Verify the broker quantity and cost before sizing.'
     : input?.snapshot?.executionPrice?.status === 'stale'
     ? 'The web quote is out of date. Price-based advice is paused.'
@@ -534,7 +534,7 @@ export function blockPlanActionAdvice(plan, input, ratingBlocked = false) {
     ? 'Full trade sizing requires a verified business type and company-specific checks.'
     : plan.researchRating
     ? `Research rating is available. Full trade sizing needs ${Math.ceil(plan.overallRating.coverageApplicable * 0.6)} of ${plan.overallRating.coverageApplicable} company and market checks; ${plan.overallRating.coverageUsed} are currently scored.`
-    : 'Too few checks could be scored to suggest a trade or holding size.';
+    : 'Too few checks could be scored to suggest a trade or holding size.');
   return {
     ...plan,
     stockInput: input,

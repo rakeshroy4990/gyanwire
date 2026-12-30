@@ -10,7 +10,8 @@ describe('Deep Analysis portfolio forecast header', () => {
     expect(page.indexOf('aria-label="Portfolio 1Y forecast"')).toBeGreaterThan(page.indexOf("activeTab === 'portfolio'"));
     expect(page).not.toContain('fetchHoldingBrief');
     expect(page).toContain('analystBrief');
-    expect(page).toContain('analystBrief: availability.value.issuer ? analystBrief.value : null');
+    expect(page).toContain('planFor(stock10Y.value, selectedInstrument.value, peerStocks.value, analystBrief.value)');
+    expect(page).toContain('analystBrief: available.issuer ? brief : null');
   });
 
   it('aligns the forecast card with the top of the page heading', () => {

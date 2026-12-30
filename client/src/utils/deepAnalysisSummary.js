@@ -1,6 +1,9 @@
 import { buildCompanyResearch, currentCompanyObservation } from './deepAnalysisCompanyResearch.js';
 import { buildResearchVerdicts, researchBusinessType } from './deepAnalysisResearchVerdicts.js';
 import { companyMetric } from './deepAnalysisStockInput.js';
+import { analysisStatus, ratingStatus } from './deepAnalysisStatus.js';
+import { historicalRiskWarning } from './deepAnalysisAttention.js';
+import { buildPositionRisk } from './deepAnalysisPositionRisk.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
 import { stockForecastHeadline, trendForecastSuppressed } from './deepAnalysisStockForecast.js';
 import { businessTypeFromStock, buildCompanyScorecard } from './deepAnalysisBusinessType.js';
@@ -27,7 +30,7 @@ function area(section, title, action) {
   const best = ranked.find(c=>c.blocking) || ranked[0] || usable[0];
   const band = scoreLabel(score);
   return {
-    id: section.id, title, label: band.band ? band.label+' · '+score+'/100' : best ? 'Partial' : 'Unavailable',
+    id: section.id, title, score, label: band.band ? band.label+' · '+score+'/100' : best ? 'Partial' : 'Unavailable',
     tone: band.band ? band.tone : '', provisional: section.provisional || best?.provisional,
     reason: best ? [best.title,best.headlineValue || best.statusLabel].filter(Boolean).join(' · ') :
       section.id === 'standing' ? 'Need three comparable peers' : 'Missing current evidence',
@@ -54,13 +57,14 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
       marketOnly ? rating.marketChecks+' market checks · Company assessment incomplete' :
       blocked && required > coverage ? coverage+' of '+required+' required checks scored' :
       blocked ? maskPositionText(plan.action.subtitle,hidden) : plan.action.badge,
-    blocked, model,
+    blocked, model, status:ratingStatus(rating?.score), provisional:Boolean(rating?.provisional),
+    coverage: verified?.coverageApplicable > 0 && Number.isFinite(verified?.coverageUsed) ? {used:verified.coverageUsed,total:verified.coverageApplicable} : null,
   };
   const rows = [];
   const leaders = (growth?.rows || []).filter(r=>r.primary).sort((a,b)=>b.weight-a.weight).slice(0,2);
   const top = leaders[0];
   const horizon = top?.primary.key.match(/_(\d+)y_pct$/)?.[1];
-  rows.push({id:'growth', title:'Business growth', label:growth?.unsupported ? 'Unclassified or inapplicable' :
+  rows.push({id:'growth', score:growth?.score, title:'Business growth', label:growth?.unsupported ? 'Unclassified or inapplicable' :
     growth?.score == null ? top ? 'Partial' : 'Unavailable' : growthBand(growth.score)+' · '+growth.score.toFixed(1)+'/10',
     reason:top ? top.label+' '+top.primary.value.toFixed(1)+'% '+(horizon ? horizon+'Y' : 'YoY')+' · '+growth.coverage+'% coverage' : 'Check company filings',
     state:growth?.unsupported ? 'unsupported' : growth?.score != null ? 'ready' : top ? 'partial' : 'missing',
@@ -169,12 +173,12 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
       if (shortRisk) Object.assign(row,{state:'partial',label:'Limited history',tone:'',provisional:false,reason:shortRisk.headlineValue,method:'Short-window risk observations are not a long-term safety rating.'});
       const returns=sections.get('growth')?.checks.find(c=>c.id==='growth');
       if (returns) row.checks=[...row.checks,{...returns,title:'Historical share returns'}];
-      if (availability.restricted) Object.assign(row,{state:'partial',label:availability.history,reason:'Price actions paused'});
+      if (availability.restricted) Object.assign(row,{state:'partial',score:null,tone:'',provisional:false,label:availability.history,reason:'Price actions paused'});
     }
     if (id==='standing') {
       const comparison=section.checks.find(c=>c.id==='peerRank') || peers;
       row.comparison=comparison;
-      if (comparison?.score!=null) Object.assign(row,{state:'ready',label:comparison.statusLabel || row.label,
+      if (comparison?.score!=null) Object.assign(row,{state:'ready',score:comparison.score,label:comparison.statusLabel || row.label,
         tone:scoreLabel(comparison.score).tone,reason:`${comparison.score}/100 comparable business quality`,actionLabel:'Compare'});
       if (comparison?.comparisonRows?.some(r=>!r.current) && row.state==='missing')
         Object.assign(row,{state:'partial',label:comparison.peerClassification?'Peer review':'Unranked',reason:comparison.peerClassification ? `${comparison.directCount} direct · ${comparison.relatedCount} related · No rank` : 'Limited common measures'});
@@ -215,10 +219,14 @@ export function buildAnalysisSummary({stock, availability, plan, growth, forecas
     });
   }
   const impact = buildPortfolioImpact({stock,availability,plan,growth,forecast,dividend,peerStocks,hidden,holding,portfolio});
-  return {hero,impact,rows:rows.map(r=>({
+  const finalRows=rows.map(r=>({
     portfolioImpact:impact?.rows[r.id],
     actionId:r.id, evidenceIds:[], asOf:null, provisional:false, ...r,
+    status:analysisStatus(r),
     ...(r.state==='loading' ? { label:'Loading', reason:'Checking sources' } : {}),
     ...(r.state==='failed' ? {actionLabel:r.id==='standing'?'Retry peers':'Retry'} : {}),
-  }))};
+  }));
+  const risk=historicalRiskWarning({stock,availability,plan,row:finalRows.find(r=>r.id==='price')});
+  const positionRisk=buildPositionRisk({stock,availability,holding,plan,hidden,portfolio});
+  return {hero,impact,rows:finalRows,warnings:risk?[risk]:[],positionRisk};
 }

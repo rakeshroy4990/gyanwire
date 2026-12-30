@@ -99,7 +99,7 @@ function health(stock,model) {
   const [p,r]=pairs.sort((a,b)=>(a[0].score+a[1].score)-(b[0].score+b[1].score))[0];
   const score=Math.min(Math.round((p.score+r.score)/2), Math.min(p.score,r.score)<45?44:liquidityOnly?67:100);
   const band=scoreLabel(score);
-  return {label:band.label+' · '+score+'/100',tone:band.tone,provisional:true,state:'ready',
+  return {score,label:band.label+' · '+score+'/100',tone:band.tone,provisional:true,state:'ready',
     reason:show(p)+' · '+show(r),actionLabel:'Review risk',checks:[detail(p),detail(r)],
     evidenceIds:['research_scored_'+p.key,'research_scored_'+r.key],asOf:p.period,
     method:liquidityOnly?'Profitability and short-term liquidity only; leverage and debt servicing remain unverified. Score capped at Mixed. Not full company quality.':
@@ -167,7 +167,7 @@ function peerValuation(stock,model,peers,gap) {
       asOf:obs.asOf, comparison:{type:'peer',metric:key,label:title,current:obs.value,median,
         symbol:stock.symbol,peers:matches,period:obs.period,source:obs.source,observed:obs.asOf},
       plainMeaning:matches.length+' distinct peers · '+matches.map(m=>m.symbol+' '+number(m.value)+'x').join(', ')+'. Same fiscal period '+obs.period+' · '+obs.source+' · observed '+obs.asOf+'. Relative price only; discount can reflect weak fundamentals. Not fair value.'};
-    return {label:label+' · '+score+'/100',tone:scoreLabel(score).tone,state:'ready',provisional:true,reason:check.headlineValue+' · '+matches.length+' peers',
+    return {score,label:label+' · '+score+'/100',tone:scoreLabel(score).tone,state:'ready',provisional:true,reason:check.headlineValue+' · '+matches.length+' peers',
       actionLabel:'Compare peers',checks:[check],evidenceIds:[check.id],asOf:obs.asOf,method:'Peer multiple score only. No fair value or target price inferred.'};
   }
   return null;

@@ -1,9 +1,13 @@
 <script setup>
+import { useMediaQuery } from '@vueuse/core';
+import { Columns2 } from '@lucide/vue';
+import AnalysisStatus from '../../components/deep-analysis/AnalysisStatus.vue';
+import {observation,observedInfo,observedDirection,filterStatus,breadthStatus,uptrendStatus,fearStatus,regimeStatus,stanceStatus,factorStatus,taxTimingStatus,historicalResultStatus,forecastStatus,recordStatus,ratingStatus} from '../../utils/deepAnalysisWorkspaceStatus.js';
 import AnalysisSummary from '../../components/deep-analysis/AnalysisSummary.vue';
 import { analysisAvailability } from '../../utils/deepAnalysisAvailability.js';
 import { buildAnalysisSummary } from '../../utils/deepAnalysisSummary.js';
 import { useRoute } from 'vue-router';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { defineAsyncComponent, computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import DeepAnalysisGuide from '../../components/deep-analysis/DeepAnalysisGuide.vue';
 import FinancialGrowthCard from '../../components/deep-analysis/FinancialGrowthCard.vue';
@@ -49,9 +53,15 @@ import {
   lotsForHolding,
   sectorAverageText,
   taxNoteForLots,
+  taxBadgeForLots,
   taxInstrumentFromStock,
 } from '../../utils/deepAnalysisTax.js';
 
+const StockComparison = defineAsyncComponent(() => import('../../components/deep-analysis/StockComparison.vue'));
+const comparisonEnabled = import.meta.env.VITE_STOCK_COMPARISON === 'true' || (import.meta.env.DEV && import.meta.env.VITE_STOCK_COMPARISON !== 'false');
+const narrowSearch = useMediaQuery('(max-width: 540px)');
+const comparing = ref(false);
+const comparisonStarted = ref(false);
 const route = useRoute();
 const compact = computed(() => import.meta.env.VITE_COMPACT_ANALYSIS !== 'false' && route.query.layout !== 'classic');
 const toolsOpen = ref(false);
@@ -193,7 +203,7 @@ const topHoldings = computed(() => rankTopHoldings(
   { rankBy: profile.value.id === 'kite' ? 'invested' : 'market' },
 ));
 const effectiveBudgetInr = computed(() => (
-  portfolioSummary.value.totalValue > 0 ? portfolioSummary.value.totalValue : 500000
+  portfolioSummary.value.totalValue > 0 ? portfolioSummary.value.totalValue : null
 ));
 
 const equityCash = computed(() => {
@@ -222,19 +232,6 @@ const isSelectedInTop5 = computed(
   () => topHoldings.value.some((h) => h.symbol === selectedSymbol.value),
 );
 
-const matchedScoreRow = computed(() => {
-  const rows = scoreboard.value?.scores || [];
-  return rows.find((r) => String(r.symbol || '').toUpperCase() === selectedSymbol.value) || null;
-});
-
-const selectedTradebookLots = computed(() => lotsForHolding({
-  symbol: selectedSymbol.value,
-  holdingQuantity: activeHolding.value?.quantity,
-  kiteResults: kiteResults.value,
-  tradebookLots: Array.isArray(taxLots.value?.lots) ? taxLots.value.lots : null,
-  asOf: stock10Y.value?.end_date ? String(stock10Y.value.end_date).slice(0, 10) : null,
-}));
-
 const taxLotRows = computed(() => {
   const holdings = portfolioSummary.value?.bySymbol || {};
   const rows = [];
@@ -258,6 +255,7 @@ const taxLotRows = computed(() => {
       rows.push({
         ...lot,
         holdingPeriod: holdingPeriodLabel([lot]),
+        taxBadge: ['etf','reit'].includes(taxInstrumentFromStock({symbol:holding.symbol,sector:holding.sector,name:holding.name})) ? 'Tax rules unavailable' : lot.acquiredOn ? taxBadgeForLots([lot], new Date().toISOString().slice(0,10), EQUITY_DELIVERY) : 'Holding period unknown',
         taxNote: taxNoteForLots({
           lots: [lot],
           asOf: new Date().toISOString().slice(0, 10),
@@ -311,30 +309,45 @@ const researchStanding = computed(() => {
 });
 const financialGrowth = computed(() => availability.value.issuer && stock10Y.value?.symbol === selectedSymbol.value
   ? buildFinancialGrowth({ stock: stock10Y.value, peers: peerStocks.value }) : null);
-const stockPlan = computed(() => !availability.value.identified || historyOnly.value ? null : buildDeepAnalysisPlan({
-  stock: stock10Y.value,
-  holding: activeHolding.value,
-  totalPortfolioInr: effectiveBudgetInr.value,
-  cashAvailableInr: equityCash.value,
-  riskStyle: riskStyle.value,
-  scoreRow: stock10Y.value?.exchange === 'BSE' ? null : matchedScoreRow.value,
-  regime: scoreboard.value?.regime || null,
-  taxLot: null,
-  tradebookLots: selectedTradebookLots.value,
-  kiteResults: kiteResults.value,
-  dailyBreadth: dailyReport.value?.macro ? { vix: dailyReport.value.macro.INDIA_VIX } : null,
-  hidePersonalAmounts: valuesHidden.value,
-  allowSellBelowAverage: allowSellBelowAverage.value,
-  analystBrief: availability.value.issuer ? analystBrief.value : null,
-  peers: peerStocks.value,
-  snapshotContext: {
-    account: userId.value || null,
-    exchange: selectedInstrument.value.exchange || null,
-    isin: selectedInstrument.value.isin || null,
-    holdingsAsOf: brokerSavedAt.value || null,
-    cashAsOf: equityCash.value != null ? brokerSavedAt.value || null : null,
-  },
-}));
+function planFor(stock, listing, peers, brief, sim = null) {
+  const available = analysisAvailability(stock, listing);
+  if (!available.identified || available.restricted) return null;
+  const h = sim ? sim.holding : matchPortfolioHolding(portfolioSummary.value, listing.symbol);
+  const holding = (listing.exchange && listing.exchange !== h?.exchange) ||
+    (listing.isin && h?.isin && h.isin !== listing.isin) ? null : h;
+  return buildDeepAnalysisPlan({
+    stock, holding, peers,
+    ...(sim ? { totalPortfolioInr: sim.base, cashAvailableInr: sim.cash } : {
+      totalPortfolioInr: effectiveBudgetInr.value, cashAvailableInr: equityCash.value,
+    }),
+    riskStyle: riskStyle.value,
+    scoreRow: stock.exchange === 'BSE' ? null : scoreboard.value?.scores?.find(
+      row => String(row.symbol || '').toUpperCase() === listing.symbol) || null,
+    regime: scoreboard.value?.regime || null,
+    taxLot: null,
+    tradebookLots: sim ? [] : lotsForHolding({
+      symbol: listing.symbol, holdingQuantity: holding?.quantity, kiteResults: kiteResults.value,
+      tradebookLots: Array.isArray(taxLots.value?.lots) ? taxLots.value.lots : null,
+      asOf: stock.end_date ? String(stock.end_date).slice(0, 10) : null,
+    }),
+    kiteResults: sim ? [] : kiteResults.value,
+    dailyBreadth: dailyReport.value?.macro ? { vix: dailyReport.value.macro.INDIA_VIX } : null,
+    hidePersonalAmounts: valuesHidden.value,
+    allowSellBelowAverage: allowSellBelowAverage.value,
+    analystBrief: available.issuer ? brief : null,
+    snapshotContext: {
+      account: sim ? null : userId.value || null, exchange: listing.exchange || null, isin: listing.isin || null,
+      holdingsAsOf: sim ? sim.savedAt : brokerSavedAt.value || null,
+      cashAsOf: sim ? sim.savedAt : equityCash.value != null ? brokerSavedAt.value || null : null,
+    },
+  });
+}
+const stockPlan = computed(() => selectedIdentityConflict.value ? null :
+  planFor(stock10Y.value, selectedInstrument.value, peerStocks.value, analystBrief.value));
+function openAnalysis(listing) {
+  comparing.value = false;
+  selectStock(listing.symbol, { ...listing, switchToPlan: true });
+}
 
 const planMatchesSelection = computed(() => {
   const planSymbol = String(stockPlan.value?.symbol || '').toUpperCase();
@@ -421,7 +434,7 @@ const summary = computed(() => buildAnalysisSummary({
 const marketMoodInfo = computed(() => translateMarketRegime(scoreboard.value?.regime?.regime));
 
 const backtestProjection = computed(() => {
-  if (!backtestResult.value?.tearSheet) return null;
+  if (observation(backtestResult.value?.tearSheet?.netCagrPct)==null) return null;
   return computeGrowthProjection(
     backtestForm.value.initialCapitalInr,
     backtestResult.value.tearSheet.netCagrPct,
@@ -468,14 +481,14 @@ const quickQuestions = computed(() => [
 ]);
 
 function fmtPct(v, digits = 1) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return '—';
+  const n = observation(v);
+  if (n == null) return '—';
   return `${n >= 0 ? '+' : ''}${n.toFixed(digits)}%`;
 }
 
 function fmtNum(v, digits = 1) {
-  const n = Number(v);
-  if (!Number.isFinite(n)) return '—';
+  const n = observation(v);
+  if (n == null) return '—';
   return n.toLocaleString('en-IN', { maximumFractionDigits: digits });
 }
 
@@ -492,8 +505,8 @@ function fmtPrivatePrice(value) {
 }
 
 function describeDebt(de) {
-  const n = Number(de);
-  if (!Number.isFinite(n)) return '—';
+  const n = observation(de);
+  if (n == null || n < 0) return '—';
   if (n <= 0.3) return `Very low (${n.toFixed(2)})`;
   if (n <= 0.8) return `Comfortable (${n.toFixed(2)})`;
   if (n <= 1.5) return `Moderate (${n.toFixed(2)})`;
@@ -501,17 +514,17 @@ function describeDebt(de) {
 }
 
 function describeFearIndex(vix) {
-  const n = Number(vix);
-  if (!Number.isFinite(n)) return '—';
+  const n = observation(vix);
+  if (n == null || n < 0) return '—';
   if (n < 15) return `${n.toFixed(1)} (Calm)`;
   if (n < 22) return `${n.toFixed(1)} (Watchful)`;
   return `${n.toFixed(1)} (Nervous)`;
 }
 
 function describeConsistency(sharpe, dsr) {
-  const s = Number(sharpe);
-  const d = Number(dsr);
-  if (!Number.isFinite(s)) return '—';
+  const s = observation(sharpe);
+  const d = observation(dsr);
+  if (s == null) return '—';
   if (s >= 1.0 && (!Number.isFinite(d) || d >= 0.7)) return 'Strong & consistent';
   if (s >= 0.5) return 'Steady vs safe deposit';
   if (s >= 0.1) return 'Modest vs safe deposit';
@@ -759,6 +772,7 @@ onUnmounted(() => {
 });
 
 watch(userId, () => {
+  comparing.value = comparisonStarted.value = false;
   selectionRequest += 1;
   reset();
   loadAnalystBrief('');
@@ -815,6 +829,29 @@ watch(
       <div>
         <h2 class="deep-analysis__title">Deep Analysis</h2>
       </div>
+      <aside
+        v-if="isAuthenticated && (portfolioForecastLoading || portfolioForecast.ready)"
+        class="deep-analysis__forecast"
+        aria-label="Portfolio 1Y forecast"
+      >
+        <p class="deep-analysis__forecast-label">Portfolio 1Y forecast</p>
+        <p v-if="portfolioForecastLoading && !portfolioForecast.ready" class="deep-analysis__forecast-wait" role="status">
+          Reading published targets for your holdings…
+        </p>
+        <template v-else-if="portfolioForecast.ready">
+          <strong class="deep-analysis__forecast-pct"><AnalysisStatus :status="forecastStatus(portfolioForecast.changePct,valuesHidden)" :label="valuesHidden?'Forecast values hidden':fmtPct(portfolioForecast.changePct,2)+' · Projection'"/></strong>
+          <AnalysisStatus v-if="!valuesHidden && portfolioForecast.changePct<0" status="weak" label="Projected downside"/>
+          <p class="deep-analysis__forecast-values">
+            {{ fmtMaskInr(portfolioForecast.currentValue) }}
+            <span aria-hidden="true">→</span>
+            {{ fmtMaskInr(portfolioForecast.forecastValue) }}
+          </p>
+          <p class="deep-analysis__forecast-note">
+            Based on {{ portfolioForecast.coveredCount }} of {{ portfolioForecast.totalCount }} stocks
+            <template v-if="!valuesHidden">that make up {{ portfolioForecast.coveredWeightPct.toFixed(2) }}% of your portfolio.</template>
+          </p>
+        </template>
+      </aside>
       <button v-if="isAuthenticated" class="btn btn--ghost" :aria-expanded="showGuide" @click="showGuide=!showGuide">Help</button>
     </header>
 
@@ -829,6 +866,11 @@ watch(
     <template v-else>
       <DeepAnalysisGuide v-if="showGuide || !compact" :open="showGuide" @toggle="showGuide = !showGuide" />
 
+      <StockComparison v-if="comparisonStarted" v-show="comparing" :key="userId"
+        v-model:risk-style="riskStyle" :initial="selectedInstrument" :holdings="Object.values(portfolioSummary.bySymbol)" :portfolio="portfolioSummary"
+        :years="years" :saved-at="brokerSavedAt" :base="effectiveBudgetInr" :cash="equityCash" :profile="riskStyle" :conflict="!!portfolioSummary.identityConflicts?.length" :plan-for="planFor" :hidden-values="valuesHidden"
+        @back="comparing = false" @analyse="openAnalysis" />
+      <div v-show="!comparing" style="display:contents">
       <!-- Stock Selector: Top 5 User Holdings + Search Any NSE/BSE Stock -->
       <section class="deep-card deep-focus" aria-label="Choose a stock to analyze">
         <div v-if="topHoldings.length" class="deep-focus__top">
@@ -847,7 +889,7 @@ watch(
               >
                 <strong class="holding-pill__sym">{{ holding.symbol }}</strong>
                 <span v-if="holding.exchange" class="holding-pill__exchange">{{ holding.exchange }}</span>
-                <span v-if="holding.weightPct != null" class="holding-pill__weight" :title="'Current portfolio weight: ' + holding.weightPct.toFixed(1) + '%'" :aria-label="'Current portfolio weight: ' + holding.weightPct.toFixed(1) + '%'">{{ holding.weightPct.toFixed(1) }}%</span>
+                <span v-if="!valuesHidden && holding.weightPct != null" class="holding-pill__weight" :title="'Current portfolio weight: ' + holding.weightPct.toFixed(1) + '%'" :aria-label="'Current portfolio weight: ' + holding.weightPct.toFixed(1) + '%'">{{ holding.weightPct.toFixed(1) }}%</span>
               </button>
             </div>
           </div>
@@ -860,7 +902,7 @@ watch(
               <input
                 v-model="searchQuery"
                 type="search"
-                placeholder="Search stocks, ISIN or BSE code"
+                :placeholder="narrowSearch ? 'Search stocks' : 'Search stocks, ISIN or BSE code'"
                 autocomplete="off"
                 role="combobox"
                 aria-autocomplete="list"
@@ -871,8 +913,8 @@ watch(
               />
             </label>
             <div v-if="suggestionsOpen && searchQuery.trim().length >= 3 && (searchSuggestions.length || suggestionsLoading || suggestionsSearched)" class="deep-pick-list deep-suggestions" id="deep-stock-suggestions" role="listbox" aria-label="Stock suggestions">
-              <p v-if="suggestionsLoading" class="deep-pick-list__hint" role="status">Searching…</p>
-              <p v-else-if="suggestionsSearched && !searchSuggestions.length" class="deep-pick-list__hint" role="status">{{ suggestionsFailed ? 'Search is temporarily unavailable. Press Enter to continue.' : 'No matches. Try a ticker or company name.' }}</p>
+              <p v-if="suggestionsLoading" class="deep-pick-list__hint" role="status"><AnalysisStatus status="unknown" label="Searching…"/></p>
+              <p v-else-if="suggestionsSearched && !searchSuggestions.length" class="deep-pick-list__hint" role="status"><AnalysisStatus status="unknown" :label="suggestionsFailed ? 'Search is temporarily unavailable. Press Enter to continue.' : 'No matches. Try a ticker or company name.'"/></p>
               <template v-else>
                 <p class="deep-pick-list__hint">{{ searchSuggestions.length }} {{ searchSuggestions.length === 1 ? 'match' : 'matches' }}</p>
                 <button
@@ -898,9 +940,13 @@ watch(
           <button type="submit" class="btn btn--primary" :disabled="loading || !searchQuery.trim()">
             {{ loading ? 'Loading…' : compact ? 'Analyze' : 'Analyze Stock' }}
           </button>
+          <button v-if="comparisonEnabled" type="button" class="btn compare-entry" aria-label="Compare stocks"
+            title="Compare stocks" @click="comparisonStarted = comparing = true">
+            <Columns2 :size="17" aria-hidden="true" /><span>Compare stocks</span>
+          </button>
         </form>
 
-        <p v-if="searchNotice" class="account-notice form-error" role="alert">{{ searchNotice }}</p>
+        <p v-if="searchNotice" class="account-notice form-error" role="alert"><AnalysisStatus status="unknown" :label="searchNotice"/></p>
 
         <div v-if="pickMatches.length" class="deep-pick-list" role="listbox" aria-label="Matching stocks">
           <p class="deep-pick-list__hint">More than one stock matches. Pick the company you meant.</p>
@@ -928,7 +974,7 @@ watch(
 
         <div v-if="activeHolding && !compact" class="portfolio-match-bar" role="status">
           <div class="portfolio-match-bar__head">
-            <span class="portfolio-match-bar__badge">In your portfolio</span>
+            <AnalysisStatus status="info" label="In your portfolio"/>
             <strong>{{ activeHolding.symbol }}</strong>
             <span v-if="activeHolding.name && activeHolding.name !== activeHolding.symbol" class="portfolio-match-bar__name">
               · {{ activeHolding.name }}
@@ -943,7 +989,7 @@ watch(
             </span>
             <span v-if="activeHolding.value > 0">
               Broker snapshot value: <strong>{{ fmtMaskInr(activeHolding.value) }}</strong>
-              <template v-if="activeHolding.weightPct != null"> ({{ activeHolding.weightPct.toFixed(1) }}%)</template>
+              <template v-if="!valuesHidden && activeHolding.weightPct != null"> ({{ activeHolding.weightPct.toFixed(1) }}%)</template>
             </span>
             <span v-if="activeHolding.averagePrice != null">
               Avg buy: <strong>{{ fmtPrivatePrice(activeHolding.averagePrice) }}</strong>
@@ -952,7 +998,7 @@ watch(
               Broker snapshot price:
               <strong>{{ formatPricePlain(activeHolding.price) }}</strong>
             </span>
-            <span v-if="activeHolding.pnl != null" :class="activeHolding.pnl >= 0 ? 'txt-good' : 'txt-caution'">
+            <span v-if="activeHolding.pnl != null" :data-da-status="valuesHidden?'unknown':observedDirection(activeHolding.pnl)" class="semantic-text">
               Broker snapshot P&amp;L: {{ valuesHidden ? '₹••••' : `${activeHolding.pnl >= 0 ? '+' : '−'}${formatInrPlain(Math.abs(activeHolding.pnl))}` }}
               <template v-if="!valuesHidden && activeHolding.profitLossPct != null">
                 ({{ activeHolding.profitLossPct >= 0 ? '+' : '' }}{{ activeHolding.profitLossPct }}%)
@@ -989,7 +1035,7 @@ watch(
         <button type="button" class="deep-tab tools-toggle"  :aria-expanded="toolsOpen" @click="toolsOpen=!toolsOpen">Tools {{ toolsOpen ? '−' : '+' }}</button>
       </nav>
 
-      <p v-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
+      <p v-if="error" class="account-notice form-error" role="alert"><AnalysisStatus status="unknown" :label="error"/></p>
       <p v-if="privacyNotice" class="account-notice" role="status">{{ privacyNotice }}</p>
 
       <!-- TAB 1: Stock Plan & Next Steps -->
@@ -1101,33 +1147,7 @@ watch(
 
       <!-- TAB: Portfolio -->
       <div v-else-if="activeTab === 'portfolio'" class="deep-panel">
-      <aside
-        v-if="isAuthenticated && (portfolioForecastLoading || portfolioForecast.ready)"
-        class="deep-analysis__forecast"
-        aria-label="Portfolio 1Y forecast"
-      >
-        <p class="deep-analysis__forecast-label">Portfolio 1Y forecast</p>
-        <p v-if="portfolioForecastLoading && !portfolioForecast.ready" class="deep-analysis__forecast-wait" role="status">
-          Reading published targets for your holdings…
-        </p>
-        <template v-else-if="portfolioForecast.ready">
-          <strong
-            class="deep-analysis__forecast-pct"
-            :class="{ 'deep-analysis__forecast-pct--down': portfolioForecast.changePct < 0 }"
-          >{{ fmtPct(portfolioForecast.changePct, 2) }}</strong>
-          <p class="deep-analysis__forecast-values">
-            {{ fmtMaskInr(portfolioForecast.currentValue) }}
-            <span aria-hidden="true">→</span>
-            {{ fmtMaskInr(portfolioForecast.forecastValue) }}
-          </p>
-          <p class="deep-analysis__forecast-note">
-            Based on {{ portfolioForecast.coveredCount }} of {{ portfolioForecast.totalCount }} stocks
-            that make up {{ portfolioForecast.coveredWeightPct.toFixed(2) }}% of your portfolio.
-          </p>
-        </template>
-      </aside>
-
-        <p v-if="sectorAgg?.status === 'unavailable'" role="status">{{ sectorAgg.message }}</p>
+        <p v-if="sectorAgg?.status === 'unavailable'" role="status"><AnalysisStatus status="unknown" :label="sectorAgg.message || 'Sector data unavailable'"/></p>
         <p v-else class="deep-disclosure">{{ sectorAverageText({ stock_count: 0 }) === 'Not available' ? 'An average is shown only when at least 3 stocks were checked.' : '' }}</p>
         <p v-if="sectorAgg?.buckets">{{ sectorAgg.buckets.length }} sector groups available for comparison.</p>
         <details :open="!compact" v-if="sectorAgg?.buckets?.length"><summary>View sector contributors</summary>
@@ -1217,7 +1237,7 @@ watch(
                   <tr v-for="row in recommendationRows" :key="row.symbol">
                     <td data-label="Company"><strong>{{ row.symbol }}</strong></td>
                     <td data-label="Sector">{{ row.sector || '—' }}</td>
-                    <td data-label="Overall rating">{{ row.overallRating }} / 100</td>
+                    <td data-label="Overall rating"><AnalysisStatus :status="ratingStatus(row.overallRating)" :label="row.overallRating+' / 100'"/></td>
                     <td data-label="Next Step">
                       <button
                         type="button"
@@ -1241,10 +1261,10 @@ watch(
         </section>
 
         <section v-else-if="!showGyanwireRecommendations && screenerResult" class="deep-card">
-          <p v-if="screenerResult.status === 'unavailable'" role="status">{{ screenerResult.disclosure }}</p>
+          <p v-if="screenerResult.status === 'unavailable'" role="status"><AnalysisStatus status="unknown" :label="screenerResult.disclosure || 'Screener unavailable'"/></p>
           <template v-else>
           <p class="deep-disclosure">
-            {{ screenerResult.results?.length || 0 }} matches · {{ screenerResult.results?.length ? 'Review matches' : 'Relax filters' }}
+            {{ screenerResult.results?.length || 0 }} matches · {{ screenerResult.results?.length ? 'Review matches' : 'Relax filters' }}. Green filter metrics meet the submitted filter; amber metrics do not. This does not establish investment quality.
           </p>
           <div v-if="screenerResult.results?.length" class="deep-table-wrap">
             <table class="deep-table">
@@ -1265,14 +1285,12 @@ watch(
                 <tr v-for="row in screenerResult.results" :key="row.symbol">
                   <td data-label="Company"><strong>{{ row.symbol }}</strong></td>
                   <td data-label="Sector">{{ row.sector }}</td>
-                  <td data-label="Yearly Sales (₹ Cr)">₹{{ fmtNum(row.ttm_revenue_cr, 0) }} Cr</td>
-                  <td data-label="Sales Growth / Yr" :class="Number(row.revenue_yoy_pct) >= 15 ? 'txt-good' : ''">
-                    {{ fmtPct(row.revenue_yoy_pct) }}
-                  </td>
-                  <td data-label="Profit Strength">{{ fmtNum(row.roe_pct, 1) }}%</td>
-                  <td data-label="Core Profit Margin">{{ fmtNum(row.opm_pct, 1) }}%</td>
-                  <td data-label="Debt Level">{{ describeDebt(row.debt_to_equity) }}</td>
-                  <td data-label="Founders’ Stake">{{ fmtNum(row.promoter_holding_pct, 1) }}%</td>
+                  <td data-label="Yearly Sales (₹ Cr)"><AnalysisStatus :status="filterStatus(row.ttm_revenue_cr,screenerResult.appliedCriteria?.minTtmRevenueCr)" :label="observation(row.ttm_revenue_cr)==null?'Unavailable':'₹'+fmtNum(row.ttm_revenue_cr,0)+' Cr'"/></td>
+                  <td data-label="Sales Growth / Yr"><AnalysisStatus :status="filterStatus(row.revenue_yoy_pct,screenerResult.appliedCriteria?.minRevenueGrowthPct)" :label="fmtPct(row.revenue_yoy_pct)"/></td>
+                  <td data-label="Profit Strength"><AnalysisStatus :status="filterStatus(row.roe_pct,screenerResult.appliedCriteria?.minRoePct)" :label="observation(row.roe_pct)==null?'Unavailable':fmtNum(row.roe_pct,1)+'%'"/></td>
+                  <td data-label="Core Profit Margin"><AnalysisStatus :status="observedDirection(row.opm_pct)" :label="observation(row.opm_pct)==null?'Unavailable':fmtNum(row.opm_pct,1)+'%'"/></td>
+                  <td data-label="Debt Level"><AnalysisStatus :status="filterStatus(row.debt_to_equity,screenerResult.appliedCriteria?.maxDebtToEquity,'max')" :label="describeDebt(row.debt_to_equity)"/></td>
+                  <td data-label="Founders’ Stake"><AnalysisStatus :status="observedInfo(row.promoter_holding_pct,{min:0,max:100})" :label="observation(row.promoter_holding_pct)==null?'Unavailable':fmtNum(row.promoter_holding_pct,1)+'%'"/></td>
                   <td data-label="Next Step">
                     <button
                       type="button"
@@ -1301,11 +1319,9 @@ watch(
             <div>
               <h3>Market mood · {{ dailyReport?.asOf || dailyReport?.as_of_date || dailyReport?.breadth?.as_of_date || 'Date unavailable' }}</h3>
               <p v-if="dailyReport?.status === 'unavailable'" role="status">{{ dailyReport.message }}</p>
-              <p v-else class="deep-disclosure">{{ marketMoodInfo.shortNote }}</p>
+              <p v-else class="deep-disclosure">{{ regimeStatus(scoreboard?.regime?.regime)==='unknown'?'Market regime is unavailable. Review reported drivers separately.':marketMoodInfo.shortNote }}</p>
             </div>
-            <span v-if="dailyReport?.status !== 'unavailable'" class="pill-tag" :class="`pill-tag--${marketMoodInfo.tone}`">
-              {{ marketMoodInfo.label }}
-            </span>
+            <AnalysisStatus :status="dailyReport?.status==='unavailable'?'unknown':regimeStatus(scoreboard?.regime?.regime)" :label="dailyReport?.status==='unavailable'||regimeStatus(scoreboard?.regime?.regime)==='unknown'?'Market mood unavailable':marketMoodInfo.label"/>
           </div>
 
           <details v-if="dailyReport && dailyReport.status !== 'unavailable'">
@@ -1313,23 +1329,22 @@ watch(
           <div class="deep-metrics">
             <article class="metric-card">
               <span>Stocks Up vs Down Today</span>
-              <strong v-if="dailyReport.breadth?.advancers != null && dailyReport.breadth?.decliners != null">{{ dailyReport.breadth.advancers }} up · {{ dailyReport.breadth.decliners }} down</strong>
-              <strong v-else>Not available</strong>
+              <AnalysisStatus :status="breadthStatus(dailyReport.breadth?.advancers,dailyReport.breadth?.decliners)" :label="breadthStatus(dailyReport.breadth?.advancers,dailyReport.breadth?.decliners)==='unknown'?'Not available':dailyReport.breadth.advancers+' up · '+dailyReport.breadth.decliners+' down'"/>
               <small>More stocks up than down means healthy broad buying.</small>
             </article>
             <article class="metric-card">
               <span>Stocks in a Long-Term Uptrend</span>
-              <strong>{{ fmtNum(dailyReport.breadth?.pct_above_sma200, 1) }}%</strong>
+              <AnalysisStatus :status="uptrendStatus(dailyReport.breadth?.pct_above_sma200)" :label="observation(dailyReport.breadth?.pct_above_sma200)==null?'Unavailable':fmtNum(dailyReport.breadth?.pct_above_sma200,1)+'%'"/>
               <small>Above 55% is healthy; below 40% means go slow on new buys.</small>
             </article>
             <article class="metric-card">
               <span>Market Fear Level</span>
-              <strong>{{ describeFearIndex(dailyReport.macro?.INDIA_VIX) }}</strong>
+              <AnalysisStatus :status="fearStatus(dailyReport.macro?.INDIA_VIX)" :label="describeFearIndex(dailyReport.macro?.INDIA_VIX)"/>
               <small>Under 15 is calm; above 22 means expect sharper daily swings.</small>
             </article>
             <article class="metric-card">
               <span>Broad Indian Market Index</span>
-              <strong>{{ fmtNum(dailyReport.macro?.NIFTY_500_TRI, 0) }}</strong>
+              <AnalysisStatus :status="observedInfo(dailyReport.macro?.NIFTY_500_TRI,{min:0})" :label="fmtNum(dailyReport.macro?.NIFTY_500_TRI,0)"/>
               <small>Tracks the top 500 listed Indian companies including dividends.</small>
             </article>
           </div>
@@ -1367,7 +1382,7 @@ watch(
             </form>
             <div v-if="ragAnswer" class="deep-memo-box">
               <p class="deep-meta">
-                {{ ragAnswer.verifiedNumbers ? 'Checked against verified market data' : 'Not enough verified data for that question' }}
+                <AnalysisStatus :status="ragAnswer.verifiedNumbers===true?'info':'unknown'" :label="ragAnswer.verifiedNumbers===true?'Checked against verified market data':'Not enough verified data for that question'"/>
               </p>
               <p class="memo-body">{{ ragAnswer.answer }}</p>
             </div>
@@ -1396,7 +1411,7 @@ watch(
             </form>
             <div v-if="deepMemo" class="deep-memo-box">
               <p class="deep-meta">
-                Verified summary · {{ deepMemo.citationCount || 0 }} checked data points
+                <AnalysisStatus :status="observation(deepMemo.citationCount)>0?'info':'unknown'" :label="observation(deepMemo.citationCount)>0?'Summary · '+deepMemo.citationCount+' cited data points':'Summary · citation evidence unavailable'"/>
               </p>
               <p class="memo-body"><strong>Bottom Line:</strong> {{ deepMemo.executiveSummary }}</p>
               <ul v-if="deepMemo.factorBreakdown?.length" class="memo-list">
@@ -1406,7 +1421,7 @@ watch(
                 <strong>Market context:</strong> {{ deepMemo.regimeContext }}
               </p>
               <div v-if="deepMemo.risks?.length" class="memo-risks">
-                <strong>Key risks to keep in mind:</strong>
+                <AnalysisStatus status="mixed" label="Key risks to keep in mind:"/>
                 <ul>
                   <li v-for="(risk, idx) in deepMemo.risks" :key="idx">{{ risk }}</li>
                 </ul>
@@ -1437,15 +1452,13 @@ watch(
               <tbody>
                 <tr v-for="s in (scoreboard.scores || []).slice(0, 12)" :key="s.symbol">
                   <td data-label="Company"><strong>{{ s.symbol }}</strong></td>
-                  <td data-label="Overall Strength">{{ fmtNum(s.compositeScore, 0) }} / 100</td>
+                  <td data-label="Overall Strength"><AnalysisStatus :status="ratingStatus(s.compositeScore)" :label="observation(s.compositeScore)==null?'Unavailable':fmtNum(s.compositeScore,0)+' / 100'"/></td>
                   <td data-label="Suggested Stance">
-                    <span class="pill-tag" :class="`pill-tag--${translateScoreStance(s.hysteresisState).tone}`">
-                      {{ translateScoreStance(s.hysteresisState).label }}
-                    </span>
+                    <AnalysisStatus :status="stanceStatus(s.hysteresisState)" :label="stanceStatus(s.hysteresisState)==='unknown'?'Unavailable':translateScoreStance(s.hysteresisState).label"/>
                   </td>
-                  <td data-label="Suggested Portfolio Share">{{ fmtNum((s.targetWeight || 0) * 100, 1) }}%</td>
-                  <td data-label="Price Trend">{{ translateFactorStrength(s.momentumZ).label }}</td>
-                  <td data-label="Business Quality">{{ translateFactorStrength(s.qualityZ).label }}</td>
+                  <td data-label="Suggested Portfolio Share"><AnalysisStatus :status="observedInfo(s.targetWeight,{min:0,max:1})" :label="observation(s.targetWeight)==null?'Unavailable':fmtNum(s.targetWeight*100,1)+'%'"/></td>
+                  <td data-label="Price Trend"><AnalysisStatus :status="factorStatus(s.momentumZ)" :label="observation(s.momentumZ)==null?'Not rated':translateFactorStrength(s.momentumZ).label"/></td>
+                  <td data-label="Business Quality"><AnalysisStatus :status="factorStatus(s.qualityZ)" :label="observation(s.qualityZ)==null?'Not rated':translateFactorStrength(s.qualityZ).label"/></td>
                   <td data-label="Next Step">
                     <button
                       type="button"
@@ -1508,30 +1521,30 @@ watch(
 
         <section v-if="backtestResult" class="deep-card">
           <h3>{{ backtestResult.demo ? 'Synthetic Example Result' : 'Historical Result (After Brokerage Costs & Indian Taxes)' }}</h3>
-          <p v-if="backtestResult.demo" class="deep-disclosure">This example uses generated prices and the baseline strategy.</p>
-          <p>Net annual return · {{ fmtPct(backtestResult.tearSheet?.netCagrPct) }}
+          <p v-if="backtestResult.demo" class="deep-disclosure"><AnalysisStatus status="forecast" label="Synthetic · not historical evidence"/> This example uses generated prices and the baseline strategy.</p>
+          <p>Net annual return · <AnalysisStatus :status="historicalResultStatus(backtestResult.tearSheet?.netCagrPct,{demo:backtestResult.demo})" :label="fmtPct(backtestResult.tearSheet?.netCagrPct)"/>
             <span v-if="backtestResult.tearSheet?.benchmarkCagrPct != null"> · Benchmark {{ fmtPct(backtestResult.tearSheet.benchmarkCagrPct) }}</span>
           </p>
           <details :open="!compact"><summary>Review assumptions and costs</summary>
           <div class="deep-metrics">
             <article class="metric-card">
               <span>Yearly Return After Tax</span>
-              <strong>{{ fmtPct(backtestResult.tearSheet?.netCagrPct) }} / year</strong>
+              <AnalysisStatus :status="historicalResultStatus(backtestResult.tearSheet?.netCagrPct,{demo:backtestResult.demo})" :label="fmtPct(backtestResult.tearSheet?.netCagrPct)+' / year'"/>
               <small>Real take-home annual pace after costs and taxes.</small>
             </article>
             <article v-if="backtestProjection" class="metric-card">
               <span>{{ formatInrPlain(backtestProjection.startInr) }} Grew To</span>
-              <strong>{{ formatInrPlain(backtestProjection.endInr) }}</strong>
+              <AnalysisStatus status="forecast" :label="formatInrPlain(backtestProjection.endInr)"/>
               <small>Estimated over {{ backtestProjection.years }} years at this pace.</small>
             </article>
             <article class="metric-card">
               <span>Worst Peak-to-Bottom Drop</span>
-              <strong>{{ fmtPct(backtestResult.tearSheet?.maxDrawdownPct) }}</strong>
+              <AnalysisStatus :status="historicalResultStatus(backtestResult.tearSheet?.maxDrawdownPct,{drawdown:true,demo:backtestResult.demo})" :label="fmtPct(backtestResult.tearSheet?.maxDrawdownPct)"/>
               <small>Deepest temporary fall you had to stay calm through.</small>
             </article>
             <article class="metric-card">
               <span>Total Fees &amp; Taxes Paid</span>
-              <strong>{{ formatInrPlain((backtestResult.totalCostsInr || 0) + (backtestResult.totalTaxesInr || 0)) }}</strong>
+              <AnalysisStatus :status="observation(backtestResult.totalCostsInr)!=null && observation(backtestResult.totalTaxesInr)!=null?'info':'unknown'" :label="observation(backtestResult.totalCostsInr)!=null && observation(backtestResult.totalTaxesInr)!=null?formatInrPlain(Number(backtestResult.totalCostsInr)+Number(backtestResult.totalTaxesInr)):'Unavailable'"/>
               <small>Includes Indian securities tax, stamp duty, and capital gains tax.</small>
             </article>
             <article class="metric-card">
@@ -1570,7 +1583,7 @@ watch(
                 <tr v-for="(lot, i) in taxLotRows" :key="i">
                   <td data-label="Company"><strong>{{ lot.symbol }}</strong></td>
                   <td data-label="Shares">{{ fmtPrivateQuantity(lot.quantity) }}</td>
-                  <td data-label="Holding period">{{ lot.holdingPeriod }}</td>
+                  <td data-label="Holding period"><AnalysisStatus :status="taxTimingStatus(lot.taxBadge || lot.holdingPeriod)" :label="lot.holdingPeriod+(lot.taxBadge?' · '+lot.taxBadge:'')"/></td>
                   <td data-label="Tax note">{{ lot.taxNote }}</td>
                 </tr>
               </tbody>
@@ -1582,7 +1595,7 @@ watch(
         </details></section>
 
         <section class="deep-card">
-          <h3>Privacy · {{ valuesHidden ? 'Values hidden' : 'Values visible' }}</h3>
+          <h3>Privacy · <AnalysisStatus :status="valuesHidden?'info':'mixed'" :label="valuesHidden ? 'Values hidden' : 'Values visible'"/></h3>
           <details :open="!compact"><summary>Manage data</summary>
           <p class="deep-disclosure">
             Holdings synced from Kite or Tickertape are stripped of personal details, encrypted with your private key, and kept for up to {{ consent?.retentionMonths || 24 }} months so you can track holding periods. You can pause or permanently delete them anytime.
@@ -1604,7 +1617,7 @@ watch(
             >
               Pause Data Use
             </button>
-            <button type="button" class="btn btn--ghost" :disabled="loading" @click="onEraseData">
+            <button type="button" class="btn btn--ghost erase-data" :disabled="loading" @click="onEraseData">
               Delete All My Saved Data
             </button>
           </div>
@@ -1614,7 +1627,7 @@ watch(
         <section class="deep-card">
           <details :open="!compact"><summary>Past signals</summary>
           <p class="deep-disclosure">
-            Tamper-proof log of previous daily stock strength rankings so you can see how scores changed over time.
+            Recorded previous daily stock strength rankings. A recorded hash alone does not verify integrity.
           </p>
           <div v-if="ledger.length" class="deep-table-wrap">
             <table class="deep-table">
@@ -1630,8 +1643,8 @@ watch(
                 <tr v-for="entry in ledger" :key="entry.id || entry.row_hash">
                   <td data-label="Date">{{ entry.signal_date }}</td>
                   <td data-label="Stock"><strong>{{ entry.symbol }}</strong></td>
-                  <td data-label="Strength Score">{{ fmtNum(entry.composite_score, 0) }} / 100</td>
-                  <td data-label="Record Proof"><code>{{ String(entry.row_hash || '').slice(0, 12) }}…</code></td>
+                  <td data-label="Strength Score"><AnalysisStatus :status="ratingStatus(entry.composite_score)" :label="observation(entry.composite_score)==null?'Unavailable':fmtNum(entry.composite_score,0)+' / 100'"/></td>
+                  <td data-label="Record Proof"><AnalysisStatus :status="recordStatus(entry.row_hash)" :label="recordStatus(entry.row_hash)==='info'?String(entry.row_hash).slice(0,12)+'… · Hash recorded':'Hash unavailable'"/></td>
                 </tr>
               </tbody>
             </table>
@@ -1639,11 +1652,15 @@ watch(
           <p v-else class="deep-disclosure">No past signal records published yet.</p>
         </details></section>
       </div>
+      </div>
     </template>
   </section>
 </template>
 
 <style scoped>
+.semantic-text{color:var(--da-signal);font-weight:600}
+.erase-data{color:var(--da-critical);border-color:var(--da-critical)}
+
 .deep-analysis {
   display: flex;
   flex-direction: column;
@@ -2371,5 +2388,19 @@ watch(
   .tools-toggle{display:block}
   .compact .signed{display:none}
   .tool-tab{display:none}
+}
+.deep-search .compare-entry {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  flex:none; width:auto; white-space:nowrap; color:var(--accent-text);
+  border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));
+  background:var(--accent-soft); padding-inline:14px;
+}
+.deep-search .compare-entry:hover { border-color:var(--accent); background:var(--canvas-lift) }
+.compact .deep-search {align-items:stretch}
+.compact .deep-search :is(.btn,input) {min-height:42px;height:42px;box-sizing:border-box}
+@media(max-width:620px){
+  .deep-search .compare-entry span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .deep-search .compare-entry {width:42px;padding:0}
+  .compact .deep-search .btn--primary {padding-inline:10px;font-size:14px;min-width:0}
 }
 </style>

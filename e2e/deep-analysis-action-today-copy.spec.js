@@ -86,7 +86,8 @@ test('a right-sized holding shows Keep holding instead of a ₹0 trade amount', 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
-  await page.getByRole('button', { name: /#2 INFY/ }).click();
+  await page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' })
+    .getByRole('button', { name: /^INFY(?:\s|$)/ }).click();
   await expect(page.getByText('What to do today')).toBeVisible();
   await expect(page.getByText('Keep holding', { exact: true })).toBeVisible();
   await expect(page.getByText('₹0 today (Keep holding)')).toHaveCount(0);

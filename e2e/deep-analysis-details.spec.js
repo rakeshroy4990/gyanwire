@@ -1,0 +1,20 @@
+import {test,expect} from './fixtures/deepAnalysisTest.js';
+for(const width of [320,390,430,1280,1440]) test('detail semantic badges at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.goto('/__fixtures__/analysis-details.html');
+  await page.getByText('All periods and metrics',{exact:true}).click();
+  await expect(page.locator('.growth-table [data-da-status="weak"]').first()).toBeVisible();
+  await expect(page.locator('.growth-table [data-da-status="unknown"]').first()).toBeVisible();
+  await expect(page.locator('.research-panel').first().locator('[data-da-status="positive"]').first()).toBeVisible();
+  await expect(page.locator('.research-panel').nth(1).locator('[data-da-status="weak"]').first()).toContainText('Premium');
+  await expect(page.locator('.standing-comparison')).toContainText('Tied #2 of 4');
+  await expect(page.getByRole('region',{name:/1-year forecast/}).locator('[data-da-status="forecast"]').first()).toBeVisible();
+  await expect(page.getByRole('region',{name:/1-year forecast/})).toContainText('Projected downside');
+  const dividend=page.getByRole('article',{name:'Dividend'});
+  await expect(dividend).toContainText('Payout change unavailable');
+  await expect(dividend.locator('[data-da-status="positive"]')).toBeVisible();
+  await page.getByRole('button',{name:'Toggle privacy'}).click();
+  await expect(dividend).not.toContainText('₹500');
+  await page.getByRole('button',{name:'Switch theme'}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+});

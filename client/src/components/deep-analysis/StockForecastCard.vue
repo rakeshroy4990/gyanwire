@@ -1,4 +1,5 @@
 <script setup>
+import AnalysisStatus from './AnalysisStatus.vue';
 import { computed } from 'vue';
 import { stockForecastHeadline, trendForecastSuppressed } from '../../utils/deepAnalysisStockForecast.js';
 
@@ -22,17 +23,22 @@ const heading = computed(() => {
         <p
           v-if="headline.label"
           class="stock-forecast__rise"
-          :class="{ 'stock-forecast__rise--down': Math.round(headline.pct * 10) < 0 }"
+          data-da-status="forecast"
         >{{ headline.label }}</p>
       </div>
     </div>
 
     <template v-if="headline">
       <p class="stock-forecast__basis">{{ headline.basis }}</p>
+      <div class="stock-forecast__signals">
+        <AnalysisStatus status="forecast" label="Projected price change"/>
+        <AnalysisStatus :status="headline.pct<0?'weak':'info'" :label="headline.pct<0?'Projected downside':headline.pct>0?'Projected upside':'Flat projection'"/>
+        <AnalysisStatus :status="view.status==='ready'&&view.dateBasis==='consensus'?'info':'mixed'" :label="view.status==='ready'&&view.dateBasis==='consensus'?'Dated targets · forecast uncertainty remains':'Low confidence / date unconfirmed'"/>
+      </div>
       <p class="stock-forecast__note">{{ headline.description }}</p>
     </template>
     <p v-else-if="trendForecastSuppressed(view)" class="stock-forecast__note" role="status">
-      <strong>Unreliable trend.</strong> Extreme extrapolation withheld. Review actual price history.
+      <AnalysisStatus status="mixed" label="Unreliable trend."/> Extreme extrapolation withheld. Review actual price history.
     </p>
     <p v-else-if="view.status === 'loading'" class="stock-forecast__note" role="status">
       {{ view.message || `Reading the 1-year forecast for ${view.symbol}…` }}
@@ -125,12 +131,10 @@ const heading = computed(() => {
   font-size: 2rem;
   font-weight: 700;
   line-height: 1.1;
-  color: var(--good);
+  color: var(--da-forecast);
 }
 
-.stock-forecast__rise--down {
-  color: var(--danger);
-}
+.stock-forecast__signals{display:flex;gap:5px;flex-wrap:wrap;}
 
 .stock-forecast__note {
   margin: 0;

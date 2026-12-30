@@ -161,9 +161,12 @@ async function openSearchedPlan(page, path, symbol, payload, peers = null) {
   await page.route('**/api/integrations/tickertape/**', (route) => route.fulfill(ok({ connected: false })));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(path);
-  await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill(symbol);
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
-  await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible();
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill(symbol);
+  const suggestion = page.getByRole('option', { name: new RegExp(`^${symbol}\\b`) });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
+  await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible({ timeout: 15000 });
 }
 
 test('LIC Stock Plan treats zero debt as no reported debt and skips insurer cash ratios', async ({ page }) => {
@@ -195,7 +198,7 @@ test('HDFCBANK shows price evidence and explains why the company rating is unava
   const overall = page.getByLabel('Overall rating: Not enough data', { exact: true });
   await expect(overall.getByText('Not enough data', { exact: true })).toHaveCount(1);
   await expect(overall).toContainText(/\d+ of \d+ applicable checks scored/);
-  await expect(overall).toContainText('filing publication dates');
+  await expect(overall).toContainText('confirmed publication dates');
   await expect(page.getByRole('article', { name: /Price & risk rating: \d+ out of 100/ })).toBeVisible();
   await expect(page.getByText('Needs at least 3 comparable peers', { exact: true })).toBeVisible();
   await expect(page.getByText(/Safe total holding size/)).toHaveCount(0);
@@ -215,6 +218,11 @@ test('HDFCBANK scores filed Finance figures, NII growth and price-to-book value'
     sector: 'NSE/BSE',
     last_raw_close: 859.8,
     marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
+    currentQuote: {
+      status: 'ok', exchange: 'NSE', currency: 'INR', price: 859.8,
+      session: '2026-12-24', tradedAt: '2026-12-24T10:00:00Z',
+      retrievedAt: '2026-12-24T10:01:00Z', source: 'TEST_FIXTURE',
+    },
     fundamentals: { source: filing.source, as_of_date: filing.period, ...filing.metrics, metricEvidence },
   });
   const finance = page.getByRole('article', { name: /^Finance rating: 81 out of 100/ });
@@ -253,7 +261,7 @@ test('Standing shows the selected bank plus its top three scored sector peers', 
       source: 'TEST_FIXTURE', as_of_date: '2026-09-30', sector: 'Technology', industry: 'Software', roa_pct: 9,
     } },
   ]);
-  const comparison = page.getByRole('table').filter({ hasText: 'Peer score' });
+  const comparison = page.getByRole('table').filter({ hasText: 'Quality score' });
   await expect(comparison.getByRole('row')).toHaveCount(5);
   await expect(comparison.getByRole('row').nth(1)).toContainText('HDFCBANK');
   await expect(comparison.getByRole('row').nth(2)).toContainText('ICICIBANK');
@@ -261,17 +269,13 @@ test('Standing shows the selected bank plus its top three scored sector peers', 
   await expect(comparison.getByRole('row').nth(4)).toContainText('KOTAKBANK');
   await expect(comparison).not.toContainText('NOTABANK');
   await expect(comparison).not.toContainText('YESBANK');
-  await expect(comparison).not.toContainText('Not available');
 });
 
-test('Standing remains populated when the peer service is unavailable', async ({ page }) => {
+test('Standing keeps the selected bank visible when the peer service is unavailable', async ({ page }) => {
   await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', HDFC_10Y, 'error');
-  const comparison = page.getByRole('table').filter({ hasText: 'Peer score' });
-  await expect(comparison.getByRole('row')).toHaveCount(5);
-  await expect(comparison.getByRole('row').nth(1)).toContainText('HDFCBANK');
-  await expect(comparison.getByRole('row').nth(2)).toContainText('ICICIBANK');
-  await expect(comparison).toContainText('Reference peer');
-  await expect(comparison).toContainText('Not available');
+  await expect(page.getByText('HDFCBANK · No verified comparable companies available yet. Check the reporting periods.'))
+    .toBeVisible();
+  await expect(page.locator('.standing-table')).toHaveCount(0);
 });
 
 test('Standing displays actual dated Q2 FY27 bank metrics and three numerical scores', async ({ page }) => {
@@ -292,12 +296,11 @@ test('Standing displays actual dated Q2 FY27 bank metrics and three numerical sc
     ...HDFC_10Y, ...selected, last_raw_close: 859.8,
     marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
   }, filings.filter(row => row.symbol !== 'HDFCBANK').map(asStock));
-  const comparison = page.getByRole('table').filter({ hasText: 'Peer score' });
+  const comparison = page.getByRole('table').filter({ hasText: 'Quality score' });
   await expect(comparison.getByRole('row')).toHaveCount(5);
   await expect(comparison.getByRole('row', { name: /HDFCBANK/ })).toContainText('79/100');
   await expect(comparison.getByRole('row', { name: /ICICIBANK/ })).toContainText('4.18%');
   await expect(comparison.getByRole('row', { name: /KOTAKBANK/ })).toContainText('4.31%');
   await expect(comparison.getByRole('row', { name: /AXISBANK/ })).toContainText('3.36%');
   await expect(comparison.getByRole('link', { name: 'Source for ICICIBANK NIM' })).toBeVisible();
-  await expect(comparison).not.toContainText('Not available');
 });

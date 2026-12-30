@@ -28,7 +28,7 @@ function scoredMetrics(stock, asOfToday, requirePublication = false) {
     if (row.status !== 'ok' || row.score == null) continue;
     scores[row.id] = row.score;
     metrics[row.id] = {
-      label: row.id === 'nii' ? 'NII growth' : row.title,
+      id:row.id,score:row.score, label: row.id === 'nii' ? 'NII growth' : row.title,
       value: row.id === 'nii' ? `${fundamentals.nii_yoy_pct}% YoY` : row.headlineValue,
       period: row.period, sourceUrl: row.sourceUrl, comparisonSourceUrl: row.comparisonSourceUrl, calculation: row.calculation,
     };

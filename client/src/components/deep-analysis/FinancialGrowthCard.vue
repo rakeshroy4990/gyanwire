@@ -1,10 +1,12 @@
 <script setup>
 import { computed } from 'vue';
+import AnalysisStatus from './AnalysisStatus.vue';
+import {ratingStatus} from '../../utils/deepAnalysisStatus.js';
+import {directionStatus} from '../../utils/deepAnalysisDetailStatus.js';
 import { growthBand } from '../../utils/deepAnalysisSummary.js';
 const props = defineProps({ growth: { type: Object, default: null } });
 const pct = value => value == null ? '—' : `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
 const score = value => value == null ? '—' : value.toFixed(1);
-const tone = value => value == null ? '' : value < 0 ? 'negative' : value > 0 ? 'positive' : '';
 const band = computed(() => growthBand(props.growth?.score));
 const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?.type));
 </script>
@@ -17,7 +19,7 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
         <p>Business expansion and earnings growth, independent of share-price returns.</p>
       </div>
       <div v-if="!growth.unsupported" class="growth-summary">
-        <div><strong>{{ score(growth.score) }}<small v-if="growth.score != null">/10</small></strong><span>{{ band }}</span></div>
+        <div><strong>{{ score(growth.score) }}<small v-if="growth.score != null">/10</small></strong><AnalysisStatus :status="ratingStatus(growth.score,10)" :label="band" :provisional="growth.provisional"/></div>
         <div><strong>{{ growth.coverage }}%</strong><span>Weighted data coverage</span></div>
         <div><strong>{{ growth.rank == null ? '—' : '#' + growth.rank }}<small v-if="growth.rank != null"> / {{ growth.ranking.length }}</small></strong><span>Comparable peer rank</span></div>
       </div>
@@ -38,16 +40,16 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
           <tbody>
             <tr v-for="row in growth.rows" :key="row.id">
               <th scope="row">{{ row.label }}<small>{{ row.weight }}% weight</small></th>
-              <td v-for="key in ['recent', 1, 3, 5]" :key="key" :class="tone(row.values[key]?.value)">
+              <td v-for="key in ['recent', 1, 3, 5]" :key="key">
                 <template v-if="row.values[key]">
-                  <strong>{{ pct(row.values[key].value) }}</strong>
+                  <AnalysisStatus :status="directionStatus(row.values[key].value)" :label="pct(row.values[key].value)" :provisional="!row.values[key].verified"/>
                   <small>{{ row.values[key].period }}</small>
                   <small v-if="row.primary?.key === row.values[key].key" class="growth-used">Scored</small>
                 </template>
-                <span v-else aria-label="Not available">—</span>
+                <AnalysisStatus v-else status="unknown" label="Unavailable"/>
               </td>
-              <td :class="tone(row.acceleration)"><template v-if="row.acceleration != null">{{ row.acceleration > 0 ? '+' : '' }}{{ row.acceleration.toFixed(1) }} pp<small>{{ row.acceleration > 0 ? 'Accelerating' : row.acceleration < 0 ? 'Slowing' : 'Steady' }}</small></template><span v-else aria-label="Not available">—</span></td>
-              <td><strong>{{ score(row.score) }}</strong><small v-if="row.primary">{{ row.primary.verified ? 'Filed' : 'Provider' }}</small></td>
+              <td><template v-if="row.acceleration != null"><AnalysisStatus :status="directionStatus(row.acceleration)" :label="(row.acceleration>0?'+':'')+row.acceleration.toFixed(1)+' pp'"/><small>{{ row.acceleration > 0 ? 'Accelerating' : row.acceleration < 0 ? 'Slowing' : 'Steady' }}</small></template><AnalysisStatus v-else status="unknown" label="Unavailable"/></td>
+              <td><AnalysisStatus :status="ratingStatus(row.score,10)" :label="row.score==null?'Unscored':score(row.score)+'/10'" :provisional="row.primary && !row.primary.verified"/><small v-if="row.primary">{{ row.primary.verified ? 'Filed' : 'Provider' }}</small></td>
             </tr>
           </tbody>
         </table>
@@ -76,7 +78,7 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
           <div v-for="peer in growth.ranking" :key="peer.symbol" class="growth-peer" :class="{ 'growth-peer-current': peer.current }">
             <span>{{ peer.symbol }}<small v-if="peer.current"> (selected)</small></span>
             <div class="growth-track"><div :style="{ width: (peer.score * 10) + '%' }" /></div>
-            <strong>{{ score(peer.score) }}</strong>
+            <AnalysisStatus :status="ratingStatus(peer.score,10)" :label="score(peer.score)"/>
           </div>
         </template>
       </div>

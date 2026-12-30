@@ -7,6 +7,9 @@ function ok(data) {
 
 const RELIANCE_10Y = {
   symbol: 'RELIANCE',
+  exchange: 'NSE',
+  series: 'EQ',
+  listingId: 1,
   sector: 'Energy',
   found: true,
   source: 'DUCKDB_YAHOO_CACHE',
@@ -15,6 +18,12 @@ const RELIANCE_10Y = {
   start_date: '2016-12-26',
   end_date: '2026-12-24',
   last_raw_close: 960,
+  marketSession: { latestCompletedSession: '2026-12-24', asOf: '2026-12-24' },
+  currentQuote: {
+    status: 'ok', exchange: 'NSE', currency: 'INR', price: 960,
+    session: '2026-12-24', tradedAt: '2026-12-24T10:00:00Z', retrievedAt: '2026-12-24T10:01:00Z',
+    source: 'E2E fixture',
+  },
   drawdownRecovered: true,
   cagrPct: 14.2,
   annualizedVolPct: 22.0,
@@ -38,8 +47,17 @@ const RELIANCE_10Y = {
 async function mockDeepAnalysisPlan(page) {
   await page.route('**/api/analytics/**', (route) => route.fulfill(ok({})));
   await page.route('**/api/analytics/symbols', (route) => route.fulfill(ok(['RELIANCE'])));
+  await page.route('**/api/analytics/symbols/resolve**', (route) => route.fulfill(ok({ matches: [{ symbol: 'RELIANCE', exchange: 'NSE', series: 'EQ', companyName: 'Reliance Industries Ltd', listingId: 1 }] })));
   await page.route('**/api/analytics/stocks/**/10y**', (route) => route.fulfill(ok(RELIANCE_10Y)));
-  await page.route('**/api/integrations/kite/**', (route) => route.fulfill(ok({ connected: false, holdings: [] })));
+  await page.route('**/api/integrations/kite/**', (route) => route.fulfill(ok({ connected: true })));
+  await page.route('**/api/integrations/kite/status', (route) => route.fulfill(ok({ connected: true })));
+  await page.route('**/api/integrations/kite/data', (route) => route.fulfill(ok({
+    saved: true,
+    results: [
+      { name: 'get_holdings', ok: true, data: [{ tradingsymbol: 'RELIANCE', quantity: 10, average_price: 900, last_price: 960, pnl: 600 }] },
+      { name: 'get_margins', ok: true, data: { equity: { available: { cash: 50000 }, utilised: { cash: 0 } } } },
+    ],
+  })));
   await page.route('**/api/integrations/tickertape/**', (route) => route.fulfill(ok({})));
   await page.route('**/api/integrations/tickertape/brief', (route) => route.fulfill(ok({
     holdings: [{
@@ -60,10 +78,13 @@ test('Kite Deep Analysis shows analyst buy, hold, and sell ranges with a price r
   await mockDeepAnalysisPlan(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('REL');
+  await page.getByRole('option', { name: /RELIANCE/ }).click();
 
   const card = page.getByRole('region', { name: 'Analyst targets for RELIANCE' });
   await expect(card.getByRole('heading', { name: 'Analyst targets for RELIANCE' })).toBeVisible();
-  await expect(card.getByText('Hold', { exact: true })).toBeVisible();
+  await expect(card.getByText('Hold · Analyst view', { exact: true })).toBeVisible();
   await expect(card.getByText('Add range', { exact: true })).toBeVisible();
   await expect(card.getByText('₹830–₹878.18')).toBeVisible();
   await expect(card.getByText('Hold range', { exact: true })).toBeVisible();
@@ -76,12 +97,10 @@ test('Kite Deep Analysis shows analyst buy, hold, and sell ranges with a price r
   await expect(card.getByText('High', { exact: true })).toBeVisible();
   await expect(card.getByText(/−13\.5%|−13\.54%/)).toBeVisible();
 
-  const zones = page.getByRole('region', { name: 'Price zones for buying, holding, and reviewing valuation' });
-  await expect(zones.getByRole('heading', { name: 'Price Zones Map for RELIANCE' })).toBeVisible();
-  await expect(zones.getByText('Today’s share price', { exact: true })).toBeVisible();
-  await expect(zones.getByText('Review level', { exact: true })).toBeVisible();
-  await expect(zones.getByText('₹830–₹878.18')).toBeVisible();
-  await expect(zones.getByText('This analyst target scenario spans the published low to the mean divided by 1.10.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Stock verdict and next step summary' }))
+    .toContainText('Action advice is paused');
+  await expect(page.getByRole('region', { name: 'Price zones for buying, holding, and reviewing valuation' }))
+    .toHaveCount(0);
   await page.getByRole('heading', { name: 'Analyst targets for RELIANCE' }).click();
   await expect(card.getByText('Add range', { exact: true })).toHaveCount(0);
   await page.getByRole('heading', { name: 'Analyst targets for RELIANCE' }).click();

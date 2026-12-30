@@ -76,3 +76,25 @@ it('shows personal impacts on every compact row, even when company evidence is m
   expect(masked).not.toContain('₹615');
   expect(masked).toContain('Yield on cost ••••%');
 });
+
+it('renders the final state, not a stale rating tone, in the actual summary',async()=>{
+  const html=await render('complete',{growth:{score:6.3,coverage:67,rows:[],provisional:true},
+    plan:{actionAdviceBlocked:true, action:{},overallRating:{score:50,label:'Mixed'},ratingSections:[
+      {id:'finance',score:80,checks:[]},{id:'value',score:55,checks:[]},
+      {id:'price',score:44,checks:[]},{id:'standing',score:90,checks:[]},
+    ]},peerState:'failed'});
+  expect(html).toMatch(/data-da-status="mixed"[^>]*>.*Mixed · 50\/100/);
+  expect(html).toMatch(/data-da-status="positive" data-provisional="true"[^>]*>.*Provisional · Healthy · 6.3\/10/);
+  expect(html).toMatch(/data-da-status="unknown"[^>]*>.*Request failed/);
+});
+
+it('colours a verified last-place peer rank separately from strong absolute business quality',async()=>{
+  const check={id:'peerRank',score:79,rankEligible:true,hasData:true,status:'ok',rankPosition:4,peerCount:3,statusLabel:'#4 of 4 same-type companies'};
+  const stock=analysisFixture('complete');
+  const plan={actionAdviceBlocked:true,action:{},ratingSections:[{id:'standing',score:79,checks:[check]}]};
+  const summary=buildAnalysisSummary({stock,availability:analysisAvailability(stock),plan,hidden:true,peerState:'ready'});
+  expect(summary.rows.find(r=>r.id==='standing')).toMatchObject({score:79,status:'weak',label:'#4 of 4 same-type companies'});
+  const html=await render('complete',{plan,peerState:'ready'});
+  expect(html).toMatch(/data-da-status="weak"[^>]*>.*#4 of 4 same-type companies/);
+  expect(html).toContain('79/100 comparable business quality');
+});

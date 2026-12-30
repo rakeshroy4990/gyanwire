@@ -1,0 +1,40 @@
+/* Analysis meaning is independent of navigation and trading-action colours. */
+:root {
+  --da-positive: #6EE7B7;
+  --da-mixed: #FCD34D;
+  --da-weak: #FDBA74;
+  --da-critical: #FCA5A5;
+  --da-info: #93C5FD;
+  --da-forecast: #D8B4FE;
+  --da-unknown: #CBD5E1;
+}
+:root[data-theme="light"] {
+  --da-positive: #047857;
+  --da-mixed: #92400E;
+  --da-weak: #C2410C;
+  --da-critical: #B91C1C;
+  --da-info: #1D4ED8;
+  --da-forecast: #7E22CE;
+  --da-unknown: #475569;
+}
+[data-da-status="positive"] { --da-signal: var(--da-positive); }
+[data-da-status="mixed"] { --da-signal: var(--da-mixed); }
+[data-da-status="weak"] { --da-signal: var(--da-weak); }
+[data-da-status="critical"] { --da-signal: var(--da-critical); }
+[data-da-status="info"] { --da-signal: var(--da-info); }
+[data-da-status="forecast"] { --da-signal: var(--da-forecast); }
+[data-da-status="unknown"] { --da-signal: var(--da-unknown); }
+.da-status {
+  display:inline-flex; align-items:baseline; gap:.35em; flex-wrap:nowrap;
+  max-width:100%; min-width:0; color:var(--da-signal,var(--da-unknown));
+  background:color-mix(in srgb,var(--da-signal,var(--da-unknown)) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--da-signal,var(--da-unknown)) 26%,transparent);
+  border-radius:6px; padding:2px 6px; font-weight:600; line-height:1.4;
+  overflow-wrap:anywhere;
+}
+.da-status > span:first-child { flex:none; }
+.da-status > span:last-child { min-width:0; }
+.da-status[data-provisional="true"] { border-style:dashed; }
+@media (forced-colors:active) {
+  .da-status { color:CanvasText; background:Canvas; border-color:CanvasText; }
+}

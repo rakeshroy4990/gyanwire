@@ -5,4 +5,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5180',
   },
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:5180',
+    reuseExistingServer: true,
+  },
 });

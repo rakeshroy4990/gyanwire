@@ -1,4 +1,5 @@
 <script setup>
+import AnalysisStatus from './AnalysisStatus.vue';
 import { computed, ref } from 'vue';
 
 const props = defineProps({
@@ -10,14 +11,6 @@ const open = ref(true);
 const heading = computed(() => {
   const symbol = props.view?.symbol || '';
   return symbol ? `Analyst targets for ${symbol}` : 'Analyst targets';
-});
-
-const rankClass = computed(() => {
-  const rank = String(props.view?.rank || '').toLowerCase();
-  if (rank === 'buying') return 'rank-pill--buying';
-  if (rank === 'hold') return 'rank-pill--hold';
-  if (rank === 'selling') return 'rank-pill--selling';
-  return '';
 });
 
 const analystsLabel = computed(() => {
@@ -64,7 +57,7 @@ const analystsLabel = computed(() => {
 
       <template v-else-if="view.status === 'ready'">
         <div v-if="view.rank || view.priceLabel" class="analyst-targets__rank-row">
-          <span v-if="view.rank" class="rank-pill" :class="rankClass">{{ view.rank }}</span>
+          <AnalysisStatus v-if="view.rank" :status="view.statusLabel==='Stale'||!view.asOf?'unknown':'forecast'" :label="view.rank+' · Analyst view'"/>
           <span v-if="view.priceLabel" class="analyst-targets__price">
             Today’s share price {{ view.priceLabel }}
           </span>
@@ -76,15 +69,15 @@ const analystsLabel = computed(() => {
         </p>
 
         <div v-if="view.buying || view.holding || view.selling" class="range-grid">
-          <article v-if="view.buying" class="range-tile range-tile--buying">
+          <article v-if="view.buying" class="range-tile range-tile--buying" data-da-status="forecast">
             <span class="range-tile__tag">Add range</span>
             <strong>{{ view.buying }}</strong>
           </article>
-          <article v-if="view.holding" class="range-tile range-tile--hold">
+          <article v-if="view.holding" class="range-tile range-tile--hold" data-da-status="mixed">
             <span class="range-tile__tag">Hold range</span>
             <strong>{{ view.holding }}</strong>
           </article>
-          <article v-if="view.selling" class="range-tile range-tile--selling">
+          <article v-if="view.selling" class="range-tile range-tile--selling" data-da-status="weak">
             <span class="range-tile__tag">Review valuation</span>
             <strong>{{ view.selling }}</strong>
           </article>
@@ -252,9 +245,9 @@ const analystsLabel = computed(() => {
   gap: 0.25rem;
 }
 
-.range-tile--buying { border-top-color: var(--good); }
-.range-tile--hold { border-top-color: var(--warn); }
-.range-tile--selling { border-top-color: var(--danger); }
+.range-tile--buying { border-top-color: var(--da-forecast); }
+.range-tile--hold { border-top-color: var(--da-mixed); }
+.range-tile--selling { border-top-color: var(--da-weak); }
 
 .range-tile__tag {
   font-size: 0.75rem;

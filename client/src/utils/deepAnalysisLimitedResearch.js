@@ -47,7 +47,7 @@ export function limitedHealth(stock, model) {
   const m=all.reduce((a,b)=>b.score<a.score?b:a);
   const band=scoreLabel(m.score), c=check(m);
   const checks=all.map(x=>x===m?c:check(x));
-  return {state:'partial',provisional:true,label:`${m.title} · ${m.score}/100`,tone:band.tone,
+  return {score:m.score,state:'partial',provisional:true,label:`${m.title} · ${m.score}/100`,tone:band.tone,
     reason:`${m.title} ${c.headlineValue} · ${band.label} on this metric`,checks,evidenceIds:[c.id],asOf:m.period,
     actionLabel:'Review financials',method:'Limited financial metric score. Full financial health requires comparable profitability and resilience evidence; missing checks are not assigned a score.'};
 }
@@ -58,7 +58,7 @@ export function limitedValuation(stock, model, partialCheck) {
     const ratio=current/median, score=ratio<=.9?86:ratio<=1.15?68:ratio<=1.4?46:28;
     const c={...partialCheck,score,statusLabel:'Limited peer multiple score',evidenceBasis:'provisional_research',
       plainMeaning:`Relative multiple compared with ${peers.length} direct peer(s). Small sample; no industry-wide valuation or fair value inferred.`};
-    return {state:'partial',provisional:true,label:`Peer comparison · ${score}/100`,tone:scoreLabel(score).tone,reason:`${c.headlineValue} · ${peers.length} peer(s)`,
+    return {score,state:'partial',provisional:true,label:`Peer comparison · ${score}/100`,tone:scoreLabel(score).tone,reason:`${c.headlineValue} · ${peers.length} peer(s)`,
       checks:[c],evidenceIds:[c.id],asOf:c.asOf,actionLabel:'Compare direct peers',method:c.plainMeaning};
   }
   const pe=currentCompanyObservation(stock,'trailing_pe'), eps=currentCompanyObservation(stock,'eps_ttm');
@@ -75,7 +75,7 @@ export function limitedValuation(stock, model, partialCheck) {
     const score=ratio<=1?88:ratio<=1.3?70:ratio<=1.8?48:28;
     const c={...check({...pb,score,unit:'x'},'P/B model comparison'),id:'research_pb_model',
       headlineValue:`${fmt(pb.value)}x vs ${fmt(reference)}x model`,plainMeaning:`ROE ${fmt(roe.value)}%. Reference = max(0.4, (ROE − 6%) ÷ (12% − 6%)). Assumes stable ROE, 12% cost of equity and 6% long-run growth. Hypothetical screen; not fair value.`};
-    return {state:'partial',provisional:true,label:`P/B model · ${score}/100`,tone:scoreLabel(score).tone,reason:c.headlineValue,
+    return {score,state:'partial',provisional:true,label:`P/B model · ${score}/100`,tone:scoreLabel(score).tone,reason:c.headlineValue,
       checks:[c],evidenceIds:[c.id],asOf:pb.asOf,actionLabel:'Check valuation basis',method:c.plainMeaning};
   }
   const yieldPct=100/pe.value;
@@ -84,7 +84,7 @@ export function limitedValuation(stock, model, partialCheck) {
   const band=scoreLabel(score);
   const c={...check({...pe,score,unit:'%'},'Trailing earnings yield'),id:'research_earnings_yield',headlineValue:`${fmt(yieldPct)}%`,
     plainMeaning:`100 ÷ trailing P/E (${fmt(pe.value)}x). Fixed screening bands: 8%+ = 86, 6%+ = 72, 4%+ = 55, 2%+ = 38, below 2% = 22. Not dividend yield, expected return, or fair value.`};
-  return {state:'partial',provisional:true,label:`Earnings yield · ${score}/100`,tone:band.tone,
+  return {score,state:'partial',provisional:true,label:`Earnings yield · ${score}/100`,tone:band.tone,
     reason:`${fmt(pe.value)}x trailing P/E · ${fmt(yieldPct)}% earnings yield`,checks:[c],evidenceIds:[c.id],asOf:pe.asOf,
     actionLabel:'Check valuation basis',method:'Absolute trailing earnings-yield screen only. Industry multiples or own valuation history are required for a relative valuation assessment. Growth and risk are not reflected in this screen.'};
 }

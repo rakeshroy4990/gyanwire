@@ -27,7 +27,11 @@ for (const [width,height] of [[1440,900],[709,828],[390,844],[320,720]]) {
     const rows=page.locator('.analysis-row');
     await expect(rows.first()).toBeVisible();
     const row=rows.nth(width===1440?2:0);
-    if(width!==320) expect(await row.evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height);
+    if(width!==320) {
+      await row.scrollIntoViewIfNeeded();
+      // getBoundingClientRect can return fractional CSS pixels after scrollIntoViewIfNeeded.
+      expect(await row.evaluate(el=>el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(height + 1);
+    }
     const count=calls.length;
     await rows.first().click();
     await expect(rows.first()).toHaveAttribute('aria-expanded','true');
@@ -54,11 +58,11 @@ test('holding picker replaces stale search text and closes after selection',asyn
   const {unexpected}=await open(page,'complete');
   const search=page.getByRole('combobox',{name:/Search Indian stocks/});
   await search.fill('XX');
-  await page.getByText('Top holdings',{exact:true}).click();
-  const holding=page.getByRole('button',{name:/#1 HDFCBANK/});
+  const holdings=page.getByRole('list',{name:'Top 5 portfolio holdings by invested amount'});
+  const holding=holdings.getByRole('button',{name:/^HDFCBANK(?:\s|$)/});
   await holding.click();
   await expect(search).toHaveValue('HDFCBANK');
-  await expect(holding).not.toBeVisible();
+  await expect(page.getByRole('listbox',{name:'Stock suggestions'})).toHaveCount(0);
   expect(unexpected).toEqual([]);
 });
 

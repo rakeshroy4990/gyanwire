@@ -179,12 +179,13 @@ export function summarizePortfolioHoldings(holdings) {
       const differentVenues = existing.exchange && exchange && existing.exchange !== exchange;
       // A shared ISIN identifies the issuer, not the venue where the shares were bought.
       // Keep venue-specific lots from inheriting whichever exchange happened to arrive first.
-      if ((existing.isin && isin && existing.isin !== isin) || differentVenues) {
+      if ((existing.isin && isin && existing.isin !== isin) || ((differentVenues || existing.multiVenue) && !(isin && isin === existing.isin))) {
         conflicts.add(symbol);
         merged.delete(symbol);
         continue;
       }
-      existing.exchange ||= exchange;
+      if (differentVenues) existing.multiVenue = true;
+      existing.exchange = existing.multiVenue ? '' : existing.exchange || exchange;
       existing.isin ||= isin;
       const prevInvested = existing.investedValue || 0;
       const addInvested = avg != null && quantity > 0 ? avg * quantity : (pnl != null ? value - pnl : 0);
@@ -196,7 +197,10 @@ export function summarizePortfolioHoldings(holdings) {
       existing.mtfQty = addNullable(existing.mtfQty, buckets.mtfQty);
       existing.sellableQty = addNullable(existing.sellableQty, buckets.sellableQty);
       existing.investedValue = prevInvested + Math.max(0, addInvested);
-      if (price != null && price > 0) {
+      if (existing.multiVenue) {
+        existing.price = null;
+        existing.quoteSession = null;
+      } else if (price != null && price > 0) {
         existing.price = price;
         existing.quoteSession = row.quoteSession ?? null;
       }
