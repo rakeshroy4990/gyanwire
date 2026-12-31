@@ -2,6 +2,7 @@ import { shallowReactive, ref, onScopeDispose } from 'vue';
 import { fetchStock10YAnalytics, fetchSavedStockPeers } from '../services/analytics.service.js';
 import { useHoldingBrief } from './useHoldingBrief.js';
 import { analysisAvailability } from '../utils/deepAnalysisAvailability.js';
+import { pollPeerSnapshots } from '../utils/peerRefreshPolling.js';
 
 export function sameEquity(a, b) {
   if (a.isin && b.isin) return a.isin.toUpperCase() === b.isin.toUpperCase();
@@ -38,12 +39,16 @@ export function useStockComparison(years, load = loadComparisonStock) {
       const controller = new AbortController();
       Object.assign(row, { state:'loading', controller });
       running++;
-      load(row.listing, years(), controller.signal).then(data => {
+      const lookback=years();
+      load(row.listing, lookback, controller.signal).then(data => {
         if (controller.signal.aborted) return;
         if (rows.some(other => other !== row && sameEquity(other.data?.stock || other.listing, data.stock))) {
           throw new Error('Duplicate equity. Remove one listing.');
         }
         Object.assign(row, { state:'ready', data });
+        pollPeerSnapshots({signal:controller.signal,getRows:()=>row.data?.peers || [],
+          request:signal=>fetchSavedStockPeers([],lookback,data.stock.symbol,data.stock.fundamentals?.sector || data.stock.sector,data.stock.listingId,signal),
+          update:peers=>{if(!controller.signal.aborted) row.data={...row.data,peers};}});
       }).catch(error => {
         if (!controller.signal.aborted) Object.assign(row, { state:'error', error:error.message });
       }).finally(() => { running--; drain(); });

@@ -1,6 +1,7 @@
 import { resolvedIssuer } from "./deepAnalysisAvailability.js";
 // A research-only financial growth score. Never feeds trade sizing or price-based ratings.
-import { comparableTaxonomy, knownTaxonomy } from './deepAnalysisTaxonomy.js';
+import { comparableTaxonomy, knownTaxonomy, samePeerIndustry } from './deepAnalysisTaxonomy.js';
+import { buildPeerUniverse } from './deepAnalysisPeerUniverse.js';
 import { businessTypeFromStock } from './deepAnalysisBusinessType.js';
 
 const annual = (id, label, weight, recent = null) => ({ id, label, weight, recent, annual: true });
@@ -132,14 +133,12 @@ export function buildFinancialGrowth({ stock, peers = [], asOf = new Date().toIS
   const rows = profile(stock, cutoff, type);
   const overall = weighted(rows);
   const candidates = new Map();
-  const selectedTaxonomy = comparableTaxonomy(stock);
   const seenIsins = new Set([stock.isin].filter(Boolean));
   for (const peer of peers || []) {
     if (peer?.valuationOnly || peer?.relatedPeer) continue;
     const sym = identity(peer);
-    const peerTaxonomy = comparableTaxonomy(peer);
     if (!sym || sym === identity(stock) || candidates.has(sym) || peer.referenceOnly || (peer.isin && seenIsins.has(peer.isin))
-      || !selectedTaxonomy || !peerTaxonomy || selectedTaxonomy.some((v,i)=>v!==peerTaxonomy[i])
+      || !samePeerIndustry(stock,peer)
       || classify(peer) !== type) continue;
     if (peer.isin) seenIsins.add(peer.isin);
     // The peer request can complete after the selected-stock snapshot.
@@ -161,9 +160,10 @@ export function buildFinancialGrowth({ stock, peers = [], asOf = new Date().toIS
       panel = shared; eligible = group; bestWeight = coverage.weight;
     }
   }
-  const panelScore = eligible.length >= 3 ? weighted(panel).score : null;
-  const ranking = panelScore == null ? [] : [
-    { symbol: stock.symbol, score: panelScore, current: true },
+  const sampleScore = eligible.length ? weighted(panel).score : null;
+  const panelScore = eligible.length >= 3 ? sampleScore : null;
+  const sample = sampleScore == null ? [] : [
+    { symbol: stock.symbol, score: sampleScore, current: true },
     ...eligible.map(candidate => ({ symbol: candidate.symbol, score: weighted(panel, row => {
       const other = candidate.other.find(o => o.id === row.id);
       return Object.values(other.values).find(v => comparable(row.primary, v))?.score;
@@ -171,8 +171,9 @@ export function buildFinancialGrowth({ stock, peers = [], asOf = new Date().toIS
   ].sort((a, b) => b.score - a.score || a.symbol.localeCompare(b.symbol));
   return { symbol: stock.symbol, type, rows, score: overall.score, coverage: overall.weight,
     count: overall.count, provisional: rows.some(r => r.primary?.observed),
-    rank: panelScore == null ? null : 1 + ranking.filter(r => r.score > panelScore).length,
-    rankScore: panelScore, ranking, candidateCount: candidates.size,
+    rank: panelScore == null ? null : 1 + sample.filter(r => r.score > panelScore).length,
+    identifiedPeerCount: buildPeerUniverse(stock,peers.filter(peer=>!peer?.valuationOnly),asOf)?.directCount ?? candidates.size,
+    rankScore: panelScore, ranking:panelScore==null?[]:sample, comparisonSample:sample, samplePanel:sample.length?panel.map(r=>r.label):[], candidateCount: candidates.size,
     peerCounts: {received: (peers || []).filter(peer=>!peer?.valuationOnly).length, comparable: eligible.length},
     panel: panelScore == null ? [] : panel.map(r => r.label),
   };

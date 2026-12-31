@@ -1,13 +1,23 @@
 <script setup>
+import DisclosureEnd from './DisclosureEnd.vue';
 import AnalysisStatus from './AnalysisStatus.vue';
 import { computed } from 'vue';
-import { stockForecastHeadline, trendForecastSuppressed } from '../../utils/deepAnalysisStockForecast.js';
+import { stockForecastHeadline, trendForecastSuppressed, historicalTrendHeadline, analystForecastReason } from '../../utils/deepAnalysisStockForecast.js';
 
 const props = defineProps({
   view: { type: Object, default: null },
+  ratingEnabled: { type: Boolean, default: true },
 });
 
+import { outlookRating } from '../../utils/deepAnalysisSectionRatings.js';
+const rating = computed(() => props.ratingEnabled ? outlookRating(props.view) : null);
+
 const headline = computed(() => stockForecastHeadline(props.view));
+const trend = computed(() => historicalTrendHeadline(props.view));
+const analystReason = computed(() => analystForecastReason(props.view));
+const money = n => Number.isFinite(n) ? new Intl.NumberFormat('en-IN', {
+  style:'currency', currency:'INR', maximumFractionDigits:2,
+}).format(n) : 'Unavailable';
 
 const heading = computed(() => {
   const symbol = props.view?.symbol || '';
@@ -32,10 +42,25 @@ const heading = computed(() => {
       <p class="stock-forecast__basis">{{ headline.basis }}</p>
       <div class="stock-forecast__signals">
         <AnalysisStatus status="forecast" label="Projected price change"/>
+        <AnalysisStatus v-if="rating" :status="rating.status" :label="rating.label" :provisional="rating.provisional"/>
         <AnalysisStatus :status="headline.pct<0?'weak':'info'" :label="headline.pct<0?'Projected downside':headline.pct>0?'Projected upside':'Flat projection'"/>
         <AnalysisStatus :status="view.status==='ready'&&view.dateBasis==='consensus'?'info':'mixed'" :label="view.status==='ready'&&view.dateBasis==='consensus'?'Dated targets · forecast uncertainty remains':'Low confidence / date unconfirmed'"/>
       </div>
       <p class="stock-forecast__note">{{ headline.description }}</p>
+      <div class="stock-forecast__metrics">
+        <div>
+          <span>Analyst target comparison</span>
+          <strong>{{ view.status === 'ready' ? view.riseLabel : 'Not verified' }}</strong>
+          <span v-if="view.status === 'ready'">{{ view.targetSource || 'Research provider' }} · {{ view.method }} · {{ view.analystCount }} analysts</span>
+          <span v-else>{{ analystReason }}</span>
+        </div>
+        <div v-if="trend">
+          <span>Historical trend scenario</span>
+          <strong>{{ trend.label }}</strong>
+          <span>Conditional continuation, not an analyst forecast</span>
+        </div>
+      </div>
+      <p v-if="rating" class="stock-forecast__note">{{ rating.method }}</p>
     </template>
     <p v-else-if="trendForecastSuppressed(view)" class="stock-forecast__note" role="status">
       <AnalysisStatus status="mixed" label="Unreliable trend."/> Extreme extrapolation withheld. Review actual price history.
@@ -53,14 +78,26 @@ const heading = computed(() => {
       <template v-else>{{ view.message || `A 1-year forecast is unavailable for ${view.symbol} because analyst targets were not published.` }}</template>
     </p>
 
-    <details v-if="headline || view.historical" class="stock-forecast__details" :key="view.symbol">
+    <details v-if="headline || view.historical || view.targetPrice || view.separateMedian" class="stock-forecast__details" :key="view.symbol">
       <summary>Forecast details</summary>
       <div class="stock-forecast__detail-body">
-        <template v-if="headline?.projectedPrice">
-          <p class="stock-forecast__note">Illustrative price in 1 year: <strong>{{ headline.projectedPrice }}</strong></p>
+        <template v-if="view.targetPrice">
+          <h5>Analyst target inputs</h5>
+          <div class="stock-forecast__metrics">
+            <div><span>Reference share price</span><strong>{{ money(view.referencePrice) }}</strong></div>
+            <div><span>Reported {{ view.method }} target</span><strong>{{ money(view.targetPrice) }}</strong></div>
+            <div><span>Reported target range</span><strong>{{ money(view.targetLow) }} – {{ money(view.targetHigh) }}</strong></div>
+          </div>
+          <p class="stock-forecast__note">{{ view.targetSource || 'Research provider' }} · {{ view.analystCount ?? 'Unknown' }} analysts · {{ view.dateBasis === 'consensus' ? 'Target date' : 'Related research date' }}: {{ view.asOf || 'Unavailable' }}.</p>
+          <p v-if="view.status === 'ready'" class="stock-forecast__note">Upside = ({{ money(view.targetPrice) }} ÷ {{ money(view.referencePrice) }} − 1) × 100 = {{ view.riseLabel }}. Price change only; excludes dividends.</p>
+          <p v-else class="stock-forecast__note">{{ analystReason }}. Raw target shown for transparency, not used as a forecast.</p>
+        </template>
+        <p v-if="view.separateMedian" class="stock-forecast__note">Separate {{ view.separateMedianSource }} median: {{ money(view.separateMedian) }}. Not combined with another provider’s range or analyst count.</p>
+        <template v-if="trend">
+          <p class="stock-forecast__note">Illustrative price in 1 year: <strong>{{ trend.projectedPrice }}</strong></p>
           <p class="stock-forecast__note">Method: annualized log-linear trend fitted to the past year of split-adjusted daily closes and applied to the latest web price. No earnings or valuation assumptions; not a validated predictive model.</p>
           <p class="stock-forecast__note" v-if="view.status === 'loading'">Checking analyst consensus…</p>
-          <p class="stock-forecast__note" v-else-if="view.status !== 'ready'">Analyst consensus unavailable{{ view.analystReason === 'undated' ? ' (publication date missing)' : '' }}.</p>
+          <p class="stock-forecast__note" v-else-if="view.status !== 'ready'">{{ analystReason }}. The historical scenario is not a substitute for consensus.</p>
         </template>
         <template v-if="view.status === 'ready'">
           <p v-if="view.method && view.asOf" class="stock-forecast__note">
@@ -92,7 +129,8 @@ const heading = computed(() => {
           </template>
         </div>
       </div>
-    </details>
+    <DisclosureEnd/>
+      </details>
   </section>
 </template>
 

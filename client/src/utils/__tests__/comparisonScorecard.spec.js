@@ -72,7 +72,7 @@ it('explains unverified business classification even with five market checks ava
   const m=matrix([r]);
   expect(m.overall[0]).toMatchObject({label:'Unavailable',detail:'Business classification unverified · company checks incomplete'});
   expect(m.research[0].label).toBe('50/100');
-  expect(m.rank[0].label).toBe('Unranked');
+  expect(m.rank[0].label).toBe('Not comparable');
 });
 it('explains verified coverage, provisional evidence and restricted histories separately',()=>{
   const r=row({score:null,rank:null});

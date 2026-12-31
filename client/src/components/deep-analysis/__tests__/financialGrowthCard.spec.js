@@ -19,6 +19,6 @@ describe('financial growth view wiring', () => {
     const { descriptor, errors } = parse(card);
     expect(errors).toEqual([]);
     expect(compileTemplate({ source: descriptor.template.content, filename: 'FinancialGrowthCard.vue', id: 'growth' }).errors).toEqual([]);
-    for (const label of ['Recent YoY', '1Y FY', '3Y CAGR', '5Y CAGR', '1Y vs 3Y trend', 'Score / 10', 'Weighted data coverage', 'Comparable peer rank', 'Rank unavailable']) expect(card).toContain(label);
+    for (const label of ['Recent YoY', '1Y FY', '3Y CAGR', '5Y CAGR', '1Y vs 3Y trend', 'Score / 10', 'Weighted data coverage', 'Comparable peer rank', 'No direct industry peers returned']) expect(card).toContain(label);
   });
 });

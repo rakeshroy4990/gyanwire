@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { mergePeerSnapshots, pollPeerSnapshots } from '../utils/peerRefreshPolling.js';
 import {
   askQuantRag,
   fetchAnalyticsConfig,
@@ -45,6 +46,11 @@ export function useQuantAnalytics() {
   let guardedInflight = 0;
   let stockLoadSeq = 0;
   let peerLoadSeq = 0;
+  let peerAbort = null;
+  function cancelPeerPoll() {
+    peerAbort?.abort();
+    peerAbort = null;
+  }
   let memoLoadSeq = 0;
   let accountRevision = 0;
 
@@ -122,6 +128,7 @@ export function useQuantAnalytics() {
     const seq = ++stockLoadSeq;
     stock10Y.value = null;
     peerLoadSeq++;
+    cancelPeerPoll();
     peerStocks.value = [];
     peerState.value = 'idle';
     beginGuarded();
@@ -162,23 +169,36 @@ export function useQuantAnalytics() {
 
   async function loadPeerStocks(symbols = [], years = 10, selectedStock = null) {
     const seq = ++peerLoadSeq;
+    cancelPeerPoll();
     const unique = [...new Set((symbols || []).map((symbol) => String(symbol || '').trim().toUpperCase()).filter(Boolean))];
     const selected = selectedStock?.symbol;
     const sector = selectedStock?.fundamentals?.sector || selectedStock?.sector;
-    peerState.value = 'loading';
-    let rows;
-    try {
-      rows = unique.length || selected
-        ? await fetchSavedStockPeers(unique.slice(0, 12), years, selected, sector, ...(selectedStock?.listingId ? [selectedStock.listingId] : [])) : [];
+    const args = [unique.slice(0, 12), years, selected, sector];
+    if (selectedStock?.listingId) args.push(selectedStock.listingId);
+    const applyRows = rows => {
       if (!Array.isArray(rows)) throw new Error('Invalid peer response');
+      peerStocks.value = mergePeerSnapshots(peerStocks.value,rows);
+      peerState.value = peerStocks.value.length ? 'ready' : 'empty';
+    };
+    const schedule = () => {
+      const controller = new AbortController();
+      peerAbort = controller;
+      pollPeerSnapshots({signal:controller.signal,getRows:()=>peerStocks.value,
+        request:signal=>fetchSavedStockPeers(args[0],args[1],args[2],args[3],args[4],signal),
+        update:rows=>{if(seq===peerLoadSeq) {peerStocks.value=rows;peerState.value=rows.length?'ready':'empty';}}});
+    };
+    peerState.value = peerStocks.value.length ? 'ready' : 'loading';
+    try {
+      const rows = unique.length || selected ? await fetchSavedStockPeers(...args) : [];
+      if (seq !== peerLoadSeq) return null;
+      applyRows(rows);
+      schedule();
+      return peerStocks.value;
     } catch {
-      if (seq === peerLoadSeq) peerState.value = 'failed';
+      if (seq === peerLoadSeq && !peerStocks.value.length) peerState.value = 'failed';
+      else if (seq === peerLoadSeq) schedule();
       return null;
     }
-    if (seq !== peerLoadSeq) return null;
-    peerStocks.value = Array.isArray(rows) ? rows.filter(row => row?.found) : [];
-    peerState.value = peerStocks.value.length ? 'ready' : 'empty';
-    return peerStocks.value;
   }
 
   async function loadStrategyContext() {
@@ -310,6 +330,7 @@ export function useQuantAnalytics() {
   function clearStockSelection() {
     stockLoadSeq += 1;
     peerLoadSeq += 1;
+    cancelPeerPoll();
     memoLoadSeq += 1;
     peerState.value = 'idle';
     answerSeq++;

@@ -48,7 +48,7 @@ const deepLosersCount = computed(() => Number(props.model.deepLosersCount) || 0)
     </div>
 
     <p v-if="deepLosersCount > 0" class="hs-road__note">
-      Getting further needs {{ deepLosersCount }} deep-loss holdings to recover.
+      {{ deepLosersCount }} holdings have large unrealized losses. Review their company evidence; recovery is not guaranteed.
     </p>
   </section>
 </template>

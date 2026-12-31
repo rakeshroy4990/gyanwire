@@ -17,14 +17,16 @@ function holding(symbol, last, average, extra = {}) {
 }
 
 describe('quality-aware lever', () => {
-  it('tags deep losers as weak and winners as strong', () => {
-    expect(holdingQuality({ symbol: 'A', returnPct: -0.3 })).toBe('weak');
-    expect(holdingQuality({ symbol: 'B', returnPct: 0.2 })).toBe('strong');
+  it('does not infer company quality from returns or news', () => {
+    expect(holdingQuality({ symbol: 'A', returnPct: -0.3 })).toBe('unknown');
+    expect(holdingQuality({ symbol: 'B', returnPct: 0.2 })).toBe('unknown');
     expect(holdingQuality({ symbol: 'C', returnPct: null })).toBe('unknown');
     expect(holdingQuality(
       { symbol: 'D', returnPct: 0.1 },
       { news: [{ symbol: 'D', negative: true }] },
-    )).toBe('weak');
+    )).toBe('unknown');
+    expect(holdingQuality({ symbol: 'A' }, { qualityFlags: { A: 'fail' } })).toBe('weak');
+    expect(holdingQuality({ symbol: 'B' }, { qualityFlags: { B: 'pass' } })).toBe('strong');
   });
 
   it('uses diversify, never trim, for a thin book of good stocks', () => {
@@ -54,7 +56,7 @@ describe('quality-aware lever', () => {
     expect(view.verdict.headline.toLowerCase()).not.toContain('consider bringing hdfcbank');
   });
 
-  it('trims a weak oversized name in a wide book', () => {
+  it('does not propose a trim solely because an oversized holding is in loss', () => {
     const holdings = [
       holding('WEAK', 120, 200, { sector: 'Cement' }),
       ...Array.from({ length: 19 }, (_, index) => holding(
@@ -66,12 +68,13 @@ describe('quality-aware lever', () => {
     ];
     const measured = measurePortfolio(holdings, null);
     expect(measured.holdings).toBeGreaterThanOrEqual(T.THIN_BOOK_NAMES);
-    expect(diagnoseConcentration(measured).cause).toBe('weak-oversized');
-    expect(findMove('trim-oversized').applies({ ...measured, news: [] })).toBe(true);
-    expect(findMove('trim-oversized').symbols({ ...measured, news: [] })).toEqual(['WEAK']);
+    expect(diagnoseConcentration(measured).cause).toBe('strong-overgrown');
+    expect(diagnoseConcentration(measured, { qualityFlags: { WEAK: 'fail' } }).cause).toBe('weak-oversized');
+    expect(findMove('trim-oversized').applies({ ...measured, news: [] })).toBe(false);
+    expect(findMove('trim-oversized').symbols({ ...measured, news: [] })).toEqual([]);
     const text = biggestLeverText(measured);
     expect(text).toMatch(/WEAK/);
-    expect(text).toMatch(/weak|trimming/i);
+    expect(text).toMatch(/review company quality/i);
   });
 
   it('allows trim only above the hard cap for a strong name in a wide book', () => {
@@ -89,7 +92,7 @@ describe('quality-aware lever', () => {
     expect(diagnoseConcentration(soft).cause).toBe('strong-overgrown');
     expect(findMove('trim-oversized').applies({ ...soft, news: [] })).toBe(false);
     expect(leverOptions(soft)[0]?.kind).toBe('pause');
-    expect(biggestLeverText(soft)).toMatch(/no need to sell/i);
+    expect(biggestLeverText(soft)).toMatch(/review company quality/i);
 
     const hard = measurePortfolio([
       holding('STRONG', 220, 100, { sector: 'Private banks' }),

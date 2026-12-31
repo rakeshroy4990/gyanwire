@@ -74,6 +74,10 @@ function heldSymbolsFrom(rows) {
  * the company name, and the ticker, so an unlisted cement or construction name still counts.
  */
 export function spreadSector(row) {
+  if (row?.sectorDirectoryOnly) {
+    const verified = String(row.sector || '').trim();
+    return verified ? (matchPublishedSector(verified) || (isSectorId(verified) ? verified : '')) : '';
+  }
   const classified = classifySymbol(row?.symbol);
   if (classified?.sector && classified.sector !== 'Unclassified') return classified.sector;
   const text = [row?.sector, row?.name, row?.symbol].filter(Boolean).join(' ');

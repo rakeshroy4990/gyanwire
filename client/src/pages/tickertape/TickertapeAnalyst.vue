@@ -7,6 +7,7 @@ import { useShareMarket } from '../../composables/useShareMarket.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import { analystHouses, analystNotes, currentBrief, ratingMix, recentStories } from '../../utils/holdingStep.js';
 import { formatAmount, formatChange, holdingAmount } from '../../utils/mcpView.js';
+import { analystTargetView } from '../../utils/deepAnalysisAnalyst.js';
 import { safeHttpUrl } from '../../utils/safeUrl.js';
 
 const route = useRoute();
@@ -15,7 +16,7 @@ const { money } = useRupeePrivacy();
 const { location } = useTickertapeBook();
 const { brief, loading, error, load } = useHoldingBrief();
 const symbol = computed(() => String(route.params.symbol || '').toUpperCase());
-const holding = computed(() => model.value.holdings.find((row) => row.symbol === symbol.value) || null);
+const holding = computed(() => model.value.holdings.find((row) => row.symbol === symbol.value && (!route.query.exchange || row.exchange === route.query.exchange) && (!route.query.isin || row.isin === route.query.isin)) || null);
 const amount = computed(() => (holding.value ? holdingAmount(holding.value) : null));
 const holdingsTo = computed(() => location({ name: profile.value.routes.holdings }));
 
@@ -26,20 +27,18 @@ const stories = computed(() => recentStories(visibleBrief.value?.stories));
 const ratings = computed(() => (visibleBrief.value?.ratings || []).filter((row) => row?.name));
 const mix = computed(() => ratingMix(ratings.value));
 
+const targetView = computed(() => analystTargetView({symbol: symbol.value, brief: visibleBrief.value, price: holding.value?.price}));
 const figures = computed(() => {
-  const row = visibleBrief.value || {};
+  const view = targetView.value;
+  if (view.status !== 'ready') return [];
   return [
-    { label: 'Consensus', value: row.consensus },
-    { label: 'Target', value: row.target ? formatAmount(row.target) : '' },
-    { label: 'High', value: row.high ? formatAmount(row.high) : '' },
-    { label: 'Low', value: row.low ? formatAmount(row.low) : '' },
-    { label: 'Median', value: row.median ? formatAmount(row.median) : '' },
-    { label: 'Analysts', value: row.analysts },
-  ].filter((item) => item.value);
+    ...view.figures.map(row => ({label:row.label, value:row.valueLabel || row.value || row.amountLabel || ''})),
+    ...(!view.historicalOnly ? [{label:'Consensus',value:view.consensus},{label:'Analysts',value:view.analysts}] : []),
+  ].filter(row => row.value !== '');
 });
 
-watch(symbol, (next) => {
-  if (next) load(next);
+watch([symbol, holding], ([next, row]) => {
+  if (next) load(next, row);
 }, { immediate: true });
 
 function present(value) {
@@ -90,6 +89,9 @@ function storyDay(value) {
     <p v-else-if="error" class="account-notice form-error" role="alert">{{ error }}</p>
 
     <template v-else>
+      <RouterLink :to="location({name: profile.routes.deepAnalysis, query: {symbol}})">Open Deep Analysis</RouterLink>
+      <p v-if="targetView.status !== 'ready'" class="mcp-note">{{ targetView.message }}</p>
+      <p v-else class="mcp-note">Targets dated {{ targetView.asOf }} · {{ targetView.statusLabel }}. Targets are estimates, not guaranteed returns.</p>
       <dl v-if="figures.length" class="mcp-summary analyst-page__figures">
         <div v-for="row in figures" :key="row.label">
           <dt>{{ row.label }}</dt>
@@ -97,7 +99,7 @@ function storyDay(value) {
         </div>
       </dl>
 
-      <section v-if="mix.total" class="analyst-page__mix" aria-label="Rating mix">
+      <section v-if="mix.total && targetView.status === 'ready'" class="analyst-page__mix" aria-label="Rating mix">
         <div class="analyst-page__bar" aria-hidden="true">
           <span class="is-buy" :style="{ flex: mix.buy || 0.0001 }" />
           <span class="is-hold" :style="{ flex: mix.hold || 0.0001 }" />

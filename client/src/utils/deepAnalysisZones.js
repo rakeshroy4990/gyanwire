@@ -62,7 +62,12 @@ function targetValue(raw) {
 }
 
 export function evaluateAnalystTargets({ brief, asOf } = {}) {
-  const inputs = { mean: brief?.target ?? brief?.mean, median: brief?.median, low: brief?.low, high: brief?.high };
+  // The range and analyst count must describe the same cohort as the anchor.
+  // A separately sourced median is not validated by Moneycontrol's range/count.
+  const separateMedian = Boolean(brief?.medianSource && brief?.targetSource &&
+    brief.medianSource !== brief.targetSource);
+  const inputs = { mean: brief?.target ?? brief?.mean, median: separateMedian ? null : brief?.median,
+    low: brief?.low, high: brief?.high };
   const { mean, median, low, high } = Object.fromEntries(
     Object.entries(inputs).map(([key, raw]) => [key, targetValue(raw)]),
   );
@@ -85,7 +90,9 @@ export function evaluateAnalystTargets({ brief, asOf } = {}) {
     eligible: reason == null, reason, asOf: date, analystCount, anchor,
     method: median != null ? 'median' : mean != null ? 'mean' : null,
     bandsEligible: reason == null && low != null && mean != null,
-    low, high, median, mean,
+    low, high, median, mean, source: brief?.targetSource || null,
+    separateMedian: separateMedian ? targetValue(brief?.median) : null,
+    separateMedianSource: separateMedian ? brief.medianSource : null,
   };
 }
 

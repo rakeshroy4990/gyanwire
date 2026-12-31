@@ -46,6 +46,10 @@ export async function isolateDeepAnalysisApi(target) {
       await ok(route, { holdings: [] });
       return;
     }
+    if (request.method() === 'GET' && pathname === '/api/integrations/tickertape/brief/listing') {
+      await ok(route, { holdings: [] });
+      return;
+    }
     unexpected.push(`${request.method()} ${pathname}`);
     await route.abort();
   });

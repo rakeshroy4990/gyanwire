@@ -1,7 +1,8 @@
 <script setup>
 import AnalysisStatus from './AnalysisStatus.vue';
 import {sectorStatus,observation,observedDirection,volatilityStatus,observedInfo} from '../../utils/deepAnalysisWorkspaceStatus.js';
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
+import SectionExit from './SectionExit.vue';
 import { sectorAverageText } from '../../utils/deepAnalysisTax.js';
 
 defineProps({
@@ -18,6 +19,14 @@ function bucketKey(bucket) {
 function toggleSector(bucket) {
   const key = bucketKey(bucket);
   selectedSectorKey.value = selectedSectorKey.value === key ? null : key;
+}
+
+async function closeSector(event) {
+  const row = event.currentTarget.closest('tr')?.previousElementSibling;
+  selectedSectorKey.value = null;
+  await nextTick();
+  row?.focus({preventScroll:true});
+  row?.scrollIntoView({block:'start'});
 }
 
 function formatCapTier(raw) {
@@ -97,6 +106,7 @@ function formatCapTier(raw) {
                     </div>
                   </div>
                   <p v-else class="sector-stocks__empty">No individual stock breakdown available for this sector yet.</p>
+                  <SectionExit :title="bucket.sector" label="Collapse sector" :sticky="false" @close="closeSector"/>
                 </div>
               </td>
             </tr>
@@ -137,4 +147,7 @@ function formatCapTier(raw) {
 .sector-stock-card__ret { margin-left: auto; font-size: 0.86rem; }
 .sector-stock-card__btn { align-self: flex-start; padding: 0.3rem 0.65rem; font-size: 0.8rem; }
 .deep-disclosure { color: var(--ink-soft); }
+@media(max-width:680px){
+.card{padding:10px;min-width:0}.table-wrap{overflow:visible}.plain-table{display:block;width:100%;font-size:13px}.plain-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.plain-table tbody{display:grid;gap:8px}.sector-row{display:grid;border:1px solid var(--line);border-radius:10px;padding:8px;min-width:0}.sector-row td{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;padding:5px 0;text-align:right;overflow-wrap:anywhere}.sector-row td[data-label]::before{content:attr(data-label);text-align:left;color:var(--ink-soft);font-size:12px;font-weight:600}.sector-row td:first-child{justify-content:flex-start;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:8px}.sector-row td:first-child::before{display:none}.sector-detail-row,.sector-detail-row td{display:block;width:100%;min-width:0}.sector-detail-row td{padding:8px;border-radius:10px}.sector-stock-card__top{flex-wrap:wrap}
+}
 </style>

@@ -26,21 +26,21 @@ const parts = [
 <template>
   <section class="conc-section">
     <h3>What to review adding</h3>
-    <p>Ranked by a diversifier score. This is a rule from your weights and a prior for how sectors move together, not a recommendation to buy.</p>
+    <p>Sector gap worksheet, not stock selection. Diversifier scores use assumptions when observed co-movement is unavailable.</p>
     <div v-if="candidates.length" class="conc-candidates">
       <article v-for="candidate in candidates.slice(0, 5)" :key="candidate.sector" class="conc-card conc-card--gap">
         <header>
           <strong>Consider reviewing {{ candidate.sector }}</strong>
-          <span class="conc-num" :class="diversifierBand(candidate.diversifier)">{{ candidate.diversifier == null ? 'Not scored' : `${candidate.diversifier}/100` }}</span>
+          <span class="conc-num" :class="diversifierBand(candidate.diversifier)">{{ candidate.diversifier == null || candidate.correlationBasis === 'prior' ? 'Research only' : `${candidate.diversifier}/100` }}</span>
         </header>
         <p>
           You {{ percent(candidate.yours, 1) }} · benchmark {{ percent(candidate.bench, 1) }}.
           <template v-if="candidate.tranches.length">
-            Start with {{ percent(candidate.suggestedRange.now, 1) }}, up to {{ percent(candidate.suggestedRange.ceiling, 1) }} over 3 steps.
+            Illustrative weight change {{ percent(candidate.suggestedRange.now, 1) }} to {{ percent(candidate.suggestedRange.ceiling, 1) }}; not stock selection.
           </template>
           <template v-else>{{ candidate.skipReason }}</template>
         </p>
-        <ul v-if="candidate.diversifier != null" class="conc-bars">
+        <ul v-if="candidate.diversifier != null && candidate.correlationBasis !== 'prior'" class="conc-bars">
           <li v-for="[key, label] in parts" :key="key">
             <span>{{ label }}</span>
             <span class="conc-track" aria-hidden="true">
@@ -49,11 +49,11 @@ const parts = [
             <span>{{ candidate.breakdown[key] == null ? '—' : candidate.breakdown[key] }}</span>
           </li>
         </ul>
-        <p>{{ candidate.path }}</p>
-        <p>{{ candidate.fundingNote }}</p>
+        <p>Research eligible companies or funds before assigning capital; no security has been selected here.</p>
+
         <p v-if="candidate.tranches.length" class="conc-meta">
           Steps of {{ candidate.tranches.map((step) => percent(step.weight, 1)).join(', ') }}.
-          The later steps are at least two weeks apart. Skip a step if that sector breaks its trend.
+          These are hypothetical allocation steps, not timed orders. No stock rating has been established.
         </p>
         <p class="conc-meta">
           {{ candidate.correlationBasis === 'prior' ? 'Co-movement is a maintained prior, not estimated from your prices.' : 'Co-movement uses the returns on file.' }}

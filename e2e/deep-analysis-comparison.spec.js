@@ -238,3 +238,105 @@ for(const width of [320,390,430,1280,1440]) test('Stage 5 consistent severity, c
   await expect(page.getByText('Dividend requests 2',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// Exercise the real Deep Analysis route, not just the isolated comparison card.
+// A control in the DOM is insufficient: it must fit in the viewport and receive pointer events.
+async function expectReachableSearch(panel) {
+  const search=panel.getByRole('combobox',{name:'Add stock',exact:true});
+  await expect(search).toBeVisible();
+  await expect(search).toBeInViewport({ratio:1});
+  await expect(search).toBeEditable();
+  await expect.poll(()=>search.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+    return rect.width>=180 && rect.height>=40 && hit===el;
+  })).toBe(true);
+  return search;
+}
+
+for(const {width,layout,holdingCount} of [
+  {width:320,layout:'compact',holdingCount:42},
+  {width:390,layout:'compact',holdingCount:42},
+  {width:768,layout:'compact',holdingCount:42},
+  {width:1440,layout:'compact',holdingCount:42},
+  {width:390,layout:'compact',holdingCount:0},
+  {width:1440,layout:'classic',holdingCount:0},
+]) test(`Regression: comparison search is reachable and adds non-holdings at ${width}px (${layout}, ${holdingCount} holdings)`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await mockDeepAnalysisBaseline(page,{signedIn:true});
+  const ok=(r,data)=>r.fulfill({json:{success:true,data}});
+  const bank=analysisFixture();
+  const holdings=Array.from({length:holdingCount},(_,i)=>({
+    tradingsymbol:i===0?'HDFCBANK':`HOLDING${i}`,isin:i===0?bank.isin:`HOLDING-ISIN-${i}`,
+    exchange:'NSE',quantity:i===0?100:1,average_price:700,last_price:800,
+  }));
+  const cams={...bank,symbol:'CAMS',listingId:102,isin:'SYNTHETIC-CAMS',companyName:'Example Asset Services'};
+  const reliance={...bank,symbol:'RELIANCE',exchange:'BSE',listingId:103,isin:'INE999Z01019',companyName:'Example Industries'};
+  const queries=[];
+  const listingBriefRequests=[];
+  await page.route('**/api/integrations/kite/data',r=>ok(r,{saved:true,results:[{name:'get_holdings',ok:true,data:holdings}]}));
+  await page.route('**/api/analytics/stocks/HDFCBANK/10y**',r=>ok(r,bank));
+  await page.route('**/api/analytics/stocks/CAMS/10y**',r=>ok(r,cams));
+  await page.route('**/api/analytics/stocks/RELIANCE/10y**',r=>ok(r,reliance));
+  // BSE uses a listing-scoped GET, not the NSE ticker-only POST fixture.
+  await page.route('**/api/integrations/tickertape/brief/listing?**',r=>{
+    const identity=Object.fromEntries(new URL(r.request().url()).searchParams);
+    listingBriefRequests.push({method:r.request().method(),...identity});
+    if(r.request().method()!=='GET' || identity.symbol!==reliance.symbol ||
+      identity.listingId!==String(reliance.listingId) || identity.isin!==reliance.isin) {
+      return r.fulfill({status:400,json:{success:false,message:'Unexpected BSE listing identity'}});
+    }
+    return ok(r,{holdings:[]});
+  });
+  await page.route('**/api/analytics/symbols/resolve**',r=>{
+    const q=new URL(r.request().url()).searchParams.get('q');
+    queries.push(q);
+    return ok(r,{matches:q==='CAM'?[cams]:q==='Example Industries'?[reliance]:[]});
+  });
+  await page.goto('/share-market/kite/deep-analysis'+(layout==='classic'?'?layout=classic':''));
+  if(holdingCount){
+    await expect(page.locator('.holding-pill').filter({hasText:'HDFCBANK'})).toBeVisible();
+    await expect(page.locator('.analysis-row').first()).toBeVisible();
+  }
+  const entry=page.getByRole('button',{name:'Compare stocks',exact:true});
+  await entry.click();
+  const panel=page.getByRole('region',{name:'Stock comparison',exact:true});
+  const box=await expectReachableSearch(panel);
+  const clear=panel.getByRole('button',{name:'Clear',exact:true});
+  if(await clear.isVisible()) await clear.click();
+  await expect(panel.locator('.count')).toHaveText('0/10');
+  if(holdingCount){
+    const holdingPicker=panel.getByText('Add from holdings',{exact:true});
+    await holdingPicker.click();
+    await expect(panel.locator('.holding-list button')).toHaveCount(holdingCount);
+    await expectReachableSearch(panel);
+    await panel.getByRole('button',{name:'Collapse details',exact:true}).click();
+    await expectReachableSearch(panel);
+    await holdingPicker.click();
+  }else await expect(panel.getByText('Add from holdings',{exact:true})).toHaveCount(0);
+  await box.click();
+  await box.fill('CAM');
+  const camsOption=panel.getByRole('option',{name:/CAMS · NSE/});
+  await expect(camsOption).toBeInViewport();
+  await camsOption.click();
+  await expect(panel.getByRole('button',{name:'Remove CAMS',exact:true})).toBeVisible();
+  await expect(box).toHaveValue('');
+  await expectReachableSearch(panel);
+  await box.fill('Example Industries');
+  await expect(panel.getByRole('option',{name:/RELIANCE · BSE/})).toBeVisible();
+  await box.press('ArrowDown');
+  await box.press('Enter');
+  await expect(panel.getByRole('button',{name:'Remove RELIANCE',exact:true})).toBeVisible();
+  await expect(panel).toContainText('2 of 2 analysed');
+  expect(queries).toEqual(expect.arrayContaining(['CAM','Example Industries']));
+  expect(listingBriefRequests).toEqual([{method:'GET',symbol:reliance.symbol,listingId:String(reliance.listingId),isin:reliance.isin}]);
+  await panel.getByRole('button',{name:'Split my money',exact:true}).click();
+  await expectReachableSearch(panel);
+  await panel.getByRole('button',{name:'Back',exact:true}).click();
+  await entry.click();
+  await expectReachableSearch(panel);
+  await expect(panel.locator('.count')).toHaveText('2/10');
+  await clear.click();
+  await expect(panel.locator('.count')).toHaveText('0/10');
+  await expectReachableSearch(panel);
+});

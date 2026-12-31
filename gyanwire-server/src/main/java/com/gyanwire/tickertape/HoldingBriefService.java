@@ -161,6 +161,7 @@ public class HoldingBriefService {
         var c=finished(consensus,new HoldingBriefTexts.Consensus("","",List.of()));
         var n=finished(ideas,null);
         row.put("target",t.mean()); row.put("high",t.high()); row.put("low",t.low());
+        row.put("targetSource","Moneycontrol");
         row.put("consensus",c.label()); row.put("analysts",c.analysts()); row.put("ratings",c.ratings());
         row.put("calls",HoldingBriefTexts.recentNotes(HoldingBriefTexts.calls(n),java.time.LocalDate.now()));
         row.put("notes",HoldingBriefTexts.recentNotes(HoldingBriefTexts.notes(n),java.time.LocalDate.now()));
@@ -277,6 +278,8 @@ public class HoldingBriefService {
         row.put("high", target.high());
         row.put("low", target.low());
         row.put("median", median);
+        row.put("targetSource", "Moneycontrol");
+        row.put("medianSource", "Stock Analysis");
         row.put("consensus", consensus.label());
         row.put("analysts", consensus.analysts());
         row.put("ratings", consensus.ratings());
@@ -336,6 +339,11 @@ public class HoldingBriefService {
 
     private static Map<String, Object> current(Map<String, Object> row) {
         Map<String, Object> copy = new LinkedHashMap<>(row);
+        // Legacy saved rows used Moneycontrol for range/count and Stock Analysis
+        // for median. Retain provenance even when serving an older cache entry.
+        copy.putIfAbsent("targetSource", "Moneycontrol");
+        if (!java.util.Objects.toString(copy.get("median"), "").isBlank())
+            copy.putIfAbsent("medianSource", "Stock Analysis");
         copy.put("calls", HoldingBriefTexts.recentNotes(asRows(row.get("calls")), java.time.LocalDate.now()));
         copy.put("notes", HoldingBriefTexts.recentNotes(asRows(row.get("notes")), java.time.LocalDate.now()));
         copy.put("stories", HoldingBriefTexts.recentStories(asRows(row.get("stories")), Instant.now()));

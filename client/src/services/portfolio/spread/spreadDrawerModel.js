@@ -1,5 +1,5 @@
 import { formatINR } from '../summaryCopy.js';
-import { pickCandidates, universeListFromRepo } from './pickCandidates.js';
+import { ratedCandidates } from '../../../composables/useRatedCandidates.js';
 import { THRESHOLDS as T } from '../thresholds.js';
 
 /**
@@ -17,7 +17,7 @@ export function shouldShowHonestyNote(coveragePct) {
 }
 
 export function honestyNoteText(coveragePct) {
-  return `Ideas are ranked using sector data for only ${coveragePct}% of your equity, so treat them as a starting point.`;
+  return `Sector data covers only ${coveragePct}% of your equity, so diversification fit cannot be confirmed. Map the remaining holdings before using this scenario to judge your sector mix.`;
 }
 
 export function canShowStockView(stockRouteName) {
@@ -39,18 +39,13 @@ export function buildSpreadDrawerState({
   model,
   stockRouteName = '',
   watchlistAddFn = null,
+  recommendations = null,
 } = {}) {
   const spread = model?.spread || {};
   const extra = Number(spread.extraHoldingsCount ?? model?.extraHoldingsCount) || 0;
   const newMoneyInr = Number(spread.newMoneyInr ?? model?.newMoneyInr) || 0;
   const coveragePct = Number(spread.coveragePct ?? model?.coveragePct) || 0;
-  const candidates = pickCandidates({
-    universe: universeListFromRepo(),
-    heldSymbols: spread.heldSymbols || [],
-    overCapSymbols: model?.overCapHoldings || [],
-    mappedSectorWeights: spread.mappedSectorWeights || {},
-    count: extra,
-  });
+  const candidates = ratedCandidates(recommendations, spread.heldSymbols || [], extra);
 
   return {
     titleAmount: formatINR(newMoneyInr),

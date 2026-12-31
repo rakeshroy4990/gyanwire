@@ -25,6 +25,14 @@ describe('financial business growth', () => {
     expect(growthMetricScore(-100)).toBe(0);
     expect(growthMetricScore(200)).toBe(10);
   });
+  it('shows a small common growth panel without manufacturing a rank',()=>{
+    const result=buildFinancialGrowth({stock:company('SELF'),peers:[company('A',30),company('B',10)],asOf});
+    expect(result.rank).toBeNull();
+    expect(result.ranking).toEqual([]);
+    expect(result.comparisonSample.map(r=>r.symbol)).toEqual(['A','SELF','B']);
+    expect(result.samplePanel.length).toBeGreaterThan(1);
+    expect(result.peerCounts.comparable).toBe(2);
+  });
   it('uses complete provider taxonomy rather than directory placeholders and deduplicates issuers',()=>{
     const stocked = company('SELF');
     stocked.isin='INESELF';stocked.masterSector='NSE/BSE';stocked.masterIndustry='unknown';

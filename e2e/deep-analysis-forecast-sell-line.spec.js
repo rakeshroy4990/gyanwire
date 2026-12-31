@@ -106,7 +106,8 @@ test('HDFCBANK profit-booking uses the analyst sell line and the header shows th
   expect(forecastBox).toBeTruthy();
   expect(Math.abs(headingBox.y - forecastBox.y)).toBeLessThanOrEqual(1);
 
-  await page.getByRole('button', { name: /#2 HDFCBANK/ }).click();
+  await page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' })
+    .getByRole('button', { name: /^HDFCBANK(?:\s|$)/ }).click();
   await expect(page.getByRole('heading', { name: 'Analyst targets for HDFCBANK' })).toBeVisible();
 
   const zones = page.getByRole('region', { name: 'Price zones for buying, holding, and reviewing valuation' });

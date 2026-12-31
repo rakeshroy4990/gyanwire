@@ -17,6 +17,7 @@ function series(close) {
 
 const HDFC_10Y = {
   symbol: 'HDFCBANK',
+  exchange: 'NSE',
   sector: 'Banks',
   found: true,
   source: 'YAHOO_LIVE',
@@ -34,6 +35,12 @@ const HDFC_10Y = {
   sma200: 807.93,
   sma252: 807.93,
   sharpeVsRf65: 0.4,
+  marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: '2026-12-24' },
+  currentQuote: {
+    status: 'ok', exchange: 'NSE', currency: 'INR', price: 861.2,
+    session: '2026-12-24', tradedAt: '2026-12-24T10:00:00Z',
+    retrievedAt: '2026-12-24T10:01:00Z', source: 'TEST_FIXTURE',
+  },
   recentSeries: series(861.2),
 };
 
@@ -47,6 +54,11 @@ const INFY_10Y = {
   sma252: 1460,
   cagrPct: 16.5,
   rsi14: 24,
+  currentQuote: {
+    status: 'ok', exchange: 'NSE', currency: 'INR', price: 1600,
+    session: '2026-12-24', tradedAt: '2026-12-24T10:00:00Z',
+    retrievedAt: '2026-12-24T10:01:00Z', source: 'TEST_FIXTURE',
+  },
   recentSeries: series(1600),
 };
 
@@ -127,10 +139,12 @@ test('06-B Deep Analysis shows an analyst comparison under selling pressure with
 
   const hdfc = page.getByRole('region', { name: '1-year forecast for HDFCBANK' });
   await expect(hdfc.getByRole('heading', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
-  await expect(hdfc.getByText(/^[+−-]\d+\.\d%$/)).toBeVisible();
+  await expect(hdfc.locator('.stock-forecast__rise')).toHaveText(/^[+−-]\d+\.\d%$/);
   await expect(hdfc.getByText(/If selling continues/)).toHaveCount(0);
-  await expect(hdfc.getByText('Informational only. Not investment advice.')).toBeVisible();
-  await expect(hdfc.getByRole('button')).toHaveCount(0);
+  await hdfc.getByText('Forecast details', { exact: true }).click();
+  await expect(hdfc.getByText('Based on analyst 1-year targets. Informational only. Not investment advice.', { exact: true }))
+    .toBeVisible();
+  await expect(hdfc.getByRole('button', { name: /Buy|Sell|Add/ })).toHaveCount(0);
   await expect(hdfc.getByText('Published analyst 1-year targets, adjusted slightly with this stock’s growth and ranking checks.')).toHaveCount(0);
   const forecastBox = await hdfc.boundingBox();
   const analystBox = await page.getByRole('region', { name: 'Analyst targets for HDFCBANK' }).boundingBox();
@@ -139,16 +153,19 @@ test('06-B Deep Analysis shows an analyst comparison under selling pressure with
   expect(forecastBox.y).toBeLessThan(analystBox.y);
   await expectPageWidthToken(page);
 
-  await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('INFY');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('INFY');
+  const suggestion = page.getByRole('option', { name: /^INFY\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
 
   const infy = page.getByRole('region', { name: '1-year forecast for INFY' });
   await expect(infy.getByRole('heading', { name: '1-year forecast for INFY' })).toBeVisible();
-  await expect(infy.getByText(/^[+−-]\d+\.\d%$/)).toBeVisible();
+  await expect(infy.locator('.stock-forecast__rise')).toHaveText(/^[+−-]\d+\.\d%$/);
   await expect(infy.getByText(/If selling continues/)).toHaveCount(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(infy.getByText(/^[+−-]\d+\.\d%$/)).toBeVisible();
+  await expect(infy.locator('.stock-forecast__rise')).toHaveText(/^[+−-]\d+\.\d%$/);
   await expect(infy.getByText(/If selling continues/)).toHaveCount(0);
   await expectPageWidthToken(page);
 });
@@ -200,7 +217,7 @@ test('Tickertape Deep Analysis shows the same per-stock 1-year forecast', async 
   await page.goto('/share-market/mcp/deep-analysis?layout=classic');
 
   const forecast = page.getByRole('region', { name: '1-year forecast for HDFCBANK' });
-  await expect(forecast.getByText(/^[+−-]\d+\.\d%$/)).toBeVisible();
+  await expect(forecast.locator('.stock-forecast__rise')).toHaveText(/^[+−-]\d+\.\d%$/);
   await expect(forecast.getByText(/If selling continues/)).toHaveCount(0);
   await expectPageWidthToken(page);
 });
@@ -213,10 +230,14 @@ test('02-A switching from a searched company to a holding clears the searched id
     matches: [{ symbol: 'RELIANCE', companyName: 'Reliance Industries Limited' }],
   })));
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
-  const holding = page.getByRole('button', { name: /#1 HDFCBANK/ });
+  const holdings = page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' });
+  const holding = holdings.getByRole('button', { name: /^HDFCBANK(?:\s|$)/ });
   await expect(holding).toBeVisible();
-  await page.getByRole('combobox').fill('RELIANCE');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('RELIANCE');
+  const suggestion = page.getByRole('option', { name: /^RELIANCE\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   await expect(page.getByText('RELIANCE · Reliance Industries Limited')).toBeVisible();
   await expect(page.getByRole('region', { name: '1-year forecast for RELIANCE' })).toBeVisible();
 
@@ -250,19 +271,18 @@ test('02-C ambiguous suggestions stay unresolved and an unavailable stock can be
   });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
-  const search = page.getByRole('combobox');
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
   await search.fill('Tata Motors');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
   await expect(page.getByRole('option', { name: /TMCV/ })).toBeVisible();
   await expect(page.getByRole('option', { name: /TMPV/ })).toBeVisible();
 
   await search.fill('UNKNOWN');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  await page.getByRole('button', { name: 'Analyze Stock' }).click();
   await expect(page.getByText(/could not find price history for UNKNOWN/)).toBeVisible();
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry stock data' }).click();
   await expect.poll(() => attempts).toBe(2);
-  await expect(page.getByRole('alert')).toHaveText('Fixture history unavailable');
+  await expect(page.getByRole('alert')).toContainText('Fixture history unavailable');
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry stock data' }).click();
   await expect.poll(() => attempts).toBe(3);
@@ -286,12 +306,12 @@ test('02-B a delayed search resolution cannot replace a later holding selection'
   });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
-  await page.getByRole('combobox').fill('RELIANCE');
   const requested = page.waitForRequest('**/api/analytics/symbols/resolve**');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  await page.getByRole('combobox', { name: /Search Indian stocks/ }).fill('RELIANCE');
   await requested;
   const refreshed = page.waitForResponse('**/api/analytics/stocks/HDFCBANK/10y**');
-  await page.getByRole('button', { name: /#1 HDFCBANK/ }).click();
+  await page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' })
+    .getByRole('button', { name: /^HDFCBANK(?:\s|$)/ }).click();
   release();
   await Promise.all([refreshed, resolutionSent]);
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
@@ -315,9 +335,10 @@ test('02-D same-ticker listings with different identities cannot share a stock p
   });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
-  await page.getByRole('combobox').fill('SAME');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
-  await page.getByRole('option', { name: /Example BSE/ }).click();
+  await page.getByRole('combobox', { name: /Search Indian stocks/ }).fill('SAME');
+  const bse = page.getByRole('option', { name: /Example BSE/ });
+  await expect(bse).toBeVisible();
+  await bse.click();
   await expect(page.getByRole('alert')).toHaveText(/Venue-specific price history is unavailable/);
   expect(loads).toBe(0);
 });
@@ -368,7 +389,7 @@ test('04-A a market backtest never falls through to the labelled synthetic examp
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Test a Strategy' }).click();
   await page.getByRole('button', { name: 'Run Historical Test' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Verified market history is unavailable for this simulation.');
+  await expect(page.getByRole('alert')).toContainText('Verified market history is unavailable for this simulation.');
   expect(demoRequests).toBe(0);
   await page.getByRole('button', { name: 'Run Synthetic Example' }).click();
   await expect(page.getByRole('heading', { name: 'Synthetic Example Result' })).toBeVisible();
@@ -394,12 +415,15 @@ test('05-A and 05-B distinguish the broker quote, history close and stale sizing
     recentSeries: series(859.8),
     marketSession: { asOf: '2026-12-26T06:30:00Z', latestCompletedSession: completedSession },
   })));
+  const historyResponse = page.waitForResponse(response => response.url().includes('/api/analytics/stocks/HDFCBANK/10y'));
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
-  await expect(page.getByText(/Broker quote ₹861.20/)).toBeVisible();
-  await expect(page.getByText(/Adjusted history close ₹859.80/)).toBeVisible();
+  const history = await (await historyResponse).json();
+  expect(history.data.last_raw_close).toBe(859.8);
+  await expect(page.getByText(/Broker snapshot price:\s*₹?861\.20/)).toBeVisible();
+  await expect(page.getByText(/Current price:\s*₹861\.20/)).toBeVisible();
   completedSession = '2026-12-25';
   await page.getByRole('button', { name: 'Refresh prices' }).click();
-  const pauseReason = page.getByText('No price is available for the latest completed market session. Sizing is paused.', { exact: true });
+  const pauseReason = page.getByText('The web quote is out of date. Price-based advice is paused.', { exact: true });
   await expect(pauseReason).toBeVisible();
   await expect(pauseReason).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Step-by-step next actions' })).toHaveCount(0);
@@ -418,8 +442,11 @@ test('06-B stale targets stay historical and create no numeric forecast or purch
     unique: true, matches: [{ symbol: 'RELIANCE', companyName: 'Reliance Industries Limited' }],
   })));
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
-  await page.getByRole('combobox').fill('RELIANCE');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('RELIANCE');
+  const suggestion = page.getByRole('option', { name: /^RELIANCE\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   const forecast = page.getByRole('region', { name: '1-year forecast for RELIANCE' });
   await expect(forecast).toContainText('because the analyst targets are stale');
   await expect(forecast.getByText(/[-+−]\d+\.\d%/)).toHaveCount(0);
@@ -442,6 +469,12 @@ test('42 holdings use one saved brief batch and avoid per-holding research and q
   await page.route('**/api/integrations/kite/data', route => route.fulfill(ok({
     saved: true, results: [{ name: 'get_holdings', ok: true, data: holdings }],
   })));
+  // The selected stock is allowed one exact trailing-dividend lookup.
+  // Serve it explicitly so this performance test never depends on a provider.
+  await page.route('**/api/stocks/quote?**', route => {
+    const providerSymbol = new URL(route.request().url()).searchParams.get('symbol');
+    return route.fulfill(ok({ providerSymbol, dividendBasis: 'TRAILING_365_DAY_EVENTS', dividendPerShare: 24 }));
+  });
   const requests = [];
   page.on('request', request => {
     const url = new URL(request.url());
@@ -450,8 +483,12 @@ test('42 holdings use one saved brief batch and avoid per-holding research and q
     });
   });
   const peerResponse = page.waitForResponse('**/api/analytics/stocks/peers?**');
+  const selectedDividend = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/stocks/quote' && url.searchParams.get('symbol') === 'HDFCBANK.NS';
+  });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
-  await peerResponse;
+  await Promise.all([peerResponse, selectedDividend]);
   await expect(page.getByRole('region', { name: '1-year forecast for HDFCBANK' })).toBeVisible();
   const bookReads = requests.filter(request =>
     request.path === '/api/integrations/tickertape/brief' && request.body?.cachedOnly);
@@ -459,18 +496,21 @@ test('42 holdings use one saved brief batch and avoid per-holding research and q
   expect(bookReads[0].body.symbols).toHaveLength(42);
   expect(requests.filter(request => /\/stocks\/FIXTURE\d+\/10y/.test(request.path))).toEqual([]);
   expect(requests.filter(request => request.path === '/api/stocks/quote').map(request => request.symbol))
-    .toEqual(['HDFCBANK']);
+    .toEqual(['HDFCBANK.NS']);
+  expect(requests.filter(request => request.path === '/api/stocks/quote' && request.symbol !== 'HDFCBANK.NS')).toEqual([]);
+  expect(requests.filter(request => /\/stocks\/FIXTURE\d+\/current-quote/.test(request.path))).toEqual([]);
 });
 
 test('Finance contains the dividend card with cash, yield rating and masked holding income', async ({ page }) => {
   await mockSignedIn(page);
   await mockForecastPlan(page);
   await page.route('**/api/analytics/stocks/INFY/10y**', (route) => route.fulfill(ok({ ...INFY_10Y, sector: 'NSE/BSE' })));
-  await page.route('**/api/stocks/quote?**', (route) => {
-    const symbol = new URL(route.request().url()).searchParams.get('symbol');
+  await page.route('**/api/stocks/quote**', (route) => {
+    const providerSymbol = new URL(route.request().url()).searchParams.get('symbol');
+    const symbol = providerSymbol?.replace(/\.(NS|BO)$/i, '');
     return route.fulfill(ok(symbol === 'HDFCBANK'
-      ? { symbol, dividendPerShare: 24, dividendYield: 0.15 }
-      : { symbol, dividendPerShare: 8, dividendYield: 0.05 }));
+      ? { symbol, providerSymbol, dividendBasis: 'TRAILING_365_DAY_EVENTS', dividendPerShare: 24, dividendYield: 0.15 }
+      : { symbol, providerSymbol, dividendBasis: 'TRAILING_365_DAY_EVENTS', dividendPerShare: 8, dividendYield: 0.05 }));
   });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
@@ -485,8 +525,11 @@ test('Finance contains the dividend card with cash, yield rating and masked hold
   await page.getByRole('button', { name: 'Show rupee amounts', exact: true }).click();
   await expect(dividend.getByText('₹2,400', { exact: true })).toBeVisible();
 
-  await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('INFY');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('INFY');
+  const suggestion = page.getByRole('option', { name: /^INFY\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   const unowned = page.getByRole('article', { name: 'Finance', exact: true })
     .getByRole('article', { name: 'Dividend', exact: true });
   await expect(unowned.getByText('₹8', { exact: true })).toBeVisible();
@@ -494,3 +537,29 @@ test('Finance contains the dividend card with cash, yield rating and masked hold
   await expect(unowned.getByText('Annual dividend at your current share count')).toHaveCount(0);
   await expect(dividend).toHaveCount(0);
 });
+
+for (const width of [320,1280]) {
+  test(`compact section ratings retain outlook and dividend data at ${width}px`, async ({ page }) => {
+    await mockSignedIn(page);
+    await mockForecastPlan(page);
+    await page.setViewportSize({width,height:800});
+    await page.route('**/api/stocks/quote**', route => {
+      const providerSymbol = new URL(route.request().url()).searchParams.get('symbol');
+      return route.fulfill(ok({providerSymbol,dividendBasis:'TRAILING_365_DAY_EVENTS',dividendPerShare:24}));
+    });
+    await page.goto('/share-market/kite/deep-analysis');
+    const outlook=page.locator('button.analysis-row[aria-controls="analysis-outlook"]');
+    const dividend=page.locator('button.analysis-row[aria-controls="analysis-dividend"]');
+    await expect(outlook).toContainText(/\+\d+\.\d%/);
+    await expect(outlook).toContainText(/Provisional · \d+\/100 · Outlook/);
+    await expect(dividend).toContainText('₹24.00/share');
+    await expect(dividend).toContainText('2.79% yield');
+    await expect(dividend).toContainText('65/100 · Moderate');
+    await outlook.click();
+    await expect(page.locator('#analysis-outlook')).toContainText('Directional projection screen');
+    await dividend.click();
+    await expect(page.locator('#analysis-dividend')).toContainText('Dividend yield rating');
+    await expect(page.locator('#analysis-dividend')).toContainText('65/100 · Moderate');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}

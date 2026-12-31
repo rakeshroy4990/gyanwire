@@ -1,5 +1,9 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
+import { usePortfolioForecast } from '../../composables/usePortfolioForecast.js';
+import { ratedCandidates, useRatedCandidates } from '../../composables/useRatedCandidates.js';
+import { usePortfolioDirectory, matchDirectoryHolding, sectorExposure } from '../../composables/usePortfolioDirectory.js';
+import { knownTaxonomy } from '../../utils/deepAnalysisTaxonomy.js';
 import { RouterLink, useRoute } from 'vue-router';
 import ConcentrationSummary from '../../components/concentration/ConcentrationSummary.vue';
 import PortfolioSummary from '../../components/portfolio/PortfolioSummary.vue';
@@ -14,7 +18,6 @@ import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import LargestHoldings from '../../components/holdings/LargestHoldings.vue';
 import { useHoldingsStrategy } from '../../composables/useHoldingsStrategy.js';
 import {
-  concentrationNotes,
   formatChange,
   fundCategory,
   fundOverview,
@@ -45,24 +48,34 @@ const panelLabel = computed(() => (
 const shareRows = computed(() => (book.value === 'shares' ? model.value.holdings : []));
 const top = computed(() => topHoldings(shareRows.value, 5));
 const strategy = useHoldingsStrategy();
+const outlook = usePortfolioForecast();
+watch(() => [connected.value, panel.value, book.value, shareRows.value], ([isConnected, active, selectedBook, rows]) => {
+  if (isConnected && active === 'summary' && selectedBook === 'shares') outlook.load(rows);
+  else outlook.load([]);
+}, {immediate:true});
+const rated = useRatedCandidates(computed(() => connected.value && book.value === 'shares' && panel.value === 'add'), computed(() => shareRows.value.map(row => row.symbol)));
+const candidates = computed(() => ratedCandidates(rated.result.value, shareRows.value.map(row => row.symbol)));
+const directory = usePortfolioDirectory(shareRows, computed(() => connected.value && book.value === 'shares'));
 const fundRows = computed(() => (book.value === 'funds' ? model.value.funds || [] : []));
 const topFunds = computed(() => sortFunds(fundRows.value, 'current', 'desc').slice(0, 5));
 const fundsOverview = computed(() => fundOverview(fundRows.value, profile.value.title));
 
 const sectors = computed(() => {
   const map = {};
-  for (const holding of top.value) {
-    const sector = strategy.brief.value[holding.symbol]?.sector;
-    if (sector) map[holding.symbol] = sector;
+  for (const holding of shareRows.value) {
+    const matched = matchDirectoryHolding(holding, directory.directory.value);
+    if (knownTaxonomy(matched?.sector)) map[holding.symbol] = matched.sector;
   }
   return map;
 });
-const notes = computed(() => concentrationNotes(shareRows.value, sectors.value, profile.value.title));
+const exposure = computed(() => sectorExposure(shareRows.value, directory.directory.value));
 const margins = computed(() => (book.value === 'shares' ? model.value.margins || [] : []));
 const insightHoldings = computed(() => {
   if (book.value === 'funds') return fundInsightRows(fundRows.value);
-  const shares = shareInsightRows(shareRows.value);
-  return shares.length ? shares : fundInsightRows(model.value.funds || []);
+  return shareInsightRows(shareRows.value).map((row, index) => {
+    const sector = matchDirectoryHolding(shareRows.value[index], directory.directory.value)?.sector;
+    return { ...row, sectorDirectoryOnly: true, sector: knownTaxonomy(sector) ? sector : '' };
+  });
 });
 const equityCash = computed(() => {
   if (book.value === 'funds') return null;
@@ -160,6 +173,17 @@ const expired = computed(() => Boolean(needsReconnect.value)
         :busy="busy"
         @connect="connect"
       />
+      <section v-if="!expired && shareRows.length" class="account-card">
+        <h3>Published analyst outlook</h3>
+        <p v-if="outlook.loading.value" role="status">Reading saved targets…</p>
+        <template v-else-if="outlook.forecast.value.ready">
+          <p><strong>{{ money(outlook.forecast.value.forecastValue) }}</strong> · from {{ money(outlook.forecast.value.currentValue) }}</p>
+          <p>{{ outlook.forecast.value.coveredCount }} of {{ outlook.forecast.value.totalCount }} holdings have eligible targets ({{ outlook.forecast.value.coveredWeightPct.toFixed(1) }}% of current value). Other positions are carried forward unchanged.</p>
+          <p>Illustrative price-only scenario, before dividends, taxes and fees; not a prediction.</p>
+        </template>
+        <p v-else>No eligible published target for this portfolio. Undated, stale and low-coverage estimates are excluded.</p>
+        <RouterLink :to="location({name:profile.routes.deepAnalysis})">Review the company-level evidence</RouterLink>
+      </section>
     </template>
 
     <template v-else-if="panel === 'holdings'">
@@ -190,55 +214,38 @@ const expired = computed(() => Boolean(needsReconnect.value)
     </template>
 
     <template v-else-if="panel === 'sectors'">
-      <ul v-if="notes.held.length" class="mcp-mix">
-        <li v-for="sector in notes.held" :key="sector.name">
+      <p v-if="directory.loading.value" role="status">Mapping portfolio sectors…</p>
+      <p v-if="directory.error.value" class="mcp-note">Directory unavailable; sector totals may be incomplete.</p>
+      <p v-if="exposure.coverage != null" class="mcp-note">{{ (exposure.coverage * 100).toFixed(1) }}% of priced holdings mapped by market directory.<template v-if="exposure.unpriced"> {{ exposure.unpriced }} holdings lack current values and are excluded.</template></p>
+      <ul v-if="exposure.groups.length" class="mcp-mix">
+        <li v-for="sector in exposure.groups" :key="sector.name">
           <div class="mcp-mix__head">
             <span>{{ sector.name }}</span>
-            <span>{{ sector.share || 'Held' }}</span>
+            <span>{{ (sector.weight * 100).toFixed(1) }}%</span>
           </div>
-          <div v-if="sector.share" class="mcp-book__bar" aria-hidden="true">
-            <span :style="{ width: sector.share }" />
+          <div v-if="sector.weight != null" class="mcp-book__bar" aria-hidden="true">
+            <span :style="{ width: (sector.weight * 100) + '%' }" />
           </div>
-          <p>{{ sector.names }}</p>
-          <template v-if="sector.peers.length">
-            <p class="mcp-book__kicker">Other large names in this sector</p>
-            <ul class="mcp-adds">
-              <li v-for="share in sector.peers" :key="share.symbol">
-                <span class="mcp-add__symbol">{{ share.symbol }}</span>
-                <span>{{ share.name }}</span>
-              </li>
-            </ul>
-          </template>
+          <p>{{ sector.names.join(", ") }}</p>
+
         </li>
       </ul>
-      <p v-else-if="strategy.briefState.value === 'loading'">Checking sectors…</p>
+      <p v-else-if="directory.loading.value">Checking sectors…</p>
       <p v-else>No holding has a sector yet.</p>
     </template>
 
     <template v-else>
-      <template v-if="notes.open.length">
-        <p class="mcp-note">Each sector here is missing from this book. The first group is where Budget 2026-27, manufacturing schemes, and demand are adding capacity. Later groups are the rest of the listed menu. The shares are liquid names with a growth case. Names that have gone nowhere for years are left off. None of them are already held. They show what could be added. They are not a rating and not advice.</p>
-        <div v-for="group in notes.openGroups" :key="group.name" class="mcp-sector-group">
-          <p class="mcp-book__kicker">{{ group.name }}</p>
-          <ul class="mcp-sectors">
-            <li v-for="sector in group.sectors" :key="sector.name" class="mcp-sector">
-              <div class="mcp-mix__head">
-                <span>{{ sector.name }}</span>
-              </div>
-              <p>{{ sector.why }}</p>
-              <ul class="mcp-adds">
-                <li v-for="share in sector.suggestions" :key="share.symbol">
-                  <span class="mcp-add__symbol">{{ share.symbol }}</span>
-                  <span>{{ share.name }}</span>
-                </li>
-              </ul>
-            </li>
-          </ul>
-        </div>
-      </template>
-      <p v-else-if="strategy.briefState.value === 'loading' && !notes.held.length">Checking sectors…</p>
-      <p v-else-if="notes.held.length">Every listed sector already includes a holding.</p>
-      <p v-else>Sectors you can add show up once a holding has a sector.</p>
+      <p class="mcp-note">A missing sector is not a buy signal. Only stocks returned by the verified Gyanwire balanced shortlist with both recommendation and Deep Analysis ratings above 70/100 on saved evidence are shown. Existing tickers are excluded. This is a research list, not proof that these sectors improve diversification.</p>
+      <p v-if="rated.loading.value" role="status">Checking verified market ratings…</p>
+      <p v-else-if="rated.error.value" role="alert">{{ rated.error.value }} <button type="button" @click="rated.load">Retry</button></p>
+      <ul v-else-if="candidates.length" class="mcp-mix">
+        <li v-for="row in candidates" :key="row.symbol">
+          <div class="mcp-mix__head"><strong>{{ row.symbol }} · {{ row.companyName }}</strong><span>Recommendation {{ row.overallRating }}/100 · Deep Analysis {{ row.deepAnalysisRating }}/100</span></div>
+          <p>{{ row.sector || 'Sector unavailable' }}<template v-if="row.priceHistoryAsOf"> · Price history through {{ row.priceHistoryAsOf }}</template></p>
+          <RouterLink :to="location({name: profile.routes.deepAnalysis, query: {symbol: row.symbol}})">Review in Deep Analysis</RouterLink>
+        </li>
+      </ul>
+      <p v-else>No eligible new stock in the verified shortlist.</p>
     </template>
 
   </section>

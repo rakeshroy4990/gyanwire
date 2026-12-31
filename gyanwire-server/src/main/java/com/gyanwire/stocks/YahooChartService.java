@@ -83,9 +83,24 @@ public class YahooChartService {
             return new ChartRead(hit.bars(), hit.fromCache());
         }
         var stored = responses.recallFresh(WebResponseStore.chart(symbol, window), BARS, CACHE_TTL);
-        if (stored.isPresent() && !stored.get().isEmpty()) return new ChartRead(stored.get(), true);
+        if (stored.isPresent() && !stored.get().isEmpty() && !needsLongHistoryRepair(stored.get(), window))
+            return new ChartRead(stored.get(), true);
         try {
             List<Map<String, Object>> bars = fetchBars(symbol, window);
+            // A response under the long-window cache key may itself be truncated.
+            // Try an explicit date window once; don't refresh the timestamp of a saved short response.
+            if (needsLongHistoryRepair(bars, window)) {
+                try {
+                    var recovered = fetchBarsExplicit(symbol, window);
+                    if (preferChart(recovered, bars)) bars = recovered;
+                } catch (RuntimeException ignored) { /* retain available verified observations */ }
+            }
+            var previous = responses.recall(WebResponseStore.chart(symbol, window), BARS);
+            if (previous.isPresent() && preferChart(previous.get(), bars)) {
+                var retained = List.copyOf(previous.get());
+                cache.put(cacheKey, new Cached(Instant.now().plus(CACHE_TTL), retained, true));
+                return new ChartRead(retained, true);
+            }
             cache.put(cacheKey, new Cached(Instant.now().plus(CACHE_TTL), bars, false));
             responses.remember(WebResponseStore.chart(symbol, window), bars);
             return new ChartRead(bars, false);
@@ -247,11 +262,11 @@ public class YahooChartService {
     }
 
     public List<String> savedComparableSymbols(String sector, String industry) {
-        return responses.comparableFundamentalSymbols(sector, industry, 100);
+        return responses.comparableFundamentalSymbols(sector, industry, Integer.MAX_VALUE);
     }
 
     public List<Map<String,Object>> savedBseValuationPeers(String sector,String industry) {
-        return responses.comparableBseValuations(sector,industry,30);
+        return responses.comparableBseValuations(sector,industry,Integer.MAX_VALUE);
     }
 
     public List<Map<String,Object>> bseValuationCandidates(String sector,String industry) {
@@ -288,8 +303,12 @@ public class YahooChartService {
 
     private static boolean hasFundamentalData(Map<String, Object> row) {
         return List.of("ttm_revenue_cr", "revenue_yoy_pct", "roe_pct", "opm_pct", "roa_pct",
-                "debt_to_equity", "pe", "pb", "net_income").stream()
-                .anyMatch(key -> row.get(key) instanceof Number n && Double.isFinite(n.doubleValue()));
+                "debt_to_equity", "pe", "pb", "net_income", "trailing_pe", "forward_pe",
+                "dividend_yield_pct", "eps_ttm", "earnings_yoy_pct", "profit_margin_pct",
+                "annual_roe_pct", "annual_profit_margin_pct").stream()
+                .anyMatch(key -> row.get(key) instanceof Number n && Double.isFinite(n.doubleValue()))
+                || row.entrySet().stream().anyMatch(e -> e.getKey().startsWith("growth_")
+                    && e.getValue() instanceof Number n && Double.isFinite(n.doubleValue()));
     }
 
     private static int mapVersion(Map<String, Object> row) {
@@ -466,9 +485,6 @@ public class YahooChartService {
         Double revenueGrowth = ratioPct(financials.path("revenueGrowth"));
         Double roe = ratioPct(financials.path("returnOnEquity"));
         Double opm = ratioPct(financials.path("operatingMargins"));
-        if (totalRevenue == null && roe == null && opm == null) {
-            throw new IllegalStateException("Yahoo fundamentals empty");
-        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("symbol", bareSymbol);
         String name = text(first.path("quoteType").path("longName"));
@@ -519,6 +535,9 @@ public class YahooChartService {
         mapAnnualGrowth(first, out);
         out.put("fundamentals_map_version", FUNDAMENTALS_MAP_VERSION);
         out.put("source", "YAHOO_LIVE_FUNDAMENTALS");
+        // A sparse snapshot can still contain useful multiples, dividend yield or
+        // dated statements. Reject only an identity-only / entirely empty response.
+        if (!hasFundamentalData(out)) throw new IllegalStateException("Yahoo fundamentals empty");
         return out;
     }
 
@@ -1182,6 +1201,50 @@ public class YahooChartService {
                         + encoded
                         + "?interval=1d&range="
                         + range + "&events=splits");
+        return fetchBarsAt(uri, symbol, days);
+    }
+
+    private List<Map<String,Object>> fetchBarsExplicit(String symbol, int days) {
+        long end = Instant.now().getEpochSecond();
+        long start = end - (long)days * 86400;
+        String encoded = URLEncoder.encode(symbol, StandardCharsets.UTF_8);
+        return fetchBarsAt(URI.create("https://query1.finance.yahoo.com/v8/finance/chart/" + encoded
+                + "?interval=1d&period1=" + start + "&period2=" + end + "&events=splits"), symbol, days);
+    }
+
+    static boolean needsLongHistoryRepair(List<Map<String,Object>> bars, int days) {
+        if (days < 365) return false;
+        // Even companies listed less than ten years ago should return one year
+        // when eligible. A genuine recent IPO may stay short after one attempt.
+        return bars.size() < 200 || chartSpan(bars) < 350;
+    }
+
+    private static long chartSpan(List<Map<String,Object>> bars) {
+        var start = chartDate(bars, true);
+        var end = chartDate(bars, false);
+        return start == null || end == null ? 0 : java.time.temporal.ChronoUnit.DAYS.between(start, end);
+    }
+
+    private static LocalDate chartDate(List<Map<String,Object>> bars, boolean first) {
+        var dates=bars.stream().map(b -> {
+            try { return LocalDate.parse(String.valueOf(b.get("date"))); }
+            catch (RuntimeException ex) { return null; }
+        }).filter(java.util.Objects::nonNull);
+        return (first ? dates.min(LocalDate::compareTo) : dates.max(LocalDate::compareTo)).orElse(null);
+    }
+
+    static boolean preferChart(List<Map<String,Object>> candidate, List<Map<String,Object>> current) {
+        var a=chartDate(candidate,false);
+        var b=chartDate(current,false);
+        if (a==null) return false;
+        if (b==null) return true;
+        // A few sessions' freshness must not erase years of real data.
+        if (a.isBefore(b.minusDays(7))) return false;
+        if (b.isBefore(a.minusDays(7))) return true;
+        return candidate.size()>current.size() || candidate.size()==current.size() && a.isAfter(b);
+    }
+
+    private List<Map<String,Object>> fetchBarsAt(URI uri, String symbol, int days) {
         try {
             String body = remote.body(uri);
             if (body == null || body.isBlank() || body.length() > MAX_CHARS) {
@@ -1192,6 +1255,10 @@ public class YahooChartService {
             if (!result.isArray() || result.isEmpty()) {
                 throw new IllegalStateException("Yahoo chart empty");
             }
+            JsonNode meta = result.get(0).path("meta");
+            String actualSymbol = meta.path("symbol").asText("");
+            if (!actualSymbol.isBlank() && !symbol.equalsIgnoreCase(actualSymbol))
+                throw new IllegalStateException("Yahoo chart listing mismatch");
             List<Map<String, Object>> bars = mapBars(result.get(0));
             if (bars.isEmpty()) {
                 throw new IllegalStateException("Yahoo chart had no bars");

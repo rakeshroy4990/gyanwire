@@ -29,8 +29,8 @@ export function buildHeadline(model = {}) {
   const score = Number(model.score) || 0;
   const goodThreshold = Number(model.goodThreshold) || 75;
   const overCap = model.overCapHoldings || [];
-  if (score >= goodThreshold) return 'Your portfolio is in good shape.';
-  if (overCap.length > 0) return "Your portfolio is top-heavy, but you don't need to sell.";
+  if (overCap.length > 0) return "Your portfolio is concentrated; review position sizes.";
+  if (score >= goodThreshold) return 'Portfolio structure scores well on available measures.';
   return 'Your portfolio needs a few improvements.';
 }
 
@@ -41,14 +41,11 @@ export function buildSupport(model = {}) {
     const isAre = overCap.length === 1 ? 'is' : 'are';
     const themIt = overCap.length === 1 ? 'it' : 'them';
     const capPct = Number(model.capPct) || 7;
-    let text = `${names} ${isAre} above your ${capPct}% cap. Pause adding to ${themIt} and spread new money across more holdings.`;
-    // Plan: append only when ALL over-cap holdings are flagged strong; wording is the literal phrase.
-    if (model.overCapAllStrong) {
-      text += ' Both look strong, so hold them.';
-    }
+    let text = `${names} ${isAre} above your ${capPct}% cap. Review concentration before adding to ${themIt}.`;
+    text += ' Weight alone does not establish business quality.';
     return text;
   }
-  return 'Keep adding gradually and review again next month.';
+  return 'Review the available evidence before your next contribution.';
 }
 
 /**
@@ -66,8 +63,8 @@ export function buildNextStepCards(model = {}) {
       kind: 'pause',
       tagSuffix: 'PAUSE',
       tagColor: 'var(--hs-amber-text)',
-      title: `Stop adding to ${joinNames(overCap)}`,
-      body: "Hold what you have. Just don't put more in.",
+      title: `Review exposure to ${joinNames(overCap)}`,
+      body: "Above the position-weight guideline; assess fundamentals before deciding whether to hold, add or trim.",
     });
   }
   if (extra > 0) {
@@ -75,8 +72,8 @@ export function buildNextStepCards(model = {}) {
       kind: 'spread',
       tagSuffix: 'SPREAD',
       tagColor: 'var(--hs-green)',
-      title: `Put new money into ${extra} more holdings`,
-      body: `Room for about ${formatINR(newMoneyInr)} of fresh investment.`,
+      title: 'See the position-size scenario',
+      body: `About ${formatINR(newMoneyInr)} of additional capital would dilute the largest position toward your cap. This is a sizing illustration; it does not identify stocks or confirm better diversification.`,
     });
   }
   if (coveragePct < 80) {
@@ -96,8 +93,8 @@ export function buildNextStepCards(model = {}) {
         kind: 'clear',
         tag: 'ALL CLEAR',
         tagColor: 'var(--hs-green)',
-        title: 'Nothing needs fixing right now',
-        body: 'Check back after your next contribution.',
+        title: 'No concentration action identified',
+        body: 'Other investment risks may still exist.',
       }],
     };
   }

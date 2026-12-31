@@ -13,3 +13,12 @@ export function comparableTaxonomy(stock) {
     [f.sector,f.industry],[stock?.sector,stock?.industry]]
     .find(pair=>pair.length===2 && pair.every(knownTaxonomy))?.map(normalizeTaxonomy) || null;
 }
+
+// Imported membership uses the code rather than matching similar text labels.
+export function samePeerIndustry(stock, peer) {
+  const code=stock?.peerClassification?.industryCode;
+  const otherCode=peer?.peerClassification?.industryCode;
+  if(code || otherCode) return Boolean(code && code===otherCode);
+  const a=comparableTaxonomy(stock), b=comparableTaxonomy(peer);
+  return Boolean(a && b && a.every((v,i)=>v===b[i]));
+}

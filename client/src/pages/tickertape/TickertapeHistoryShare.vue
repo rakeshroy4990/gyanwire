@@ -5,6 +5,7 @@ import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useShareHistory } from '../../composables/useShareHistory.js';
 import { useShareMarket } from '../../composables/useShareMarket.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
+import { historyCoverage } from '../../utils/shareHistory.js';
 import { formatAmount } from '../../utils/mcpView.js';
 
 const route = useRoute();
@@ -25,10 +26,13 @@ watch(
   { immediate: true },
 );
 
+const coverage = computed(() => historyCoverage(events.value));
+
 function when(value) {
+  if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 }
 
 function rupee(value) {
@@ -63,6 +67,7 @@ function signed(value) {
       <p v-else>Buys and sells noticed on refresh for this share.</p>
     </header>
 
+    <p class="mcp-note"><RouterLink :to="location({name: profile.routes.deepAnalysis, query: {symbol}})">Review current company data in Deep Analysis</RouterLink></p>
     <p v-if="holding" class="mcp-note">
       <RouterLink :to="location({ name: profile.routes.analyst, params: { symbol } })">Open holding</RouterLink>
     </p>
@@ -77,6 +82,7 @@ function signed(value) {
     </section>
 
     <section v-else class="mcp-holdings" :aria-label="`${symbol} buys and sells`">
+      <p class="mcp-note">{{ coverage.buys }} buy records · {{ coverage.sells }} sell records · Recorded realized P&amp;L {{ signed(coverage.realizedPnl) }} ({{ coverage.knownPnl }} of {{ coverage.sells }} sells have P&amp;L). Not a full trade ledger or tax calculation.</p>
       <div class="mcp-holdings__scroll">
         <table class="mcp-table">
           <caption class="sr-only">{{ symbol }} history, newest first</caption>
@@ -94,7 +100,7 @@ function signed(value) {
               <th scope="row" data-label="Bought/Sold">{{ row.sideLabel }}</th>
               <td class="num" data-label="Quantity">{{ formatAmount(row.quantity) }}</td>
               <td data-label="Date">{{ when(row.recordedAt) }}</td>
-              <td class="num" data-label="Price">{{ rupee(row.price) }}</td>
+              <td class="num" data-label="Price">{{ rupee(row.price) }}<small v-if="row.price != null && row.priceBasis !== 'fill'"> · {{ row.priceBasis === 'estimated' ? 'Estimated' : 'Basis unknown' }}</small></td>
               <td class="num" data-label="Profit/loss">{{ signed(row.pnl) }}</td>
             </tr>
           </tbody>

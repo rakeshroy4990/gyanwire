@@ -32,6 +32,10 @@ const lines = computed(() => (props.rows || []).map((row) => {
     symbol,
     why: missingYieldWhy(row, props.lastDividends?.[symbol]),
   };
+}).sort((a, b) => {
+  const investedA = Number.isFinite(Number(a.invested)) ? Number(a.invested) : -1;
+  const investedB = Number.isFinite(Number(b.invested)) ? Number(b.invested) : -1;
+  return investedB - investedA || a.symbol.localeCompare(b.symbol);
 }));
 
 let previousOverflow = '';
@@ -96,7 +100,7 @@ onUnmounted(() => {
         aria-labelledby="yield-gap-title"
       >
         <header class="yield-gap-drawer__head">
-          <h2 id="yield-gap-title">Dividends we could not find</h2>
+          <h2 id="yield-gap-title">Holdings with no recorded dividend payout</h2>
           <button
             ref="closeBtn"
             type="button"
@@ -107,7 +111,7 @@ onUnmounted(() => {
         </header>
 
         <div class="yield-gap-drawer__body">
-          <p>Sorted by amount invested, largest first. These holdings are left out of Dividends / year because we could not find a dividend from the last year.</p>
+          <p>Sorted by amount invested, largest first. Confirmed zero payouts and holdings without enough dividend data are listed separately.</p>
           <ol v-if="lines.length">
             <li v-for="row in lines" :key="row.symbol">
               <div class="yield-gap-drawer__name">
@@ -118,7 +122,11 @@ onUnmounted(() => {
                 Invested {{ moneyLine(row.invested) }}
                 <span>Now {{ moneyLine(row.value) }}</span>
               </p>
-              <p class="yield-gap-drawer__why">
+              <p v-if="row.dividendStatus === 'no-payout'" class="yield-gap-drawer__why">
+                <strong>No payout. </strong>
+                The available data gives {{ row.symbol }} an annual dividend estimate of ₹0, so it contributes nothing to Dividends / year.
+              </p>
+              <p v-else class="yield-gap-drawer__why">
                 <strong>Why. </strong>
                 <template v-if="row.why.date && row.why.stale">
                   {{ row.why.symbol }} last paid {{ moneyLine(row.why.amount) }} on {{ row.why.date }}.
@@ -134,7 +142,7 @@ onUnmounted(() => {
               </p>
             </li>
           </ol>
-          <p v-else>Every holding has a dividend from the last year.</p>
+          <p v-else>Every holding has a recorded positive annual dividend estimate.</p>
         </div>
       </aside>
     </div>

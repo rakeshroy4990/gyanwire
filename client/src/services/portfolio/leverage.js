@@ -1,27 +1,15 @@
 import { percentText, rupeeWhole } from './metrics.js';
 import { THRESHOLDS as T } from './thresholds.js';
 
-/**
- * Proxy quality until a real thesis / valuation score is wired into the Summary.
- * Weak: deep loss, broken thesis, failed quality gate, or negative news.
- * Strong: in profit and none of those. Unknown: no return to read.
+/** Company quality is unknown unless an explicit quality assessment is available.
+ * Holding returns and news are position-review inputs, not business-quality ratings.
  */
-export function holdingQuality(row, { news = [], theses = {}, qualityFlags = {} } = {}) {
+export function holdingQuality(row, { theses = {}, qualityFlags = {} } = {}) {
   const symbol = String(row?.symbol || '').toUpperCase();
   const thesis = theses[symbol] ?? theses[row?.symbol];
   const flagged = qualityFlags[symbol] ?? qualityFlags[row?.symbol];
-  const negative = (news || []).some((item) => (
-    item?.negative && String(item.symbol || '').toUpperCase() === symbol
-  ));
-  const deep = row?.returnPct != null && row.returnPct <= -T.DEEP_LOSS;
-  const weak = deep
-    || thesis === 'broken'
-    || flagged === true
-    || flagged === 'fail'
-    || negative;
-  if (weak) return 'weak';
-  if (row?.returnPct == null) return 'unknown';
-  if (row.returnPct > 0) return 'strong';
+  if (thesis === 'broken' || flagged === true || flagged === 'fail') return 'weak';
+  if (flagged === 'pass') return 'strong';
   return 'unknown';
 }
 
@@ -81,7 +69,7 @@ export function diagnoseConcentration(measured, extras = {}) {
 /** Dilution maths: money and equal-weight names to bring the largest holding to the soft cap. */
 export function gapToCap(measured, cap = T.SINGLE_STOCK_OK) {
   const rows = scoredRows(measured);
-  const lead = rows[0];
+  const lead = [...rows].sort((a,b) => b.weight - a.weight)[0];
   if (!lead || !(measured.holdingsValue > 0) || lead.weight <= cap) {
     return { newMoney: 0, names: 0, lead: lead?.symbol || '', weight: lead?.weight ?? null };
   }
@@ -219,14 +207,14 @@ export function biggestLeverText(measured, { news = [], scoreDelta = {}, theses,
   if (!top) return '';
   const gap = top.gap || gapToCap(measured);
   const gapLine = gap.newMoney > 0
-    ? ` About ${rupeeWhole(gap.newMoney)} of new money, or ${gap.names} more ${gap.names === 1 ? 'holding' : 'holdings'}.`
+    ? ` Illustrative additional capital: ${rupeeWhole(gap.newMoney)}; ${gap.names} hypothetical allocation slots, not selected stocks.`
     : '';
   if (top.kind === 'diversify') {
-    return `Your book has ${top.diagnosis.holdings} stocks, so ${namesList(top.symbols)} carry large weights. Adding ${gap.names || 'more'} positions, or directing new money to other holdings, brings them toward 7% without selling.${gapLine}`;
+    return `Your book has ${top.diagnosis.holdings} stocks, so ${namesList(top.symbols)} carry large weights. If additional capital is directed away from those positions, their weights fall without selling.${gapLine}`;
   }
   if (top.kind === 'pause') {
     const lead = namesList(top.symbols);
-    return `${lead} ${top.symbols.length === 1 ? 'is' : 'are'} above your 7% cap but ${top.symbols.length === 1 ? 'looks' : 'look'} strong. Pause adding to ${top.symbols.length === 1 ? 'it' : 'them'}; no need to sell.${gapLine}`;
+    return `${lead} ${top.symbols.length === 1 ? 'is' : 'are'} above your 7% cap in the current snapshot. Review company quality before changing position sizes.${gapLine}`;
   }
   if (top.kind === 'trim') {
     const rows = top.diagnosis.cause === 'weak-oversized' ? top.diagnosis.weak : top.diagnosis.hard;
@@ -234,9 +222,9 @@ export function biggestLeverText(measured, { news = [], scoreDelta = {}, theses,
     const weight = lead ? percentText(lead.weight) : '';
     const name = lead?.symbol || namesList(top.symbols);
     if (top.diagnosis.cause === 'weak-oversized') {
-      return `${name} is ${weight} of the book and its thesis looks weak. Consider trimming toward 7%. Review tax on each lot first.`;
+      return `${name} is ${weight} of the book and has a position-level warning. Review company fundamentals and tax before considering a size change.`;
     }
-    return `${name} is ${weight} of the book, above the 15% hard line. Consider trimming toward 7%. Review tax on each lot first.`;
+    return `${name} is ${weight} of the book, above the 15% hard line. Model a reduction toward 7%, then review company quality and tax before deciding.`;
   }
   return '';
 }

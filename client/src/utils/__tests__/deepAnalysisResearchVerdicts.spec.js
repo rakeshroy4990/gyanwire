@@ -166,7 +166,7 @@ describe('independent financial research verdicts',()=>{
     const result=buildAnalysisSummary({stock:s,availability:analysisAvailability(s),plan,peerStocks:comparable()});
     expect(result.rows.find(r=>r.id==='finance').label).toBe('Strong · 88/100');
     expect(result.rows.find(r=>r.id==='value').label).toBe('Peer discount · 86/100');
-    expect(result.hero).toMatchObject({blocked:true,label:'Unrated'});
+    expect(result.hero).toMatchObject({blocked:true,label:'Evidence needed'});
     expect(plan.ratingSections).toEqual([]);
     plan.ratingSections=[{id:'finance',score:52,checks:[]}];
     expect(buildAnalysisSummary({stock:s,availability:analysisAvailability(s),plan}).rows.find(r=>r.id==='finance').label).toBe('Mixed · 52/100');

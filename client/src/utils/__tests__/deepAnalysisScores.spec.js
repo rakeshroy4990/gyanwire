@@ -1,11 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildDeepAnalysisPlan, groupHealthChecksIntoSections } from '../deepAnalysisPlan.js';
+import { buildDeepAnalysisPlan, buildLimitedEvidenceRating, groupHealthChecksIntoSections } from '../deepAnalysisPlan.js';
 import { SCORECARD_METRICS } from '../deepAnalysisBusinessType.js';
 import { MIN_SCORE_COVERAGE, weightsForBusinessType } from '../deepAnalysisScoreWeights.js';
 import { scoreLabel } from '../deepAnalysisScoreLabel.js';
 import { rankStanding } from '../deepAnalysisStanding.js';
 import { scoreCompanyMetric } from '../deepAnalysisMetricScore.js';
+import { buildAnalysisSummary } from '../deepAnalysisSummary.js';
+import { analysisAvailability } from '../deepAnalysisAvailability.js';
 
 const BUSINESS_TYPES = [
   'bank',
@@ -249,7 +251,44 @@ describe('first-load core research rating', () => {
 
   it('does not rate unverified sample data or a one-day archive', () => {
     expect(planFor(industrial({provenance:{origin:'UNKNOWN'}})).researchRating).toBeNull();
-    expect(planFor(industrial({trading_days:1})).researchRating).toBeNull();
+    expect(planFor(industrial({trading_days:1,fundamentals:null})).researchRating).toBeNull();
+    expect(planFor(industrial({trading_days:1})).researchRating).toMatchObject({limited:true, marketChecks:0});
+  });
+
+  it.each(['Insurance - Life','Banks - Regional','Credit Services','Capital Markets','Software','Aerospace & Defense','Specialty Chemicals','Hotels'])(
+    'recovers limited dated company evidence for %s with short market history', industry => {
+      const observed={period:'2026-09-30', source:'YAHOO_LIVE_FUNDAMENTALS', retrievedAt:'2026-12-28T10:00:00Z'};
+      const stock=industrial({symbol:industry==='Insurance - Life'?'LICI':'SPARSE', exchange:'BSE', listingId:123, isin:'INE000A01000',
+        sector:'Financial Services',industry, trading_days:21, start_date:'2026-12-01',
+        sma50:null,sma200:null,sma252:null,cagrPct:null,sharpeVsRf65:null,
+        currentQuote:{...quote,exchange:'BSE'},
+        fundamentals:{industry,roe_pct:40.57,metricEvidence:{roe_pct:observed}}});
+      const plan=planFor(stock);
+      expect(plan.overallRating.score).toBeNull();
+      expect(plan.researchRating).toMatchObject({label:'ROE research',score:86,limited:true,provisional:true});
+      expect(plan.researchRating.breakdown.stages[0].factors[0].evidence).toBe('40.57%');
+      const summary=buildAnalysisSummary({stock,plan,availability:analysisAvailability(stock)});
+      expect(summary.hero).toMatchObject({label:'Provisional · ROE research · 86/100',blocked:true,status:'info',reason:expect.stringContaining('Not an overall rating')});
+      expect(plan.decision.state).toBe('BLOCKED');
+      expect(plan.actionAdviceBlocked).toBe(true);
+    });
+  it('uses an independently supported growth rating if financial resilience and market history are missing',()=>{
+    const stock=industrial({symbol:'LICI',industry:'Insurance - Life',sector:'Financial Services',trading_days:21,
+      sma50:null,sma200:null,sma252:null,fundamentals:{industry:'Insurance - Life',
+        earnings_yoy_pct:12,premium_growth_pct:15,metricEvidence:{earnings_yoy_pct:filing,premium_growth_pct:filing}}});
+    const result=buildLimitedEvidenceRating({stock,businessType:'insurer',checks:[]});
+    expect(result).toMatchObject({limited:true, label:'Business growth research',score:67});
+    expect(result.breakdown.kind).toBe('limited_growth');
+  });
+  it('scores only a genuine remaining market check, never missing or future observations',()=>{
+    const stock=industrial({trading_days:21,fundamentals:null,sma50:null,sma200:null,sma252:null});
+    const checks=[{id:'timing',title:'Timing',score:84,status:'ok',hasData:true,headlineValue:'RSI 52'},
+      {id:'trend',title:'Trend',score:99,status:'ok',hasData:true},
+      {id:'safety',title:'Safety',score:99,status:'missing',hasData:false}];
+    expect(buildLimitedEvidenceRating({stock,checks,businessType:'insurer',price:100})).toMatchObject({score:84,marketChecks:1,limited:true});
+    expect(buildLimitedEvidenceRating({stock:{...stock,trading_days:1},checks,businessType:'insurer'})).toBeNull();
+    expect(buildLimitedEvidenceRating({stock:{...stock,provenance:{origin:'UNKNOWN'}},checks,businessType:'insurer'})).toBeNull();
+    expect(buildLimitedEvidenceRating({stock:{...stock,status:'SUSPENDED'},checks,businessType:'insurer'})).toBeNull();
   });
 
   it('does not pass stale, future or undated company metrics into the core score', () => {

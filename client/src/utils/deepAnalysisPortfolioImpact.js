@@ -1,4 +1,4 @@
-import { currentCompanyObservation } from './deepAnalysisCompanyResearch.js';
+import { currentCompanyObservation, currentMarketContext } from './deepAnalysisCompanyResearch.js';
 import { stockForecastHeadline } from './deepAnalysisStockForecast.js';
 
 const num = v => v == null || typeof v === 'boolean' || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v);
@@ -69,7 +69,7 @@ export function buildPortfolioImpact({stock, availability, holding, portfolio, g
   const dps = num(data?.dividendPerShare);
   const expected = dividendProviderSymbol(stock);
   const trailing = dividend?.status==='ready' && expected && data?.providerSymbol===expected && data?.dividendBasis==='TRAILING_365_DAY_EVENTS' && dps != null && dps>=0;
-  const yieldObs = availability.issuer ? currentCompanyObservation(stock,'dividend_yield_pct') : null;
+  const yieldObs = availability.issuer ? currentMarketContext(stock,'dividend_yield_pct') : null;
   if (trailing) {
     const annual = q*dps;
     const currentYield = price == null ? null : dps/price*100;
@@ -81,5 +81,5 @@ export function buildPortfolioImpact({stock, availability, holding, portfolio, g
     set('dividend', `Indicative annual income ${m(annual)} · ${yieldObs.value.toFixed(2)}% provider yield${cost!=null ? ` · Indicative yield on cost ${p(annual/cost*100)}` : ''}`,
       `Current position × provider-reported yield (${yieldObs.source}, ${yieldObs.asOf}). Not verified trailing 12-month dividends; provider yield may be forward-looking.`);
   } else set('dividend', 'Annual dividend amount unavailable', 'A listing-matched trailing payout is needed. Missing dividend data does not mean zero dividends.');
-  return {headline:[`Held ${hidden?'••••':q.toLocaleString('en-IN')} shares`,avg!=null?`Avg ${m(avg)}`:null,cost!=null?`Invested ${m(cost)}`:null,value!=null?`Current ${m(value)}`:null,brokerWeight!=null?`Weight ${p(brokerWeight)}`:null].filter(Boolean).join(' · '),rows};
+  return {headline:[`Held ${hidden?'••••':q.toLocaleString('en-IN')} shares`,avg!=null?`Avg ${m(avg)}`:null,cost!=null?`Invested ${m(cost)}`:null,value!=null?`Current ${m(value)}`:null,gain!=null?`P&L ${m(gain)} (${p(100*gain/cost)})`:null,brokerWeight!=null?`Weight ${p(brokerWeight)}`:null].filter(Boolean).join(' · '),rows};
 }

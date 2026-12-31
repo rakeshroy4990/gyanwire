@@ -24,7 +24,7 @@ const caption = computed(() => {
   if (props.sub.key === 'diversification') {
     return value.value >= 70
       ? 'Healthy spread. Keep it up.'
-      : 'Spread is thin. Add more holdings.';
+      : 'Concentration is high. Review exposure and investment quality.';
   }
   const n = (props.overCapHoldings || []).length;
   if (n > 0) {

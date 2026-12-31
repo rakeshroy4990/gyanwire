@@ -19,7 +19,7 @@ import { sequenceActions } from '../services/strategy/sequence.js';
 import { BALANCED } from '../services/strategy/thresholds.js';
 
 export function useHoldingsStrategy() {
-  const { profile, connected, model } = useShareMarket();
+  const { profile, connected, model, savedAt } = useShareMarket();
   const { book: bookName } = useTickertapeBook();
   const brief = ref({});
   const briefState = ref('idle');
@@ -39,17 +39,18 @@ export function useHoldingsStrategy() {
   const ranked = computed(() => {
     const built = toBook({
       brokerId: profile.value.id,
-      asOf: new Date().toISOString(),
+      asOf: savedAt.value || new Date().toISOString(),
       holdings: shareRows.value,
       briefs: brief.value,
       instruments: instruments.value,
     });
     const top = [...built.positions]
       .filter((row) => row.value != null)
-      .sort((a, b) => b.value - a.value)
+      .sort((a, b) => profile.value.id === 'kite' ? (b.quantity * b.averagePrice) - (a.quantity * a.averagePrice) : b.value - a.value)
       .slice(0, 5);
     const playbooks = top.map((position) => {
-      const row = currentBrief(brief.value[position.symbol]);
+      const original = brief.value[position.symbol];
+      const row = position.exchange === "BSE" && original?.exchange !== "BSE" ? null : currentBrief(original);
       const previous = logs.value[position.symbol];
       return buildPlaybook(position, built, {
         thresholds: settings.value.thresholds,
@@ -70,7 +71,7 @@ export function useHoldingsStrategy() {
   watch(shareRows, (rows) => {
     const symbols = connected.value ? [...new Set(rows.map((row) => row.symbol).filter(Boolean))].slice(0, 5) : [];
     const biggest = [...rows].filter((row) => row.value != null || row.quantity != null)
-      .sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))
+      .sort((a, b) => profile.value.id === 'kite' ? (Number(b.quantity) * Number(b.averagePrice ?? b.average) || 0) - (Number(a.quantity) * Number(a.averagePrice ?? a.average) || 0) : (Number(b.value) || 0) - (Number(a.value) || 0))
       .slice(0, 5)
       .map((row) => row.symbol);
     loadBrief(biggest.length ? biggest : symbols);

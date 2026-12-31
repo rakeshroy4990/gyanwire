@@ -91,11 +91,11 @@ export function rankStanding({ stock, peers = [], asOfToday = null, reportedStoc
   const candidates = new Map();
   const seenIsins = new Set([stock?.isin].filter(Boolean));
   for (const peer of peers || []) {
-    if (peer?.valuationOnly) continue;
+    if (peer?.valuationOnly || peer?.benchmarkPeer || peer?.candidatePeer) continue;
     const peerSymbol = symbolOf(peer);
     if (!peerSymbol || peerSymbol === symbol || candidates.has(peerSymbol) || (peer?.isin && seenIsins.has(peer.isin))) continue;
     const peerClass = peer?.isin && peer?.peerClassification?.sourceUrl ? peer.peerClassification : null;
-    if (classified && (!peerClass || peerClass.group !== classified.group)) continue;
+    if (classified && (!peerClass || peerClass.group !== classified.group || (classified.industryCode && peerClass.industryCode !== classified.industryCode))) continue;
     const related = classified && peerClass.industry !== classified.industry;
 
     const sectorMatch = knownSector(sectorOf(stock)) && sectorOf(stock) === sectorOf(peer);
@@ -137,11 +137,12 @@ export function rankStanding({ stock, peers = [], asOfToday = null, reportedStoc
     || (b.snapshot?.length ?? 0) - (a.snapshot?.length ?? 0)
     || Number(a.referenceOnly) - Number(b.referenceOnly)
     || (a.referenceOnly && b.referenceOnly ? 0 : a.symbol.localeCompare(b.symbol)));
-  const top = ordered.slice(0, 3);
+  // Imported industry members all belong to a verified common industry. Rank the entire eligible common panel.
+  const top = classified?.industryCode ? ordered : ordered.slice(0, 3);
   const comparable = top.filter(row => row.shared && !row.related);
   // A rank is a place in the sample, not a quality score. Do not punish close
   // scores with an artificial zero percentile. Require a common panel.
-  const score = comparable.length === 3 && panel.length >= (classified || requirePublication ? 3 : 1)
+  const score = comparable.length >= 3 && panel.length >= (classified || requirePublication ? 3 : 1)
     ? Math.round(panel.reduce((sum, id) => sum + self.scores[id], 0) / panel.length) : null;
   const rankPosition = score == null ? null : 1 + comparable.filter(row => Math.round(row.shared.rightMean) > score).length;
   const rankTied = score != null && comparable.some(row => Math.round(row.shared.rightMean) === score);

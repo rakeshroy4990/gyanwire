@@ -38,7 +38,7 @@ describe('buildSummaryViewModel', () => {
     expect(model.deepLosersCount).toBe(1);
     expect(model.newMoneyInr).toBeGreaterThan(0);
     expect(model.extraHoldingsCount).toBeGreaterThan(0);
-    expect(model.overCapAllStrong).toBe(true);
+    expect(model.overCapAllStrong).toBe(false); // positive returns do not establish company quality
   });
 
   it('returns safe defaults when fields are missing', () => {

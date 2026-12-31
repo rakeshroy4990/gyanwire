@@ -17,13 +17,13 @@ describe('joinNames', () => {
 
 describe('buildHeadline', () => {
   it('returns good-shape when score >= goodThreshold', () => {
-    expect(buildHeadline({ score: 80, goodThreshold: 75, overCapHoldings: ['X'] }))
-      .toBe('Your portfolio is in good shape.');
+    expect(buildHeadline({ score: 80, goodThreshold: 75, overCapHoldings: [] }))
+      .toBe('Portfolio structure scores well on available measures.');
   });
 
   it('returns top-heavy when over-cap holdings exist', () => {
     expect(buildHeadline({ score: 52, goodThreshold: 75, overCapHoldings: ['HDFCBANK'] }))
-      .toBe("Your portfolio is top-heavy, but you don't need to sell.");
+      .toBe("Your portfolio is concentrated; review position sizes.");
   });
 
   it('returns improvements otherwise', () => {
@@ -35,30 +35,30 @@ describe('buildHeadline', () => {
 describe('buildSupport', () => {
   it('handles 1 name', () => {
     expect(buildSupport({ overCapHoldings: ['HDFCBANK'], capPct: 7 }))
-      .toBe('HDFCBANK is above your 7% cap. Pause adding to it and spread new money across more holdings.');
+      .toBe('HDFCBANK is above your 7% cap. Review concentration before adding to it. Weight alone does not establish business quality.');
   });
 
   it('handles 2 names', () => {
     expect(buildSupport({ overCapHoldings: ['HDFCBANK', 'CAMS'], capPct: 7 }))
-      .toBe('HDFCBANK and CAMS are above your 7% cap. Pause adding to them and spread new money across more holdings.');
+      .toBe('HDFCBANK and CAMS are above your 7% cap. Review concentration before adding to them. Weight alone does not establish business quality.');
   });
 
   it('handles 3 names', () => {
     expect(buildSupport({ overCapHoldings: ['A', 'B', 'C'], capPct: 7 }))
-      .toBe('A, B and C are above your 7% cap. Pause adding to them and spread new money across more holdings.');
+      .toBe('A, B and C are above your 7% cap. Review concentration before adding to them. Weight alone does not establish business quality.');
   });
 
   it('handles no over-cap', () => {
     expect(buildSupport({ overCapHoldings: [] }))
-      .toBe('Keep adding gradually and review again next month.');
+      .toBe('Review the available evidence before your next contribution.');
   });
 
-  it('appends strong line when all over-cap are strong', () => {
+  it('does not treat past profit as a strong business', () => {
     expect(buildSupport({
       overCapHoldings: ['HDFCBANK', 'CAMS'],
       capPct: 7,
       overCapAllStrong: true,
-    })).toContain('Both look strong, so hold them.');
+    })).toContain('Weight alone does not establish business quality.');
   });
 });
 
@@ -117,6 +117,13 @@ describe('buildNextStepCards', () => {
     expect(cards).toHaveLength(1);
     expect(heading).toBe('Your next step');
     expect(cards[0].tag).toBe('ALL CLEAR');
-    expect(cards[0].title).toBe('Nothing needs fixing right now');
+    expect(cards[0].title).toBe('No concentration action identified');
   });
+});
+
+it('never presents hypothetical slots as recommended stocks', () => {
+  const { cards } = buildNextStepCards({ extraHoldingsCount: 13, newMoneyInr: 500000, coveragePct: 95 });
+  expect(cards[0].title).toBe('See the position-size scenario');
+  expect(cards[0].body).toContain('does not identify stocks');
+  expect(cards[0].body).not.toContain('Put new money into');
 });

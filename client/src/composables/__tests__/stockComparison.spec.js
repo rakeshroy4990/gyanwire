@@ -45,6 +45,31 @@ it('loads only own peers and brief, preserving plan evidence, decision and cap',
   const multi=buildDeepAnalysisPlan({stock:result.stock,peers:result.peers,analystBrief:result.brief,totalPortfolioInr:850000});
   for(const k of ['verdict','decision','asOfDate','overallRating','actionAdviceBlocked','position']) expect(multi[k]).toEqual(single[k]);
 });
+it('loads a searched BSE listing using its exact listing-scoped research endpoint',async()=>{
+  const stock={...analysisFixture(),symbol:'RELIANCE',exchange:'BSE',listingId:103,isin:'INE999Z01019'};
+  const brief={symbol:stock.symbol,exchange:stock.exchange,listingId:stock.listingId,isin:stock.isin};
+  const fetch=vi.fn(async(input,options)=>{
+    const url=new URL(input);
+    let data;
+    if(url.pathname.endsWith('/10y')) data=stock;
+    else if(url.pathname.endsWith('/peers')) data=[];
+    else if(url.pathname.endsWith('/brief/listing')){
+      expect(options.method || 'GET').toBe('GET');
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        symbol:stock.symbol,listingId:String(stock.listingId),isin:stock.isin
+      });
+      data={holdings:[brief]};
+    }else throw new Error('Unexpected endpoint '+url.pathname);
+    return {ok:true,json:async()=>({data})};
+  });
+  vi.stubGlobal('fetch',fetch);
+  const signal=new AbortController().signal;
+  const result=await loadComparisonStock(stock,10,signal);
+  expect(result.stock).toEqual(stock);
+  expect(result.brief).toEqual(brief);
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch.mock.calls.every(call=>call[1].signal===signal)).toBe(true);
+});
 it('rejects a venue mismatch before loading peers',async()=>{
   vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>({data:analysisFixture()})})));
   await expect(loadComparisonStock({symbol:'HDFCBANK',exchange:'BSE'},10,new AbortController().signal)).rejects.toThrow('Listing');
@@ -54,4 +79,28 @@ it('does not infer personal portfolio size or available cash',()=>{
   expect(plan.position.portfolioBaseInr).toBe(0);
   expect(plan.position.cashAvailableInr).toBe(0);
   expect(plan.decision.state).toBe('BLOCKED');
+});
+it('ready comparison rows refresh missing peer data independently without reloading the stock',async()=>{
+  vi.useFakeTimers();
+  const scope=effectScope();
+  try {
+    const stock=analysisFixture();
+    const pending={symbol:'PEER',found:true,peerRefreshStatus:'queued'};
+    const enriched={...pending,peerRefreshStatus:'complete',fundamentals:{pb:2}};
+    const fetch=vi.fn(async()=>({ok:true,json:async()=>({data:[enriched]})}));
+    vi.stubGlobal('fetch',fetch);
+    const load=vi.fn(async()=>({stock,peers:[pending],available:{issuer:true}}));
+    const c=scope.run(()=>useStockComparison(()=>10,load));
+    c.add(stock);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(c.rows[0].state).toBe('ready');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(c.rows[0].data.peers).toEqual([enriched]);
+    expect(c.rows[0].state).toBe('ready');
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    c.remove(c.rows[0]);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally { scope.stop(); vi.useRealTimers(); }
 });

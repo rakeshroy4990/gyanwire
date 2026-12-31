@@ -1,4 +1,5 @@
 <script setup>
+import DisclosureEnd from './DisclosureEnd.vue';
 import { computed } from 'vue';
 import AnalysisStatus from './AnalysisStatus.vue';
 import {ratingStatus} from '../../utils/deepAnalysisStatus.js';
@@ -21,7 +22,7 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
       <div v-if="!growth.unsupported" class="growth-summary">
         <div><strong>{{ score(growth.score) }}<small v-if="growth.score != null">/10</small></strong><AnalysisStatus :status="ratingStatus(growth.score,10)" :label="band" :provisional="growth.provisional"/></div>
         <div><strong>{{ growth.coverage }}%</strong><span>Weighted data coverage</span></div>
-        <div><strong>{{ growth.rank == null ? '—' : '#' + growth.rank }}<small v-if="growth.rank != null"> / {{ growth.ranking.length }}</small></strong><span>Comparable peer rank</span></div>
+        <div><strong>{{ growth.rank == null ? (growth.peerCounts?.comparable ?? 0) : '#' + growth.rank }}<small v-if="growth.rank != null"> / {{ growth.ranking.length }}</small></strong><span>{{ growth.rank == null ? "Comparable growth peers" : "Comparable peer rank" }}</span></div>
       </div>
     </header>
     <p v-if="growth.unsupported">Financial growth scoring requires a classified operating company. Not applicable to funds or unclassified listings.</p>
@@ -40,7 +41,7 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
           <tbody>
             <tr v-for="row in growth.rows" :key="row.id">
               <th scope="row">{{ row.label }}<small>{{ row.weight }}% weight</small></th>
-              <td v-for="key in ['recent', 1, 3, 5]" :key="key">
+              <td v-for="key in ['recent', 1, 3, 5]" :key="key" :data-label="key==='recent' ? 'Recent YoY' : key===1 ? '1Y FY' : key+'Y CAGR'">
                 <template v-if="row.values[key]">
                   <AnalysisStatus :status="directionStatus(row.values[key].value)" :label="pct(row.values[key].value)" :provisional="!row.values[key].verified"/>
                   <small>{{ row.values[key].period }}</small>
@@ -48,12 +49,13 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
                 </template>
                 <AnalysisStatus v-else status="unknown" label="Unavailable"/>
               </td>
-              <td><template v-if="row.acceleration != null"><AnalysisStatus :status="directionStatus(row.acceleration)" :label="(row.acceleration>0?'+':'')+row.acceleration.toFixed(1)+' pp'"/><small>{{ row.acceleration > 0 ? 'Accelerating' : row.acceleration < 0 ? 'Slowing' : 'Steady' }}</small></template><AnalysisStatus v-else status="unknown" label="Unavailable"/></td>
-              <td><AnalysisStatus :status="ratingStatus(row.score,10)" :label="row.score==null?'Unscored':score(row.score)+'/10'" :provisional="row.primary && !row.primary.verified"/><small v-if="row.primary">{{ row.primary.verified ? 'Filed' : 'Provider' }}</small></td>
+              <td data-label="1Y vs 3Y trend"><template v-if="row.acceleration != null"><AnalysisStatus :status="directionStatus(row.acceleration)" :label="(row.acceleration>0?'+':'')+row.acceleration.toFixed(1)+' pp'"/><small>{{ row.acceleration > 0 ? 'Accelerating' : row.acceleration < 0 ? 'Slowing' : 'Steady' }}</small></template><AnalysisStatus v-else status="unknown" label="Unavailable"/></td>
+              <td data-label="Score / 10"><AnalysisStatus :status="ratingStatus(row.score,10)" :label="row.score==null?(row.primary?'Growth observation':'Growth evidence needed'):score(row.score)+'/10'" :provisional="row.primary && !row.primary.verified"/><small v-if="row.primary">{{ row.primary.verified ? 'Filed' : 'Provider' }}</small></td>
             </tr>
           </tbody>
         </table>
       </div>
+      <DisclosureEnd/>
       </details>
       <details class="growth-evidence">
         <summary>Sources, formulas and missing data</summary>
@@ -69,13 +71,15 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
             </li>
           </template>
         </ul>
+      <DisclosureEnd/>
       </details>
       <div class="growth-peers">
         <h5>Growth versus peers</h5>
-        <p v-if="growth.rank == null">Rank unavailable: need at least three peers in the same industry with the same dated metrics and at least 50% shared weight. {{ growth.peerCounts?.received }} received · {{ growth.candidateCount }} same-industry candidates · {{ growth.peerCounts?.comparable }} comparable.</p>
+        <p v-if="!growth.comparisonSample?.length && growth.rank==null">{{ (growth.identifiedPeerCount ?? growth.candidateCount ?? 0)===0 ? 'No direct industry peers returned by available sources.' : 'No shared growth panel meets the scoring requirements.' }} A rank needs three same-industry peers, matching reporting periods and 50% shared weight. {{ growth.identifiedPeerCount ?? growth.candidateCount ?? 0 }} identified · {{ growth.peerCounts?.comparable ?? 0 }} comparable.</p>
         <template v-else>
-          <p>Rank among {{ growth.ranking.length }} comparable companies, not the entire market. Shared metrics: {{ growth.panel.join(', ') }}. Your comparable score: {{ score(growth.rankScore) }}/10.</p>
-          <div v-for="peer in growth.ranking" :key="peer.symbol" class="growth-peer" :class="{ 'growth-peer-current': peer.current }">
+          <p v-if="growth.rank==null">Direct growth comparison · {{ growth.peerCounts?.comparable }} peer(s) · too few for industry rank. Shared metrics: {{ growth.samplePanel.join(', ') }}.</p>
+          <p v-else>Rank among {{ growth.ranking.length }} comparable companies, not the entire market. Shared metrics: {{ growth.panel.join(', ') }}. Your comparable score: {{ score(growth.rankScore) }}/10.</p>
+          <div v-for="peer in (growth.rank==null ? growth.comparisonSample : growth.ranking)" :key="peer.symbol" class="growth-peer" :class="{ 'growth-peer-current': peer.current }">
             <span>{{ peer.symbol }}<small v-if="peer.current"> (selected)</small></span>
             <div class="growth-track"><div :style="{ width: (peer.score * 10) + '%' }" /></div>
             <AnalysisStatus :status="ratingStatus(peer.score,10)" :label="score(peer.score)"/>
@@ -112,4 +116,7 @@ const lender = computed(() => ['bank', 'nbfc', 'insurer'].includes(props.growth?
 .growth-track div { height: 100%; background: #5585b9; border-radius: 5px; }
 .growth-peer-current .growth-track div { background: #16845a; }
 @media (max-width: 550px) { .financial-growth { padding: 10px; }.growth-summary > div { padding: 8px; }.growth-summary strong { font-size: 1.2rem; } }
+@media(max-width:640px){
+.growth-scroll{overflow:visible}.growth-table{min-width:0;display:block}.growth-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.growth-table tbody{display:grid;gap:10px}.growth-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}.growth-table th[scope=row]{grid-column:1/-1;background:var(--canvas-lift);padding:10px}.growth-table td{min-width:0;text-align:left;padding:9px;overflow-wrap:anywhere}.growth-table td::before{content:attr(data-label);display:block;color:var(--ink-soft);font-size:12px;font-weight:600;margin-bottom:4px}.growth-summary{gap:5px}.growth-summary>div{min-width:0;padding:7px;overflow-wrap:anywhere}.growth-peer{grid-template-columns:minmax(70px,1fr) minmax(0,1fr) auto;gap:6px}
+}
 </style>

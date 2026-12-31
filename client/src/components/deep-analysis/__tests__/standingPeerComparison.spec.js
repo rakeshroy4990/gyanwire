@@ -21,7 +21,7 @@ test('renders four named companies and explicitly marks missing scores', async (
 test('renders current stock and a useful message when no peer can be identified', async () => {
   const html = await renderComparison({ symbol: 'UNKNOWNSTOCK' });
   expect(html).toContain('UNKNOWNSTOCK');
-  expect(html).toContain('No verified comparable companies available yet');
+  expect(html).toContain('No common peer scoring panel yet');
   expect(html).not.toContain('<table');
   expect(html).not.toContain('peer-driven rotation');
 });
@@ -38,4 +38,16 @@ test('renders the action, gap, scenario and masks personal values when hidden', 
   expect(html).toContain('₹••••');
   expect(html).not.toContain('98,765');
   expect(html).not.toContain('97,037');
+});
+
+test('shows industry membership independently from a one-company scoring sample', async()=>{
+  const {buildPeerUniverse}=await import('../../../utils/deepAnalysisPeerUniverse.js');
+  const classification={industryCode:'IN010102002',group:'Fertilizers & Agrochemicals',industry:'Pesticides & Agrochemicals',sourceUrl:'https://example.com'};
+  const stock={symbol:'SHARDACROP',isin:'SELF',found:true,peerClassification:classification};
+  const peers=['UPL','PIIND','SUMICHEM','NACLIND','IPL','HERANBA'].map(symbol=>({symbol,isin:symbol,found:true,referenceOnly:true,peerClassification:classification}));
+  const universe=buildPeerUniverse(stock,peers,'2026-12-30');
+  const html=await renderToString(Vue.createSSRApp(Component,{check:{peerUniverse:universe,comparisonRows:[{symbol:'SHARDACROP',current:true}]}}));
+  for(const symbol of peers.map(p=>p.symbol))expect(html).toContain(symbol);
+  expect(html).toContain('6 direct peers identified');
+  expect(html).toContain('No current metrics');
 });

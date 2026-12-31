@@ -42,9 +42,8 @@ const facts = computed(() => buildBookFacts({
 const fromTickertape = computed(() => {
   if (book.value === 'funds') return storiesForFunds(model.value.news, model.value.funds, fundId.value);
   const rows = model.value.news;
-  if (!symbol.value) return rows;
-  const needle = symbol.value.toUpperCase();
-  return rows.filter((story) => story.title.toUpperCase().includes(needle));
+  if (!symbol.value) return storiesForHoldings(rows, model.value.holdings);
+  return storiesForHoldings(rows, model.value.holdings, symbol.value);
 });
 
 const fromFeed = computed(() => (
@@ -61,7 +60,7 @@ const cards = computed(() => {
     seen.add(key);
     return true;
   });
-  return newsCards(stories, facts.value, reference.value?.events || []);
+  return newsCards(stories, facts.value, reference.value?.events || []).sort((a,b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
 });
 
 const largest = computed(() => facts.value.rows[0] || null);
@@ -135,7 +134,7 @@ watch(
     <section v-if="cards.length" class="mcp-stack" aria-label="Stories about your holdings">
       <article v-for="card in cards" :key="`${card.title}|${card.url}`" class="account-card">
         <p class="account-page__kicker">
-          {{ card.source || 'Share Market' }}
+          {{ card.source || 'Share Market' }} · {{ card.publishedAt ? String(card.publishedAt).slice(0,10) : 'Publication date unavailable' }}
           <template v-if="card.kind !== 'other'"> · {{ KINDS[card.kind] }}</template>
         </p>
         <h3>
@@ -147,6 +146,7 @@ watch(
           <template v-if="card.weight != null"> · {{ share(card.weight) }} of this book</template>
         </p>
         <p v-if="card.summary">{{ card.summary }}</p>
+        <RouterLink v-if="book === 'shares' && card.holding" :to="location({name: profile.routes.deepAnalysis, query: {symbol: card.holding}})">Check business and position impact</RouterLink>
         <button
           v-if="card.step === 'calendar'"
           type="button"
@@ -163,7 +163,7 @@ watch(
 
     <section v-else-if="!feedLoading" class="account-card">
       <h2>No matching story</h2>
-      <p>Nothing in the last 30 days of Share Market news names these holdings.</p>
+      <p>No matching story was returned by the available feeds. This does not mean there has been no relevant news.</p>
       <RouterLink v-if="largest" class="btn btn--primary" :to="learnTo(largest)">
         Open Learn for {{ largest.symbol || largest.name }}
       </RouterLink>

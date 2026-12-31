@@ -79,6 +79,11 @@ async function openPlan(page, path = '/share-market/kite/deep-analysis?layout=cl
   await mockPlanApis(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(path);
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('RELIANCE');
+  const suggestion = page.getByRole('option', { name: /^RELIANCE\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   await expect(page.getByRole('group', { name: 'Stock Plan filters' })).toBeVisible();
 }
 
@@ -107,7 +112,7 @@ test('old rupee and verdict sections are gone and filters sit above the plan', a
 
   const filters = page.getByRole('group', { name: 'Stock Plan filters' });
   await expect(filters.getByRole('button', { name: '10 years' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(filters.getByRole('button', { name: '5 years' })).toBeVisible();
+  await expect(filters.getByRole('button', { name: '5 years', exact: true })).toBeVisible();
   await expect(filters.getByRole('button', { name: '3 years' })).toBeVisible();
   await expect(filters.getByRole('button', { name: '1 year' })).toBeVisible();
   await expect(filters.getByRole('button', { name: 'Careful & Steady' })).toBeVisible();
@@ -122,7 +127,7 @@ test('the Stock Plan shows core area ratings and the verdict drawer still opens'
   await openPlan(page);
 
   await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Growth' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Growth', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Finance' })).toHaveCount(0);
   await expect(page.getByLabel(/Growth rating: \d+ out of 100/)).toBeVisible();
   await expect(page.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
@@ -131,9 +136,9 @@ test('the Stock Plan shows core area ratings and the verdict drawer still opens'
   await expect(page.getByText('Order book')).toHaveCount(0);
   const ratingCard = page.locator('section.rating-card');
   await ratingCard.getByRole('button', { name: 'Hide' }).click();
-  await expect(page.getByRole('heading', { name: 'Growth' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Growth', exact: true })).toHaveCount(0);
   await ratingCard.getByRole('button', { name: 'Show' }).click();
-  await expect(page.getByRole('heading', { name: 'Growth' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Growth', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Why this verdict' }).click();
   const drawer = page.getByRole('dialog', { name: 'Why this verdict' });
   await expect(drawer.getByLabel(/Overall rating: \d+ out of 100/)).toBeVisible();
@@ -145,15 +150,16 @@ test('changing the year window reloads history', async ({ page }) => {
   await openPlan(page);
 
   const reload = page.waitForRequest((req) => req.url().includes('/api/analytics/stocks/RELIANCE/10y') && req.url().includes('years=1'));
-  await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '1 year' }).click();
+  await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '1 year', exact: true }).click();
   await reload;
-  await expect(page.getByRole('button', { name: '1 year' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '1 year', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true');
 });
 
-test('changing taste updates the comfort cap and can change the verdict score', async ({ page }) => {
+test('changing taste updates the comfort cap without changing the evidence score', async ({ page }) => {
   await openPlan(page);
 
-  const pill = page.locator('.status-pill').filter({ hasText: /\/100/ }).first();
+  const pill = page.getByRole('complementary', { name: /Overall rating:/ }).locator('.overall-rating__score');
   const balancedScore = await pill.textContent();
 
   await page.getByRole('button', { name: 'Careful & Steady' }).click();
@@ -164,8 +170,8 @@ test('changing taste updates the comfort cap and can change the verdict score', 
   await expect(page.getByText('Keep any one company under 16% of your portfolio.')).toBeVisible();
   const growthScore = await pill.textContent();
 
-  expect(carefulScore).not.toBe(growthScore);
-  expect(balancedScore).toBeTruthy();
+  expect(carefulScore).toBe(balancedScore);
+  expect(growthScore).toBe(balancedScore);
 });
 
 test('Kite cash of zero keeps the buy plan from suggesting a purchase', async ({ page }) => {
@@ -192,8 +198,11 @@ test('Kite cash of zero keeps the buy plan from suggesting a purchase', async ({
   })));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
-  await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('RELIANCE');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('RELIANCE');
+  const suggestion = page.getByRole('option', { name: /^RELIANCE\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   await expect(page.getByRole('group', { name: 'Stock Plan filters' })).toBeVisible();
   await expect(page.getByText(/no add amount is suggested/i)).toBeVisible();
 });

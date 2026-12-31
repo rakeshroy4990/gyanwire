@@ -182,7 +182,7 @@ watch(
 </script>
 
 <template>
-  <main class="account-page kite-shell" :class="{ 'analysis-route': compactRoute, 'nav-closed': !navigationOpen }">
+  <main class="account-page kite-shell" :class="{ 'analysis-route': compactRoute, 'analysis-workspace': route.name === profile.routes.deepAnalysis, 'nav-closed': !navigationOpen }">
     <div v-if="compactRoute" class="compact-nav">
       <button type="button" class="btn btn--ghost" :aria-expanded="navigationOpen" @click="navigationOpen=!navigationOpen">{{ profile.title }} menu {{ navigationOpen ? '−' : '+' }}</button>
       <button v-if="!navigationOpen" class="btn btn--ghost" type="button" @click="toggleValues">{{ valuesHidden ? 'Show values' : 'Hide values' }}</button>
@@ -273,6 +273,7 @@ watch(
   .analysis-route.nav-closed :deep(.kh),.analysis-route.nav-closed .kite-sticky{display:none}
   .analysis-route{gap:4px}
 }
+.analysis-workspace .kite-sticky{position:static;min-height:0}
 .analysis-route :deep(.kh){gap:4px;padding-top:4px}
 .analysis-route :deep(.kh__logo),.analysis-route :deep(.kh__eyebrow){display:none}
 .analysis-route :deep(.kh__title){font-size:18px}

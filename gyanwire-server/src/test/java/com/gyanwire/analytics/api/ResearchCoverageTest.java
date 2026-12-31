@@ -7,6 +7,13 @@ class ResearchCoverageTest {
     private Map<?,?> domain(Map<String,Object> input,String key) {
         return (Map<?,?>)ResearchCoverage.describe(input,"2026-12-28").get(key);
     }
+    @Test void insurerFieldsAreReportedAsAvailableEvidence() {
+        Map<String,Object> stock=Map.of("found",true,"fundamentals",Map.of("solvency_ratio",1.8,"vnb_margin_pct",15,"persistency_pct",88,"p_ev",0.9));
+        assertEquals("OK",domain(stock,"financials").get("reasonCode"));
+        assertTrue(((List<?>)domain(stock,"financials").get("availableFields")).containsAll(List.of("solvency_ratio","vnb_margin_pct","persistency_pct")));
+        assertEquals(List.of("p_ev"),domain(stock,"valuation").get("availableFields"));
+    }
+
     @Test void rawAndRestoredAreDistinct() {
         Map<String,Object> archive=Map.of("found",true,"coverage",Map.of("basis","RAW_UNVERIFIED_ACTIONS"));
         assertEquals("UNVERIFIED_ACTIONS",domain(archive,"history").get("reasonCode"));

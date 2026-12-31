@@ -17,17 +17,23 @@ test.describe('Stages 6 and 7: remaining workspace and cross-stock statuses',()=
     await page.setViewportSize({width,height:900});
     await page.goto(fixture);
     await tab(page,'Portfolio');
-    const positive=page.getByRole('button',{name:/Synthetic positive Large company/});
-    await expect(positive.locator('[data-label="Average Total Return"] .da-status')).toHaveAttribute('data-da-status','positive');
-    await expect(positive.locator('[data-label="Typical Yearly Swing"] .da-status')).toHaveAttribute('data-da-status','weak');
-    await expect(page.getByRole('button',{name:/Synthetic sparse Small company/}).locator('[data-label="Average Total Return"] .da-status')).toHaveAttribute('data-da-status','unknown');
+    const sectorRows=page.locator('.sector-row');
+    const positive=sectorRows.filter({hasText:'Synthetic positive'});
+    await expect(positive.locator('td').nth(3).locator('.da-status')).toHaveAttribute('data-da-status','positive');
+    await expect(positive.locator('td').nth(4).locator('.da-status')).toHaveAttribute('data-da-status','weak');
+    await expect(sectorRows.filter({hasText:'Synthetic sparse'}).locator('td').nth(3).locator('.da-status'))
+      .toHaveAttribute('data-da-status','unknown');
     await positive.press('Enter');
     await expect(positive).toHaveAttribute('aria-expanded','true');
     await expect(page.getByRole('img',{name:'Insufficient data: Unavailable'}).first()).toBeVisible();
     await expect(page.getByRole('img',{name:/Forecast values hidden/})).toBeVisible();
+    const forecast=page.getByRole('complementary',{name:'Portfolio 1Y forecast'});
+    await expect(forecast).toContainText('Based on 10 of 10 stocks');
+    await expect(forecast.getByRole('img',{name:'Concern: Projected downside'})).toHaveCount(0);
     const analyticsCalls=await page.evaluate(()=>window.fixtureCalls.filter(path=>path.startsWith('/api/analytics/')).length);
     await page.getByRole('button',{name:'Show fixture values'}).click();
-    await expect(page.getByRole('img',{name:'Concern: Projected downside'})).toBeVisible();
+    await expect(forecast.getByRole('img',{name:'Concern: Projected downside'})).toBeVisible();
+    await expect(forecast.getByRole('img',{name:/Projection: -12\.50%/})).toBeVisible();
     await page.getByRole('button',{name:'Hide fixture values'}).click();
     await expect(page.getByRole('img',{name:/Forecast values hidden/})).toBeVisible();
     expect(await page.evaluate(()=>window.fixtureCalls.filter(path=>path.startsWith('/api/analytics/')).length)).toBe(analyticsCalls);
@@ -64,6 +70,16 @@ test.describe('Stages 6 and 7: remaining workspace and cross-stock statuses',()=
     await page.getByRole('button',{name:'Switch fixture theme'}).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
     await checkWidth(page,width);
+  });
+  test('undated analyst targets remain unavailable even after revealing values',async({page})=>{
+    await page.goto(fixture+'?brief=invalid');
+    await tab(page,'Portfolio');
+    const forecast=page.getByRole('complementary',{name:'Portfolio 1Y forecast'});
+    await expect(forecast.getByRole('status')).toHaveText('Not enough eligible published analyst targets for a portfolio forecast.');
+    await expect(forecast.getByRole('img')).toHaveCount(0);
+    await page.getByRole('button',{name:'Show fixture values'}).click();
+    await expect(forecast.getByRole('status')).toHaveText('Not enough eligible published analyst targets for a portfolio forecast.');
+    await expect(forecast.getByRole('img')).toHaveCount(0);
   });
   test('stock selection updates evidence for ten synthetic listings, not stale prior stocks',async({page})=>{
     await page.setViewportSize({width:1280,height:900});

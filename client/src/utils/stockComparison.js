@@ -30,7 +30,7 @@ export function rankStocks(analyses) {
         : plan?.researchRating) : null;
     const breakdown = verified ? plan?.ratingBreakdown : research?.breakdown;
     // Rank research scores only against the same method and set of scored factors.
-    const researchGroup = Number.isFinite(research?.score) && breakdown?.stages?.length
+    const researchGroup = !research?.limited && Number.isFinite(research?.score) && breakdown?.stages?.length
       ? JSON.stringify([breakdown.kind, breakdown.businessType,
         breakdown.stages.map(stage => stage.factors.map(f => f.id).sort())]) : null;
     return {...a,own,dividend,trend,targets, symbol:stock.symbol, standing, fact, evidence, limited,

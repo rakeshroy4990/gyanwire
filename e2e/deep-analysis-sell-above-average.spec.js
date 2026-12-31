@@ -111,11 +111,15 @@ test('opening another stock turns the sell-below-average toggle off', async ({ p
   await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
   await expect(steps.getByLabel('I am willing to sell below my average')).toHaveCount(0);
 
-  await page.getByLabel('Or search any Indian stock (symbol or company name — matches your full portfolio)').fill('INFY');
-  await page.getByRole('button', { name: 'Build Stock Plan' }).click();
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('INFY');
+  const suggestion = page.getByRole('option', { name: /^INFY\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   await expect(page.getByText('INFY · Infosys Ltd')).toBeVisible();
 
-  await page.getByRole('button', { name: /#1 LICI/ }).click();
+  await page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' })
+    .getByRole('button', { name: /^LICI(?:\s|$)/ }).click();
   await expect(steps.getByText('At today’s price ₹401.50')).toBeVisible();
   await expect(steps.getByLabel('I am willing to sell below my average')).toHaveCount(0);
 });

@@ -36,6 +36,26 @@ export function currentCompanyObservation(stock, key) {
     filed,calculation:e.calculation,sourceUrl:/^https:\/\//i.test(e.sourceUrl || '')?e.sourceUrl:null};
 }
 
+// A market multiple is observed at retrieval, not at the fiscal period end.
+// When the provider omits that period, display only the fresh observation;
+// never pass this fallback to rating, peer or historical-replay logic.
+export function currentMarketContext(stock, key) {
+  const dated=currentCompanyObservation(stock,key);
+  if (dated) return dated;
+  if (!['pe','trailing_pe','forward_pe','pb','ev_ebitda','dividend_yield_pct'].includes(key)
+      || !resolvedIssuer(stock)) return null;
+  const f=stock.fundamentals;
+  const value=finite(f?.[key]);
+  const e=f?.metricEvidence ? f.metricEvidence[key] : {
+    source:f?.source,period:f?.as_of_date,publishedAt:f?.published_at ?? f?.publishedAt,retrievedAt:f?.fetchedAt,
+  };
+  const now=Date.parse(stock.marketSession?.asOf), retrieved=Date.parse(e?.retrievedAt);
+  if (value==null || !PROVIDERS.has(String(e?.source).toUpperCase()) || e?.period || e?.publishedAt
+      || !Number.isFinite(now) || !Number.isFinite(retrieved) || retrieved>now || now-retrieved>7*86400000) return null;
+  return {key,value,period:null,asOf:day(e.retrievedAt),source:e.source,observedAt:e.retrievedAt,
+    basis:'Provider market snapshot (reporting period not supplied)',filed:false};
+}
+
 const ANY_BUSINESS = [
   ['roe_pct','Return on equity','%','profit'],
   ['roa_pct','Return on assets','%','profit'],
@@ -68,9 +88,9 @@ function signal(v,type) {
 }
 function check(o,title,value,meaning) {
   return {id:'research_'+o.key,title,headlineValue:value,score:null,status:'ok',hasData:true,
-    evidenceBasis:'company_research',statusLabel:o.filed?'Reported · unscored':'Provider observation · unscored',
+    evidenceBasis:'company_research',statusLabel:o.filed?'Reported figure':'Provider observation',
     period:o.period,asOf:o.asOf,source:o.source,sourceUrl:o.sourceUrl,
-    plainMeaning:[o.basis+' ended '+o.period,o.source+(o.filed?' · published ':' · retrieved ')+o.asOf,o.calculation,meaning].filter(Boolean).join(' · ')};
+    plainMeaning:[o.period ? o.basis+' ended '+o.period : o.basis,o.source+(o.filed?' · published ':' · retrieved ')+o.asOf,o.calculation,meaning].filter(Boolean).join(' · ')};
 }
 
 export function buildCompanyResearch(stock, model) {
@@ -79,7 +99,8 @@ export function buildCompanyResearch(stock, model) {
   const insurer=model==='insurer' ? [['premium_growth_pct','Premium growth','%','profit'],['vnb_margin_pct','VNB margin','%','profit'],['persistency_pct','Persistency','%','persistency'],['solvency_ratio','Solvency ratio','x','solvency']] : [];
   const defs=[...insurer,...ANY_BUSINESS,...(OPERATING_MODELS.has(model)?OPERATING:[])];
   for (const [key,title,unit,type] of defs) {
-    const o=currentCompanyObservation(stock,key);
+    const aliases={vnb_margin_pct:['vnb_margin'],persistency_pct:['persistency'],solvency_ratio:['solvency']};
+    const o=[key,...(aliases[key]||[])].map(k=>currentCompanyObservation(stock,k)).find(Boolean);
     if (!o || (['debt','liquidity'].includes(type) && o.value<0)) continue;
     result.finance.push({...check(o,title,money(o.value)+unit,signal(o.value,type)+'. Review company and sector context before drawing a quality conclusion.'),signal:signal(o.value,type)});
   }
@@ -87,14 +108,14 @@ export function buildCompanyResearch(stock, model) {
   // they may come from the other venue, so they are not execution-price ratios.
   const eps=currentCompanyObservation(stock,'eps_ttm');
   const income=currentCompanyObservation(stock,'net_income');
-  const book=currentCompanyObservation(stock,'pb');
-  const pe=currentCompanyObservation(stock,'pe');
-  const trailing=currentCompanyObservation(stock,'trailing_pe');
-  const forward=currentCompanyObservation(stock,'forward_pe');
+  const book=currentMarketContext(stock,'pb');
+  const pe=currentMarketContext(stock,'pe');
+  const trailing=currentMarketContext(stock,'trailing_pe');
+  const forward=currentMarketContext(stock,'forward_pe');
   // Annual/unspecified income is not interchangeable with trailing earnings.
   // A reported loss alone must not invalidate a positive trailing/provider multiple.
   const loss=eps ? eps.value<=0 : income && income.value<=0 && !(trailing?.value>0 || pe?.value>0);
-  const ev=currentCompanyObservation(stock,'ev_ebitda');
+  const ev=currentMarketContext(stock,'ev_ebitda');
   const pev=['pev','p_ev','price_to_ev'].map(k=>currentCompanyObservation(stock,k)).find(Boolean);
   const add=(o,title,meaning)=>{if(o && o.value>0) result.value.push(check(o,title,money(o.value)+'x',meaning));};
   const context='Issuer/provider multiple; venue and price time may differ from the selected quote. Compare on the same basis. No valuation score inferred.';

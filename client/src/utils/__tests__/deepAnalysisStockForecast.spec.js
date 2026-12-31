@@ -235,3 +235,41 @@ describe('single forecast headline', () => {
     expect(result.description).toContain('unconfirmed');
   });
 });
+
+describe('forecast provider audit', () => {
+  it('never validates a foreign median with another provider range and count', () => {
+    const view = stockForecastView({
+      symbol:'THERMAX', price:2510, asOf:'2026-12-31',
+      brief:{symbol:'THERMAX',target:'3548',low:'2650',high:'4965',median:'5000',
+        targetSource:'Moneycontrol',medianSource:'Stock Analysis',analysts:20,asOf:'2026-12-07'}
+    });
+    expect(view).toMatchObject({status:'ready',method:'mean',riseLabel:'+41.4%',targetPrice:3548,
+      targetSource:'Moneycontrol',separateMedian:5000, separateMedianSource:'Stock Analysis'});
+  });
+  it.each([
+    ['CAMS',683.5,878.5,18,'2026-11-01','+28.5%'],
+    ['LICI',388.5,522.26,23,'2026-08-12',null],
+    ['IRCTC',653/1.52,653,9,'2026-11-19','+52.0%'],
+    ['BEL',401.2,494.52,29,'2026-12-01','+23.3%'], // simulated valid date, not the provider's aggregate publication date
+  ])('recomputes published target arithmetic and checks freshness for %s', (symbol,price,target,analysts,date,expected) => {
+    const view = stockForecastView({symbol,price,asOf:'2026-12-31',
+      brief:{symbol,target,analysts,asOf:date}});
+    if (expected) expect(view.riseLabel).toBe(expected);
+    else expect(view).toMatchObject({status:'unavailable',analystReason:'stale',risePct:null,targetPrice:target});
+  });
+  it('does not use just the foreign median when the primary target is missing', () => {
+    const view=stockForecastView({symbol:'THERMAX',price:2510,brief:{
+      symbol:'THERMAX',median:3426,analysts:20,asOf:'2026-12-07',
+      targetSource:'Moneycontrol',medianSource:'Stock Analysis',
+    }});
+    expect(view).toMatchObject({status:'unavailable',analystReason:'missing_target',risePct:null,separateMedian:3426});
+  });
+  it('keeps a rejected target visible for audit without blending it into the trend', () => {
+    const view=stockForecastView({symbol:'THERMAX',price:2510,
+      brief:{symbol:'THERMAX',target:3548,analysts:20}});
+    const headline=stockForecastHeadline({...view,historical:{symbol:'THERMAX',trend:{pct:-7.8,currentPrice:2510,projectedPrice:2314.22}}});
+    expect(view).toMatchObject({status:'unavailable',analystReason:'undated',targetPrice:3548});
+    expect(headline.label).toBe('−7.8%');
+    expect(headline.description).toContain('publication date missing');
+  });
+});

@@ -116,6 +116,32 @@ class GyanwireRecommendationsServiceTest {
         assertThat(out.get("results")).isEqualTo(List.of());
     }
 
+    @Test
+    void verifiedShortlistExcludesOwnedNamesBeforeLimitingAndNeverFillsWithWeakNames() {
+        List<String> symbols = new ArrayList<>(List.of("OWNED", "WEAK", "NOTSAVED"));
+        when(market.analyzeSavedStock("OWNED", 10)).thenReturn(strong("OWNED"));
+        when(market.analyzeSavedStock("WEAK", 10)).thenReturn(weak("WEAK"));
+        when(market.analyzeSavedStock("NOTSAVED", 10)).thenThrow(new IllegalStateException());
+        for (int i = 0; i < 12; i++) {
+            String symbol = "S" + i;
+            symbols.add(symbol);
+            when(market.analyzeSavedStock(symbol, 10)).thenReturn(strong(symbol));
+        }
+        when(market.listVerifiedSymbols()).thenReturn(symbols);
+        Map<String, Object> result = service.recommendVerified("balanced", 13, List.of("owned"));
+        assertThat(result.get("count")).isEqualTo(12);
+        assertThat(result.get("eligibleCount")).isEqualTo(12);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) result.get("results");
+        assertThat(rows).hasSize(12).allSatisfy(row -> {
+            assertThat(row.get("symbol")).isNotIn("OWNED", "WEAK", "NOTSAVED");
+            assertThat((Integer) row.get("overallRating")).isGreaterThan(70);
+        });
+        verify(market, never()).analyzeSavedStock("OWNED", 10);
+        verify(market, never()).analyze10YStock(any(), anyInt());
+        assertThat(service.recommendVerified("balanced", 11, List.of("owned")).get("count")).isEqualTo(11);
+    }
+
     private static Map<String, Object> strong(String symbol) {
         Map<String, Object> row = base(symbol);
         row.put("cagrPct", 16.5);

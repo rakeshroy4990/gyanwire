@@ -19,6 +19,7 @@ describe('portfolio-linked summary, varying holdings',()=>{
     const impact=buildPortfolioImpact(x);
     expect(holdingForAnalysis(x.stock,x.portfolio)).toEqual(x.holding);
     expect(impact.headline).toContain(money(q*a));
+    expect(impact.headline).toContain(`P&L ${money(q*price-q*a)}`);
     expect(impact.rows.growth.headline).toContain(money(q*2));
     expect(impact.rows.finance.headline).toContain(money(q*20));
     expect(impact.rows.value.headline).toContain(money(q*price-q*a));

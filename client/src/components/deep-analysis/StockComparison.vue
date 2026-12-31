@@ -1,4 +1,5 @@
 <script setup>
+import DisclosureEnd from './DisclosureEnd.vue';
 import { ArrowLeft, BriefcaseBusiness, ChartNoAxesColumn, ListOrdered, PieChart, RefreshCw, Search, X } from '@lucide/vue';
 import ComparisonStress from './ComparisonStress.vue';
 import { jointRisk } from '../../utils/comparisonRisk.js';
@@ -13,13 +14,15 @@ import { chooseOne, assessPurchase, rankStocks } from '../../utils/stockComparis
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { resolveAnalyticsSymbol } from '../../services/analytics.service.js';
 import { useStockComparison, sameEquity } from '../../composables/useStockComparison.js';
+import { peerRefreshPending } from '../../utils/peerRefreshPolling.js';
 
 const props = defineProps({initial:Object, holdings:Array, years:Number, savedAt:[String,Number], planFor:Function, hiddenValues:Boolean,base:Number,cash:Number,profile:String,conflict:Boolean,portfolio:Object});
-defineEmits(['back','analyse']);
+const emit = defineEmits(['back','analyse','ready']);
 const { rows, notice, add, remove, clear, retry, refresh } = useStockComparison(() => props.years);
 add(props.initial);
 watch(() => [props.years, props.savedAt], refresh);
 const ready = computed(() => rows.filter(r => r.state === 'ready'));
+const updatingPeers=computed(()=>ready.value.filter(r=>r.data?.peers?.some(peerRefreshPending)).length);
 const dividendQuotes=useComparisonDividends(()=>ready.value);
 const analyses = computed(() => ready.value.map(({listing,data}) => ({
   ...data, listing, plan:props.planFor(data.stock, listing, data.peers, data.brief)
@@ -69,7 +72,9 @@ function resetRisk(){
   failures.value=[];
   fetching.value=false;
 }
-watch(()=>[props.savedAt,props.years,...rows.map(r=>r.data)],resetRisk,{flush:'sync'});
+watch(()=>[props.savedAt,props.years,...rows.map(r=>r.data?.stock)],(next,previous)=>{
+  if(next.length!==previous.length || next.some((value,i)=>value!==previous[i])) resetRisk();
+},{flush:'sync'});
 onUnmounted(resetRisk);
 const missing=computed(()=>props.holdings.filter(h=>!ranked.value.some(r=>sameEquity(h,r.stock))));
 async function loadExposures(){
@@ -137,7 +142,10 @@ function close() {
   index.value = -1;
 }
 function outside(e) { if (!field.value?.contains(e.target)) close(); }
-onMounted(() => document.addEventListener('pointerdown', outside));
+onMounted(() => {
+  document.addEventListener('pointerdown', outside);
+  emit('ready');
+});
 onUnmounted(() => { close(); document.removeEventListener('pointerdown', outside); });
 function search() {
   close();
@@ -168,7 +176,8 @@ function move(step) {
 const held = item => props.holdings.some(h => sameEquity(h,item));
 </script>
 <template>
-<section class="compare deep-card" aria-label="Stock comparison">
+<section class="stock-comparison deep-card" aria-label="Stock comparison">
+  <div class="comparison-controls">
   <div class="line heading">
     <button class="plain" @click="$emit('back')"><ArrowLeft :size="16"/>Back</button>
     <strong>Compare stocks</strong>
@@ -176,12 +185,12 @@ const held = item => props.holdings.some(h => sameEquity(h,item));
     <button v-if="rows.length" class="plain clear" @click="clear(); close(); query=''">Clear</button>
     <button class="plain refresh" v-if="rows.length" @click="refresh" aria-label="Refresh" title="Refresh data"><RefreshCw :size="16"/></button>
   </div>
-  <div class="picker">
-  <div ref="field" class="lookup" @focusout="!field.contains($event.relatedTarget) && close()">
+  <label class="search-label" for="comparison-stock-search">Search and add stocks</label>
+  <div ref="field" class="lookup" @focusout="!field?.contains($event.relatedTarget) && close()">
     <Search class="search-icon" :size="17" aria-hidden="true"/>
-    <input v-model="query" role="combobox" aria-label="Add stock" aria-controls="compare-list"
+    <input id="comparison-stock-search" v-model="query" type="search" autocomplete="off" role="combobox" aria-label="Add stock" aria-autocomplete="list" aria-controls="compare-list"
       :aria-expanded="!!options.length" :aria-activedescendant="index<0 ? undefined : 'cmp'+index"
-      placeholder="Search by stock, ISIN or BSE code" maxlength="80" @input="search" @focus="search"
+      placeholder="Search ticker, company, ISIN or BSE code" maxlength="80" @input="search" @focus="search"
       @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.esc="close"
       @keydown.enter.prevent="options[index] && pick(options[index])">
     <div v-if="options.length" id="compare-list" role="listbox">
@@ -190,14 +199,15 @@ const held = item => props.holdings.some(h => sameEquity(h,item));
     </div>
     <span v-if="message" class="notice" role="status">{{ message }}</span>
   </div>
+  </div>
   <details class="portfolio" v-if="holdings.length">
     <summary><BriefcaseBusiness :size="16"/>Add from holdings</summary>
     <div class="line holding-list">
       <button v-for="h in holdings" :key="h.symbol" @click="add(h)"
         :disabled="rows.some(r=>sameEquity(r.data?.stock || r.listing,h))">{{ h.symbol }} {{ h.exchange }}</button>
     </div>
+    <DisclosureEnd/>
   </details>
-  </div>
   <div class="line shortlist" v-if="rows.length">
     <button class="chip" v-for="r in rows" :key="r.listing.symbol + r.listing.exchange + r.listing.listingId"
       :aria-label="'Remove '+r.listing.symbol" @click="remove(r)">
@@ -210,6 +220,7 @@ const held = item => props.holdings.some(h => sameEquity(h,item));
     <span>Choose 2–10 companies from search or your holdings.</span>
   </div>
   <span role="status" :class="{sr:ready.length===rows.length}">{{ ready.length }} of {{ rows.length }} analysed</span>
+  <span v-if="updatingPeers" class="notice" role="status">Updating peer fundamentals for {{ updatingPeers }} stock(s) in the background.</span>
   <span v-if="notice" role="alert">{{ notice }}</span>
   <div v-for="r in rows.filter(x=>x.error)" :key="r.listing.symbol" role="alert">
     {{ r.listing.symbol }} · {{ r.error }} <button @click="retry(r)">Retry {{ r.listing.symbol }}</button>
@@ -252,10 +263,13 @@ const held = item => props.holdings.some(h => sameEquity(h,item));
 </section>
 </template>
 <style scoped>
-.compare{display:grid;gap:14px;min-width:0;overflow-wrap:anywhere;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
-.compare>*{min-width:0}
+.stock-comparison{display:grid;gap:14px;min-width:0;overflow:visible;overflow-wrap:anywhere;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+.stock-comparison>*{min-width:0}
 .line,.toolbar,.modes,button,summary{display:flex;align-items:center;gap:8px}
 .line,.toolbar{flex-wrap:wrap}
+.comparison-controls{position:sticky;top:var(--header-block,0px);z-index:7;display:grid;gap:6px;min-width:0;background:var(--surface,Canvas);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 2px 8px #0001}
+.heading{min-width:0;padding-bottom:4px}
+.search-label{font-size:13px;font-weight:650;color:var(--ink-soft)}
 .heading strong{font-size:19px;letter-spacing:-.4px}
 .count,.chip small{font-size:12px;background:var(--canvas-lift);padding:3px 7px;border-radius:6px;color:var(--ink-soft)}
 button,input,select,summary{font:inherit;color:inherit;cursor:pointer;box-sizing:border-box}
@@ -268,16 +282,14 @@ button:disabled{opacity:.55;cursor:default}
 button:enabled:hover,.portfolio summary:hover,[role=option][aria-selected=true]{background:var(--accent-soft);color:var(--accent-text)}
 input{width:100%;min-width:0;cursor:text}
 input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.picker{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px}
 .lookup{position:relative;min-width:0}
 .lookup input,.portfolio summary{height:42px}
-.lookup input{padding-left:38px}
+.lookup input{display:block;padding-left:38px;border-color:var(--line,#8886);background:var(--canvas-lift,var(--surface,Canvas));min-height:44px}
+.lookup input::placeholder{color:var(--ink-soft);opacity:1}
 .search-icon{position:absolute;top:12px;left:13px;color:var(--ink-soft)}
-[role=listbox]{position:absolute;z-index:10;width:100%;background:var(--surface,Canvas);color:var(--ink,CanvasText);max-height:250px;overflow:auto;box-shadow:0 8px 22px #0002;border:1px solid var(--line);border-radius:12px;top:calc(100% + 5px)}
+[role=listbox]{position:absolute;z-index:10;width:100%;box-sizing:border-box;background:var(--surface,Canvas);color:var(--ink,CanvasText);max-height:min(250px,35dvh);overflow:auto;box-shadow:0 8px 22px #0002;border:1px solid var(--line);border-radius:12px;top:49px}
 [role=option]{display:block;width:100%;text-align:left;border:0;font-size:13px}
-.portfolio[open]{grid-column:1/-1}
-.picker:has(.portfolio[open]){grid-template-columns:1fr}
-.portfolio summary{color:var(--accent-text);width:fit-content;font-weight:600}
+.portfolio summary{scroll-margin-top:calc(var(--header-offset,0px) + 140px);color:var(--accent-text);width:fit-content;font-weight:600}
 .holding-list{max-height:180px;overflow:auto;padding-top:8px}
 .holding-list button,.chip{font-size:13px;min-height:34px;padding:5px 10px}
 .chip{border-radius:20px;background:var(--accent-soft);color:var(--accent-text);border-color:transparent}
@@ -295,11 +307,11 @@ fieldset p{grid-column:1/-1;margin:0}
 .amounts label,fieldset label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font-size:13px}
 .sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 @media(max-width:650px){
-  .compare{padding:12px;gap:10px;font-size:13px}
+  .stock-comparison{padding:12px;gap:10px;font-size:13px}
   .heading strong{font-size:15px}.heading{gap:4px}.heading .plain{padding:3px 5px}.heading .count{padding:2px 4px;font-size:11px}
-  .picker{grid-template-columns:1fr;gap:6px}
+  .comparison-controls{padding:8px;gap:4px}
   .portfolio summary{height:auto;border:0;padding:4px;min-height:32px}
-  .toolbar{position:sticky;top:0;background:var(--surface,Canvas);z-index:2;gap:6px;padding-block:6px}
+  .toolbar{position:static;background:var(--surface,Canvas);z-index:2;gap:6px;padding-block:6px}
   .toolbar label{margin-left:auto}
   .toolbar select{min-height:32px;padding:4px}
   .modes{width:100%}
@@ -309,5 +321,5 @@ fieldset p{grid-column:1/-1;margin:0}
   .chip{gap:5px;font-size:12px}
   .shortlist{gap:5px}
 }
-@media(max-width:350px){.heading .count{display:none}}
+@media(max-height:500px){.comparison-controls{position:static}.portfolio summary{scroll-margin-top:var(--header-offset,0px)}}
 </style>

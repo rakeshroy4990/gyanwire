@@ -17,7 +17,10 @@ import {
 import { MIN_SCORE_COVERAGE, weightForCheck, weightsForBusinessType } from './deepAnalysisScoreWeights.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
 import { scoreCompanyMetric } from './deepAnalysisMetricScore.js';
+import { limitedHealth } from './deepAnalysisLimitedResearch.js';
+import { buildFinancialGrowth } from './deepAnalysisGrowth.js';
 import { rankStanding } from './deepAnalysisStanding.js';
+import { buildPeerUniverse } from './deepAnalysisPeerUniverse.js';
 import { peerSwitchDecision, peerSwitchScenario } from './deepAnalysisPeerSwitch.js';
 import { applyDecisionToPlan, decidePosition } from './deepAnalysisDecision.js';
 import { analystPriceZones, reviewLevelFromHistory } from './deepAnalysisZones.js';
@@ -439,7 +442,7 @@ export function translateScoreStance(hysteresisState) {
 
 export function translateFactorStrength(zScore) {
   const z = num(zScore);
-  if (z == null) return { label: 'Not rated', tone: 'mixed' };
+  if (z == null) return { label: 'Factor evidence needed', tone: 'mixed' };
   if (z >= 0.8) return { label: 'Very strong', tone: 'good' };
   if (z >= 0.2) return { label: 'Above average', tone: 'good' };
   if (z >= -0.3) return { label: 'Average', tone: 'mixed' };
@@ -745,7 +748,7 @@ function buildHealthChecks({
   const safetyScore = hasSafetyData ? clamp(Math.round(92 - volPenalty - ddPenalty), 15, 95) : null;
   const safetyTone = !hasSafetyData ? 'mixed' : (safetyScore >= 65 ? 'good' : (safetyScore >= 42 ? 'mixed' : 'caution'));
   const safetyStatus = !hasSafetyData
-    ? observedSafety ? 'Short-window observation — unscored' : 'Swing history unavailable'
+    ? observedSafety ? 'Short-window observation — longer history needed' : 'Swing history unavailable'
     : (safetyScore >= 65 ? 'Calm & steady' : (safetyScore >= 42 ? 'Normal ups & downs' : 'Bumpy / high swings'));
   const worstRemaining = hasSafetyData ? Math.max(5000, Math.round(100000 * (1 - absDd / 100))) : null;
   const recovered = stock?.drawdownRecovered;
@@ -817,7 +820,7 @@ function buildHealthChecks({
       tone: growthTone,
       statusLabel: growthStatus,
       headlineValue: hasGrowthData ? `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}% per year${partialGrowth ? ' · available history' : ''}`
-        : actualTotalReturn != null ? `${actualTotalReturn >= 0 ? '+' : ''}${actualTotalReturn.toFixed(1)}% total return (unscored)` : 'Not available',
+        : actualTotalReturn != null ? `${actualTotalReturn >= 0 ? '+' : ''}${actualTotalReturn.toFixed(1)}% total return (observed window)` : 'Not available',
       plainMeaning: partialGrowth
         ? `Annualized from the actual ${history?.label || 'available'} of adjusted prices (${String(stock.start_date).slice(0, 10)} to ${String(stock.end_date).slice(0, 10)}). This is not a ${yearsRequested}-year return; the full requested window and its benchmark comparison are unavailable.`
         : hasGrowthData
@@ -1121,13 +1124,14 @@ function standingCheck(stock, peers, asOfToday, reportedStock = stock) {
     statusLabel: ranked.statusLabel,
     headlineValue: eligible ? `${ranked.score}/100 comparable business quality` : 'No rank',
     plainMeaning: eligible
-      ? 'Position among the displayed four companies is separate from business quality. A lower rank does not necessarily warrant selling.'
+      ? 'Position among the comparable scored companies is separate from business quality. A lower rank does not necessarily warrant selling.'
       : 'A same-type rank needs at least 3 peers that share the same scored metrics. Available comparison companies are shown even when a score is unavailable.',
     exampleSentence: '',
     peerCount: ranked.peerCount,
     rankPosition: ranked.rankPosition,
     rankTied: ranked.rankTied,
     comparisonRows: ranked.comparisonRows,
+    peerUniverse: buildPeerUniverse(reportedStock,peers,asOfToday),
     comparisonSector: ranked.sector,
     peerClassification: ranked.peerClassification, directCount: ranked.directCount, relatedCount: ranked.relatedCount,
     switchDecision: peerSwitchDecision(ranked),
@@ -1216,7 +1220,7 @@ const CORE_OPERATING_METRICS = [
 ];
 
 export function buildCoreResearchRating({ stock, checks, businessType, price }) {
-  if (!stock?.marketSession?.asOf || stock.provenance?.origin !== 'VERIFIED_MARKET'
+  if (!stock?.marketSession?.asOf || stock.isSampleData || stock.provenance?.origin !== 'VERIFIED_MARKET'
       || String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE'
       || ['SUSPENDED', 'DELISTED'].includes(stock.status)
       || !(num(stock.trading_days, 0) >= 20)) return null;
@@ -1265,6 +1269,72 @@ export function buildCoreResearchRating({ stock, checks, businessType, price }) 
   };
 }
 
+// A sparse but genuine observation can be useful before the full scorecard
+// is ready. Keep this separate from overall/company quality and trade sizing.
+export function buildLimitedEvidenceRating({ stock, checks = [], businessType, price }) {
+  if (!stock?.marketSession?.asOf || !stock.found || stock.isSampleData
+      || String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE'
+      || ['SUSPENDED', 'DELISTED'].includes(stock.status)
+      || stock.research?.issuerResolved === false || stock.research?.listingResolved === false) return null;
+  const verifiedMarket = stock.provenance?.origin === 'VERIFIED_MARKET';
+  const identifiedListing = Boolean(stock.listingId && stock.isin && stock.exchange);
+  if (!verifiedMarket && !identifiedListing) return null;
+
+  const health = limitedHealth(stock, businessType);
+  const metric = health?.checks.find(c => health.evidenceIds.includes(c.id));
+  // Prefer the independently sourced, dated company metric. Its score is only
+  // about that metric, not a proxy for solvency or the overall business.
+  if (metric) {
+    const score = metric.score;
+    const factor = { ...metric, provisional: true };
+    return {
+      score, label: metric.title + ' research', tone: 'mixed', provisional: true,
+      companyScore: null, marketChecks: 0, companyChecks: [],
+      limited: true,
+      summary: metric.title + ' ' + metric.headlineValue + ' · ' + metric.source + ' · ' + metric.period,
+      basisNote: 'One financial metric only. This is not an overall company rating; missing sector-specific checks and trade sizing remain separate.',
+      breakdown: { kind: 'limited_metric', businessType, score, stages: [
+        { label: metric.title, share: 100, score, ...weightedFactors([factor], () => 1) },
+      ] },
+    };
+  }
+  const growth = buildFinancialGrowth({ stock, asOf: stock.marketSession.asOf });
+  const growthRows=(growth?.rows || []).filter(r=>r.primary && Number.isFinite(r.primary.score));
+  if (growthRows.length) {
+    const aggregate=Number.isFinite(growth.score);
+    const selected=aggregate?growthRows:[...growthRows].sort((a,b)=>b.weight-a.weight).slice(0,1);
+    const factors = selected.map(r => ({
+      id:'limited_growth_'+r.id, title:r.label, score:r.primary.score*10,
+      headlineValue:r.primary.value.toFixed(2)+'%', period:r.primary.period,
+      plainMeaning:r.primary.source+' · '+r.primary.basis, provisional:!r.primary.verified, weight:r.weight,
+    }));
+    const stage=weightedFactors(factors,id=>factors.find(f=>f.id===id)?.weight);
+    const score=aggregate?Math.round(growth.score*10):Math.round(stage.rawScore);
+    return {
+      score, label:aggregate?'Business growth research':selected[0].label+' growth research', tone:'mixed', provisional:true, limited:true,
+      marketChecks:0, companyScore:null, companyChecks:[],
+      summary:aggregate?growth.count+' growth measures · '+growth.coverage+'% growth coverage':factors[0].title+' '+factors[0].headlineValue+' · '+factors[0].plainMeaning+' · '+factors[0].period,
+      basisNote:'Financial growth only. No overall company quality or trade permission inferred.',
+      breakdown:{kind:'limited_growth',businessType,score,stages:[{label:'Business growth',share:100,score,...stage}]},
+    };
+  }
+  if (!verifiedMarket || num(stock.trading_days, 0) < 20
+      || (stock.coverage && (stock.coverage.basis !== 'TOTAL_RETURN' || stock.coverage.missingArchives > 0))) return null;
+  const usable = checks.filter(c => MARKET_RESEARCH_WEIGHTS[c.id] != null && checkIsUsed(c)
+    && Number.isFinite(c.score) && (c.id !== 'trend' || (price > 0
+      && (num(stock.sma50) > 0 || num(stock.sma200) > 0 || num(stock.sma252) > 0))));
+  if (!usable.length) return null;
+  const stage = weightedFactors(usable, id => MARKET_RESEARCH_WEIGHTS[id]);
+  const score = Math.round(stage.rawScore);
+  return {
+    score, label: usable.length === 1 ? usable[0].title + ' research' : 'Limited market research',
+    tone: 'mixed', provisional: true, limited: true, marketChecks: usable.length, companyScore: null, companyChecks: [],
+    summary: usable.map(c => c.title + ': ' + c.headlineValue).join(' · '),
+    basisNote: 'Only available verified market checks. Not a full safety, company or investment rating.',
+    breakdown: { kind: 'limited_market', businessType, score, stages: [{ label: 'Available market checks', share: 100, score, ...stage }] },
+  };
+}
+
 function historyClosePrice(stock) {
   const fallbackSeriesPrice = Array.isArray(stock?.recentSeries) && stock.recentSeries.length
     ? num(stock.recentSeries[0]?.raw_close ?? stock.recentSeries[0]?.split_adj_close ?? stock.recentSeries[0]?.close, 0)
@@ -1282,6 +1352,17 @@ export function overallRatingFromStock(stock, scoreRow = null, riskStyle = 'bala
   if (String(stock.source || '').toUpperCase() === 'DUCKDB_LAKE') {
     return { eligible: false, score: null };
   }
+  const reportedStock = stock;
+  if (stock.marketSession?.asOf) {
+    const input = buildStockInput({ symbol: stock.symbol, businessType: businessTypeFromStock(stock), stock, asOf: stock.marketSession.asOf });
+    if (stock.fundamentals) {
+      const dated = Object.fromEntries(Object.entries(stock.fundamentals).filter(([key]) => {
+        const metric = input.metrics[key];
+        return !metric || (metric.evidenceStatus ?? metric.status) === 'ok';
+      }));
+      stock = { ...stock, fundamentals: dated };
+    }
+  }
   const yearsRequested = Math.max(1, Math.round(num(stock.yearsRequested, 10)));
   const history = resolveHistoryWindow(stock, yearsRequested);
   const currentPrice = historyClosePrice(stock);
@@ -1294,7 +1375,8 @@ export function overallRatingFromStock(stock, scoreRow = null, riskStyle = 'bala
     scoreRow,
     riskStyle,
     peers,
-    asOfToday: stock?.end_date || null,
+    asOfToday: reportedStock.marketSession?.asOf || stock?.end_date || null,
+    reportedStock,
   });
   return { eligible: true, score: overallScore };
 }
@@ -2073,7 +2155,8 @@ export function buildDeepAnalysisPlan({
   })();
 
   const researchRating = overallScore == null
-    ? buildCoreResearchRating({ stock: sourceStock, checks, businessType: ratingBusinessType, price: stockInput.price })
+    ? (buildCoreResearchRating({ stock: sourceStock, checks, businessType: ratingBusinessType, price: stockInput.price })
+      || buildLimitedEvidenceRating({ stock: sourceStock, checks, businessType: ratingBusinessType, price: stockInput.price }))
     : null;
 
   // 2. Position sizing & rupee base

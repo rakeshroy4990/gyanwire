@@ -66,6 +66,7 @@ function stepTo(lesson) {
       <p class="account-page__kicker">{{ book === 'funds' ? 'Fund' : lesson.symbol }}</p>
       <h2>{{ lesson.title }}</h2>
       <p>{{ rupees(lesson.body) }}</p>
+      <RouterLink v-if="book === 'shares' && lesson.symbol" :to="location({name: profile.routes.deepAnalysis, query: {symbol: lesson.symbol}})">Review data and risks in Deep Analysis</RouterLink>
       <button
         v-if="lesson.step === 'calendar'"
         type="button"

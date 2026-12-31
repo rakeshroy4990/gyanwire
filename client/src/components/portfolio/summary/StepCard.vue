@@ -20,7 +20,7 @@ defineEmits(['open']);
     <p class="hs-step__tag" :style="{ color: tagColor }">{{ tag }}</p>
     <strong class="hs-step__title">{{ title }}</strong>
     <p class="hs-step__body">{{ body }}</p>
-    <span class="hs-step__cta">See where →</span>
+    <span class="hs-step__cta">Review evidence →</span>
   </button>
   <article v-else class="hs-step">
     <p class="hs-step__tag" :style="{ color: tagColor }">{{ tag }}</p>

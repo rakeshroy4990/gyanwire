@@ -5,7 +5,7 @@ import { drawdownStatus, volatilityStatus, checkStatus } from './deepAnalysisDet
 import { weightForCheck } from './deepAnalysisScoreWeights.js';
 import { buildPositionRisk } from './deepAnalysisPositionRisk.js';
 import { dividendProviderSymbol } from './deepAnalysisPortfolioImpact.js';
-import { stockForecastView, stockForecastHeadline } from './deepAnalysisStockForecast.js';
+import { stockForecastView, stockForecastHeadline, analystForecastReason } from './deepAnalysisStockForecast.js';
 import { historicalOutlook } from './deepAnalysisHistoricalOutlook.js';
 
 const missing=(detail='Insufficient evidence')=>({label:'Unavailable',status:'unknown',detail});
@@ -116,7 +116,7 @@ export function comparisonScorecard(rows,{complete=false,hidden=false,conflict=f
       const s=areas.get(id);
       if(!s) return missing();
       // The badge describes relative standing; the absolute score stays in the detail.
-      if(id==='standing' && s.comparison && s.state==='ready') return cell(s.label||'Rank unavailable',s.status,s.reason,Boolean(s.provisional));
+      if(id==='standing' && s.comparison && s.state==='ready') return cell(s.label||'No verified peer rank',s.status,s.reason,Boolean(s.provisional));
       const value=id==='growth' && isNumber(s.score)?s.score*10:s.score;
       if((s.state==='ready' || s.state==='partial' && s.provisional) && validScore(value)) {
         const detail=s.provisional && ['finance','value'].includes(id) && s.state==='partial'
@@ -140,20 +140,21 @@ export function comparisonScorecard(rows,{complete=false,hidden=false,conflict=f
       return cell(s.label||'Unavailable',s.provisional?'info':'unknown',s.reason,Boolean(s.provisional));
     };
     const div=dividends(r,dividendQuotes?.get(r.stock),hidden,conflict);
-    const forecast=allowed && r.available?.issuer ? stockForecastHeadline({
+    const forecastView=allowed && r.available?.issuer ? {
       ...stockForecastView({symbol:r.symbol,brief:r.brief,price:r.available.quote?.price,plan:r.plan,
         asOf:r.stock.marketSession?.asOf?.slice(0,10)}),
       historical:r.available.restricted?null:historicalOutlook({stock:r.stock,symbol:r.symbol,...r.listing}),
-    }) : null;
+    } : null;
+    const forecast=stockForecastHeadline(forecastView);
     return {
       overall:allowed && !r.available.restricted && validScore(r.score)?scoreCell(r.score,'Verified overall'):missing(overallUnavailable(r)),
       research:allowed && !r.available.restricted && validScore(r.researchScore)?scoreCell(r.researchScore,r.researchLabel+' · separate score basis',true):missing('No separate research rating'),
       growth:section('growth'),finance:section('finance'),value:section('value'),price:section('price'),standing:section('standing'),
       drawdown:risk.drawdown,volatility:risk.volatility,
-      exposure:exposure(r,hidden,conflict),outlook:forecast?cell(forecast.label,'forecast',forecast.basis):missing('No eligible target or trend projection'),
+      exposure:exposure(r,hidden,conflict),outlook:forecast?cell(forecast.label,'forecast',forecast.basis+(forecastView.status==='ready'?'':' · '+analystForecastReason(forecastView))):missing('No eligible target or trend projection'),
       yield:div.yield,payout:div.payout,income:div.income,
-      rank:!complete?cell('Pending','unknown'):!allowed||r.available.restricted?cell('Unranked','unknown','No comparable rating'):r.rank?cell('#'+r.rank,'info','Verified rank'):r.researchRank
-        ?cell('#'+r.researchRank,'info',`Research rank · ${r.researchCount} comparable`):cell('Unranked','unknown','No comparable rating'),
+      rank:!complete?cell('Pending','unknown'):!allowed||r.available.restricted?cell('Not comparable','unknown','No common eligible rating basis'):r.rank?cell('#'+r.rank,'info','Verified rank'):r.researchRank
+        ?cell('#'+r.researchRank,'info',`Research rank · ${r.researchCount} comparable`):cell('Not comparable','unknown','No common eligible rating basis'),
     };
   });
   const definitions=[

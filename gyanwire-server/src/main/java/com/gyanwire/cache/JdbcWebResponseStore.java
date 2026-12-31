@@ -64,7 +64,7 @@ public class JdbcWebResponseStore implements WebResponseStore {
                       AND lower(btrim(payload->>'industry')) = ?
                     ORDER BY fetched_at DESC, cache_key LIMIT ?
                     """, (rs, row) -> rs.getString(1).substring(prefix.length()),
-                    sector.trim().toLowerCase(java.util.Locale.ROOT), industry.trim().toLowerCase(java.util.Locale.ROOT), Math.min(limit, 100));
+                    sector.trim().toLowerCase(java.util.Locale.ROOT), industry.trim().toLowerCase(java.util.Locale.ROOT), limit);
         } catch (RuntimeException ignored) {
             return List.of();
         }
@@ -90,7 +90,7 @@ public class JdbcWebResponseStore implements WebResponseStore {
                   AND NOT EXISTS (SELECT 1 FROM market_listing n WHERE n.isin=p.isin AND n.venue='NSE'
                                   AND n.series='EQ' AND n.delisted_on IS NULL)
                 ORDER BY c.fetched_at DESC,c.cache_key LIMIT ?
-                """,sector.trim().toLowerCase(java.util.Locale.ROOT),industry.trim().toLowerCase(java.util.Locale.ROOT),Math.min(limit,30));
+                """,sector.trim().toLowerCase(java.util.Locale.ROOT),industry.trim().toLowerCase(java.util.Locale.ROOT),limit);
             var result=new ArrayList<Map<String,Object>>();
             for (var row:rows) {
                 try {

@@ -17,6 +17,10 @@ const SHARE_COLUMNS = [
   { key: 'quantity', label: 'Quantity', numeric: true },
   { key: 'averagePrice', label: 'Avg. buy price', numeric: true },
   { key: 'invested', label: 'Total invested', numeric: true },
+  { key: 'value', label: 'Current value', numeric: true },
+  { key: 'weight', label: 'Weight', numeric: true },
+  { key: 'pnl', label: 'Unrealized P&L', numeric: true },
+  { key: 'returnPct', label: 'Return', numeric: true },
   { key: 'dividendRupees', label: 'Dividends / year', numeric: true },
 ];
 
@@ -131,7 +135,7 @@ function signed(value) {
 }
 
 function dividend(row) {
-  if (row.dividendRupees == null) return 'No dividend yet';
+  if (row.dividendRupees == null) return 'Unavailable';
   return money(row.dividendRupees);
 }
 
@@ -150,7 +154,7 @@ function stepTo(row) {
 }
 
 function rowLabel(row) {
-  return book.value === 'funds' ? (row.name || row.id) : row.symbol;
+  return book.value === 'funds' ? (row.name || row.id) : [row.symbol, row.exchange].filter(Boolean).join(' · ');
 }
 
 function onCompactSort(event) {
@@ -181,8 +185,9 @@ function onCompactSort(event) {
   <div v-else-if="ready" class="mcp-books">
     <section v-if="facts.rows.length" class="mcp-holdings" :aria-label="book === 'funds' ? 'Mutual funds' : 'Shares'">
       <p v-if="book === 'shares' && facts.dividendSkipped" class="mcp-note">
-        We could not find a dividend for {{ facts.dividendSkipped }} {{ facts.dividendSkipped === 1 ? 'holding' : 'holdings' }}.
+        Dividend data unavailable for {{ facts.dividendSkipped }} {{ facts.dividendSkipped === 1 ? 'holding' : 'holdings' }}.
       </p>
+      <p v-if="book === 'shares'" class="mcp-note">Values use the broker snapshot. Annual dividend figures are indicative estimates, not actual receipts or guaranteed payouts.</p>
       <div v-if="compact" class="mcp-holding-sort">
         <label>
           Sort
@@ -216,6 +221,10 @@ function onCompactSort(event) {
               <div><dt>Quantity</dt><dd>{{ plain(row.quantity) }}</dd></div>
               <div><dt>Avg. buy price</dt><dd>{{ rupee(row.averagePrice) }}</dd></div>
               <div><dt>Total invested</dt><dd>{{ rupee(row.invested) }}</dd></div>
+              <div><dt>Current value</dt><dd>{{ rupee(row.value) }}</dd></div>
+              <div><dt>Weight</dt><dd>{{ share(row) }}</dd></div>
+              <div><dt>Unrealized P&L</dt><dd>{{ signed(row.pnl) }}</dd></div>
+              <div><dt>Return</dt><dd>{{ percentText(row.returnPct) || "—" }}</dd></div>
               <div><dt>Dividends / year</dt><dd>{{ dividend(row) }}</dd></div>
             </template>
           </dl>
@@ -256,6 +265,10 @@ function onCompactSort(event) {
                 <td class="num">{{ plain(row.quantity) }}</td>
                 <td class="num">{{ rupee(row.averagePrice) }}</td>
                 <td class="num">{{ rupee(row.invested) }}</td>
+                <td class="num">{{ rupee(row.value) }}</td>
+                <td class="num">{{ share(row) }}</td>
+                <td class="num">{{ signed(row.pnl) }}</td>
+                <td class="num">{{ percentText(row.returnPct) || "—" }}</td>
                 <td class="num">{{ dividend(row) }}</td>
               </template>
               <td>

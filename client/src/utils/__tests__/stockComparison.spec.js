@@ -56,3 +56,13 @@ it('excludes restricted and sample data and retains zero research scores',()=>{
   const rows=rankStocks([restricted,sample,researchItem('ZERO',0),researchItem('ONE',1)]);
   expect(rows.filter(r=>r.researchScore!=null).map(r=>[r.symbol,r.researchRank])).toEqual([['ONE',1],['ZERO',2]]);
 });
+
+it('shows limited metric research without claiming a comparable rank or purchase eligibility',()=>{
+  const a=researchItem('LICI',86,'limited_metric',['roe']);
+  const b=researchItem('OTHER',72,'limited_metric',['roe']);
+  for (const row of [a,b]) {row.plan.researchRating.limited=true;row.plan.researchRating.label='ROE research';}
+  const rows=rankStocks([a,b]);
+  expect(rows.every(r=>r.score===null && r.rank===null && r.researchRank===null && r.researchGroup===null)).toBe(true);
+  expect(rows.find(r=>r.symbol==='LICI').researchScore).toBe(86);
+  expect(assessPurchase(rows[0],{now:Date.now()}).room).toBe(0);
+});

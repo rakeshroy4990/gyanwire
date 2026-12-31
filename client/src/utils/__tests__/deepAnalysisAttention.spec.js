@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {historicalRiskWarning,buildAnalysisAttention} from '../deepAnalysisAttention.js';
+import {historicalRiskWarning,buildAnalysisAttention,analysisRowsForDisplay} from '../deepAnalysisAttention.js';
 import {buildAnalysisSummary} from '../deepAnalysisSummary.js';
 
 const row={id:'price',state:'ready',status:'positive',score:80,title:'Price & risk',label:'Strong · 80/100',
@@ -41,8 +41,16 @@ describe('historical risk separate from stock quality',()=>{
     const rows=[row,{id:'growth',status:'positive',provisional:true},{id:'value',status:'mixed'},
       {id:'finance',status:'weak'},{id:'standing',status:'unknown'},{id:'outlook',status:'forecast'},{id:'dividend',status:'info'}];
     const result=buildAnalysisAttention(rows,{warnings:[historicalRiskWarning(input)]});
-    expect(result.counts).toEqual({positive:1,concern:2,critical:1,gaps:1,informational:2,provisional:1});
-    expect(result.observations.map(o=>o.status)).toEqual(['critical','weak','mixed','unknown','positive']);
+    expect(result.counts).toEqual({positive:1,concern:2,critical:1,informational:2,provisional:1});
+    expect(result.observations.map(o=>o.status)).toEqual(['critical','weak','mixed','positive']);
     expect(buildAnalysisAttention(rows).counts.critical).toBe(0);
   });
+  it('excludes loading, missing, unsupported, failed and unscored sections from investment priorities',()=>{
+    const rows=['loading','missing','unsupported','failed','partial'].map(state=>({id:state,state,status:'unknown',title:state}));
+    const attention=buildAnalysisAttention(rows,{positionRisk:{status:'unknown',label:'Current quote unavailable'}});
+    expect(attention.counts).toEqual({positive:0,concern:0,critical:0,informational:0,provisional:0});
+    expect(attention.observations).toEqual([]);
+    expect(analysisRowsForDisplay(rows).map(r=>r.id)).toEqual(['loading','failed','partial']);
+  });
+
 });

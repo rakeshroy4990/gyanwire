@@ -1,4 +1,5 @@
 import { BUSINESS_TYPE_OVERRIDES } from './deepAnalysisBusinessOverrides.js';
+import { comparableTaxonomy, samePeerIndustry } from './deepAnalysisTaxonomy.js';
 import { bankPbModelReference, scoreCompanyMetric, scoreValuationForType } from './deepAnalysisMetricScore.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
 
@@ -140,7 +141,7 @@ export function getBusinessType({
 
 function isGeneralOperatingBusiness(blob, sector, industry) {
   if (!blob) return false;
-  if (/\b(pharma|pharmaceutical|drug manufacturer|drugs?|chemicals?|automobile|auto parts|auto manufacturers|auto & truck|consumer|retail|household|packaged foods|beverages|apparel)\b/.test(blob)) {
+  if (/\b(pharma|pharmaceutical|drug manufacturer|drugs?|chemicals?|agrochemicals?|pesticides?|fertili[sz]ers?|automobile|auto parts|auto manufacturers|auto & truck|consumer|retail|household|packaged foods|beverages|apparel)\b/.test(blob)) {
     return true;
   }
   const sectorText = text(sector).toLowerCase();
@@ -184,6 +185,8 @@ function formatMetric(value, id, businessType) {
     if (id === 'nii') return `₹${value.toLocaleString('en-IN')} crore`;
     return `${value}%`;
   }
+  if (id === 'solvency') return `${value}x`;
+  if (id === 'persistency') return `${value}%`;
   if (['revenueGrowth', 'salesGrowth', 'ccGrowth', 'premiumGrowth', 'aumGrowth',
     'operatingMargin', 'ebitMargin', 'ebitdaMargin', 'vnbMargin', 'roe', 'roce',
     'roa', 'nim', 'gnpa', 'attrition', 'occupancy'].includes(id)) return `${value}%`;
@@ -281,7 +284,7 @@ export function buildCompanyScorecard({ businessType, fundamentals, asOfToday = 
           source: observation.source, status: scored ? 'ok' : 'missing', score: provisionalScore,
           hasData: true, tone: scored ? scoreLabel(provisionalScore).tone : 'mixed',
           evidenceBasis: 'provider_observation', provisional: scored,
-          statusLabel: scored ? 'Provider-based score' : 'Provider snapshot — unscored',
+          statusLabel: scored ? 'Provider-based score' : 'Provider observation — filing evidence needed',
           headlineValue: formatMetric(observation.value, id, businessType),
           plainMeaning: `${observation.source} · observed ${observation.observedDate}. Filing publication date is unavailable; ${scored ? 'provisional live score, excluded from filing-based trade sizing.' : 'shown for information, excluded from the quality score.'}`,
           exampleSentence: '',
@@ -357,16 +360,19 @@ export function sameTypePeerMedians({ businessType, stock, peers = [] } = {}) {
   const pe = [];
   const pb = [];
   const pev = [];
+  const tax=comparableTaxonomy(stock);
+  const seen=new Set([stock?.isin, self].filter(Boolean));
   for (const peer of peers || []) {
-    if (peer?.valuationOnly || peer?.relatedPeer || (stock?.peerClassification && peer?.peerClassification?.industry !== stock.peerClassification.industry)) continue;
+    if (peer?.valuationOnly || peer?.relatedPeer || (stock?.peerClassification && (peer?.peerClassification?.industry !== stock.peerClassification.industry || (stock.peerClassification.industryCode && peer?.peerClassification?.industryCode !== stock.peerClassification.industryCode)))) continue;
     const symbol = String(peer?.symbol || '').toUpperCase();
-    if (self && symbol && self === symbol) continue;
+    if ((symbol && seen.has(symbol)) || (peer?.isin && seen.has(peer.isin)) || (tax && !samePeerIndustry(stock,peer))) continue;
     if (businessTypeFromStock(peer) !== businessType) continue;
     const fundamentals = peer?.fundamentals;
     if (!text(fundamentals?.source)) continue;
     const peerPe = peerMetric(fundamentals, ['pe'], asOf);
     const peerPb = peerMetric(fundamentals, ['pb'], asOf);
     const peerPev = peerMetric(fundamentals, ['pev', 'p_ev', 'price_to_ev'], asOf);
+    if ([peerPe,peerPb,peerPev].some(v=>v!=null && v>0)) { if(symbol)seen.add(symbol);if(peer?.isin)seen.add(peer.isin); }
     if (peerPe != null && peerPe > 0) pe.push(peerPe);
     if (peerPb != null && peerPb > 0) pb.push(peerPb);
     if (peerPev != null && peerPev > 0) pev.push(peerPev);
@@ -517,7 +523,7 @@ export function applyBusinessScorecard(checks, {
     if (observations.length) {
       const values = observations.map(({ key, observation }) => `${key === 'pb' ? 'P/B' : key === 'pe' ? 'P/E' : 'P/EV'} ${observation.value.toFixed(2)}x`);
       next.push({ ...valuation, hasData: true, status: 'missing', evidenceBasis: 'provider_observation',
-        statusLabel: 'Provider snapshot — unscored', headlineValue: values.join(' · '),
+        statusLabel: 'Provider observation — filing evidence needed', headlineValue: values.join(' · '),
         plainMeaning: `${observations.map(({ observation }) => observation.source + ' · observed ' + observation.observedDate).join('; ')}. Comparable valuation reference or filing evidence is unavailable; no valuation score is estimated.`,
       });
     } else next.push(valuation);
@@ -548,8 +554,8 @@ export function businessTypeFromStock(stock) {
   if (fundamentals.nnpa_pct != null && fundamentals.casa_pct != null && fundamentals.cet1_pct != null) return 'bank';
   const classified = getBusinessType({
     symbol: stock?.symbol,
-    sector: pick(stock?.masterSector, fundamentals.sector, stock?.sector),
-    industry: pick(stock?.masterIndustry, fundamentals.industry, stock?.industry),
+    sector: pick(stock?.peerClassification?.industryCode ? stock.peerClassification.group : null, stock?.masterSector, fundamentals.sector, stock?.sector),
+    industry: pick(stock?.peerClassification?.industryCode ? stock.peerClassification.industry : null, stock?.masterIndustry, fundamentals.industry, stock?.industry),
     name: fundamentals.company_name || stock?.name || stock?.companyName,
   });
   return classified;

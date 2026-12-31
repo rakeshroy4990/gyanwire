@@ -3,7 +3,7 @@ import { currentCompanyObservation } from './deepAnalysisCompanyResearch.js';
 import { researchBusinessType } from './deepAnalysisResearchVerdicts.js';
 import { scoreCompanyMetric } from './deepAnalysisMetricScore.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
-import { comparableTaxonomy } from './deepAnalysisTaxonomy.js';
+import { comparableTaxonomy, samePeerIndustry } from './deepAnalysisTaxonomy.js';
 
 const operating = new Set(['general','market_services','it_software','order_driven','asset_heavy_services']);
 const lenders = new Set(['bank','nbfc']);
@@ -23,7 +23,7 @@ const definitions = model => lenders.has(model) ? [
   ['annual_interest_coverage','Annual interest cover','interestCover','x'], ['annual_debt_to_equity','Annual debt/equity','debtEquity','x'],
 ] : model==='unknown' ? [['roe_pct','ROE','roe','%'], ['annual_roe_pct','Annual ROE','roe','%']] : [];
 const fmt = n => Number(n.toFixed(2)).toLocaleString('en-IN');
-const eligible = s => s && !s.isSampleData && !['DELISTED','SUSPENDED'].includes(s.status);
+const eligible = s => s && s.found!==false && !s.isSampleData && !['DELISTED','SUSPENDED'].includes(s.status);
 function metrics(stock, model) {
   const book=currentCompanyObservation(stock,'book_value_per_share') || currentCompanyObservation(stock,'bookValue');
   return definitions(model).flatMap(([key,title,id,unit])=>{
@@ -41,7 +41,7 @@ function check(m, title=m.title) {
 }
 export function limitedHealth(stock, model) {
   if (!eligible(stock)) return null;
-  const all=metrics(stock,model).filter(m=>!['revenueGrowth','salesGrowth'].includes(m.id));
+  const all=metrics(stock,model).filter(m=>!['revenueGrowth','salesGrowth','premiumGrowth'].includes(m.id));
   if (!all.length) return null;
   // Show the weakest available dimension; never imply missing resilience is healthy.
   const m=all.reduce((a,b)=>b.score<a.score?b:a);
@@ -99,8 +99,8 @@ export function limitedStanding(stock, peers, model, asOf) {
   const candidates=[];
   for (const peer of peers||[]) {
     if (!eligible(peer) || peer.relatedPeer || peer.referenceOnly || !peer.symbol) continue;
-    const identity=identities(peer), otherTax=comparableTaxonomy(peer);
-    if (!identity.length || identity.some(id=>seen.has(id)) || !otherTax || otherTax.some((x,i)=>x!==tax[i]) || researchBusinessType(peer)!==model) continue;
+    const identity=identities(peer);
+    if (!identity.length || identity.some(id=>seen.has(id)) || !samePeerIndustry(stock,peer) || researchBusinessType(peer)!==model) continue;
     const other=metrics({...peer,marketSession:{asOf:asOf||stock.marketSession?.asOf}},model);
     const shared=self.filter(m=>other.some(o=>comparable(m,o)));
     if (!shared.length) continue;
@@ -129,9 +129,13 @@ export function limitedStanding(stock, peers, model, asOf) {
       strongerMetrics:ms.filter((m,i)=>m.score>best.panel[i].score).map(m=>m.title),weakerMetrics:ms.filter((m,i)=>m.score<best.panel[i].score).map(m=>m.title)};
   }).sort((a,b)=>b.peerScore-a.peerScore||a.symbol.localeCompare(b.symbol));
   const rank=1+ordered.filter(p=>p.peerScore>score).length, tied=ordered.some(p=>p.peerScore===score);
-  const title=best.panel.length===1?best.panel[0].title+' score rank':'Shared-metric rank';
-  const reason=`${best.panel.map(m=>m.title).join(', ')} · ${ordered.length} direct peer(s)`;
-  const method='Limited research comparison on identical metric keys, reporting periods, sources and evidence basis. Rank covers only these issuers; scores are research bands and ties share a rank. Not used for trade sizing or peer switches.';
-  return {state:'partial',provisional:true,label:`${title} · ${tied?'Tied ':''}#${rank} of ${ordered.length+1}`,reason,actionLabel:'Compare',method,
-    comparison:{provisional:true,statusLabel:method,comparisonSector:tax[1],comparisonRows:[{symbol:stock.symbol,current:true,currentScore:score,metrics:render(best.panel)},...ordered]}};
+  const ahead=ordered.filter(p=>p.peerScore<score).length, behind=rank-1, equal=ordered.length-ahead-behind;
+  const small=ordered.length<3;
+  const title=small?'Direct comparison':best.panel.length===1?best.panel[0].title+' research rank':'Research rank';
+  const label=small ? (ordered.length===1 ? (ahead?'Ahead of '+ordered[0].symbol:behind?'Behind '+ordered[0].symbol:'Level with '+ordered[0].symbol) : title) :
+    `${title} · ${tied?'Tied ':''}#${rank} of ${ordered.length+1}`;
+  const reason=`${small?`${ahead} ahead · ${behind} behind · ${equal} tied · `:''}${best.panel.map(m=>m.title).join(', ')} · ${ordered.length} direct peer(s)`;
+  const method='Limited research comparison on identical metric keys, reporting periods, sources and evidence basis. '+(small?'Too few peers for an industry rank. ':'Rank covers only these issuers; ties share a rank. ')+'Scores are research bands, not used for trade sizing or peer switches.';
+  return {state:'partial',provisional:true,label,reason,actionLabel:'Compare',method,
+    comparison:{provisional:true,researchComparable:true,peerCount:ordered.length,sharedPanelSize:best.panel.length,statusLabel:method,comparisonSector:tax[1],comparisonRows:[{symbol:stock.symbol,current:true,currentScore:score,metrics:render(best.panel)},...ordered]}};
 }

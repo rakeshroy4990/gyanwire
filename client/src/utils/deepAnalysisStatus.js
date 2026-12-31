@@ -38,7 +38,7 @@ export function analysisStatus({id,state,score,tone,provisional,comparison,criti
   if (state==='partial' && !provisional) return 'unknown';
   if (id==='outlook') return state==='ready'?'forecast':'unknown';
   if (id==='dividend') return state==='ready'?'info':'unknown';
-  if (id==='standing' && comparison) return state==='ready'?peerStandingStatus(comparison):'unknown';
+  if (id==='standing' && comparison) return state==='ready'?peerStandingStatus(comparison):comparison.researchComparable?'info':'unknown';
   if (score != null) return ratingStatus(score,id==='growth'?10:100);
   if (state==='ready' || (state==='partial' && provisional)) return tones[tone] || 'unknown';
   return 'unknown';

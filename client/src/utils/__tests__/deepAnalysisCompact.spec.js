@@ -41,7 +41,7 @@ it.each(['finance','value'])('shows dated provider observations for %s without p
   const plan={actionAdviceBlocked:true,action:{},ratingSections:[{id,checks:[check],score:null}]};
   const view=()=>buildAnalysisSummary({...fixture,plan});
   const row=()=>view().rows.find(r=>r.id===id);
-  expect(row()).toMatchObject({label:'Unscored',state:'partial',asOf:check.asOf,evidenceIds:['example']});
+  expect(row()).toMatchObject({label:id==='value'?'Multiple observed':'Financial evidence',state:'partial',asOf:check.asOf,evidenceIds:['example']});
   expect(row().reason).toContain('P/E 12.34x');
   expect(view().hero.blocked).toBe(true);
   expect(plan.ratingSections[0].score).toBeNull();

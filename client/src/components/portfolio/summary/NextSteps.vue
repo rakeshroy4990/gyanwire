@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import { buildNextStepCards } from '../../../services/portfolio/summaryCopy.js';
+import { useRupeePrivacy } from '../../../composables/useRupeePrivacy.js';
 import { useShareMarket } from '../../../composables/useShareMarket.js';
 import StepCard from './StepCard.vue';
 import SpreadDrawer from './SpreadDrawer.vue';
@@ -10,6 +11,7 @@ const props = defineProps({
 });
 
 const { profile } = useShareMarket();
+const { rupees } = useRupeePrivacy();
 const pack = computed(() => buildNextStepCards(props.model));
 const spreadOpen = ref(false);
 const spreadCardEl = ref(null);
@@ -41,7 +43,7 @@ async function closeSpread() {
         :key="card.tag + card.title"
         :tag="card.tag"
         :title="card.title"
-        :body="card.body"
+        :body="rupees(card.body)"
         :tag-color="card.tagColor"
         :clickable="isSpread(card)"
         @open="openSpread"

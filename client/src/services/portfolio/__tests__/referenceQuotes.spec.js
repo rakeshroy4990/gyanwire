@@ -74,7 +74,7 @@ describe('quotesToFetch', () => {
 });
 
 describe('rememberDividends', () => {
-  it('saves quantity times dividend per share for each invested stock', () => {
+  it('saves quantity times dividend per share without inventing zero from a missing rate', () => {
     const next = rememberDividends({
       key: 'reference',
       dividendPerShare: { INFY: 18 },
@@ -86,7 +86,6 @@ describe('rememberDividends', () => {
     ]);
     expect(next.dividends).toEqual({
       INFY: { quantity: 10, perShare: 18, yearly: 180 },
-      NSDL: { quantity: 4, perShare: 0, yearly: 0 },
     });
   });
 
@@ -293,11 +292,11 @@ describe('bookDividendTotal', () => {
     ])).toBeNull();
   });
 
-  it('falls back to the saved book total when per-holding rows are not matched yet', () => {
+  it('does not reuse an unmatched saved book total', () => {
     expect(bookDividendTotal({
       dividends: {},
       totalYearly: 73429.87,
-    }, [{ symbol: 'INFY', quantity: 10 }])).toBe(73429.87);
+    }, [{ symbol: 'INFY', quantity: 10 }])).toBeNull();
   });
 });
 
@@ -399,4 +398,11 @@ describe('savedDividendEstimate', () => {
       dividends: { NSDL: { quantity: 8, perShare: 0, yearly: 0 } },
     }, [{ symbol: 'NSDL', quantity: 8 }])).toBeNull();
   });
+});
+
+it('keeps the strip and drawer totals consistent across saved, fallback and unknown holdings', () => {
+  const reference = { dividends: { A: {quantity: 2, perShare: 10, yearly: 20} }, dividendPerShare: {B: 3}, dividendYields: {C: .04} };
+  const holdings = [{symbol:'A',quantity:4},{symbol:'B',quantity:5},{symbol:'C',quantity:2,price:100},{symbol:'D',quantity:4}];
+  expect(bookDividendTotal(reference, holdings)).toBe(63);
+  expect(savedDividendEstimate(reference, holdings)).toMatchObject({yearly:63, used:3, skipped:1});
 });

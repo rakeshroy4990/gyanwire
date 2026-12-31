@@ -63,6 +63,11 @@ async function openPlan(page, payload) {
   await page.route('**/api/integrations/tickertape/brief', (route) => route.fulfill(ok({ holdings: [] })));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill('RELIANCE');
+  const suggestion = page.getByRole('option', { name: /^RELIANCE\b/ });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
   await expect(page.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
 }
 
@@ -90,7 +95,8 @@ test('Stock Plan hides a 10-year return when the stock has only 8 months of pric
     nifty50EndDate: null,
   }));
   const growth = page.locator('article.check-card').filter({ hasText: 'Long-Term Growth Power' });
-  await expect(growth.getByText('Not available', { exact: true })).toBeVisible();
+  await expect(growth.getByRole('img', { name: /Actual return only — no growth score/ })).toBeVisible();
+  await expect(growth.getByText('+40.0% total return (observed window)', { exact: true })).toBeVisible();
   await expect(page.getByText('48.2%')).toHaveCount(0);
   await expect(page.getByText(/Sharpe ratio 0\./)).toHaveCount(0);
   await expect(page.getByText('The Sharpe ratio is not available for this stock yet.')).toBeVisible();

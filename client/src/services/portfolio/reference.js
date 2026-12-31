@@ -107,17 +107,16 @@ export function savedDividendTotal(reference, symbols) {
 function yearlyForHolding(reference, holding) {
   const row = reference?.dividends?.[holding.symbol];
   if (!row || typeof row !== 'object') return null;
-  const savedQty = Number(row.quantity);
-  const perShare = Number(row.perShare);
+  const savedQty = row.quantity == null || row.quantity === "" ? NaN : Number(row.quantity);
+  const perShare = row.perShare == null || row.perShare === "" ? NaN : Number(row.perShare);
   if (
     holding.quantity != null
-    && Number.isFinite(savedQty)
-    && savedQty !== holding.quantity
+    && (!Number.isFinite(savedQty) || savedQty !== holding.quantity)
     && Number.isFinite(perShare)
   ) {
     return holding.quantity * perShare;
   }
-  const yearly = Number(row.yearly);
+  const yearly = row.yearly == null || row.yearly === "" ? NaN : Number(row.yearly);
   return Number.isFinite(yearly) ? yearly : null;
 }
 
@@ -128,55 +127,45 @@ function yearlyForHolding(reference, holding) {
  * fall back to quantity × dividend per share, then to value × yield, so the
  * strip is not blank while quote batches are still catching up.
  */
+function dividendRowsForBook(reference, holdings) {
+  return (holdings || []).flatMap(item => {
+    const symbol = bareSymbol(typeof item === 'string' ? item : item?.symbol || item?.tradingsymbol);
+    if (!symbol) return [];
+    const quantity = Number(item?.quantity);
+    const qty = Number.isFinite(quantity) && quantity > 0 ? quantity : null;
+    const saved = yearlyForHolding(reference, { symbol, quantity: qty });
+    const savedRate = reference?.dividends?.[symbol]?.perShare;
+    const rate = savedRate != null && savedRate !== "" && Number.isFinite(Number(savedRate)) && Number(savedRate) >= 0 ? Number(savedRate) : knownPerShare(reference, symbol);
+    const direct = Number(item?.value);
+    const price = Number(item?.lastPrice ?? item?.price ?? item?.last);
+    const value = direct > 0 ? direct : qty != null && price > 0 ? qty * price : null;
+    const rawInvested = Number(item?.invested);
+    const average = Number(item?.averagePrice ?? item?.average_price ?? item?.average);
+    const invested = Number.isFinite(rawInvested) && rawInvested >= 0
+      ? rawInvested
+      : qty != null && Number.isFinite(average) && average > 0 ? qty * average : null;
+    const rawYield = reference?.dividendYields?.[symbol];
+    const ratio = rawYield == null || rawYield === '' ? null : Number(rawYield);
+    const yearly = saved ?? (rate != null && qty != null ? rate * qty :
+      value != null && ratio != null && Number.isFinite(ratio) && ratio >= 0 ? value * ratio : null);
+    return [{symbol, name: item?.name || reference?.names?.[symbol] || '', quantity: qty,
+      yearly, dividendPerShare: rate, value, invested}];
+  });
+}
+
+export function bookDividendCoverage(reference, holdings = []) {
+  const rows = dividendRowsForBook(reference, holdings);
+  return {
+    known: rows.filter(row => row.yearly != null).length,
+    missing: rows.filter(row => row.yearly == null),
+    noPayout: rows.filter(row => row.yearly === 0),
+  };
+}
+
 export function bookDividendTotal(reference, holdings = []) {
-  const list = holdingsFrom(holdings);
-  let fromSaved = 0;
-  let savedFound = false;
-  for (const holding of list) {
-    const yearly = yearlyForHolding(reference, holding);
-    if (yearly == null) continue;
-    fromSaved += yearly;
-    savedFound = true;
-  }
-  if (savedFound) return fromSaved;
-  const yields = reference?.dividendYields || {};
-  let total = 0;
-  let found = false;
-  for (const item of holdings || []) {
-    const symbol = bareSymbol(typeof item === 'string' ? item : (item?.symbol || item?.tradingsymbol));
-    if (!symbol) continue;
-    const quantity = (() => {
-      if (!item || typeof item === 'string') return null;
-      const qty = Number(item.quantity);
-      return Number.isFinite(qty) && qty > 0 ? qty : null;
-    })();
-    const rate = knownPerShare(reference, symbol);
-    if (rate != null && rate > 0) {
-      if (quantity == null) continue;
-      total += quantity * rate;
-      found = true;
-      continue;
-    }
-    if (rate === 0) {
-      found = true;
-      continue;
-    }
-    const yieldRatio = Number(yields[symbol]);
-    if (!Number.isFinite(yieldRatio) || yieldRatio < 0) continue;
-    const direct = item && typeof item === 'object' ? Number(item.value) : NaN;
-    const price = item && typeof item === 'object'
-      ? Number(item.lastPrice ?? item.price ?? item.last)
-      : NaN;
-    const value = Number.isFinite(direct) && direct > 0
-      ? direct
-      : (quantity != null && Number.isFinite(price) && price > 0 ? quantity * price : null);
-    if (value == null) continue;
-    total += value * yieldRatio;
-    found = true;
-  }
-  if (found) return total;
-  const booked = Number(reference?.totalYearly);
-  return Number.isFinite(booked) && booked > 0 ? booked : null;
+  const known = dividendRowsForBook(reference, holdings).filter(row => row.yearly != null);
+  if (known.length) return known.reduce((sum, row) => sum + row.yearly, 0);
+  return null;
 }
 
 /** Merge a server-saved dividend book into the local reference cache. */
@@ -251,51 +240,17 @@ export function quotesReturnedFor(todo, quotes) {
  * Used on open so Dividends / year does not wait for the quote batch.
  */
 export function savedDividendEstimate(reference, holdings = []) {
-  // Same book as the strip: never fall back to every cached symbol.
-  const list = holdingsFrom(holdings);
-  let yearly = 0;
-  let foundYearly = false;
-  for (const holding of list) {
-    const amount = yearlyForHolding(reference, holding);
-    if (amount == null) continue;
-    yearly += amount;
-    foundYearly = true;
-  }
-  if (!foundYearly || !(yearly > 0)) return null;
-  const names = reference?.names || {};
-  const saved = reference?.dividends || {};
-  const payers = [];
-  const seen = new Set();
-  for (const holding of list) {
-    const key = holding.symbol;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const row = saved[key];
-    const amount = yearlyForHolding(reference, holding);
-    if (!row || amount == null || !(amount > 0)) continue;
-    const perShare = Number(row.perShare);
-    payers.push({
-      symbol: key,
-      name: String(names[key] || '').trim(),
-      yearly: amount,
-      monthly: amount / 12,
-      dividendPerShare: Number.isFinite(perShare) ? perShare : null,
-      share: amount / yearly,
-    });
-  }
-  payers.sort((a, b) => b.yearly - a.yearly || a.symbol.localeCompare(b.symbol));
-  return {
-    yearly,
-    monthly: yearly / 12,
-    used: payers.length,
-    skipped: 0,
-    missing: [],
-    payers,
-    invested: null,
-    bookValue: null,
-    yieldOnInvested: null,
-    yieldOnValue: null,
-  };
+  const rows = dividendRowsForBook(reference, holdings);
+  const known = rows.filter(row => row.yearly != null);
+  const yearly = known.reduce((sum, row) => sum + row.yearly, 0);
+  if (!known.length || yearly <= 0) return null;
+  const missing = rows.filter(row => row.yearly == null);
+  const payers = known.filter(row => row.yearly > 0).map(row => ({
+    symbol: row.symbol, name: row.name, yearly: row.yearly,
+    monthly: row.yearly / 12, dividendPerShare: row.dividendPerShare, share: row.yearly / yearly,
+  })).sort((a,b) => b.yearly - a.yearly || a.symbol.localeCompare(b.symbol));
+  return { yearly, monthly: yearly / 12, used: known.length, skipped: missing.length, missing, payers,
+    invested: null, bookValue: null, yieldOnInvested: null, yieldOnValue: null };
 }
 
 /**
@@ -305,13 +260,12 @@ export function savedDividendEstimate(reference, holdings = []) {
  */
 export function quotesToFetch(reference, holdings) {
   const saved = reference?.dividends || {};
-  const quoted = reference?.quoted || {};
   const todo = [];
   for (const holding of holdingsFrom(holdings)) {
     const prev = saved[holding.symbol];
     const rate = knownPerShare(reference, holding.symbol);
     if (!prev || prev.perShare == null || prev.quantity == null) {
-      const canSaveLocally = holding.quantity != null && (rate != null || quoted[holding.symbol]);
+      const canSaveLocally = holding.quantity != null && (rate != null);
       if (!canSaveLocally) todo.push(holding.symbol);
     }
   }
@@ -320,7 +274,7 @@ export function quotesToFetch(reference, holdings) {
 
 /**
  * Persist quantity × dividend per share for the stocks currently invested.
- * A quoted stock with no dividend on file is saved as zero so the next visit does not ask again.
+ * A missing provider rate stays unknown, never stored as zero.
  * A later empty quote leaves a saved yearly amount in place.
  * A quantity change keeps the saved per-share and rewrites yearly as the new quantity times that rate.
  * `refreshSymbols` limits the write to quotes that returned a dividend per share, including zero.
@@ -366,7 +320,8 @@ export function rememberDividends(reference, holdings, refreshSymbols = null) {
     // A quoted stock with a yield but no per-share rate still contributes via yield × value.
     // Do not write a zero yearly row that would hide that fallback.
     if (rate == null && positiveRate(reference?.dividendYields?.[holding.symbol]) != null) continue;
-    const perShare = rate == null ? 0 : rate;
+    if (rate == null) continue; // Unknown is not evidence of zero payouts.
+    const perShare = rate;
     const row = {
       quantity: holding.quantity,
       perShare,

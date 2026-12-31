@@ -39,14 +39,20 @@ public class GyanwireRecommendationsService {
     }
 
     public Map<String, Object> recommend(String riskStyle) {
-        return recommend(riskStyle, false);
+        return recommend(riskStyle, false, LIMIT, Set.of(), false);
     }
 
     public Map<String, Object> recommendVerified(String riskStyle) {
-        return recommend(riskStyle, true);
+        return recommend(riskStyle, true, LIMIT, Set.of(), false);
     }
 
-    private Map<String, Object> recommend(String riskStyle, boolean verifiedOnly) {
+    /** Same verified rating gate, with portfolio exclusions applied before truncation. */
+    public Map<String, Object> recommendVerified(String riskStyle, int limit, java.util.Collection<String> excluded) {
+        return recommend(riskStyle, true, Math.max(1, Math.min(50, limit)),
+                upperSymbols(excluded == null ? List.of() : new ArrayList<>(excluded)), true);
+    }
+
+    private Map<String, Object> recommend(String riskStyle, boolean verifiedOnly, int limit, Set<String> excluded, boolean includeRatingEvidence) {
         String taste = StockPlanRating.normalizeRiskStyle(riskStyle);
         Map<String, Map<String, Object>> scoreRows = verifiedOnly ? Map.of() : indexScoreboard();
         Set<String> priced = upperSymbols(verifiedOnly ? marketAnalytics.listVerifiedSymbols() : marketAnalytics.listLocallyPricedSymbols());
@@ -55,14 +61,20 @@ public class GyanwireRecommendationsService {
 
         List<Map<String, Object>> rated = new ArrayList<>();
         for (String symbol : universe) {
-            if (!priced.contains(symbol)) continue;
+            if (!priced.contains(symbol) || excluded.contains(symbol)) continue;
             try {
                 Map<String, Object> stock = verifiedOnly
                         ? marketAnalytics.analyzeSavedStock(symbol, YEARS)
                         : marketAnalytics.analyze10YStock(symbol, YEARS);
                 Integer rating = StockPlanRating.score(stock, scoreRows.get(symbol), taste);
                 if (rating == null || rating <= MIN_RATING_EXCLUSIVE) continue;
-                rated.add(resultRow(symbol, stock, rating));
+                Map<String,Object> row = resultRow(symbol, stock, rating);
+                if (includeRatingEvidence) {
+                    Map<String,Object> evidence = new LinkedHashMap<>(stock);
+                    evidence.put("marketSession", Map.of("asOf", java.time.Instant.now().toString()));
+                    row.put("ratingEvidence", evidence);
+                }
+                rated.add(row);
             } catch (RuntimeException ignored) {
                 // Skip a single name that cannot be analyzed; the rest of the list still returns.
             }
@@ -72,13 +84,15 @@ public class GyanwireRecommendationsService {
                 .comparing((Map<String, Object> row) -> (Integer) row.get("overallRating"))
                 .reversed()
                 .thenComparing(row -> String.valueOf(row.get("symbol"))));
-        if (rated.size() > LIMIT) {
-            rated = new ArrayList<>(rated.subList(0, LIMIT));
+        int eligibleCount = rated.size();
+        if (rated.size() > limit) {
+            rated = new ArrayList<>(rated.subList(0, limit));
         }
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("minRatingExclusive", MIN_RATING_EXCLUSIVE);
-        out.put("limit", LIMIT);
+        out.put("limit", limit);
+        out.put("eligibleCount", eligibleCount);
         out.put("years", YEARS);
         out.put("riskStyle", taste);
         out.put("count", rated.size());
@@ -131,6 +145,7 @@ public class GyanwireRecommendationsService {
                 stock == null ? null : stock.get("sector"),
                 null));
         row.put("overallRating", rating);
+        row.put("priceHistoryAsOf", stock.get("end_date"));
         return row;
     }
 

@@ -131,17 +131,54 @@ public class MarketAnalyticsService {
 
     List<Map<String, Object>> discoverStandingPeers(String rawSymbol, String rawSector,
                                                      List<String> referenceSymbols, LocalDate asOf) {
-        return discoverStandingPeers(rawSymbol,rawSector,referenceSymbols,asOf,null);
+        return discoverStandingPeers(rawSymbol,rawSector,referenceSymbols,asOf,null,true);
+    }
+
+    public List<Map<String,Object>> discoverCachedStandingPeers(String symbol,String sector,List<String> references) {
+        return discoverStandingPeers(symbol,sector,references,LocalDate.now(TradingCalendarService.IST),null,false);
     }
 
     public List<Map<String,Object>> discoverBseStandingPeers(String symbol,String code,String isin) {
+        return discoverBseStandingPeers(symbol,code,isin,true);
+    }
+
+    public List<Map<String,Object>> discoverCachedBseStandingPeers(String symbol,String code,String isin) {
+        return discoverBseStandingPeers(symbol,code,isin,false);
+    }
+
+    private List<Map<String,Object>> discoverBseStandingPeers(String symbol,String code,String isin,boolean refresh) {
         YahooChartService yahoo=yahooChartProvider==null?null:yahooChartProvider.getIfAvailable();
         if (yahoo==null) return List.of();
         // Selected listing has no unique NSE match. Read its specific cache
         // identity; the peer scan itself is over canonical NSE issuer symbols.
         Map<String,Object> facts=yahoo.savedBseFundamentals(symbol,code,isin);
         if (facts==null || standingSector(facts.get("sector")).isEmpty() || standingSector(facts.get("industry")).isEmpty()) return List.of();
-        return discoverStandingPeers(symbol, null, List.of(), LocalDate.now(TradingCalendarService.IST), facts);
+        return discoverStandingPeers(symbol, null, List.of(), LocalDate.now(TradingCalendarService.IST), facts,refresh);
+    }
+
+    /**
+     * Uncapped cached membership candidates for an incomplete imported roster.
+     * The exchange directory must resolve each identity; provider taxonomy is
+     * context only until an independently sourced basic-industry code exists.
+     */
+    public List<Map<String,Object>> cachedTaxonomyCandidates(Map<String,Object> listing,String nseIssuer) {
+        YahooChartService yahoo=yahooChartProvider==null?null:yahooChartProvider.getIfAvailable();
+        if(yahoo==null)return List.of();
+        try {
+            Map<String,Object> facts=nseIssuer!=null?yahoo.savedFundamentals(nseIssuer):
+                    "BSE".equals(listing.get("venue"))?yahoo.savedBseFundamentals(Objects.toString(listing.get("symbol"),""),Objects.toString(listing.get("bse_code"),""),Objects.toString(listing.get("isin"),"")):null;
+            if(facts==null)return List.of();
+            String sector=standingTaxonomy(facts,"sector"),industry=standingTaxonomy(facts,"industry");
+            if(sector.isEmpty()||industry.isEmpty()) return List.of();
+            var result=new ArrayList<Map<String,Object>>();
+            for(String symbol:yahoo.savedComparableSymbols(sector,industry)) {
+                if(!symbol.equals(nseIssuer)) result.add(Map.of("symbol",symbol,"exchange","NSE"));
+            }
+            for(var row:yahoo.savedBseValuationPeers(sector,industry)) {
+                if(row.get("isin")!=null&&!Objects.equals(row.get("isin"),listing.get("isin")))result.add(row);
+            }
+            return result;
+        } catch(RuntimeException ex) {return List.of();}
     }
 
     public Map<String,Object> valuationObservationHistory(Map<String,Object> stock,Instant cutoff) {
@@ -152,7 +189,7 @@ public class MarketAnalyticsService {
     }
 
     private List<Map<String, Object>> discoverStandingPeers(String rawSymbol, String rawSector,
-                                                     List<String> referenceSymbols, LocalDate asOf, Map<String,Object> exactBseFacts) {
+                                                     List<String> referenceSymbols, LocalDate asOf, Map<String,Object> exactBseFacts,boolean refresh) {
         String selected = DuckDbQueryGuard.requireSymbol(rawSymbol);
         Map<String, Object> selectedSaved = exactBseFacts;
         try { if (exactBseFacts==null) selectedSaved = findSavedFundamentals(selected); }
@@ -180,6 +217,7 @@ public class MarketAnalyticsService {
             catch (IllegalArgumentException ignored) { /* ignore invalid optional references */ }
         }
         Set<String> candidates = new java.util.LinkedHashSet<>(references);
+        Set<String> exactCached = new java.util.LinkedHashSet<>();
         candidates.addAll(IssuerFilings.symbolsForSector(sector, asOf));
         String industry = standingTaxonomy(selectedFacts,"industry");
         // The cache contains searched issuers without price history. Retrieve
@@ -187,7 +225,7 @@ public class MarketAnalyticsService {
         if (yahoo != null && !sector.isEmpty() && !industry.isEmpty()) {
             try {
                 for (String candidate : yahoo.savedComparableSymbols(sector, industry)) {
-                    try { candidates.add(DuckDbQueryGuard.requireSymbol(candidate)); }
+                    try { String identity=DuckDbQueryGuard.requireSymbol(candidate); candidates.add(identity); exactCached.add(identity); }
                     catch (IllegalArgumentException ignored) { /* invalid cached symbol */ }
                 }
             } catch (RuntimeException ignored) { /* retain existing discovery sources */ }
@@ -222,11 +260,16 @@ public class MarketAnalyticsService {
             catch (RuntimeException ignored) { /* sector snapshot and references remain available */ }
         }
         candidates.remove(selected);
+        exactCached.remove(selected);
         Map<String, Map<String, Object>> rows = new LinkedHashMap<>();
         Set<String> ready = new java.util.LinkedHashSet<>();
         Set<String> currentLocalSymbols = new java.util.LinkedHashSet<>();
+        // The broad price-universe scan is bounded, but exact cached industry
+        // members must never disappear because of that unrelated scan limit.
+        var cacheCandidates=new java.util.LinkedHashSet<>(exactCached);
+        cacheCandidates.addAll(candidates.stream().limit(500).toList());
         // First pass: exhaust saved records before spending any provider requests.
-        for (String candidate : candidates.stream().limit(500).toList()) {
+        for (String candidate : cacheCandidates) {
             try {
                 Map<String, Object> local = localBySymbol.get(candidate);
                 if (local == null && references.contains(candidate)) {
@@ -250,6 +293,12 @@ public class MarketAnalyticsService {
                 if (!references.contains(candidate) && isStandingComparator(candidate, references, sector, industry, available)) {
                     row = attachPeerPublished(row, candidate, asOf, false);
                 }
+                if (!refresh && !sector.isEmpty() && !industry.isEmpty()
+                        && sector.equals(standingTaxonomy(available,"sector")) && industry.equals(standingTaxonomy(available,"industry"))) {
+                    Map<?,?> quality=row.get("fundamentals") instanceof Map<?,?> f?f:Map.of();
+                    row.put("peerRefreshNeeded",(yahoo!=null&&!YahooChartService.isUsableSavedFundamentals(saved))
+                            ||(nseFiledFundamentals!=null&&!hasPublishedQuality(quality,asOf)));
+                }
                 rows.put(candidate, row);
                 if (isStandingComparator(candidate, references, sector, industry, available)
                         && hasFreshStandingValuation(saved, industry)) {
@@ -262,7 +311,7 @@ public class MarketAnalyticsService {
         // arbitrary symbols from the broad saved universe or their price history.
         // Yahoo's existing fundamentals method rechecks DB, writes successful
         // responses to the shared persistent cache, and falls back to stale DB data.
-        if (yahoo != null && ready.size() < STANDING_PEER_TARGET) {
+        if (refresh && yahoo != null && ready.size() < STANDING_PEER_TARGET) {
             int attempts = 0;
             for (String candidate : candidates.stream().limit(500).toList()) {
                 if (ready.size() >= STANDING_PEER_TARGET || attempts >= STANDING_PEER_FETCH_LIMIT || yahoo.isProviderCoolingDown()) break;
@@ -289,7 +338,7 @@ public class MarketAnalyticsService {
         }
         // Exchange filings are a separate provider, not blocked by Yahoo's cooldown.
         // Try only known same-business candidates and only for missing filed quality.
-        if (nseFiledFundamentals != null) {
+        if (refresh && nseFiledFundamentals != null) {
             int filingAttempts = 0;
             int filedPeers = 0;
             for (String candidate : candidates.stream().limit(500).toList()) {
@@ -312,10 +361,16 @@ public class MarketAnalyticsService {
                 var bsePeers=new LinkedHashMap<String,Map<String,Object>>();
                 for (var peer:yahoo.savedBseValuationPeers(sector,industry)) {
                     if (!eligibleBseIdentity(peer,selected,exactBseFacts)) continue;
-                    if (peer.get("fundamentals") instanceof Map<?,?> raw)
-                        bsePeers.putIfAbsent(String.valueOf(peer.get("isin")),bseValuationRow(peer,raw));
+                    if (peer.get("fundamentals") instanceof Map<?,?> raw) {
+                        var row=bseValuationRow(peer,raw);
+                        if (!refresh) {
+                            @SuppressWarnings("unchecked") var facts=(Map<String,Object>)raw;
+                            row.put("peerRefreshNeeded",!YahooChartService.isUsableSavedFundamentals(facts));
+                        }
+                        bsePeers.putIfAbsent(String.valueOf(peer.get("isin")),row);
+                    }
                 }
-                if (exactBseFacts!=null) {
+                if (refresh && exactBseFacts!=null) {
                     try { fillBseValuationShortfall(yahoo,selected,exactBseFacts,sector,industry,result,bsePeers); }
                     catch (RuntimeException ignored) { /* preserve available cached peers */ }
                 }
@@ -438,6 +493,7 @@ public class MarketAnalyticsService {
         int count = 0;
         for (String key : List.of("revenue_yoy_pct", "opm_pct", "roe_pct", "nii_yoy_pct",
                 "nim", "roa_pct", "gnpa_pct", "nnpa_pct", "cet1_pct", "premium_growth_pct",
+                "vnb_margin_pct", "persistency_pct", "solvency_ratio", "aum_growth_pct",
                 "cc_growth_pct", "ebit_margin_pct", "roce_pct")) {
             if (!(facts.get(key) instanceof Number) || !(evidence.get(key) instanceof Map<?, ?> field)) continue;
             LocalDate period = parseDate(field.get("period")), published = parseDate(field.get("publishedAt"));
@@ -582,7 +638,9 @@ public class MarketAnalyticsService {
         Map<?, ?> evidence = fundamentals.get("metricEvidence") instanceof Map<?, ?> map ? map : Map.of();
         int count = 0;
         for (String key : List.of("revenue_yoy_pct", "roe_pct", "debt_to_equity", "opm_pct", "roa_pct",
-                "nii_yoy_pct", "nim", "gnpa_pct", "nnpa_pct", "cet1_pct", "pe", "pb", "dividend_yield_pct")) {
+                "nii_yoy_pct", "nim", "gnpa_pct", "nnpa_pct", "cet1_pct", "pe", "pb", "dividend_yield_pct",
+                "premium_growth_pct", "vnb_margin_pct", "persistency_pct", "solvency_ratio", "pev",
+                "aum_growth_pct", "cc_growth_pct", "ebit_margin_pct", "roce_pct")) {
             if (!(fundamentals.get(key) instanceof Number value) || !Double.isFinite(value.doubleValue())) continue;
             boolean current = currentPeriod;
             if (evidence.get(key) instanceof Map<?, ?> metric && metric.get("period") != null) {
@@ -629,7 +687,8 @@ public class MarketAnalyticsService {
                 : queryParquetAnalytics(yahooCachePath, symbol, lookbackYears, "DUCKDB_YAHOO_CACHE", verifiedOnly);
         if (cached != null) cacheDataset.ifPresent(dataset -> cached.put("provenance", dataset.provenance()));
         if (cached != null && isFreshEndDate(cached.get("end_date"), latestCompletedSession)) {
-            if (verifiedOnly || !lacksDistinctDailyRange(cached) || flatRangeRefreshAttempted.contains(symbol)) {
+            if (!insufficientMarketHistory(cached, lookbackYears)
+                    && (verifiedOnly || !lacksDistinctDailyRange(cached) || flatRangeRefreshAttempted.contains(symbol))) {
                 return finishWindow(cached, lookbackYears, allowWeb);
             }
             flatRangeRefreshAttempted.add(symbol);
@@ -643,7 +702,9 @@ public class MarketAnalyticsService {
                     primary = queryParquetAnalytics(path, symbol, lookbackYears, "DUCKDB_LAKE", true);
                     if (primary != null) {
                         primary.put("provenance", dataset.get().provenance());
-                        if (isFreshEndDate(primary.get("end_date"), latestCompletedSession)) {
+                        if (isFreshEndDate(primary.get("end_date"), latestCompletedSession)
+                                && !insufficientMarketHistory(primary, lookbackYears)
+                                && preferListingHistory(primary, cached, historyCutoff(latestCompletedSession))) {
                             return finishWindow(primary, lookbackYears, allowWeb);
                         }
                     }
@@ -656,15 +717,19 @@ public class MarketAnalyticsService {
         if (live != null) {
             live.put("provenance", Map.of("origin", LakeCatalogRepository.VERIFIED_MARKET_ORIGIN,
                     "provider", "Yahoo Finance", "effectiveDate", live.get("end_date")));
-            return finishWindow(live, lookbackYears, true);
         }
 
-        // 3. Offline resilience: if Yahoo failed, serve stale DuckDB Yahoo Parquet copy if available
-        if (cached != null) {
-            cached.put("source", "DUCKDB_YAHOO_CACHE_STALE");
-            return finishWindow(cached, lookbackYears, allowWeb);
+        // Choose the best available recent, identity-consistent series, not the
+        // first cache hit. A fresh short slice must not displace a useful window.
+        LocalDate cutoff = historyCutoff(latestCompletedSession);
+        Map<String,Object> best = cached;
+        if (preferListingHistory(primary,best,cutoff)) best = primary;
+        if (preferListingHistory(live,best,cutoff)) best = live;
+        if (best != null) {
+            if (best == cached && !isFreshEndDate(cached.get("end_date"), latestCompletedSession))
+                best.put("source", "DUCKDB_YAHOO_CACHE_STALE");
+            return finishWindow(best, lookbackYears, allowWeb);
         }
-        if (primary != null) return finishWindow(primary, lookbackYears, allowWeb);
 
         // 4. Seeded lake is unadjusted sample history. Use it only when Yahoo is not configured.
         YahooChartService yahoo = yahooChartProvider == null ? null : yahooChartProvider.getIfAvailable();
@@ -838,6 +903,25 @@ public class MarketAnalyticsService {
                 Path existing = catalog.findVerifiedDataset(datasetKey)
                         .map(dataset -> storage.resolveReadablePath(dataset.activeUri()))
                         .filter(Files::exists).orElse(null);
+                if (existing != null) {
+                    // Do not overwrite a long saved series with a truncated provider
+                    // response. The caller may still display the fresh short slice.
+                    var prior = duckDb.queryRows("""
+                            SELECT COUNT(*) AS n, MIN(trade_date) AS start_date, MAX(trade_date) AS end_date
+                            FROM read_parquet(?) WHERE symbol = ?
+                            """, List.of(existing.toAbsolutePath().toString(), symbol), 1);
+                    if (!prior.isEmpty()) {
+                        var saved = prior.get(0);
+                        LocalDate savedStart = parseDate(saved.get("start_date"));
+                        LocalDate incomingStart = parseDate(bars.get(0).get("date"));
+                        if (savedStart != null && incomingStart != null
+                                && incomingStart.isAfter(savedStart.plusDays(30))
+                                && num(saved.get("n")) > rowsWritten) {
+                            log.debug("Keeping longer verified history for {} instead of truncated refresh",symbol);
+                            return null;
+                        }
+                    }
+                }
                 Path finalCsv = csv;
                 Path finalParquet = nextParquet;
                 long totalRows = duckDb.executeJobSql(conn -> {
@@ -942,29 +1026,40 @@ public class MarketAnalyticsService {
 
     /** Read issuer facts for a directory-verified peer without fetching price history. */
     public Map<String,Object> classifiedPeer(Map<String,Object> listing,LocalDate asOf) {
+        return classifiedPeer(listing,asOf,true);
+    }
+
+    public Map<String,Object> classifiedPeer(Map<String,Object> listing,LocalDate asOf,boolean refresh) {
         String symbol=Objects.toString(listing.get("symbol"),""),venue=Objects.toString(listing.get("venue"),"");
         String isin=Objects.toString(listing.get("isin"),""),code=Objects.toString(listing.get("bse_code"),"");
         var row=new LinkedHashMap<String,Object>();
         row.put("symbol",symbol);row.put("exchange",venue);row.put("isin",isin);
         row.put("found",true);row.put("listingId",listing.get("id"));
-        row.put("companyName",listing.get("company"));row.put("referenceOnly",true);
+        row.put("companyName",listing.get("company"));row.put("status",listing.get("status"));row.put("referenceOnly",true);
         YahooChartService yahoo=yahooChartProvider==null?null:yahooChartProvider.getIfAvailable();
+        boolean providerRefreshNeeded=yahoo!=null;
         if("NSE".equals(venue)) {
             Map<String,Object> saved=null;
             try { saved=findSavedFundamentals(symbol); } catch(RuntimeException ignored) {}
             if(yahoo!=null) try {
                 var provider=yahoo.savedFundamentals(symbol);
-                if(!YahooChartService.isUsableSavedFundamentals(provider)&&!yahoo.isProviderCoolingDown()) provider=yahoo.fundamentals(symbol);
                 saved=FundamentalsMerge.merge(saved,provider,null);
+                providerRefreshNeeded=!YahooChartService.isUsableSavedFundamentals(provider);
+                if(refresh&&providerRefreshNeeded&&!yahoo.isProviderCoolingDown()) {
+                    provider=yahoo.fundamentals(symbol);
+                    providerRefreshNeeded=!YahooChartService.isUsableSavedFundamentals(provider);
+                    saved=FundamentalsMerge.merge(saved,provider,null);
+                }
             }catch(RuntimeException ignored){}
             if(saved!=null)row.put("fundamentals",saved);
             row.put("issuerSymbol",symbol);
-            try { row=new LinkedHashMap<>(attachPeerPublished(IssuerFilings.attach(row,asOf),symbol,asOf,true)); }
+            try { row=new LinkedHashMap<>(attachPeerPublished(IssuerFilings.attach(row,asOf),symbol,asOf,refresh)); }
             catch(RuntimeException ignored){}
         }else if("BSE".equals(venue)&&yahoo!=null) {
             try {
                 var facts=yahoo.savedBseFundamentals(symbol,code,isin);
-                if(!YahooChartService.isUsableSavedFundamentals(facts)&&!yahoo.isProviderCoolingDown()) facts=yahoo.bseFundamentals(symbol,code,isin);
+                if(refresh&&!YahooChartService.isUsableSavedFundamentals(facts)&&!yahoo.isProviderCoolingDown()) facts=yahoo.bseFundamentals(symbol,code,isin);
+                providerRefreshNeeded=!YahooChartService.isUsableSavedFundamentals(facts);
                 if(facts!=null&&isin.equals(facts.get("isin"))&&code.equals(facts.get("bseCode"))&&(symbol+".BO").equals(facts.get("symbol"))) {
                     row.put("fundamentals",FundamentalsMerge.merge(null,facts,null));
                     row.put("issuerSymbol",symbol+".BO");
@@ -972,6 +1067,9 @@ public class MarketAnalyticsService {
             }catch(RuntimeException ignored){}
         }
         if(row.get("fundamentals") instanceof Map<?,?> facts&&!facts.isEmpty())row.put("referenceOnly",false);
+        Map<?,?> evidence=row.get("fundamentals") instanceof Map<?,?> f?f:Map.of();
+        boolean filingRefreshNeeded="NSE".equals(venue)&&nseFiledFundamentals!=null&&!hasPublishedQuality(evidence,asOf);
+        row.put("peerRefreshNeeded",providerRefreshNeeded||filingRefreshNeeded);
         return row;
     }
 
@@ -994,7 +1092,8 @@ public class MarketAnalyticsService {
         String venue = String.valueOf(archive.get("exchange"));
         boolean eligible = !Set.of("SUSPENDED", "DELISTED").contains(String.valueOf(archive.get("status")));
         boolean completeArchive = archive.get("coverage") instanceof Map<?,?> c && "TOTAL_RETURN".equals(c.get("basis"))
-                && num(c.get("missingArchives")) == 0 && usableHistory(archive,end);
+                && num(c.get("missingArchives")) == 0 && usableHistory(archive,end)
+                && !insufficientMarketHistory(archive,years);
         if (eligible && !completeArchive && ("BSE".equals(venue) || "NSE".equals(venue) && "EQ".equals(series))) {
             Map<String,Object> historical = null;
             try {
@@ -1156,6 +1255,17 @@ public class MarketAnalyticsService {
         }
         return candidateEnd.isAfter(currentEnd)
                 || candidateEnd.equals(currentEnd) && num(candidate.get("trading_days")) > num(current.get("trading_days"));
+    }
+
+    private static LocalDate historyCutoff(LocalDate end) {
+        return end == null ? LocalDate.now(TradingCalendarService.IST) : end;
+    }
+
+    static boolean insufficientMarketHistory(Map<String,Object> row, int years) {
+        if (row == null) return true;
+        LocalDate start = parseDate(row.get("start_date")), end = parseDate(row.get("end_date"));
+        return start == null || end == null || num(row.get("trading_days")) < 200
+                || java.time.temporal.ChronoUnit.DAYS.between(start,end) < 350;
     }
 
     private static boolean usableHistory(Map<String,Object> row, LocalDate end) {

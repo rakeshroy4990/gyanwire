@@ -1,11 +1,13 @@
 <script setup>
 import AnalysisStatus from './AnalysisStatus.vue';
 import { computed } from 'vue';
+import { dividendYieldRating, trailingDividendYield } from '../../utils/deepAnalysisSectionRatings.js';
 import { formatInrPlain, formatPricePlain } from '../../utils/deepAnalysisPlan.js';
 import { displayPrivateValue } from '../../utils/rupeePrivacy.js';
 
 const props = defineProps({
   quote: { type: Object, required: true },
+  sectionRating: { type: Object, default: null },
   plan: { type: Object, required: true },
   valuesHidden: { type: Boolean, default: false },
 });
@@ -28,12 +30,8 @@ const yieldPct = computed(() => {
   return (dividendPerShare.value / price.value) * 100;
 });
 const yieldRating = computed(() => {
-  const value = yieldPct.value;
-  if (value == null) return null;
-  if (value >= 4) return '85/100 · High';
-  if (value >= 2) return '65/100 · Moderate';
-  if (value >= 1) return '45/100 · Modest';
-  return value > 0 ? '25/100 · Low' : '0/100 · No yield';
+  const rating = dividendYieldRating(trailingDividendYield(props.quote,price.value));
+  return props.plan.isSampleData ? null : (props.sectionRating || rating);
 });
 const costYield = computed(() => {
   const avg = props.plan.position?.avgBuyPrice;
@@ -73,9 +71,10 @@ const holdingDividend = computed(() => {
         </div>
         <div>
           <dt>Dividend yield rating</dt>
-          <dd><AnalysisStatus :status="yieldRating?'info':'unknown'" :label="yieldRating??'Unrated'"/></dd>
+          <dd><AnalysisStatus :status="yieldRating?'info':'unknown'" :label="yieldRating?.label??'Payout evidence needed'" :provisional="yieldRating?.provisional"/></dd>
         </div>
       </dl>
+      <p v-if="yieldRating">{{ yieldRating.method }}</p>
       <p v-if="verifiedTrailing">{{ quote.data.windowStart }} to {{ quote.data.windowEnd }} · trailing payout events.</p>
       <p v-else><AnalysisStatus status="unknown" label="Payout basis unverified"/> Provider observation only.</p>
       <p><AnalysisStatus status="unknown" label="Payout change unavailable"/> Prior comparable payout window is required to establish a reduction or suspension.</p>
@@ -85,6 +84,10 @@ const holdingDividend = computed(() => {
         Yield uses {{ formatPricePlain(price) }} per share<template v-if="plan.stockInput?.snapshot?.executionPrice.session"> on {{ plan.stockInput.snapshot.executionPrice.session }}</template>.
         The rating measures trailing yield using Yahoo Finance dividend data. Future payouts can change; this is not your actual dividend receipt history.
       </p>
+    </template>
+    <template v-if="dividendPerShare == null && yieldRating">
+      <AnalysisStatus :status="yieldRating.status" :label="yieldRating.label" :provisional="yieldRating.provisional"/>
+      <p>{{ yieldRating.method }}</p>
     </template>
   </article>
 </template>

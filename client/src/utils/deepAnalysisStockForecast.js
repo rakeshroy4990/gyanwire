@@ -87,6 +87,13 @@ export function stockForecastView({
   }
 
   const reference = evaluateAnalystTargets({ brief, asOf });
+  const evidence = {
+    analystReason: reference.reason, targetSource: reference.source,
+    targetPrice: reference.anchor, referencePrice: amount,
+    analystCount: reference.analystCount, targetLow: reference.low, targetHigh: reference.high,
+    separateMedian: reference.separateMedian, separateMedianSource: reference.separateMedianSource,
+    asOf: reference.asOf, method: reference.method,
+  };
   if (!reference.eligible) {
     const reason = {
       missing_target: 'analyst targets were not published',
@@ -96,7 +103,7 @@ export function stockForecastView({
       low_coverage: 'fewer than three analysts are represented',
       invalid: 'the analyst target values are invalid',
     }[reference.reason];
-    return { ...emptyView(ticker, 'unavailable', `A 1-year forecast is unavailable for ${ticker} because ${reason}.`), analystReason: reference.reason };
+    return { ...emptyView(ticker, 'unavailable', `A 1-year forecast is unavailable for ${ticker} because ${reason}.`), ...evidence };
   }
   const risePct = riseForecast(amount, reference.anchor);
   return {
@@ -110,7 +117,7 @@ export function stockForecastView({
     message: '',
     risePct,
     fallPct: null,
-    asOf: reference.asOf,
+    ...evidence,
     dateBasis: (brief?.asOf ?? brief?.as_of ?? brief?.date) != null ? 'consensus' : 'relatedResearch',
     method: reference.method,
   };
@@ -124,18 +131,21 @@ export function trendForecastSuppressed(view) {
   return view?.historical?.symbol === view?.symbol && Boolean(view?.historical?.trendSuppressed || extremeTrend(view?.historical?.trend?.pct));
 }
 
-export function stockForecastHeadline(view) {
+export function analystForecastReason(view) {
+  if (view?.status === 'loading') return 'Checking analyst targets';
+  if (view?.status === 'error') return 'Analyst research request failed';
+  return ({
+    missing_target: 'No published analyst target received',
+    undated: 'Analyst target publication date missing',
+    stale: 'Analyst target older than 90 days',
+    future: 'Analyst target dated in the future',
+    low_coverage: 'Fewer than three analysts or count unavailable',
+    invalid: 'Invalid or inconsistent targets',
+  })[view?.analystReason] || 'No eligible analyst forecast';
+}
+
+export function historicalTrendHeadline(view) {
   if (!view) return null;
-  if (view.status === 'ready' && Number.isFinite(view.risePct)) {
-    return {
-      pct: view.risePct,
-      label: formatSignedPct(view.risePct),
-      basis: view.dateBasis === 'consensus' ? 'Analyst consensus' : 'Indicative analyst comparison',
-      description: view.dateBasis === 'consensus'
-        ? 'Based on published analyst targets.'
-        : 'Aggregate target publication date unconfirmed.',
-    };
-  }
   const history = view.historical;
   const trend = history?.trend;
   if (trendForecastSuppressed(view) || history?.symbol !== view.symbol || !Number.isFinite(trend?.pct)
@@ -150,4 +160,20 @@ export function stockForecastHeadline(view) {
       style: 'currency', currency: 'INR', maximumFractionDigits: 2,
     }).format(trend.projectedPrice),
   };
+}
+
+export function stockForecastHeadline(view) {
+  if (!view) return null;
+  if (view.status === 'ready' && Number.isFinite(view.risePct)) {
+    return {
+      pct: view.risePct,
+      label: formatSignedPct(view.risePct),
+      basis: view.dateBasis === 'consensus' ? 'Analyst consensus' : 'Indicative analyst comparison',
+      description: view.dateBasis === 'consensus'
+        ? 'Based on published analyst targets.'
+        : 'Aggregate target publication date unconfirmed.',
+    };
+  }
+  const trend = historicalTrendHeadline(view);
+  return trend ? { ...trend, description: trend.description + ' ' + analystForecastReason(view) + '.' } : null;
 }

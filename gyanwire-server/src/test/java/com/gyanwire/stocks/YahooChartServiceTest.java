@@ -15,6 +15,25 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class YahooChartServiceTest {
 
     @Test
+    void keepsSparseProviderSnapshotWithUsefulMarketContext() throws Exception {
+        var mapper = new ObjectMapper();
+        var payload = mapper.readTree("""
+                {"quoteSummary":{"result":[{"quoteType":{"longName":"Fixture insurer"},
+                "assetProfile":{"industry":"Insurance - Life"},"defaultKeyStatistics":{"priceToBook":{"raw":2.1}},
+                "summaryDetail":{"dividendYield":{"raw":0.02}}}]}}
+                """);
+        var row = service.mapFundamentals(payload, "FIX");
+        assertThat(row).containsEntry("pb",2.1).containsEntry("dividend_yield_pct",2.0);
+        assertThat(row.get("as_of_date")).isNull();
+        assertThat(row.get("published_at")).isNull();
+        row.put("fetchedAt", java.time.Instant.now().toString());
+        assertThat(YahooChartService.isUsableSavedFundamentals(row)).isTrue();
+        assertThatThrownBy(() -> service.mapFundamentals(mapper.readTree("""
+                {"quoteSummary":{"result":[{"quoteType":{"longName":"Identity only"}}]}}
+                """), "FIX")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void exactTrailingDividendUsesOnlySelectedListingAndRollingEvents() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         YahooChartService service = new YahooChartService(mapper, new MemoryWebResponseStore());
@@ -101,7 +120,10 @@ class YahooChartServiceTest {
 
     @Test
     void readsFreshDurableChartAndQuoteBeforeContactingProvider() {
-        responses.remember(WebResponseStore.chart("INFY.NS", 3650), List.of(Map.of("close", 1200)));
+        var full = java.util.stream.IntStream.range(0, 250)
+                .mapToObj(i -> Map.<String,Object>of("date",java.time.LocalDate.of(2025,1,1).plusDays(i*2L).toString(),"close",1200))
+                .toList();
+        responses.remember(WebResponseStore.chart("INFY.NS", 3650), full);
         responses.remember(WebResponseStore.quote("INFY"), Map.of("providerSymbol", "INFY.NS", "dividendPerShare", 12));
         var freshStore = new WebResponseStore() {
             @Override public void remember(String key, Object payload) {
@@ -117,8 +139,64 @@ class YahooChartServiceTest {
         };
         var reader = new YahooChartService(new ObjectMapper(), freshStore);
         reader.useFetcherForTest(uri -> { throw new AssertionError("Provider called on a cache hit"); });
-        assertThat(reader.bars("INFY", 3650).bars()).containsExactly(Map.of("close", 1200));
+        assertThat(reader.bars("INFY", 3650).bars()).containsExactlyElementsOf(full);
         assertThat(reader.quote("INFY")).containsEntry("dividendPerShare", 12);
+    }
+
+    private static String chartPayload(String symbol, int count, int stepDays) {
+        var mapper = new ObjectMapper();
+        var root = mapper.createObjectNode();
+        var result = root.putObject("chart").putArray("result").addObject();
+        result.putObject("meta").put("symbol",symbol);
+        var ts = result.putArray("timestamp");
+        var indicators = result.putObject("indicators");
+        var quote = indicators.putArray("quote").addObject();
+        var close=quote.putArray("close");
+        var adjusted=indicators.putArray("adjclose").addObject().putArray("adjclose");
+        var end=java.time.LocalDate.of(2026,12,30);
+        for (int i=0;i<count;i++) {
+            ts.add(end.minusDays((count-1L-i)*stepDays).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond());
+            close.add(100+i*0.01); adjusted.add(100+i*0.01);
+        }
+        return root.toString();
+    }
+
+    @Test void shortLongWindowCacheTriggersExactDateRecoveryAndDoesNotReuseShortCopy() {
+        var shortBars = java.util.stream.IntStream.range(0,32)
+                .mapToObj(i -> Map.<String,Object>of("date",java.time.LocalDate.of(2026,11,29).plusDays(i).toString(),"close",100))
+                .toList();
+        responses.remember(WebResponseStore.chart("FIX.BO",3650),shortBars);
+        var calls=new java.util.ArrayList<java.net.URI>();
+        service.useFetcherForTest(uri -> {
+            calls.add(uri);
+            return uri.getQuery().contains("period1=") ? chartPayload("FIX.BO",250,2) : chartPayload("FIX.BO",32,1);
+        });
+        var repaired=service.bars("FIX.BO",3650);
+        assertThat(repaired.bars()).hasSize(250);
+        assertThat(calls).hasSize(2).allMatch(uri -> uri.getPath().endsWith("FIX.BO"));
+        assertThat(service.bars("FIX.BO",3650).bars()).hasSize(250);
+        assertThat(calls).hasSize(2);
+    }
+
+    @Test void shortProviderRefreshCannotOverwriteLongerRecentExactSeries() {
+        var old = java.util.stream.IntStream.range(0,250)
+                .mapToObj(i -> Map.<String,Object>of("date",java.time.LocalDate.of(2026,12,24).minusDays((249-i)*2L).toString(),"close",100))
+                .toList();
+        // Existing durable copy is not fresh, but still economically useful.
+        WebResponseStore store=new WebResponseStore() {
+            @Override public void remember(String key,Object body) { throw new AssertionError("Long history overwritten"); }
+            @Override public <T> java.util.Optional<T> recall(String key,TypeReference<T> type) {
+                return java.util.Optional.of(new ObjectMapper().convertValue(old,type));
+            }
+        };
+        var reader=new YahooChartService(new ObjectMapper(),store);
+        reader.useFetcherForTest(uri -> chartPayload("FIX.NS",32,1));
+        assertThat(reader.bars("FIX.NS",3650).bars()).hasSize(250);
+    }
+
+    @Test void refusesMismatchedVenueWhenRepairingHistory() {
+        service.useFetcherForTest(uri -> chartPayload("FIX.NS",250,2));
+        assertThatThrownBy(() -> service.bars("FIX.BO",3650)).hasMessageContaining("listing mismatch");
     }
 
     @Test
@@ -259,7 +337,10 @@ class YahooChartServiceTest {
 
     @Test
     void freshExecutionQuoteNeverUsesStoredPricesOrSwitchesVenue() {
-        responses.remember(WebResponseStore.chart("INFY.NS", 3650), List.of(Map.of("close", 1200)));
+        var full = java.util.stream.IntStream.range(0, 250)
+                .mapToObj(i -> Map.<String,Object>of("date",java.time.LocalDate.of(2025,1,1).plusDays(i*2L).toString(),"close",1200))
+                .toList();
+        responses.remember(WebResponseStore.chart("INFY.NS", 3650), full);
         var calls = new java.util.ArrayList<String>();
         service.useFetcherForTest(uri -> {
             calls.add(uri.toString());

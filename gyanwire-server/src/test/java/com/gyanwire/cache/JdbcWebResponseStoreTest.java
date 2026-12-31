@@ -27,13 +27,13 @@ class JdbcWebResponseStoreTest {
     private final JdbcWebResponseStore store = new JdbcWebResponseStore(jdbc, new ObjectMapper());
 
     @Test
-    void boundsIndustryCacheDiscoveryAndUsesParameterizedTaxonomy() {
+    void honoursRequestedIndustryCacheLimitAndUsesParameterizedTaxonomy() {
         when(jdbc.query(contains("lower(btrim(payload->>'industry'))"), any(RowMapper.class),
-                eq("basic materials"), eq("specialty chemicals"), eq(100))).thenReturn(List.of("A", "B"));
+                eq("basic materials"), eq("specialty chemicals"), eq(500))).thenReturn(List.of("A", "B"));
         assertThat(store.comparableFundamentalSymbols(" Basic Materials ", "Specialty Chemicals", 500)).containsExactly("A", "B");
         assertThat(store.comparableFundamentalSymbols("Basic Materials", "", 100)).isEmpty();
         verify(jdbc).query(contains("ORDER BY fetched_at DESC"), any(RowMapper.class),
-                eq("basic materials"), eq("specialty chemicals"), eq(100));
+                eq("basic materials"), eq("specialty chemicals"), eq(500));
     }
 
     @Test
@@ -54,17 +54,17 @@ class JdbcWebResponseStoreTest {
     }
 
     @Test
-    void bseValuationPeersAreBoundedAndRejectMismatchedCacheIdentity() {
+    void bseValuationPeersRespectRequestedLimitAndRejectMismatchedCacheIdentity() {
         String payload="{\"symbol\":\"FIX.BO\",\"isin\":\"INE123A01012\",\"bseCode\":\"500001\",\"source\":\"YAHOO_LIVE_FUNDAMENTALS\",\"pb\":2}";
         var row=Map.<String,Object>of("symbol","FIX","isin","INE123A01012","bseCode","500001","listingId",1L,"payload",payload);
         var wrong=new java.util.LinkedHashMap<>(row);wrong.put("isin","INE999A01012");
-        when(jdbc.queryForList(contains("NOT EXISTS (SELECT 1 FROM market_listing n"),eq("basic materials"),eq("steel"),eq(30)))
+        when(jdbc.queryForList(contains("NOT EXISTS (SELECT 1 FROM market_listing n"),eq("basic materials"),eq("steel"),eq(100)))
                 .thenReturn(List.of(row,wrong));
         var result=store.comparableBseValuations(" Basic Materials ","Steel",100);
         assertThat(result).hasSize(1);
         assertThat(result.get(0)).containsEntry("issuerSymbol","FIX.BO").containsEntry("valuationOnly",true)
                 .containsEntry("exchange","BSE").doesNotContainKey("payload");
-        verify(jdbc).queryForList(contains("p.bse_code=c.payload->>'bseCode'"),eq("basic materials"),eq("steel"),eq(30));
+        verify(jdbc).queryForList(contains("p.bse_code=c.payload->>'bseCode'"),eq("basic materials"),eq("steel"),eq(100));
     }
 
     @Test

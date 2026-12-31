@@ -1,3 +1,4 @@
+import { evaluateAnalystTargets } from '../../utils/deepAnalysisZones.js';
 import { assess } from './assess.js';
 import { decide } from './decision.js';
 import { addLadder, trimLadder } from './ladders.js';
@@ -20,7 +21,7 @@ export function callLabel(call) {
 export function buildPlaybook(position, book, context = {}) {
   const thresholds = context.thresholds || BALANCED;
   const line = nameWeightLine(position?.symbol, thresholds.W_CAP);
-  const analystTarget = publishedTarget(context.published);
+  const analystTarget = publishedTarget(context.published, book?.asOf);
   const view = assess(position, book, { ...context, nameCap: line.cap }, thresholds);
   const decision = decide({
     weight: view.weight,
@@ -142,12 +143,9 @@ function summaryFor(call, view, rule, unsizedTrim) {
   return `Weight is ${weightText}. Size follows the quality score and the analysts' target.`;
 }
 
-function publishedTarget(published) {
-  const median = Number(published?.median);
-  const mean = Number(published?.target);
-  if (median > 0) return median;
-  if (mean > 0) return mean;
-  return null;
+function publishedTarget(published, asOf) {
+  const evidence = evaluateAnalystTargets({brief:published, asOf});
+  return evidence.eligible ? evidence.anchor : null;
 }
 
 function checkStep(call, asOf, view) {

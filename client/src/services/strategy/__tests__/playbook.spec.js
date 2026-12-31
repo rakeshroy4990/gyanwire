@@ -104,12 +104,23 @@ describe('buildPlaybook', () => {
     ];
     const book = bookOf(rows);
     const playbook = buildPlaybook(book.positions[0], book, {
-      published: { median: '1100', target: '1193' },
+      published: { median: '1100', target: '1193', asOf: '2026-12-01', analysts: 4 },
     });
     expect(playbook.call).toBe('REVIEW');
     expect(playbook.rule).toBe('above-analyst-target');
     expect(playbook.steps.map((step) => step.action)).not.toContain('SELL');
     expect(playbook.summary).toContain('above the analysts\' target');
+  });
+
+  it('does not issue an above-target review on undated, stale or thin analyst evidence', () => {
+    const book = bookOf([{ symbol: 'HDFCBANK', quantity: 10, price: 1200, value: 12000 }]);
+    for (const published of [
+      { median: 1100, analysts: 4 },
+      { median: 1100, analysts: 4, asOf: '2026-01-01' },
+      { median: 1100, analysts: 2, asOf: '2026-12-01' },
+    ]) {
+      expect(buildPlaybook(book.positions[0], book, { published }).rule).not.toBe('above-analyst-target');
+    }
   });
 
   it('does not sell HDFC Bank at 11.3% down to the flat cap when price is above fair value', () => {

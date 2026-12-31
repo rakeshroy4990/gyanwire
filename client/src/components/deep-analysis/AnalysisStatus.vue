@@ -11,7 +11,7 @@ const status=computed(()=>Object.hasOwn(STATUS_LABELS,props.status)?props.status
 const icons={positive:'✓',mixed:'◐',weak:'!',critical:'⚠',info:'i',forecast:'↗',unknown:'—'};
 </script>
 <template>
-  <span class="da-status" :data-da-status="status" :data-provisional="provisional" :title="STATUS_LABELS[status]" role="img" :aria-label="STATUS_LABELS[status]+': '+(provisional?'Provisional · ':'')+(label || STATUS_LABELS[status])">
+  <span class="da-status" :data-da-status="status" :data-provisional="provisional" :title="STATUS_LABELS[status]" role="img" :aria-label="STATUS_LABELS[status]+': '+(provisional && !/^Provisional\b/i.test(label)?'Provisional · ':'')+(label || STATUS_LABELS[status])">
     <span aria-hidden="true">{{ icons[status] }}</span>
     <span>{{ provisional && !/^Provisional\b/i.test(label) ? 'Provisional · ' : '' }}{{ label || STATUS_LABELS[status] }}</span>
   </span>

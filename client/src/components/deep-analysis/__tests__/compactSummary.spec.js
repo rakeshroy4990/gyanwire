@@ -60,7 +60,7 @@ describe('compact review',()=>{
   });
 });
 
-it('shows personal impacts on every compact row, even when company evidence is missing, and masks private figures',async()=>{
+it('shows position impacts on usable compact rows without empty sections and masks private figures',async()=>{
   const stock=analysisFixture('complete');
   const holding={quantity:123,averagePrice:100,weightPct:7.4};
   const dividend={status:'ready',data:{providerSymbol:`${stock.symbol}.NS`,dividendBasis:'TRAILING_365_DAY_EVENTS',dividendPerShare:5,windowStart:'2025-12-29',windowEnd:'2026-12-29'}};
@@ -70,7 +70,8 @@ it('shows personal impacts on every compact row, even when company evidence is m
   expect(html).toContain('Annual run-rate');
   expect(html).toContain('₹615');
   expect(html).toContain('Yield on cost 5.00%');
-  expect(html.match(/class="position-impact"/g)).toHaveLength(7);
+  expect(html.match(/class="position-impact"/g)).toHaveLength(3);
+  expect(html).not.toContain('aria-controls="analysis-price"');
   const masked=await render('complete',{...props,hidden:true});
   expect(masked).not.toContain('Held 123 shares');
   expect(masked).not.toContain('₹615');
@@ -97,4 +98,41 @@ it('colours a verified last-place peer rank separately from strong absolute busi
   const html=await render('complete',{plan,peerState:'ready'});
   expect(html).toMatch(/data-da-status="weak"[^>]*>.*#4 of 4 same-type companies/);
   expect(html).toContain('79/100 comparable business quality');
+});
+
+
+it('shows actionable gap groups for a thin insurer while preserving an unrated verdict',async()=>{
+  const stock={...analysisFixture('complete'),symbol:'FIX-INSURER',fundamentals:{}};
+  const plan={businessType:'insurer',actionAdviceBlocked:true,action:{},overallRating:{score:null,coverageUsed:1,coverageApplicable:10},
+    healthChecks:[{id:'premiumGrowth',title:'Premium growth',score:null,hasData:false},{id:'valuation',title:'Valuation',score:null,hasData:false}]};
+  const input={stock,availability:analysisAvailability(stock),plan};
+  const summary=buildAnalysisSummary(input);
+  const html=await renderToString(createSSRApp({render:()=>h(AnalysisSummary,{...input,summary,years:10})}));
+  expect(html).toContain('1 of 10 applicable checks scored');
+  expect(html).toContain('Evidence gaps: Company metrics · Valuation');
+  expect(html).toContain('Premium growth</strong> — Metric not supplied');
+  expect(html).toContain('Price / embedded value (P/EV)');
+  expect(html).toContain('Missing evidence is not a negative rating');
+});
+
+it('shows existing observations alongside outlook, dividend, growth and peer section ratings',async()=>{
+  const stock=analysisFixture('complete');
+  const check={id:'peerRank',score:79,rankEligible:true,hasData:true,status:'ok',rankPosition:4,peerCount:3,statusLabel:'#4 of 4 same-type companies'};
+  const plan={actionAdviceBlocked:true,action:{},ratingSections:[{id:'standing',score:79,checks:[check]}]};
+  const html=await render('complete',{
+    availability:{...analysisAvailability(stock),quote:{price:100,tradedAt:'2026-12-29T10:00:00Z'}},
+    plan,growth:{score:6.3,coverage:67,rows:[],rank:2,ranking:[{}, {}, {}, {}]},
+    forecast:{symbol:stock.symbol,status:'ready',risePct:10,dateBasis:'consensus'},
+    dividend:{status:'ready',data:{providerSymbol:stock.symbol+'.NS',dividendBasis:'TRAILING_365_DAY_EVENTS',dividendPerShare:2}},
+  });
+  expect(html).toContain('6.3/10');
+  expect(html).toContain('63/100 · Rating');
+  expect(html).toContain('#2 of 4 comparable growth companies');
+  expect(html).toContain('#4 of 4 same-type companies');
+  expect(html).toContain('79/100 · Peer quality');
+  expect(html).toContain('+10.0%');
+  expect(html).toContain('Provisional · 75/100 · Outlook');
+  expect(html).toContain('₹2.00/share');
+  expect(html).toContain('65/100 · Moderate');
+  expect(html).toContain('2.00% yield');
 });

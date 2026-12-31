@@ -17,6 +17,19 @@ class ExchangeHistoryTest {
     final String header="TradDt,FinInstrmTp,FinInstrmId,ISIN,TckrSymb,SctySrs,FinInstrmNm,OpnPric,HghPric,LwPric,ClsPric,TtlTradgVol\n";
     final String row="2026-12-24,STK,500001,INE000000001,NEW,SM,\"A, Limited\",10,12,9,11,150\n";
 
+    @Test void portfolioDirectoryReturnsBothListingsAndDeduplicatesRequestedSymbols() {
+        var jdbc = org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var nse = Map.<String,Object>of("symbol","A","exchange","NSE","isin","INE1","sector","Energy");
+        var bse = Map.<String,Object>of("symbol","A","exchange","BSE","isin","INE2","sector","Technology");
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("m.symbol IN (?,?)"),
+                org.mockito.ArgumentMatchers.eq("A"),org.mockito.ArgumentMatchers.eq("B"))).thenReturn(List.of(nse,bse));
+        var history = new ExchangeHistory(jdbc,null,null);
+        assertEquals(List.of(nse,bse),history.portfolioDirectory(List.of(" a ","A","b")));
+        assertEquals(List.of(),history.portfolioDirectory(List.of(" ")));
+        org.mockito.Mockito.verify(jdbc).queryForList(org.mockito.ArgumentMatchers.contains("issuer_industry_master"),
+                org.mockito.ArgumentMatchers.eq("A"),org.mockito.ArgumentMatchers.eq("B"));
+    }
+
     @Test void missingNseListingAllowsExistingProviderButBseDoesNot() {
         var jdbc = org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
         var history = new ExchangeHistory(jdbc, null, null);
@@ -35,15 +48,94 @@ class ExchangeHistoryTest {
         org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE id=?"),org.mockito.ArgumentMatchers.eq(1L))).thenReturn(List.of(selected));
         org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE isin=?"),org.mockito.ArgumentMatchers.eq("INE138Y01010"))).thenReturn(List.of(direct));
         org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE isin=?"),org.mockito.ArgumentMatchers.eq("INE736A01011"))).thenReturn(List.of(related));
-        org.mockito.Mockito.when(market.classifiedPeer(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class)))
+        org.mockito.Mockito.when(market.classifiedPeer(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class),org.mockito.ArgumentMatchers.eq(false)))
                 .thenAnswer(inv->new LinkedHashMap<>(inv.<Map<String,Object>>getArgument(0)));
-        var rows=new ExchangeHistory(jdbc,null,market).peers(1L,"Technology");
+        var queue=org.mockito.Mockito.mock(PeerFundamentalsRefresh.class);
+        org.mockito.Mockito.when(queue.request(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class))).thenReturn("queued");
+        var rows=new ExchangeHistory(jdbc,null,market,queue).peers(1L,"Technology");
         assertEquals(List.of("KFINTECH","CDSL"),rows.stream().map(r->r.get("symbol")).toList());
         assertEquals(false,rows.get(0).get("relatedPeer"));
         assertEquals(true,rows.get(1).get("relatedPeer"));
         assertEquals("Registrar & transfer agency",((Map<?,?>)rows.get(0).get("peerClassification")).get("industry"));
         assertTrue(IssuerPeerGroups.classification("UNKNOWN").isEmpty());
         org.mockito.Mockito.verify(market,org.mockito.Mockito.never()).discoverStandingPeers(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyList());
+    }
+
+    @Test void importedIndustryReturnsEveryMemberWithoutFinancialCoverage() {
+        var jdbc=org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var market=org.mockito.Mockito.mock(MarketAnalyticsService.class);
+        var selected=Map.<String,Object>of("id",1L,"symbol","SHARDACROP","isin","INE221J01015","venue","NSE");
+        var classification=Map.<String,Object>of("industryCode","IN010102002","group","Fertilizers & Agrochemicals",
+                "industry","Pesticides & Agrochemicals","sourceUrl","https://example.com", "observedOn",day);
+        var peers=new ArrayList<Map<String,Object>>();
+        for(String symbol:List.of("UPL","PIIND","SUMICHEM","NACLIND","IPL","HERANBA","RALLIS")) {
+            var row=new HashMap<String,Object>();
+            row.put("symbol",symbol);row.put("isin","ISIN-"+symbol);row.put("venue","NSE");
+            row.put("industryCode",classification.get("industryCode"));row.put("group",classification.get("group"));
+            row.put("basicIndustry",classification.get("industry"));row.put("industrySourceUrl",classification.get("sourceUrl"));
+            row.put("industryObservedOn",day);peers.add(row);
+        }
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE id=?"),org.mockito.ArgumentMatchers.eq(1L))).thenReturn(List.of(selected));
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("FROM issuer_industry_master WHERE isin=?"),org.mockito.ArgumentMatchers.eq("INE221J01015"))).thenReturn(List.of(classification));
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.eq(ExchangeHistory.INDUSTRY_PEERS_SQL),org.mockito.ArgumentMatchers.eq("IN010102002"),org.mockito.ArgumentMatchers.eq("INE221J01015"))).thenReturn(peers);
+        org.mockito.Mockito.when(market.classifiedPeer(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class),org.mockito.ArgumentMatchers.anyBoolean()))
+                .thenAnswer(inv->Map.of("symbol",inv.<Map<String,Object>>getArgument(0).get("symbol"),"found",true,"referenceOnly",true));
+        var queue=org.mockito.Mockito.mock(PeerFundamentalsRefresh.class);
+        org.mockito.Mockito.when(queue.request(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class))).thenReturn("queued");
+        var rows=new ExchangeHistory(jdbc,null,market,queue).peers(1L,"Technology");
+        assertEquals(7,rows.size());
+        assertTrue(rows.stream().allMatch(r->"queued".equals(r.get("peerRefreshStatus"))));
+        org.mockito.Mockito.verify(queue,org.mockito.Mockito.times(7)).request(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class));
+        assertTrue(rows.stream().allMatch(r->Boolean.TRUE.equals(r.get("industryMember"))&&Boolean.TRUE.equals(r.get("referenceOnly"))));
+        org.mockito.Mockito.verify(market,org.mockito.Mockito.never()).classifiedPeer(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class),org.mockito.ArgumentMatchers.eq(true));
+        org.mockito.Mockito.verify(market,org.mockito.Mockito.times(7)).classifiedPeer(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class),org.mockito.ArgumentMatchers.eq(false));
+        org.mockito.Mockito.verify(market,org.mockito.Mockito.never()).discoverStandingPeers(org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyList());
+    }
+
+    @Test void incompleteIndustryRetainsContextAndDoesNotPromoteBenchmarksToDirectPeers() {
+        var jdbc=org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var market=org.mockito.Mockito.mock(MarketAnalyticsService.class);
+        var queue=org.mockito.Mockito.mock(PeerFundamentalsRefresh.class);
+        var classification=Map.<String,Object>of("industryCode","IN070203001","group","Electrical Equipment","industry","Heavy Electrical Equipment","sourceUrl","https://example.com","observedOn",day);
+        var self=Map.<String,Object>of("id",1L,"symbol","SYNTHETIC","isin","INE123A01012","venue","NSE");
+        var direct=new HashMap<String,Object>(Map.of("symbol","DIRECT","isin","INE123A01013","venue","NSE"));
+        direct.putAll(Map.of("industryCode",classification.get("industryCode"),"group",classification.get("group"),"basicIndustry",classification.get("industry"),"industrySourceUrl",classification.get("sourceUrl"),"industryObservedOn",day));
+        var related=Map.<String,Object>of("symbol","RELATED","isin","INE123A01014","venue","NSE","benchmarkSourceUrl","https://example.com/bench","benchmarkObservedOn",day);
+        var candidate=Map.<String,Object>of("symbol","CANDIDATE","isin","INE123A01015","venue","NSE");
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("WHERE id=?"),org.mockito.ArgumentMatchers.eq(1L))).thenReturn(List.of(self));
+        org.mockito.Mockito.when(jdbc.queryForList(org.mockito.ArgumentMatchers.contains("FROM issuer_industry_master WHERE isin=?"),org.mockito.ArgumentMatchers.eq("INE123A01012"))).thenReturn(List.of(classification));
+        org.mockito.Mockito.when(jdbc.queryForList(ExchangeHistory.INDUSTRY_PEERS_SQL,"IN070203001","INE123A01012")).thenReturn(List.of(direct));
+        org.mockito.Mockito.when(jdbc.queryForList(ExchangeHistory.BENCHMARK_PEERS_SQL,"INE123A01012","INE123A01012","INE123A01012")).thenReturn(List.of(related));
+        org.mockito.Mockito.when(jdbc.queryForList(ExchangeHistory.INDUSTRY_CANDIDATES_SQL,"INE123A01012","Heavy Electrical Equipment","Electrical Equipment")).thenReturn(List.of(candidate));
+        org.mockito.Mockito.when(queue.request(org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any(LocalDate.class))).thenReturn("queued");
+        var rows=new ExchangeHistory(jdbc,null,market,queue).peers(1L);
+        assertEquals(List.of("DIRECT","RELATED","CANDIDATE"),rows.stream().map(r->r.get("symbol")).toList());
+        assertEquals(false,rows.get(0).get("relatedPeer"));
+        assertEquals(true,rows.get(1).get("benchmarkPeer"));
+        assertEquals(true,rows.get(2).get("candidatePeer"));
+        assertTrue(rows.subList(1,3).stream().allMatch(r->Boolean.TRUE.equals(r.get("relatedPeer"))));
+        assertTrue(rows.stream().allMatch(r->"queued".equals(r.get("peerRefreshStatus"))));
+    }
+
+    @Test void industrySqlDeduplicatesListingsAndExcludesInactiveAndUnrelatedIssuers() throws Exception {
+        try(var conn=java.sql.DriverManager.getConnection("jdbc:duckdb:")) {
+            try(var stmt=conn.createStatement()) {
+                stmt.execute("CREATE TABLE issuer_industry_master(isin VARCHAR,basic_industry_code VARCHAR,industry_group VARCHAR,basic_industry VARCHAR,source_url VARCHAR,observed_on DATE)");
+                stmt.execute("CREATE TABLE market_directory(id BIGINT,isin VARCHAR,symbol VARCHAR,venue VARCHAR,series VARCHAR,status VARCHAR,delisted_on DATE,last_seen DATE)");
+                stmt.execute("INSERT INTO issuer_industry_master SELECT 'ID'||i,'CODE','Group','Industry','https://example.com',DATE '2026-12-30' FROM range(1,9) t(i)");
+                stmt.execute("INSERT INTO issuer_industry_master VALUES ('WRONG','OTHER','Group','Other','https://example.com',DATE '2026-12-30')");
+                stmt.execute("INSERT INTO market_directory SELECT i,'ID'||i,'SYM'||i,'NSE','EQ','ACTIVE',NULL,DATE '2026-12-30' FROM range(1,9) t(i)");
+                stmt.execute("INSERT INTO market_directory VALUES (99,'ID2','SYM2B','BSE','A','ACTIVE',NULL,DATE '2026-12-30'),(100,'WRONG','WRONG','NSE','EQ','ACTIVE',NULL,DATE '2026-12-30')");
+                stmt.execute("UPDATE market_directory SET status='SUSPENDED' WHERE isin='ID7'");
+                stmt.execute("UPDATE market_directory SET delisted_on=DATE '2026-12-29' WHERE isin='ID8'");
+            }
+            try(var ps=conn.prepareStatement(ExchangeHistory.INDUSTRY_PEERS_SQL)) {
+                ps.setString(1,"CODE");ps.setString(2,"ID1");
+                var symbols=new ArrayList<String>();
+                try(var rs=ps.executeQuery()) {while(rs.next())symbols.add(rs.getString("symbol"));}
+                assertEquals(List.of("SYM2","SYM3","SYM4","SYM5","SYM6"),symbols);
+            }
+        }
     }
 
     @Test void formatsAndRenames() throws Exception {

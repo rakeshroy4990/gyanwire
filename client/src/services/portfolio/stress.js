@@ -30,7 +30,7 @@ export function stressTest(measured) {
 function yearlyCash(row) {
   const qty = Number(row.quantity);
   const perShare = Number(row.dividendPerShare);
-  if (Number.isFinite(qty) && qty > 0 && Number.isFinite(perShare) && perShare > 0) {
+  if (Number.isFinite(qty) && qty > 0 && Number.isFinite(perShare) && perShare >= 0) {
     return qty * perShare;
   }
   if (row.dividendYield == null) return null;

@@ -1,13 +1,15 @@
 <script setup>
 import { useMediaQuery } from '@vueuse/core';
-import { Columns2 } from '@lucide/vue';
+import { Columns2, Search } from '@lucide/vue';
 import AnalysisStatus from '../../components/deep-analysis/AnalysisStatus.vue';
-import {observation,observedInfo,observedDirection,filterStatus,breadthStatus,uptrendStatus,fearStatus,regimeStatus,stanceStatus,factorStatus,taxTimingStatus,historicalResultStatus,forecastStatus,recordStatus,ratingStatus} from '../../utils/deepAnalysisWorkspaceStatus.js';
+import {observation,observedInfo,observedDirection,filterStatus,breadthStatus,uptrendStatus,fearStatus,regimeStatus,stanceStatus,factorStatus,taxTimingStatus,historicalResultStatus,recordStatus,ratingStatus} from '../../utils/deepAnalysisWorkspaceStatus.js';
+import PortfolioForecastCard from '../../components/deep-analysis/PortfolioForecastCard.vue';
+import DisclosureEnd from '../../components/deep-analysis/DisclosureEnd.vue';
 import AnalysisSummary from '../../components/deep-analysis/AnalysisSummary.vue';
 import { analysisAvailability } from '../../utils/deepAnalysisAvailability.js';
 import { buildAnalysisSummary } from '../../utils/deepAnalysisSummary.js';
 import { useRoute } from 'vue-router';
-import { defineAsyncComponent, computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { defineAsyncComponent, computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import DeepAnalysisGuide from '../../components/deep-analysis/DeepAnalysisGuide.vue';
 import FinancialGrowthCard from '../../components/deep-analysis/FinancialGrowthCard.vue';
@@ -65,6 +67,44 @@ const comparisonStarted = ref(false);
 const route = useRoute();
 const compact = computed(() => import.meta.env.VITE_COMPACT_ANALYSIS !== 'false' && route.query.layout !== 'classic');
 const toolsOpen = ref(false);
+const sectionNav = ref(null);
+const analysisNavHeight = ref(0);
+let navObserver;
+watch(sectionNav, el => {
+  navObserver?.disconnect();
+  if (!el) return;
+  const measure = () => { if (el.offsetHeight) analysisNavHeight.value = el.offsetHeight; };
+  measure();
+  if (typeof ResizeObserver !== 'undefined') {
+    navObserver = new ResizeObserver(measure);
+    navObserver.observe(el);
+  }
+});
+onUnmounted(() => navObserver?.disconnect());
+const stockSelector = ref(null);
+const compareEntry = ref(null);
+const comparisonPanel = ref(null);
+const pageRoot = ref(null);
+const analysisSummaryRef = ref(null);
+async function goToSelector(restoreCompare = false) {
+  await nextTick();
+  stockSelector.value?.scrollIntoView({block:'start'});
+  if (restoreCompare) compareEntry.value?.focus({preventScroll:true});
+  else stockSelector.value?.querySelector('input[type=search]')?.focus({preventScroll:true});
+}
+async function scrollToComparison() {
+  await nextTick();
+  if (comparing.value) comparisonPanel.value?.scrollIntoView({block:'start'});
+}
+function startComparison() {
+  comparisonStarted.value = comparing.value = true;
+  scrollToComparison();
+}
+function closeComparison() {
+  comparing.value = false;
+  goToSelector(true);
+}
+
 const { isAuthenticated, userId, openLoginPopup } = useAuth();
 const { profile, model, results: kiteResults, savedAt: brokerSavedAt } = useShareMarket();
 const { hidden: valuesHidden, toggle: toggleValues } = useRupeePrivacy();
@@ -136,6 +176,14 @@ let suggestionTimer = null;
 let acceptedSearchText = null;
 const years = ref(10);
 const showGuide = ref(false);
+async function toggleGuide() {
+  showGuide.value = !showGuide.value;
+  if (!showGuide.value) return;
+  await nextTick();
+  const guide = pageRoot.value?.querySelector('.guide-box');
+  guide?.scrollIntoView({block:'start'});
+  guide?.querySelector('button')?.focus({preventScroll:true});
+}
 
 const riskStyle = ref('balanced');
 const allowSellBelowAverage = ref(false);
@@ -285,8 +333,13 @@ async function retrySource(id) {
 
 async function refreshSelectedStock() {
   const request = selectionRequest;
-  await loadStock10Y(selectedSymbol.value, years.value, selectedInstrument.value);
-  if (request === selectionRequest) await loadStandingPeers();
+  // Reload analyst research as well as the stock. Reset/reload of the stock
+  // also reruns the listing-scoped dividend watcher; peers are refreshed below.
+  const analyst = loadAnalystBrief(selectedSymbol.value, selectedInstrument.value);
+  const stock = await loadStock10Y(selectedSymbol.value, years.value, selectedInstrument.value);
+  // Do not wait for the analyst provider before discovering peers.
+  if (stock && request === selectionRequest) await loadStandingPeers();
+  await analyst;
 }
 
 const exchangeHistoryStock = computed(() => {
@@ -305,7 +358,7 @@ const historyOnly = computed(() => availability.value.identified && availability
 const researchStanding = computed(() => {
   if (!historyOnly.value || !availability.value.issuer) return null;
   const ranked = rankStanding({ stock: stock10Y.value, peers: peerStocks.value });
-  return { comparisonRows: ranked.comparisonRows, comparisonSector: ranked.sector, statusLabel: ranked.statusLabel, score: ranked.score, peerClassification: ranked.peerClassification, directCount: ranked.directCount, relatedCount: ranked.relatedCount };
+  return { ...ranked, comparisonSector: ranked.sector, rankEligible: ranked.score != null };
 });
 const financialGrowth = computed(() => availability.value.issuer && stock10Y.value?.symbol === selectedSymbol.value
   ? buildFinancialGrowth({ stock: stock10Y.value, peers: peerStocks.value }) : null);
@@ -344,9 +397,11 @@ function planFor(stock, listing, peers, brief, sim = null) {
 }
 const stockPlan = computed(() => selectedIdentityConflict.value ? null :
   planFor(stock10Y.value, selectedInstrument.value, peerStocks.value, analystBrief.value));
-function openAnalysis(listing) {
+async function openAnalysis(listing) {
   comparing.value = false;
-  selectStock(listing.symbol, { ...listing, switchToPlan: true });
+  await selectStock(listing.symbol, { ...listing, switchToPlan: true });
+  await nextTick();
+  pageRoot.value?.querySelector('.deep-panel')?.scrollIntoView({block:'start'});
 }
 
 const planMatchesSelection = computed(() => {
@@ -693,13 +748,29 @@ async function openRecommendedPlan(symbol) {
   await selectStock(symbol, { switchToPlan: true });
 }
 
+function onTabKeydown(event) {
+  if (event.target.getAttribute('role') !== 'tab' || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+  const tabs = Array.from(event.currentTarget.querySelectorAll('[role=tab]')).filter(tab=>tab.getClientRects().length);
+  const index = tabs.indexOf(event.target);
+  if (index < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 : (index+(event.key === 'ArrowRight' ? 1 : tabs.length-1))%tabs.length;
+  tabs[next]?.click();
+}
+
 async function onTabSelect(id) {
   if (!isAuthenticated.value) {
     promptSignIn();
     return;
   }
+  const changed = activeTab.value !== id;
   activeTab.value = id;
   toolsOpen.value = false;
+  if (!changed && id === 'plan') analysisSummaryRef.value?.resetOverview();
+  await nextTick();
+  // Re-selecting the active tab also returns to the top of that view.
+  pageRoot.value?.querySelector('.deep-panel')?.scrollIntoView({block:'start'});
+  sectionNav.value?.querySelector('[aria-selected=true]')?.focus({preventScroll:true});
   if (selectedSymbol.value && ['plan', 'growth'].includes(id) && (!stock10Y.value || stock10Y.value.symbol !== selectedSymbol.value)) {
     const request = selectionRequest;
     await loadStock10Y(selectedSymbol.value, years.value, selectedInstrument.value);
@@ -741,6 +812,8 @@ async function initializeWhenSignedIn() {
   const requestOwner = userId.value;
   await loadBootstrap();
   if (userId.value !== requestOwner) return;
+  const requested = typeof route.query.symbol === "string" ? route.query.symbol : "";
+  if (requested && !userHasChosenSymbol.value) await selectRouteStock();
   const preferred =
     topHoldings.value[0]?.symbol
     || selectedSymbol.value;
@@ -749,6 +822,22 @@ async function initializeWhenSignedIn() {
     loadStrategyContext(),
   ]);
 }
+
+async function selectRouteStock() {
+  const symbol = typeof route.query.symbol === 'string' ? route.query.symbol : '';
+  if (!symbol || !isAuthenticated.value) return;
+  const exchange = typeof route.query.exchange === 'string' ? route.query.exchange : '';
+  const isin = typeof route.query.isin === 'string' ? route.query.isin : '';
+  userHasChosenSymbol.value = true;
+  acceptSearchText(symbol);
+  if (['NSE', 'BSE'].includes(exchange)) {
+    await selectStock(symbol, { exchange, isin, switchToPlan: true });
+  } else {
+    await onSearchSubmit();
+  }
+}
+
+watch(() => [route.query.symbol, route.query.exchange, route.query.isin].join('|'), selectRouteStock);
 
 let quoteTimer;
 function refreshVisibleQuote() {
@@ -814,6 +903,7 @@ watch(
     if (
       isAuthenticated.value
       && !userHasChosenSymbol.value
+      && !route.query.symbol
       && list.length
       && list[0].symbol !== selectedSymbol.value
     ) {
@@ -824,35 +914,13 @@ watch(
 </script>
 
 <template>
-  <section class="deep-analysis" :class="{compact}" aria-label="Deep Analysis Stock Strategy">
+  <section ref="pageRoot" class="deep-analysis" :class="{compact}" :style="{'--analysis-nav-height': analysisNavHeight + 'px'}" aria-label="Deep Analysis Stock Strategy">
     <header class="deep-analysis__head" :class="{signed:isAuthenticated}">
       <div>
         <h2 class="deep-analysis__title">Deep Analysis</h2>
       </div>
-      <aside
-        v-if="isAuthenticated && (portfolioForecastLoading || portfolioForecast.ready)"
-        class="deep-analysis__forecast"
-        aria-label="Portfolio 1Y forecast"
-      >
-        <p class="deep-analysis__forecast-label">Portfolio 1Y forecast</p>
-        <p v-if="portfolioForecastLoading && !portfolioForecast.ready" class="deep-analysis__forecast-wait" role="status">
-          Reading published targets for your holdings…
-        </p>
-        <template v-else-if="portfolioForecast.ready">
-          <strong class="deep-analysis__forecast-pct"><AnalysisStatus :status="forecastStatus(portfolioForecast.changePct,valuesHidden)" :label="valuesHidden?'Forecast values hidden':fmtPct(portfolioForecast.changePct,2)+' · Projection'"/></strong>
-          <AnalysisStatus v-if="!valuesHidden && portfolioForecast.changePct<0" status="weak" label="Projected downside"/>
-          <p class="deep-analysis__forecast-values">
-            {{ fmtMaskInr(portfolioForecast.currentValue) }}
-            <span aria-hidden="true">→</span>
-            {{ fmtMaskInr(portfolioForecast.forecastValue) }}
-          </p>
-          <p class="deep-analysis__forecast-note">
-            Based on {{ portfolioForecast.coveredCount }} of {{ portfolioForecast.totalCount }} stocks
-            <template v-if="!valuesHidden">that make up {{ portfolioForecast.coveredWeightPct.toFixed(2) }}% of your portfolio.</template>
-          </p>
-        </template>
-      </aside>
-      <button v-if="isAuthenticated" class="btn btn--ghost" :aria-expanded="showGuide" @click="showGuide=!showGuide">Help</button>
+      <PortfolioForecastCard v-if="isAuthenticated && !compact && activeTab !== 'portfolio'" :forecast="portfolioForecast" :loading="portfolioForecastLoading" :hidden="valuesHidden" :pct-label="fmtPct(portfolioForecast.changePct,2)" :current-label="fmtMaskInr(portfolioForecast.currentValue)" :forecast-label="fmtMaskInr(portfolioForecast.forecastValue)"/>
+      <button v-if="isAuthenticated" class="btn btn--ghost" :aria-expanded="showGuide" @click="toggleGuide">Help</button>
     </header>
 
     <EmptyState
@@ -864,15 +932,17 @@ watch(
     </EmptyState>
 
     <template v-else>
-      <DeepAnalysisGuide v-if="showGuide || !compact" :open="showGuide" @toggle="showGuide = !showGuide" />
+      <DeepAnalysisGuide v-if="showGuide || !compact" :open="showGuide" @toggle="toggleGuide" />
 
-      <StockComparison v-if="comparisonStarted" v-show="comparing" :key="userId"
+      <div v-if="comparisonStarted" v-show="comparing" ref="comparisonPanel" class="comparison-panel">
+      <StockComparison :key="userId" @ready="scrollToComparison"
         v-model:risk-style="riskStyle" :initial="selectedInstrument" :holdings="Object.values(portfolioSummary.bySymbol)" :portfolio="portfolioSummary"
         :years="years" :saved-at="brokerSavedAt" :base="effectiveBudgetInr" :cash="equityCash" :profile="riskStyle" :conflict="!!portfolioSummary.identityConflicts?.length" :plan-for="planFor" :hidden-values="valuesHidden"
-        @back="comparing = false" @analyse="openAnalysis" />
+        @back="closeComparison" @analyse="openAnalysis" />
+      </div>
       <div v-show="!comparing" style="display:contents">
       <!-- Stock Selector: Top 5 User Holdings + Search Any NSE/BSE Stock -->
-      <section class="deep-card deep-focus" aria-label="Choose a stock to analyze">
+      <section ref="stockSelector" class="deep-card deep-focus" aria-label="Choose a stock to analyze">
         <div v-if="topHoldings.length" class="deep-focus__top">
           <span class="top-holdings__label">{{ profile.id === 'kite' ? 'Top 5 by invested amount' : 'Top 5 by market value' }}</span>
           <div class="top-holdings" role="list" :aria-label="profile.id === 'kite' ? 'Top 5 portfolio holdings by invested amount' : 'Top 5 portfolio holdings by current market value'">
@@ -940,8 +1010,8 @@ watch(
           <button type="submit" class="btn btn--primary" :disabled="loading || !searchQuery.trim()">
             {{ loading ? 'Loading…' : compact ? 'Analyze' : 'Analyze Stock' }}
           </button>
-          <button v-if="comparisonEnabled" type="button" class="btn compare-entry" aria-label="Compare stocks"
-            title="Compare stocks" @click="comparisonStarted = comparing = true">
+          <button v-if="comparisonEnabled" ref="compareEntry" type="button" class="btn compare-entry" aria-label="Compare stocks"
+            title="Compare stocks" @click="startComparison">
             <Columns2 :size="17" aria-hidden="true" /><span>Compare stocks</span>
           </button>
         </form>
@@ -1018,7 +1088,9 @@ watch(
       </section>
 
       <!-- 5 Plain-English Workspace Tabs -->
-      <nav class="deep-tabs" role="tablist" aria-label="Deep Analysis sections">
+      <div ref="sectionNav" class="workspace-nav">
+      <div class="workspace-context"><strong>{{ selectedSymbol || 'Stock analysis' }}<span v-if="selectedInstrument.exchange"> · {{ selectedInstrument.exchange }}</span></strong><button type="button" class="change-stock" @click="goToSelector()"><Search :size="15" aria-hidden="true"/> Change stock</button></div>
+      <nav class="deep-tabs" role="tablist" aria-label="Deep Analysis sections" @keydown="onTabKeydown">
         <button
           v-for="(tab,index) in subTabs"
           :class="{ 'deep-tab--active':activeTab===tab.id, 'tool-tab': index>1 && !toolsOpen && activeTab!==tab.id }"
@@ -1026,24 +1098,28 @@ watch(
           type="button"
           role="tab"
           :aria-selected="activeTab === tab.id"
+          :id="'deep-tab-'+tab.id"
+          :aria-controls="'deep-panel-'+tab.id"
+          :tabindex="activeTab===tab.id ? 0 : -1"
           class="deep-tab"
           @click="onTabSelect(tab.id)"
         >
           {{ compact && tab.id === 'plan' ? 'Stock plan' : tab.label }}
         </button>
-        <button type="button" class="deep-tab tools-toggle" :aria-expanded="showGuide" @click="showGuide=!showGuide">Help</button>
+        <button type="button" class="deep-tab tools-toggle" :aria-expanded="showGuide" @click="toggleGuide">Help</button>
         <button type="button" class="deep-tab tools-toggle"  :aria-expanded="toolsOpen" @click="toolsOpen=!toolsOpen">Tools {{ toolsOpen ? '−' : '+' }}</button>
       </nav>
+      </div>
 
       <p v-if="error" class="account-notice form-error" role="alert"><AnalysisStatus status="unknown" :label="error"/></p>
       <p v-if="privacyNotice" class="account-notice" role="status">{{ privacyNotice }}</p>
 
       <!-- TAB 1: Stock Plan & Next Steps -->
-      <div v-if="activeTab === 'plan'" class="deep-panel">
+      <div v-if="activeTab === 'plan'" class="deep-panel" id="deep-panel-plan" role="tabpanel" aria-labelledby="deep-tab-plan">
         <p v-if="selectedIdentityConflict" class="account-notice" role="status">
           Conflicting listings for {{ selectedSymbol }}. Verify the instrument in your broker account.
         </p>
-        <AnalysisSummary v-else-if="compact && summary" :key="[selectedSymbol,selectedInstrument.listingId,selectedInstrument.exchange].join('-')"
+        <AnalysisSummary v-else-if="compact && summary" ref="analysisSummaryRef" :key="[selectedSymbol,selectedInstrument.listingId,selectedInstrument.exchange].join('-')"
           :summary="summary" :stock="stock10Y" :plan="stockPlan" :quote="availability.quote" :growth="financialGrowth"
           :hidden="valuesHidden" :forecast="stockForecast" :targets="analystTargets" :dividend="dividendQuote"
           :years="years" :risk-style="riskStyle" @growth="onTabSelect('growth')" @retry-source="retrySource" @refresh="refreshSelectedStock">
@@ -1109,6 +1185,7 @@ watch(
 
         <StockActionPlan
           v-else-if="planMatchesSelection"
+          :analysis-summary="summary"
           :plan="stockPlan"
           :financial-growth="financialGrowth"
           :loading="loading"
@@ -1139,14 +1216,15 @@ watch(
         </button>
       </div>
 
-      <div v-else-if="activeTab === 'growth'" class="deep-panel">
+      <div v-else-if="activeTab === 'growth'" class="deep-panel" id="deep-panel-growth" role="tabpanel" aria-labelledby="deep-tab-growth">
         <button class="btn btn--ghost" @click="onTabSelect('plan')">Back to stock plan</button>
         <FinancialGrowthCard v-if="financialGrowth" :growth="financialGrowth" />
         <p v-else class="account-notice" role="status">{{ loading ? 'Loading financial growth data…' : 'Financial growth data is unavailable for the selected listing.' }}</p>
       </div>
 
       <!-- TAB: Portfolio -->
-      <div v-else-if="activeTab === 'portfolio'" class="deep-panel">
+      <div v-else-if="activeTab === 'portfolio'" class="deep-panel" id="deep-panel-portfolio" role="tabpanel" aria-labelledby="deep-tab-portfolio">
+        <PortfolioForecastCard aria-label="Portfolio 1Y forecast" show-unavailable :forecast="portfolioForecast" :loading="portfolioForecastLoading" :hidden="valuesHidden" :pct-label="fmtPct(portfolioForecast.changePct,2)" :current-label="fmtMaskInr(portfolioForecast.currentValue)" :forecast-label="fmtMaskInr(portfolioForecast.forecastValue)"/>
         <p v-if="sectorAgg?.status === 'unavailable'" role="status"><AnalysisStatus status="unknown" :label="sectorAgg.message || 'Sector data unavailable'"/></p>
         <p v-else class="deep-disclosure">{{ sectorAverageText({ stock_count: 0 }) === 'Not available' ? 'An average is shown only when at least 3 stocks were checked.' : '' }}</p>
         <p v-if="sectorAgg?.buckets">{{ sectorAgg.buckets.length }} sector groups available for comparison.</p>
@@ -1156,11 +1234,12 @@ watch(
           :sector-agg="sectorAgg"
           @select-stock="selectStock($event, { markUserChoice: true, switchToPlan: true })"
         />
-        </details>
+        <DisclosureEnd/>
+          </details>
       </div>
 
       <!-- TAB 2: Find Strong Stocks -->
-      <div v-else-if="activeTab === 'screener'" class="deep-panel">
+      <div v-else-if="activeTab === 'screener'" class="deep-panel" id="deep-panel-screener" role="tabpanel" aria-labelledby="deep-tab-screener">
         <section class="deep-card">
           <div>
             <h3>Find Strong, Growing Indian Companies</h3>
@@ -1312,7 +1391,7 @@ watch(
       </div>
 
       <!-- TAB 3: Ask AI & Market Mood -->
-      <div v-else-if="activeTab === 'assistant'" class="deep-panel">
+      <div v-else-if="activeTab === 'assistant'" class="deep-panel" id="deep-panel-assistant" role="tabpanel" aria-labelledby="deep-tab-assistant">
         <!-- Market Mood Overview -->
         <section v-if="dailyReport || scoreboard" class="deep-card">
           <div class="mood-head">
@@ -1348,6 +1427,7 @@ watch(
               <small>Tracks the top 500 listed Indian companies including dividends.</small>
             </article>
           </div>
+          <DisclosureEnd/>
           </details>
         </section>
 
@@ -1427,6 +1507,7 @@ watch(
                 </ul>
               </div>
             </div>
+          <DisclosureEnd/>
           </details></section>
         </div>
 
@@ -1457,8 +1538,8 @@ watch(
                     <AnalysisStatus :status="stanceStatus(s.hysteresisState)" :label="stanceStatus(s.hysteresisState)==='unknown'?'Unavailable':translateScoreStance(s.hysteresisState).label"/>
                   </td>
                   <td data-label="Suggested Portfolio Share"><AnalysisStatus :status="observedInfo(s.targetWeight,{min:0,max:1})" :label="observation(s.targetWeight)==null?'Unavailable':fmtNum(s.targetWeight*100,1)+'%'"/></td>
-                  <td data-label="Price Trend"><AnalysisStatus :status="factorStatus(s.momentumZ)" :label="observation(s.momentumZ)==null?'Not rated':translateFactorStrength(s.momentumZ).label"/></td>
-                  <td data-label="Business Quality"><AnalysisStatus :status="factorStatus(s.qualityZ)" :label="observation(s.qualityZ)==null?'Not rated':translateFactorStrength(s.qualityZ).label"/></td>
+                  <td data-label="Price Trend"><AnalysisStatus :status="factorStatus(s.momentumZ)" :label="observation(s.momentumZ)==null?'Factor evidence needed':translateFactorStrength(s.momentumZ).label"/></td>
+                  <td data-label="Business Quality"><AnalysisStatus :status="factorStatus(s.qualityZ)" :label="observation(s.qualityZ)==null?'Factor evidence needed':translateFactorStrength(s.qualityZ).label"/></td>
                   <td data-label="Next Step">
                     <button
                       type="button"
@@ -1472,11 +1553,12 @@ watch(
               </tbody>
             </table>
           </div>
-        </details></section>
+        <DisclosureEnd/>
+          </details></section>
       </div>
 
       <!-- TAB 4: Test a Strategy -->
-      <div v-else-if="activeTab === 'backtest'" class="deep-panel">
+      <div v-else-if="activeTab === 'backtest'" class="deep-panel" id="deep-panel-backtest" role="tabpanel" aria-labelledby="deep-tab-backtest">
         <section class="deep-card">
           <div>
             <h3>Test a Rules-Based Strategy on Past Market History</h3>
@@ -1558,12 +1640,13 @@ watch(
           <p class="deep-disclosure">
             Historical simulation using current Indian stock tax rules (20% short-term, 12.5% long-term with ₹1.25 lakh yearly exemption) and trading charges. Past results never guarantee future returns.
           </p>
+          <DisclosureEnd/>
           </details>
         </section>
       </div>
 
       <!-- TAB 5: Taxes & Privacy -->
-      <div v-else-if="activeTab === 'taxes'" class="deep-panel">
+      <div v-else-if="activeTab === 'taxes'" class="deep-panel" id="deep-panel-taxes" role="tabpanel" aria-labelledby="deep-tab-taxes">
         <section v-if="taxLots" class="deep-card">
           <details :open="!compact"><summary>Review lots · {{ taxLotRows.length || "Holding period unknown" }}</summary>
           <p class="deep-disclosure">
@@ -1592,7 +1675,8 @@ watch(
           <p v-else class="deep-disclosure">
             Holding period unknown
           </p>
-        </details></section>
+        <DisclosureEnd/>
+          </details></section>
 
         <section class="deep-card">
           <h3>Privacy · <AnalysisStatus :status="valuesHidden?'info':'mixed'" :label="valuesHidden ? 'Values hidden' : 'Values visible'"/></h3>
@@ -1621,6 +1705,7 @@ watch(
               Delete All My Saved Data
             </button>
           </div>
+          <DisclosureEnd/>
           </details>
         </section>
 
@@ -1650,7 +1735,8 @@ watch(
             </table>
           </div>
           <p v-else class="deep-disclosure">No past signal records published yet.</p>
-        </details></section>
+        <DisclosureEnd/>
+          </details></section>
       </div>
       </div>
     </template>
@@ -1697,46 +1783,6 @@ watch(
   max-width: 72ch;
 }
 
-.deep-analysis__forecast {
-  min-width: min(100%, 16.5rem);
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius, 12px);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.deep-analysis__forecast-label,
-.deep-analysis__forecast-note,
-.deep-analysis__forecast-wait {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 0.82rem;
-}
-
-.deep-analysis__forecast-label {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 700;
-  color: var(--accent-text);
-}
-
-.deep-analysis__forecast-pct {
-  font-size: 1.45rem;
-  color: var(--good);
-  letter-spacing: -0.02em;
-}
-
-.deep-analysis__forecast-pct--down {
-  color: var(--danger);
-}
-
-.deep-analysis__forecast-values {
-  margin: 0;
-  font-weight: 650;
-}
 
 .deep-card {
   padding: 1.1rem 1.25rem;
@@ -2403,4 +2449,17 @@ watch(
   .deep-search .compare-entry {width:42px;padding:0}
   .compact .deep-search .btn--primary {padding-inline:10px;font-size:14px;min-width:0}
 }
+
+/* Keep the workspace navigation available without stacking two sticky account menus. */
+.workspace-nav{position:sticky;top:var(--header-block,0px);z-index:6;background:var(--canvas,var(--surface));border:1px solid var(--line);border-radius:12px;padding:5px 8px;min-width:0;scroll-margin-top:var(--header-block,0px)}
+.workspace-context{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px;font-size:13px;min-width:0}
+.workspace-context strong{min-width:0;overflow-wrap:anywhere}.workspace-context strong span{color:var(--ink-soft);font-weight:500}
+.change-stock{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--accent-text);font:inherit;font-weight:650;min-height:34px;cursor:pointer;white-space:nowrap}
+.workspace-nav .deep-tabs{border:0;gap:4px;padding:0}.workspace-nav .deep-tab{min-height:40px;white-space:nowrap}
+.deep-focus,.comparison-panel,:deep(.guide-box),:deep(.stock-comparison){scroll-margin-top:calc(var(--header-offset,0px) + 8px)}
+.deep-panel{min-width:0;scroll-margin-top:calc(var(--header-offset,0px) + var(--analysis-nav-height,0px) + 8px)}.deep-panel > *{min-width:0;max-width:100%}
+.deep-panel :deep(summary), .deep-panel :deep(button), .deep-panel :deep(input), .deep-panel :deep(select){scroll-margin-top:calc(var(--header-offset,0px) + var(--analysis-nav-height,0px) + 8px);scroll-margin-bottom:52px}
+.deep-panel :deep(summary){min-height:42px;display:list-item;padding:10px 4px;line-height:1.4}
+@media(max-width:900px){.workspace-nav{padding:3px 6px}.workspace-nav .deep-tab{padding:7px 8px;min-height:40px;font-size:12px}.workspace-context{font-size:12px}.workspace-context .change-stock{min-height:36px}.workspace-nav .deep-tabs{gap:3px}.deep-card{padding:12px;min-width:0}.compact .deep-panel{gap:12px}}
+@media(max-height:480px){.workspace-nav{position:static}.deep-panel :deep(button){scroll-margin-top:var(--header-offset,0px)}}
 </style>

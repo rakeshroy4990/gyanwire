@@ -42,7 +42,7 @@ function lessonFor(row, { cap, book, events }) {
       symbol: row.symbol || '',
       name: row.name || '',
       title: name,
-      body: `About ${rupeeWhole(row.dividendRupees)} a year is last year${APOSTROPHE}s dividend times today${APOSTROPHE}s value.`,
+      body: `Estimated annual income: ${rupeeWhole(row.dividendRupees)} (${row.dividendBasis || "provider estimate"}). This is not a guaranteed payment or the amount already received.`,
       step: event ? 'calendar' : 'news',
       stepLabel: event ? 'Add the ex-date' : 'Open the news',
       event,
@@ -88,6 +88,6 @@ function lessonFor(row, { cap, book, events }) {
 }
 
 /** One lesson per holding, written from that holding’s own number. */
-export function lessonsFor(facts, { cap = T.SINGLE_STOCK_OK, events = [] } = {}) {
-  return (facts?.rows || []).map((row) => lessonFor(row, { cap, book: facts?.book, events }));
+export function lessonsFor(facts, { cap = T.SINGLE_STOCK_OK, events = [], today = new Date().toISOString().slice(0,10) } = {}) {
+  return (facts?.rows || []).map((row) => lessonFor(row, { cap, book: facts?.book, events: events.filter(event => event.date >= today) }));
 }

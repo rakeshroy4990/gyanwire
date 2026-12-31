@@ -3,7 +3,7 @@ import { currentCompanyObservation } from './deepAnalysisCompanyResearch.js';
 import { businessTypeFromStock } from './deepAnalysisBusinessType.js';
 import { scoreCompanyMetric } from './deepAnalysisMetricScore.js';
 import { scoreLabel } from './deepAnalysisScoreLabel.js';
-import { comparableTaxonomy } from './deepAnalysisTaxonomy.js';
+import { comparableTaxonomy, samePeerIndustry } from './deepAnalysisTaxonomy.js';
 import { historicalValuation } from './deepAnalysisHistoricalValuation.js';
 
 const operating = new Set(['general','market_services','it_software','order_driven','asset_heavy_services']);
@@ -132,8 +132,7 @@ function peerValuation(stock,model,peers,gap) {
       if (peer?.isSampleData || peer?.status==='DELISTED' || peer?.status==='SUSPENDED' || peer?.referenceOnly || peer?.relatedPeer) continue;
       const identity=ids(peer);
       if(!identity.length || identity.some(id=>seen.has(id))) continue;
-      const peerTax=comparableTaxonomy(peer);
-      if(!peerTax || peerTax.some((v,i)=>v!==tax[i]) || researchBusinessType(peer)!==model) continue;
+      if(!samePeerIndustry(stock,peer) || researchBusinessType(peer)!==model) continue;
       const snapshot={...peer,marketSession:{asOf:cutoff}};
       const other=currentCompanyObservation(snapshot,key);
       if(!other || other.value<=0 || other.filed || other.period!==obs.period || other.asOf!==obs.asOf || other.source!==obs.source) continue;
@@ -150,7 +149,7 @@ function peerValuation(stock,model,peers,gap) {
         const median=sorted.length%2?sorted[i]:(sorted[i-1]+sorted[i])/2;
         gap.partialCheck={id:'research_direct_peer',title:'Direct peer '+title,
           headlineValue:obs.value.toFixed(2)+'x vs '+median.toFixed(2)+'x',score:null,status:'ok',hasData:true,
-          evidenceBasis:'company_research',statusLabel:'Unscored comparison',period:obs.period,source:obs.source,asOf:obs.asOf,
+          evidenceBasis:'company_research',statusLabel:'Limited multiple comparison',period:obs.period,source:obs.source,asOf:obs.asOf,
           comparison:{type:'peer',metric:key,label:title,current:obs.value,median,symbol:stock.symbol,peers:matches,
             period:obs.period,source:obs.source,observed:obs.asOf,partial:true},
           plainMeaning:'Matched direct peer observation only. Three eligible issuers are required for a relative score.'};

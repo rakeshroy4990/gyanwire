@@ -55,6 +55,25 @@ class StandingPeerDiscoveryTest {
         verify(yahoo, never()).fundamentals(anyString());
         verify(yahoo, never()).bars(anyString(), anyInt());
     }
+    @Test
+    @SuppressWarnings("unchecked")
+    void classifiedPeerCacheOnlyDoesNotFetchButBackgroundRefreshUsesProviders() {
+        var catalog=mock(LakeCatalogRepository.class);
+        when(catalog.findVerifiedDataset(anyString())).thenReturn(Optional.empty());
+        var provider=(ObjectProvider<YahooChartService>) mock(ObjectProvider.class);
+        var yahoo=mock(YahooChartService.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        var market=new MarketAnalyticsService(null,null,catalog,null,null,provider,null);
+        var listing=Map.<String,Object>of("symbol","MISSING","venue","NSE","isin","INE123A01012");
+        var date=LocalDate.now();
+        assertThat(market.classifiedPeer(listing,date,false)).containsEntry("referenceOnly",true).containsEntry("peerRefreshNeeded",true);
+        verify(yahoo,never()).fundamentals(anyString());
+        when(yahoo.fundamentals("MISSING")).thenReturn(fresh("Chemicals"));
+        assertThat(market.classifiedPeer(listing,date,true)).containsEntry("referenceOnly",false).containsEntry("peerRefreshNeeded",false);
+        verify(yahoo).fundamentals("MISSING");
+        verify(yahoo,never()).bars(anyString(),anyInt());
+    }
+
     private static Map<String, Object> fresh(String sector) {
         return Map.of("sector", sector, "industry", "Specialty Chemicals", "source", "fixture", "financial_currency", "INR",
                 "fundamentals_map_version", 5, "revenue_yoy_pct", 12.0, "pe", 20.0,
@@ -78,6 +97,25 @@ class StandingPeerDiscoveryTest {
                 .extracting(row->row.get("symbol")).containsExactlyInAnyOrder("A","B","C");
         verify(yahoo,never()).fundamentals(anyString());
         verify(yahoo,never()).bars(anyString(),anyInt());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void exactCachedIndustryMembershipIsNotTruncatedByBroadUniverseScan() {
+        var catalog=mock(LakeCatalogRepository.class);
+        when(catalog.findVerifiedDataset(anyString())).thenReturn(Optional.empty());
+        var provider=(ObjectProvider<YahooChartService>) mock(ObjectProvider.class);
+        var yahoo=mock(YahooChartService.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        var symbols=java.util.stream.IntStream.range(0,525).mapToObj(i->"PEER"+i).toList();
+        when(yahoo.savedComparableSymbols("chemicals","specialty chemicals")).thenReturn(symbols);
+        when(yahoo.savedFundamentals(anyString())).thenReturn(fresh("Chemicals"));
+        var market=new MarketAnalyticsService(null,null,catalog,null,null,provider,null) {
+            @Override public List<String> listVerifiedSymbols() { return List.of(); }
+        };
+        assertThat(market.discoverCachedStandingPeers("SELF","Chemicals",List.of()))
+                .extracting(row->row.get("symbol")).containsAll(symbols).hasSize(525);
+        verify(yahoo,never()).fundamentals(anyString());
     }
 
     @Test

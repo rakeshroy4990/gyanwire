@@ -125,7 +125,8 @@ test('03-B reveal and hide updates tax quantities and keeps the public quote', a
   await toggle.click();
   await expectPrivateValuesHidden(page);
   await page.getByRole('tab', { name: 'Stock Plan & Next Steps' }).click();
-  await page.getByRole('button', { name: /#1 RELIANCE/ }).click();
+  await page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' })
+    .getByRole('button', { name: /^RELIANCE(?:\s|$)/ }).click();
   await expect(page.getByText('Long-Term Growth Power', { exact: true })).toBeVisible();
   await expectPrivateValuesHidden(page);
   await expect(page.locator('body')).toContainText('₹1,400');
@@ -133,7 +134,9 @@ test('03-B reveal and hide updates tax quantities and keeps the public quote', a
 
 test('03-C switching the signed-in user during a memo load clears the previous portfolio', async ({ page }) => {
   await openDeepAnalysis(page, { holdings: [privateHolding] });
-  await expect(page.getByRole('button', { name: /#1 RELIANCE/ })).toBeVisible();
+  const holding = page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' })
+    .getByRole('button', { name: /^RELIANCE(?:\s|$)/ });
+  await expect(holding).toBeVisible();
   await page.getByRole('tab', { name: 'Ask AI & Market Mood' }).click();
 
   let releaseMemo;
@@ -157,6 +160,7 @@ test('03-C switching the signed-in user during a memo load clears the previous p
   const memoResponse = page.waitForResponse('**/api/analytics/deep-memo');
   releaseMemo();
   await memoResponse;
-  await expect(page.getByRole('button', { name: /#1 RELIANCE/ })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Top 5 portfolio holdings by invested amount' })
+    .getByRole('button', { name: /^RELIANCE(?:\s|$)/ })).toHaveCount(0);
   await expect(page.getByText('Previous account memo')).toHaveCount(0);
 });

@@ -32,11 +32,11 @@ final class ResearchCoverage {
             default -> "NO_QUOTE";
         }, List.of("price","session")));
         // These are diagnostic fields, never the sector-specific scoring denominator.
-        var financial = List.of("roe_pct","opm_pct","debt_to_equity","roa_pct","nim","gnpa_pct","profit_margin_pct","ebitda_margin_pct","current_ratio","interest_coverage","annual_roe_pct","annual_profit_margin_pct","annual_operating_margin_pct","annual_debt_to_equity","annual_interest_coverage");
+        var financial = List.of("roe_pct","opm_pct","debt_to_equity","roa_pct","nim","gnpa_pct","profit_margin_pct","ebitda_margin_pct","current_ratio","interest_coverage","annual_roe_pct","annual_profit_margin_pct","annual_operating_margin_pct","annual_debt_to_equity","annual_interest_coverage","vnb_margin","vnb_margin_pct","persistency","persistency_pct","solvency","solvency_ratio","aum_growth_pct","nnpa_pct","cet1_pct","capital_ratio","order_book","order_book_cr");
         var growth = new ArrayList<>(List.of("revenue_yoy_pct","earnings_yoy_pct","nii_yoy_pct","aum_growth_pct","premium_growth_pct"));
         for (String metric : List.of("revenue","profit","eps","operating_income","cfo","fcf","equity"))
             for (int years : List.of(1,3,5)) growth.add("growth_"+metric+"_"+years+"y_pct");
-        var valuation=List.of("pe","trailing_pe","forward_pe","pb","ev_ebitda","eps_ttm","pev");
+        var valuation=List.of("pe","trailing_pe","forward_pe","pb","ev_ebitda","eps_ttm","pev","p_ev","price_to_ev");
         for (String name : List.of("financials","growth","valuation")) {
             List<String> fields = name.equals("growth") ? growth : name.equals("valuation") ? valuation : financial;
             String status = !issuer ? "NO_ISSUER_MATCH" : facts.isEmpty() ? "NO_FILING"

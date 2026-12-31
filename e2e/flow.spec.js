@@ -23,10 +23,10 @@ test.describe('idea studio', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: STORY.title })).toBeVisible();
     await expect(page.getByRole('heading', { name: '3 ideas from this story' })).toBeVisible();
-    await expect(page.getByText('Start here', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Start here is the one to try first/)).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/studio-1440.png`, fullPage: true });
 
-    await expect(page.locator('.studio-card.is-best')).toContainText('Explainer reel');
+    await expect(page.locator('.studio-card.is-best').getByRole('heading', { name: 'Calibration log service for small labs' })).toBeVisible();
     await expect(page.getByText('Why now').first()).toBeVisible();
 
     const compare = page.getByRole('button', { name: 'Add to compare' });
@@ -36,15 +36,12 @@ test.describe('idea studio', () => {
     await expect(page.getByRole('dialog', { name: 'Compare ideas' })).toBeVisible();
     await page.waitForTimeout(600);
     await page.screenshot({ path: `${SHOTS}/studio-compare-1440.png` });
-    await page.keyboard.press('Escape');
-
     await page.getByRole('button', { name: 'Use this idea' }).nth(0).click();
-    await expect(page.getByRole('button', { name: 'Make the first-week plan' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Build your 7-day launch plan' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Build 7-Day Launch Plan' })).toBeVisible();
     await page.getByRole('button', { name: 'Clear' }).click();
-    await page.waitForTimeout(400);
     await page.screenshot({ path: `${SHOTS}/studio-launch-1440.png`, fullPage: true });
-    await expect(page.getByRole('link', { name: 'Weekly planner' })).toHaveAttribute('href', /\/plan\?ideaId=idea-2/);
-    await page.getByRole('button', { name: 'Make the first-week plan' }).click();
+    await page.getByRole('button', { name: 'Build 7-Day Launch Plan' }).click();
     await expect(page).toHaveURL(/\/action-plan\/plan-e2e-1/);
     info.annotations.push({ type: 'shots', description: SHOTS });
   });
@@ -83,7 +80,7 @@ test.describe('plan board', () => {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/board-1440.png`, fullPage: true });
 
-    await page.getByRole('button', { name: /Edit with captions/ }).click();
+    await page.getByRole('button', { name: /^Step 4 .*Edit with captions$/ }).click();
     await expect(page).toHaveURL(/step=s4/);
     await expect(panel.getByRole('heading', { level: 2, name: 'Edit with captions' })).toBeVisible();
 

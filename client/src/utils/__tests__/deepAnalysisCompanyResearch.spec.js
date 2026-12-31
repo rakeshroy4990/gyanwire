@@ -12,9 +12,9 @@ describe('independent company research',()=>{
     const plan={businessType:'unknown',actionAdviceBlocked:true,action:{},ratingSections:[]};
     const result=buildAnalysisSummary({stock,availability:analysisAvailability(stock),plan});
     expect(result.rows.find(r=>r.id==='finance')).toMatchObject({state:'partial',label:'ROE · 55/100',provisional:true,reason:expect.stringContaining('13%')});
-    expect(result.rows.find(r=>r.id==='value')).toMatchObject({state:'partial',label:'Unscored'});
+    expect(result.rows.find(r=>r.id==='value')).toMatchObject({state:'partial',label:'Multiple observed'});
     expect(result.hero.blocked).toBe(true);
-    expect(result.hero.label).toBe('Unrated');
+    expect(result.hero.label).toBe('Evidence needed');
     expect(plan.ratingSections).toEqual([]);
   });
   it('does not treat an absence of sector-specific ratios as a weak company score',()=>{
@@ -62,4 +62,21 @@ describe('independent company research',()=>{
     const stock=sample({roe_pct:10});stock.fundamentals.metricEvidence={};
     expect(currentCompanyObservation(stock,'roe_pct')).toBeNull();
   });
+});
+
+it('shows fresh period-less market multiples as unscored context, not company scores',()=>{
+  const e={source:provider.source,retrievedAt:provider.retrievedAt};
+  const s=sample({pb:2,roe_pct:12,pe:20},{pb:e,roe_pct:e,pe:e});
+  expect(currentCompanyObservation(s,'pb')).toBeNull();
+  const research=buildCompanyResearch(s,'insurer');
+  expect(research.finance).toEqual([]);
+  expect(research.value.map(c=>c.title)).toEqual(['P/B']);
+  expect(research.value[0]).toMatchObject({score:null,period:null,plainMeaning:expect.stringContaining('reporting period not supplied')});
+  expect(buildCompanyResearch(s,'general').value.map(c=>c.title)).toEqual(['Provider P/E','P/B']);
+  s.fundamentals.metricEvidence.pb={...e,retrievedAt:'2026-12-01T10:00:00Z'};
+  expect(buildCompanyResearch(s,'insurer').value).toEqual([]);
+});
+
+it('shows alternate insurer metric aliases as dated research only',()=>{
+  expect(buildCompanyResearch(sample({vnb_margin:15,persistency:88,solvency:1.8}),'insurer').finance.map(c=>c.headlineValue)).toEqual(['15%','88%','1.8x']);
 });

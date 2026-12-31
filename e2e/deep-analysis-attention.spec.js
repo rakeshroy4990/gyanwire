@@ -21,9 +21,12 @@ for (const width of [320,390,430,1280,1440]) {
     await priorities.getByRole('button',{name:/Show all/}).click();
     await expect(priorities.locator('.priority')).toHaveCount(5);
     await page.getByRole('button',{name:'Toggle peer availability'}).click();
-    await expect(priorities.locator('.attention-count[data-da-status="unknown"]')).toContainText('1');
-    await priorities.locator('.priority').filter({hasText:'Peer standing'}).click();
-    await expect(page.locator('#analysis-standing')).toBeFocused();
+    await expect(priorities.locator('.attention-count')).toHaveCount(3);
+    await expect(priorities.locator('.priority').filter({hasText:'Peer standing'})).toHaveCount(0);
+    const standing=page.locator('[aria-controls="analysis-standing"]');
+    await expect(standing).toContainText('Peer evidence only');
+    await standing.click();
+    await expect(page.locator('#analysis-standing')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Switch theme'}).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
@@ -32,15 +35,14 @@ for (const width of [320,390,430,1280,1440]) {
     await expect(priorities.locator('.attention-count[data-da-status="critical"]')).toContainText('0');
   });
 }
-test('priority opens the exact missing-data section on the full page',async({page})=>{
+test('a stock with missing company data has no gap count or empty detail section',async({page})=>{
   await page.goto('/__fixtures__/comparison-entry.html');
   await page.getByRole('combobox',{name:/Search Indian stocks/}).fill('HDFC');
   await page.getByRole('option',{name:/HDFCBANK/}).click();
   const priorities=page.getByRole('region',{name:'Analysis priorities'});
-  await priorities.getByRole('button',{name:/Show all/}).click();
-  await priorities.locator('.priority').filter({hasText:'Financial health'}).click();
-  await expect(page.locator('#analysis-gaps')).toBeVisible();
-  await expect(page.locator('#analysis-gaps .gap-evidence').filter({hasText:'Financial health'})).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#analysis-gaps')).toBeHidden();
+  await expect(priorities.locator('.attention-count')).toHaveCount(3);
+  await expect(page.getByText(/Data gaps/i)).toHaveCount(0);
+  await expect(priorities.locator('.priority').filter({hasText:'Financial health'})).toHaveCount(0);
+  await expect(page.locator('[aria-controls="analysis-finance"]')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Stock verdict and next step summary'})).toContainText('HDFCBANK');
 });

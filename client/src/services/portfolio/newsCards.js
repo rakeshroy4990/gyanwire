@@ -1,4 +1,4 @@
-const DIVIDEND = /\b(dividend|ex-dividend|ex dividend|record date|buyback)\b/i;
+const DIVIDEND = /\b(dividend|ex-dividend|ex dividend|record date)\b/i;
 const RESULTS = /\b(results|quarterly|quarter|profit|guidance|merger|acquisition|downgrade|upgrade)\b/i;
 const ORDER = /\b(order win|wins order|bags order|contract awarded|order|contract|capex|expansion)\b/i;
 
@@ -37,16 +37,17 @@ function exDate(symbol, events) {
 }
 
 /** One news card: which holding it touches, what kind of story, and the single next step. */
-export function newsCards(stories, facts, events = []) {
+export function newsCards(stories, facts, events = [], today = new Date().toISOString().slice(0,10)) {
   return (stories || []).map((story) => {
     const row = holdingFor(story, facts?.rows);
     const kind = storyKind(story?.title);
-    const event = kind === 'dividend' && row ? exDate(row.symbol || row.id, events) : null;
+    const event = kind === 'dividend' && row ? exDate(row.symbol || row.id, events.filter(event => event.date >= today)) : null;
     return {
       title: story?.title || '',
       url: story?.url || '',
       summary: story?.summary || '',
       source: story?.source || '',
+      publishedAt: story?.publishedAt || '',
       kind,
       holding: row?.symbol || row?.name || '',
       holdingId: row?.id || '',

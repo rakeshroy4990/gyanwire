@@ -1,4 +1,6 @@
 <script setup>
+import DisclosureEnd from './DisclosureEnd.vue';
+import IndustryPeerUniverse from './IndustryPeerUniverse.vue';
 import {computed} from 'vue';
 import AnalysisStatus from './AnalysisStatus.vue';
 import {ratingStatus} from '../../utils/deepAnalysisStatus.js';
@@ -11,8 +13,10 @@ const rank=computed(()=>peerRankSummary(props.check));
 </script>
 
 <template>
-  <p v-if="check.comparisonRows?.length===1 && check.comparisonRows[0].current">{{ check.comparisonRows[0].symbol }} · No verified comparable companies available yet. Check the reporting periods.</p>
-  <div v-else-if="check.comparisonRows?.length"  class="standing-comparison" aria-label="Same-sector peer comparison">
+  <IndustryPeerUniverse v-if="check.peerUniverse?.rows?.length" :universe="check.peerUniverse"/>
+  <p v-if="check.comparisonRows?.length===1 && check.comparisonRows[0].current">{{ check.comparisonRows[0].symbol }} · No common peer scoring panel yet. Company observations are not a relative rank.</p>
+  <div v-else-if="check.comparisonRows?.length && (!check.peerUniverse || check.comparisonRows.some(row=>!row.current && row.peerScore!=null))"  class="standing-comparison" aria-label="Same-sector peer comparison">
+    <h4 v-if="check.peerUniverse?.rows?.length>1" class="standing-sector">Scored comparison sample</h4>
     <p v-if="check.comparisonSector" class="standing-sector">{{ check.comparisonSector }}<template v-if="check.peerClassification"> · {{ check.peerClassification.industry }} · <a :href="check.peerClassification.sourceUrl" target="_blank" rel="noopener noreferrer">Source</a></template></p>
     <div v-if="rank" class="standing-note"><AnalysisStatus :status="rank.status" :label="(rank.tied?'Tied ':'')+'#'+rank.rank+' of '+rank.total+' · Top '+Math.ceil(rank.top)+'%'"/> · Comparable displayed sample<p v-if="rank.metrics.length">{{ rank.metrics.map(m=>m.label+' #'+m.rank+'/'+m.total).join(' · ') }}</p></div>
     <div v-if="check.switchDecision" class="standing-decision">
@@ -60,14 +64,14 @@ const rank=computed(()=>peerRankSummary(props.check));
               <small v-else-if="row.peerClassification">Direct peer</small>
               <small v-else-if="row.referenceOnly">Reference peer</small>
             </th>
-            <td><AnalysisStatus :status="ratingStatus(row.current ? row.currentScore : row.peerScore)" :label="(row.current ? row.currentScore : row.peerScore)==null?'Not available':(row.current ? row.currentScore : row.peerScore)+'/100'" :provisional="check.provisional"/></td>
-            <td>
+            <td :data-label="check.provisional ? 'Research score' : 'Quality score'"><AnalysisStatus :status="check.provisional?'info':ratingStatus(row.current ? row.currentScore : row.peerScore)" :label="(row.current ? row.currentScore : row.peerScore)==null?'Not available':(row.current ? row.currentScore : row.peerScore)+'/100'" :provisional="check.provisional"/></td>
+            <td data-label="Gap vs current">
               <span v-if="row.current">Baseline</span>
               <strong v-else-if="row.gap != null" :class="row.gap > 0 ? 'standing-positive' : row.gap < 0 ? 'standing-negative' : ''">{{ row.gap > 0 ? '+' : '' }}{{ row.gap }} pts</strong>
               <span v-else>Not available</span>
               <small v-if="!row.current && row.currentScore != null">vs {{ row.currentScore }}/100</small>
             </td>
-            <td>
+            <td data-label="Valuation">
               <template v-if="row.valuation">
                 <strong>{{ row.valuation.label }} {{ row.valuation.value.toFixed(2) }}x</strong>
                 <small v-if="row.valuationGapPct != null">{{ row.valuationGapPct > 0 ? '+' : '' }}{{ row.valuationGapPct.toFixed(1) }}% multiple vs current</small>
@@ -75,7 +79,7 @@ const rank=computed(()=>peerRankSummary(props.check));
               </template>
               <span v-else>Not available</span>
             </td>
-            <td>
+            <td data-label="Business comparison">
               <span v-if="row.current">Comparison baseline</span>
               <template v-else-if="row.gap != null">
                 <span v-if="row.strongerMetrics?.length" class="standing-positive">Better: {{ row.strongerMetrics.join(', ') }}</span>
@@ -107,9 +111,10 @@ const rank=computed(()=>peerRankSummary(props.check));
         </div>
         <span v-else>Not available</span>
       </div>
-    </details>
+    <DisclosureEnd/>
+      </details>
     <p v-if="check.comparisonRows.length === 1" class="standing-note" role="status">No verified comparable companies available yet. The selected stock remains visible.</p>
-    <p v-else-if="check.comparisonRows.length < 4" class="standing-note">Only {{ check.comparisonRows.length - 1 }} relevant comparator(s) available.</p>
+    <p v-else-if="check.comparisonRows.length < 4" class="standing-note">Only {{ check.comparisonRows.length - 1 }} comparator(s) in this scoring sample.</p>
     <p v-if="check.provisional" class="standing-note">{{ check.statusLabel }}</p>
     <p v-else-if="check.peerClassification" class="standing-note">Related businesses are context only, excluded from industry valuation and rank.</p>
     <p v-else class="standing-note">Rank requires a common metric panel; valuation snapshots are separate from business quality.</p>
@@ -143,4 +148,7 @@ const rank=computed(()=>peerRankSummary(props.check));
 .standing-details { font-size: .78rem; border: 1px solid var(--line, #8883); border-radius: .4rem; padding: .55rem; }
 .standing-details summary { cursor: pointer; font-weight: 600; }
 .standing-evidence { display: grid; gap: .3rem; padding: .65rem 0; border-bottom: 1px solid var(--line, #8883); }
+@media(max-width:640px){
+  .standing-comparison{min-width:0;gap:10px}.standing-table-wrap{overflow:visible;min-width:0}.standing-table{display:block;width:100%;font-size:13px}.standing-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.standing-table tbody{display:grid;gap:8px}.standing-table tr{display:grid;padding:10px;border:1px solid var(--line,#8884);border-radius:10px;min-width:0}.standing-table th[scope=row]{font-size:14px;padding:4px 0 8px;border-bottom:1px solid var(--line,#8884)}.standing-table td{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:4px 8px;padding:6px 0;border:0;text-align:left;overflow-wrap:anywhere}.standing-table td::before{content:attr(data-label);color:var(--ink-soft);font-size:12px;font-weight:600;grid-row:1 / span 3}.standing-table td>*{grid-column:2}.standing-table td{align-items:start}.standing-current{border-color:var(--accent)!important}.standing-decision{padding:10px}.standing-note{font-size:13px}
+}
 </style>

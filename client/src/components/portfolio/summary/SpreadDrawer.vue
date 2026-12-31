@@ -2,7 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { formatINR } from '../../../services/portfolio/summaryCopy.js';
 import { buildSpreadDrawerState } from '../../../services/portfolio/spread/spreadDrawerModel.js';
-import StockIdeaDetail from './StockIdeaDetail.vue';
+import { useRatedCandidates } from '../../../composables/useRatedCandidates.js';
+import { useTickertapeBook } from '../../../composables/useTickertapeBook.js';
+import { useShareMarket } from '../../../composables/useShareMarket.js';
+import { RouterLink } from 'vue-router';
+import { useRupeePrivacy } from '../../../composables/useRupeePrivacy.js';
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -15,14 +19,16 @@ const emit = defineEmits(['close']);
 const closeBtn = ref(null);
 const panelRef = ref(null);
 const listRef = ref(null);
-const rowRefs = ref({});
-const detail = ref(null);
-const listScrollTop = ref(0);
 
+const { profile } = useShareMarket();
+const { book } = useTickertapeBook();
+const { rupees } = useRupeePrivacy();
+const ratings = useRatedCandidates(computed(() => props.open && book.value === "shares"), computed(() => props.model.spread?.heldSymbols || []), computed(() => props.model.spread?.extraHoldingsCount || props.model.extraHoldingsCount || 50));
 const state = computed(() => buildSpreadDrawerState({
   model: props.model,
   stockRouteName: props.stockRouteName,
   watchlistAddFn: null,
+  recommendations: ratings.result.value,
 }));
 
 let previousOverflow = '';
@@ -38,40 +44,14 @@ function lockScroll(lock) {
 }
 
 function close() {
-  detail.value = null;
   emit('close');
-}
-
-function setRowRef(symbol, el) {
-  if (el) rowRefs.value[symbol] = el;
-  else delete rowRefs.value[symbol];
-}
-
-async function openDetail(row) {
-  // TODO(detail-step-5): analyst route exists but lacks insight/sector-growth contract — use drawer detail
-  if (listRef.value) listScrollTop.value = listRef.value.scrollTop;
-  detail.value = {
-    symbol: row.symbol,
-    name: row.name || row.symbol,
-    sector: row.sector || '',
-    reason: row.why || row.reason || '',
-  };
-}
-
-async function backToList() {
-  const symbol = detail.value?.symbol;
-  detail.value = null;
-  await nextTick();
-  if (listRef.value) listRef.value.scrollTop = listScrollTop.value;
-  rowRefs.value[symbol]?.focus?.();
 }
 
 function onKey(event) {
   if (!props.open) return;
   if (event.key === 'Escape') {
     event.preventDefault();
-    if (detail.value) backToList();
-    else close();
+    close();
     return;
   }
   if (event.key !== 'Tab' || !panelRef.value) return;
@@ -94,7 +74,6 @@ function onKey(event) {
 watch(() => props.open, async (open) => {
   lockScroll(open);
   if (open) {
-    detail.value = null;
     await nextTick();
     closeBtn.value?.focus?.();
   }
@@ -120,23 +99,10 @@ onUnmounted(() => {
         class="spread-drawer"
         role="dialog"
         aria-modal="true"
-        :aria-labelledby="detail ? 'stock-idea-title' : 'spread-drawer-title'"
+        aria-labelledby="spread-drawer-title"
       >
-        <template v-if="detail">
-          <div class="spread-drawer__detail">
-            <StockIdeaDetail
-              :symbol="detail.symbol"
-              :name="detail.name"
-              :sector="detail.sector"
-              :reason="detail.reason"
-              @back="backToList"
-            />
-          </div>
-        </template>
-
-        <template v-else>
           <header class="spread-drawer__head">
-            <h2 id="spread-drawer-title">Where to put {{ state.titleAmount }}</h2>
+            <h2 id="spread-drawer-title">Position-size illustration</h2>
             <button
               ref="closeBtn"
               type="button"
@@ -147,11 +113,11 @@ onUnmounted(() => {
           </header>
 
           <div class="spread-drawer__body">
-            <p class="spread-drawer__how">{{ state.howWeGot }}</p>
+            <p class="spread-drawer__how">This estimates how much additional capital would bring your largest holding down to the {{ state.capPct }}% soft cap. It is a sizing example, not an instruction to invest this amount.</p>
 
             <div class="spread-drawer__strip">
-              <p>{{ state.extraHoldingsCount }} new holdings</p>
-              <p>About {{ formatINR(state.perHoldingInr) }} each</p>
+              <p><strong>{{ rupees(state.titleAmount) }}</strong> estimated additional capital to reach the soft cap</p>
+              <p>Scenario only: split across {{ state.extraHoldingsCount }} positions at about {{ rupees(formatINR(state.perHoldingInr)) }} each</p>
               <p v-if="state.perHoldingWasCapped">
                 Capped so no holding goes above {{ state.capPct }}%.
               </p>
@@ -162,9 +128,13 @@ onUnmounted(() => {
               class="spread-drawer__honesty"
             >{{ state.honestyNote }}</p>
 
-            <h3>Ideas to research</h3>
-            <p class="spread-drawer__sub">Not in your portfolio today. Spread across different sectors.</p>
+            <template v-if="book === 'shares'">
+            <h3>Gyanwire’s highest rated new shares</h3>
+            <p class="spread-drawer__sub">These are the highest saved balanced Gyanwire recommendations above 70/100, excluding shares you already hold. They are research candidates, not personalized buys; review each in Deep Analysis and check sector fit before acting.</p>
 
+            <p v-if="ratings.loading.value" role="status">Checking verified market ratings…</p>
+            <p v-else-if="ratings.error.value" role="alert">{{ ratings.error.value }} <button @click="ratings.load">Retry</button></p>
+            <p v-else-if="state.candidates.length">{{ state.candidates.length }} stock{{ state.candidates.length === 1 ? '' : 's' }} passed the checks. Review each one before making any decision; the remaining scenario positions have no suggested stock.</p>
             <ul
               v-if="state.candidates.length"
               ref="listRef"
@@ -172,33 +142,30 @@ onUnmounted(() => {
               :class="{ 'is-scroll': state.candidates.length > 8 }"
             >
               <li v-for="row in state.candidates" :key="row.symbol" class="spread-drawer__row">
-                <button
-                  type="button"
-                  class="spread-drawer__main"
-                  :ref="(el) => setRowRef(row.symbol, el)"
-                  @click="openDetail(row)"
-                >
+                <RouterLink class="spread-drawer__main" :to="{ name: profile.routes.deepAnalysis, query: { symbol: row.symbol } }" @click="close">
                   <span class="spread-drawer__line1">
                     <strong>{{ row.symbol }}</strong>
-                    <span v-if="row.name && row.name !== row.symbol">{{ row.name }}</span>
+                    <span v-if="row.companyName && row.companyName !== row.symbol">{{ row.companyName }}</span>
                   </span>
                   <span class="spread-drawer__line2">
-                    <span class="spread-drawer__sector">{{ row.sector }}</span>
+                    <span class="spread-drawer__sector">{{ row.sector || "Sector unavailable" }}</span>
                   </span>
-                  <span class="spread-drawer__why"><strong>Why. </strong>{{ row.why || row.reason }}</span>
+                  <span class="spread-drawer__why">Gyanwire recommendation {{ row.overallRating }}/100 · Deep Analysis {{ row.deepAnalysisRating }}/100<template v-if="row.priceHistoryAsOf"> · Price history through {{ row.priceHistoryAsOf }}</template></span>
                   <span class="spread-drawer__chevron" aria-hidden="true">›</span>
-                </button>
+                        <span>Open Deep Analysis</span>
+                </RouterLink>
               </li>
             </ul>
-            <p v-else class="spread-drawer__empty">
-              No new ideas to show from your stock list. Try adding stocks from your own research.
+            <p v-else-if="!ratings.loading.value && !ratings.error.value" class="spread-drawer__empty">
+              No new share currently passes Gyanwire’s saved recommendation threshold. The position count and rupee split above are only a sizing illustration.
             </p>
+            </template>
+            <p v-else>Stock ratings do not apply to your mutual fund book. No fund recommendations are available here.</p>
           </div>
 
           <footer class="spread-drawer__foot">
             <p class="spread-drawer__disclaimer">Informational only. Not investment advice.</p>
           </footer>
-        </template>
       </aside>
     </div>
   </Teleport>
@@ -274,7 +241,7 @@ onUnmounted(() => {
 
 .spread-drawer__body {
   padding: 16px 20px 24px;
-  overflow: hidden;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;

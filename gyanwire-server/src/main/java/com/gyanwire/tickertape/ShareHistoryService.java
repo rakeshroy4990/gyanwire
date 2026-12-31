@@ -102,6 +102,7 @@ public class ShareHistoryService {
             row.put("side", event.side());
             row.put("quantity", event.quantity());
             row.put("price", event.price());
+            row.put("priceBasis", event.price() == null ? "unknown" : (event.sourceId() != null && !event.sourceId().isBlank() ? "fill" : "estimated"));
             row.put("pnl", event.pnl());
             row.put("recordedAt", event.recordedAt() == null ? null : event.recordedAt().toString());
             rows.add(row);

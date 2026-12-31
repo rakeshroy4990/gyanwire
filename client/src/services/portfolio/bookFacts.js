@@ -65,8 +65,8 @@ function perShareYearly(raw, dividendPerShare) {
   const mapped = dividendPerShare
     ? num(dividendPerShare[bareSymbol(raw.symbol)] ?? dividendPerShare[raw.symbol])
     : null;
-  const rate = own != null && own > 0 ? own : mapped;
-  if (rate == null || rate <= 0) return null;
+  const rate = own != null && own >= 0 ? own : mapped;
+  if (rate == null || rate < 0) return null;
   return qty * rate;
 }
 
@@ -130,7 +130,9 @@ export function buildBookFacts({
     const fromShares = kind === 'fund' ? null : perShareYearly(raw, dividendPerShare);
     const fromYield = yieldRatio != null ? value * yieldRatio : null;
     priced.push({
-      id,
+      id: kind === 'share' && raw.exchange ? [symbol, raw.exchange, raw.isin || ''].join('|') : id,
+      exchange: kind === 'share' ? raw.exchange || '' : '',
+      isin: kind === 'share' ? raw.isin || '' : '',
       symbol: kind === 'fund' ? '' : symbol,
       name: String(raw.name || '').trim(),
       kind,
@@ -144,6 +146,7 @@ export function buildBookFacts({
       dayRupees,
       dividendYield: yieldRatio,
       dividendRupees: saved != null ? saved : (fromShares != null ? fromShares : fromYield),
+      dividendBasis: saved != null || fromShares != null ? "Per-share estimate" : fromYield != null ? "Provider yield estimate" : null,
     });
   }
 

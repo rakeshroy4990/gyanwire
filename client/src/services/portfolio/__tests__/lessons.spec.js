@@ -23,9 +23,10 @@ describe('lessonsFor', () => {
         verb: 'lesson',
       }],
     }, {
+      today:'2026-12-01',
       events: [{ symbol: 'INFY', kind: 'ex-dividend', date: '2026-12-20', label: 'Ex-dividend' }],
     });
-    expect(lesson.body).toBe('About ₹18,400 a year is last year’s dividend times today’s value.');
+    expect(lesson.body).toBe('Estimated annual income: ₹18,400 (provider estimate). This is not a guaranteed payment or the amount already received.');
     expect(lesson).toMatchObject({
       step: 'calendar',
       stepLabel: 'Add the ex-date',

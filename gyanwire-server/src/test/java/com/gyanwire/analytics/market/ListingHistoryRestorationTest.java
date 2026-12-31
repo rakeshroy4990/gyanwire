@@ -79,6 +79,27 @@ class ListingHistoryRestorationTest {
         recentLong.put("end_date", DAY.minusDays(8).toString());
         assertFalse(MarketAnalyticsService.preferListingHistory(recentLong,recentShort,DAY));
     }
+    @Test void verifiedButShortArchiveStillRequestsLongerQualifiedHistory() {
+        @SuppressWarnings("unchecked") var provider = (ObjectProvider<YahooChartService>) mock(ObjectProvider.class);
+        var yahoo = mock(YahooChartService.class);
+        when(provider.getIfAvailable()).thenReturn(yahoo);
+        var input = new LinkedHashMap<>(archive("BSE",864));
+        input.put("trading_days",32);
+        input.put("start_date",DAY.minusDays(47).toString());
+        input.put("coverage",Map.of("basis","TOTAL_RETURN","missingArchives",0));
+        var bars = IntStream.range(0,250).mapToObj(i -> {
+            var row = new LinkedHashMap<String,Object>(candle(864));
+            row.put("date",DAY.minusDays((249-i)*2L).toString());
+            row.put("close",864d); row.put("splitAdjustedClose",864d);
+            return (Map<String,Object>)row;
+        }).toList();
+        when(yahoo.bars("500001.BO",3650)).thenReturn(new YahooChartService.ChartRead(bars,false));
+        var result = service(saved(865),provider).restoreListingAnalysis(input,"A","500001",null,10,DAY);
+        assertEquals(250,result.get("trading_days"));
+        assertEquals("BSE",result.get("exchange"));
+        assertFalse(MarketAnalyticsService.insufficientMarketHistory(result,10));
+    }
+
     @Test void incompleteOrConflictingQualifiedSeriesCannotReplaceArchive() {
         assertFalse(MarketAnalyticsService.matchesQualifiedArchive(List.of(candle(865)),List.of(candle(864)),false));
         assertFalse(MarketAnalyticsService.matchesArchive(List.of(),List.of(candle(864)),true));

@@ -134,6 +134,7 @@ function rowFrom(raw) {
     dayChange,
     dayChangeRatio: dayPoints == null ? null : dayPoints / 100,
     sector: String(raw.sector || '').trim(),
+    sectorDirectoryOnly: raw.sectorDirectoryOnly === true,
     assetClass: assetClassOf(raw),
     beta: num(raw.beta),
     dividendYield: num(raw.dividendYield ?? raw.dividend_yield),
@@ -156,7 +157,12 @@ function mergeRows(rows) {
     prev.pnl = prev.pnl == null && row.pnl == null ? null : (prev.pnl || 0) + (row.pnl || 0);
     prev.dayChange = prev.dayChange == null && row.dayChange == null ? null : (prev.dayChange || 0) + (row.dayChange || 0);
     prev.trades.push(...row.trades);
-    if (prev.sector && row.sector && prev.sector !== row.sector) prev.sector = '';
+    // A verified directory match cannot be recovered by a ticker-only fallback
+    // if another listing with the same ticker is missing or conflicts.
+    if (prev.sectorDirectoryOnly || row.sectorDirectoryOnly) {
+      if (prev.sector !== row.sector) prev.sector = '';
+      prev.sectorDirectoryOnly = true;
+    } else if (prev.sector && row.sector && prev.sector !== row.sector) prev.sector = '';
     else prev.sector = prev.sector || row.sector;
     prev.name = prev.name || row.name;
     if (prev.assetClass && row.assetClass && prev.assetClass !== row.assetClass) prev.assetClass = 'other';

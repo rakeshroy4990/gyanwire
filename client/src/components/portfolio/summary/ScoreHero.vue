@@ -44,9 +44,10 @@ defineExpose({ focusCalcButton });
       </div>
       <h2>{{ headline }}</h2>
       <p class="hs-hero__support">{{ support }}</p>
+      <p class="hs-hero__support">This score measures portfolio structure, not the quality of each company.</p>
       <div class="hs-hero__actions">
         <button type="button" class="hs-btn hs-btn--primary" @click="scrollToNextSteps">
-          See my 3 next steps
+          See review steps
         </button>
         <button
           ref="calcButton"

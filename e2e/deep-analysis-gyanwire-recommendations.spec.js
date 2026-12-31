@@ -49,6 +49,10 @@ const INFY_10Y = {
 async function mockDeepAnalysis(page) {
   await page.route('**/api/analytics/**', (route) => route.fulfill(ok({})));
   await page.route('**/api/analytics/symbols', (route) => route.fulfill(ok(['RELIANCE', 'INFY'])));
+  await page.route('**/api/analytics/symbols/resolve**', (route) => {
+    const symbol = new URL(route.request().url()).searchParams.get('q')?.toUpperCase() || 'INFY';
+    return route.fulfill(ok({ unique: true, matches: [{ symbol, companyName: symbol }] }));
+  });
   await page.route('**/api/analytics/stocks/**/10y**', (route) => {
     const url = route.request().url();
     route.fulfill(ok(url.includes('/INFY/') ? INFY_10Y : RELIANCE_10Y));
@@ -80,6 +84,15 @@ async function mockDeepAnalysis(page) {
   await page.route('**/api/integrations/tickertape/**', (route) => route.fulfill(ok({})));
 }
 
+async function selectStockPlan(page, symbol) {
+  const search = page.getByRole('combobox', { name: /Search Indian stocks/ });
+  await search.fill(symbol);
+  const suggestion = page.getByRole('option', { name: new RegExp(`^${symbol}\\b`) });
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
+  await expect(page.getByRole('heading', { name: 'Rating by core area' })).toBeVisible();
+}
+
 test('Find Strong Stocks shows Gyanwire Recommendations above 70 and Open Plan', async ({ page }) => {
   await mockSignedIn(page);
   await mockDeepAnalysis(page);
@@ -109,6 +122,7 @@ test('changing taste on the Stock Plan makes the next recommendations load use t
   await mockDeepAnalysis(page);
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
+  await selectStockPlan(page, 'INFY');
   await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: 'Careful & Steady' }).click();
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   const carefulRecs = page.waitForRequest((req) => req.url().includes('/api/analytics/recommendations') && req.url().includes('riskStyle=careful'));
@@ -122,7 +136,8 @@ test('Open Plan from recommendations uses the 10-year Stock Plan window', async 
   await mockDeepAnalysis(page);
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
 
-  await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '5 years' }).click();
+  await selectStockPlan(page, 'INFY');
+  await page.getByRole('group', { name: 'Stock Plan filters' }).getByRole('button', { name: '5 years', exact: true }).click();
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
   const table = page.getByRole('table').filter({ hasText: 'Overall rating' });
@@ -171,7 +186,7 @@ test('an existing Find Strong Stocks preset still runs the fundamental screener'
   const screenerCall = page.waitForRequest((req) => req.url().includes('/api/analytics/screener') && req.method() === 'POST');
   await page.getByRole('button', { name: 'Fast-Growing Steady Companies' }).click();
   await screenerCall;
-  await expect(page.getByText('matching companies based on reported business numbers')).toBeVisible();
+  await expect(page.getByRole('table').filter({ hasText: 'Yearly Sales (₹ Cr)' })).toBeVisible();
 });
 
 test('Gyanwire Recommendations empty state says no company is above 70', async ({ page }) => {
@@ -201,10 +216,11 @@ test('a failed Gyanwire Recommendations load does not keep the fundamental scree
   }));
   await page.goto('/share-market/kite/deep-analysis?layout=classic');
   await page.getByRole('tab', { name: 'Find Strong Stocks' }).click();
-  await expect(page.getByText('matching companies based on reported business numbers')).toBeVisible();
+  const screener = page.getByRole('table').filter({ hasText: 'Yearly Sales (₹ Cr)' });
+  await expect(screener).toBeVisible();
   await page.getByRole('button', { name: 'Gyanwire Recommendations' }).click();
   await expect(page.getByRole('alert')).toContainText('Unable to score recommendations right now.');
-  await expect(page.getByText('matching companies based on reported business numbers')).toHaveCount(0);
+  await expect(screener).toHaveCount(0);
   await expect(page.getByRole('table').filter({ hasText: 'Yearly Sales' })).toHaveCount(0);
 });
 

@@ -1,4 +1,5 @@
 <script setup>
+import DisclosureEnd from './DisclosureEnd.vue';
 import { computed } from 'vue';
 import AnalysisStatus from './AnalysisStatus.vue';
 import {checkStatus,relativeMultiple} from '../../utils/deepAnalysisDetailStatus.js';
@@ -92,13 +93,13 @@ const relative=computed(()=>relativeMultiple(chart.value));
           <div class="mini-score"><div class="meter" aria-hidden="true"><div :data-da-status="checkStatus(metric)" :style="{width:Math.max(0,Math.min(100,metric.score))+'%'}"/></div>
             <AnalysisStatus :status="checkStatus(metric)" :label="metric.score+'/100'" :provisional="metric.provisional"/></div>
         </template>
-        <AnalysisStatus v-else status="unknown" :label="metric.signal?metric.signal+' · Unscored':'Unscored'"/>
+        <AnalysisStatus v-else status="unknown" :label="metric.signal || 'Reported figure'"/>
       </div>
     </div>
     <details v-if="usable.length || row.method" class="research-disclosure">
       <summary>Evidence &amp; sources <span v-if="metrics.length>primary.length"> · +{{ metrics.length-primary.length }} metrics</span></summary>
       <div v-if="metrics.length>primary.length" class="additional-metrics">
-        <div v-for="metric in metrics.slice(primary.length)" :key="metric.id"><span>{{ shortTitle(metric) }}</span><strong>{{ metric.headlineValue }} <AnalysisStatus :status="checkStatus(metric)" :label="band(metric)?metric.score+'/100':'Unscored'" :provisional="metric.provisional"/></strong></div>
+        <div v-for="metric in metrics.slice(primary.length)" :key="metric.id"><span>{{ shortTitle(metric) }}</span><strong>{{ metric.headlineValue }} <AnalysisStatus :status="checkStatus(metric)" :label="band(metric)?metric.score+'/100':'Reported figure'" :provisional="metric.provisional"/></strong></div>
       </div>
       <div v-if="comparisons.length>1" class="additional-metrics">
         <div v-for="other in comparisons.slice(1)" :key="other.type+other.metric"><span>{{ other.label }} · {{ other.type==='history'?'Own history':'Peer comparison' }}</span><strong>{{ unit(other.current) }} vs {{ unit(other.median) }} <AnalysisStatus :status="relativeMultiple(other)?.status" :label="relativeMultiple(other)?.label"/></strong></div>
@@ -122,8 +123,10 @@ const relative=computed(()=>relativeMultiple(chart.value));
           <p v-if="metric.exampleSentence">{{ metric.exampleSentence }}</p>
           <a v-if="metric.comparisonSourceUrl" :href="metric.comparisonSourceUrl">Comparison filing</a>
         </div>
+      <DisclosureEnd/>
       </details>
-    </details>
+    <DisclosureEnd/>
+      </details>
   </div>
 </template>
 

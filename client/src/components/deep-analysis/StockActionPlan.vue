@@ -4,7 +4,8 @@ import {checkBadgeStatus,checkStatus} from '../../utils/deepAnalysisDetailStatus
 import {actionStatus,zoneStatus,taxTimingStatus,checklistStatus,observedDirection,ratingStatus,regimeStatus} from '../../utils/deepAnalysisWorkspaceStatus.js';
 import FinancialGrowthCard from './FinancialGrowthCard.vue';
 import StandingPeerComparison from './StandingPeerComparison.vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
+import SectionExit from './SectionExit.vue';
 import { Info } from '@lucide/vue';
 import AppDrawer from '../ui/AppDrawer.vue';
 import AnalystTargetsCard from './AnalystTargetsCard.vue';
@@ -24,6 +25,7 @@ const YEAR_OPTIONS = [20, 15, 10, 5, 3, 1];
 
 const props = defineProps({
   compact: Boolean,
+  analysisSummary: { type: Object, default: null },
   plan: { type: Object, default: null },
   financialGrowth: { type: Object, default: null },
   sectorAgg: { type: Object, default: null },
@@ -79,6 +81,14 @@ function toggleSection(key) {
   const open = !openSections.value[key];
   if (props.compact) openSections.value = {};
   openSections.value[key] = open;
+}
+
+async function closeSubsection(key, event) {
+  const trigger = event.currentTarget.closest('section')?.querySelector('.section-head__trigger');
+  openSections.value[key] = false;
+  await nextTick();
+  trigger?.focus({preventScroll:true});
+  trigger?.scrollIntoView({block:'start'});
 }
 
 const comfortProfile = computed(
@@ -144,6 +154,10 @@ function formatCapTier(raw) {
   if (upper === 'MID' || upper === 'MIDCAP') return 'Mid-size company';
   if (upper === 'SMALL' || upper === 'SMALLCAP') return 'Small company';
   return raw || 'All sizes';
+}
+
+function sectionObservation(id) {
+  return props.analysisSummary?.rows?.find(row=>row.id===id);
 }
 
 function isScored(item) {
@@ -371,11 +385,13 @@ function weightTitle(plan, id) {
         </article>
       </div>
       </div>
+      <SectionExit v-if="openSections.hero" title="Position details" label="Collapse section" :sticky="!compact" @close="closeSubsection('hero',$event)"/>
     </section>
 
     <StockForecastCard
       v-if="!compact && stockForecast && stockForecast.symbol === plan.symbol"
       :view="stockForecast"
+      :rating-enabled="!plan.isSampleData && (!analysisSummary || Boolean(sectionObservation('outlook')?.sectionRating))"
     />
 
     <AnalystTargetsCard
@@ -442,7 +458,7 @@ function weightTitle(plan, id) {
               Applicable checks: {{ plan.overallRating.coverageUsed }} / {{ plan.overallRating.coverageApplicable }} checks.
             </span>
             <span v-if="plan.overallRating?.score == null && plan.overallRating?.missingCheckTitles?.length" class="overall-rating__basis">
-              Still unscored: {{ plan.overallRating.missingCheckTitles.join(', ') }}.
+              Evidence still needed: {{ plan.overallRating.missingCheckTitles.join(', ') }}.
             </span>
           </div>
         </aside>
@@ -476,7 +492,9 @@ function weightTitle(plan, id) {
                 </p>
               </div>
               <AnalysisStatus v-if="isScored(section)" :status="ratingStatus(section.score)" :label="scoreLabel(section.score).label" :provisional="section.provisional"/>
+              <AnalysisStatus v-else-if="sectionObservation(section.id)?.sectionRating && section.id !== 'growth'" :status="sectionObservation(section.id).sectionRating.status" :label="sectionObservation(section.id).sectionRating.label" :provisional="sectionObservation(section.id).sectionRating.provisional"/>
               <AnalysisStatus v-else-if="section.checks.length" status="unknown" :label="section.labelText || 'Not enough data'"/>
+              <p v-if="!isScored(section) && sectionObservation(section.id)?.sectionRating && section.id !== 'growth'" class="rating-section__coverage">{{ sectionObservation(section.id).reason }}</p>
               <p v-if="section.coverageApplicable > 0" class="rating-section__coverage">
                 {{ section.hasUnscoredReportedChecks ? `Reported ${section.reportedChecksCount} / ${section.coverageApplicable} · Scored ${section.coverageLabel}` : `Coverage ${section.coverageLabel}` }}
               </p>
@@ -494,7 +512,7 @@ function weightTitle(plan, id) {
               <article v-for="check in section.checks" :key="check.id" class="check-card" :class="{ 'check-card--standing': check.id === 'peerRank' }">
                 <div class="check-card__top">
                   <strong>{{ check.title }}</strong>
-                  <AnalysisStatus :status="checkBadgeStatus(check)" :label="check.statusLabel || (isScored(check)?check.score+'/100':'Unscored')" :provisional="check.provisional"/>
+                  <AnalysisStatus :status="checkBadgeStatus(check)" :label="check.statusLabel || (isScored(check)?check.score+'/100':(check.hasData?'Reported figure':'Evidence needed'))" :provisional="check.provisional"/>
                 </div>
                 <div v-if="isScored(check)" class="score-bar-row">
                   <div class="score-track" role="img" :aria-label="`${check.title}: ${check.score} out of 100`">
@@ -502,7 +520,7 @@ function weightTitle(plan, id) {
                   </div>
                   <span class="score-num">{{ check.score }}/100</span>
                 </div>
-                <p v-else-if="check.hasData && check.status === 'ok'" class="score-unscored">Reported figure, unscored</p>
+                <p v-else-if="check.hasData && check.status === 'ok'" class="score-unscored">Reported figure · rating basis incomplete</p>
                 <p v-if="check.headlineValue !== check.statusLabel" class="check-card__headline">{{ check.headlineValue }}</p>
                 <p class="check-card__meaning">{{ check.plainMeaning }}</p>
                 <StandingPeerComparison v-if="check.id === 'peerRank'" :check="check" :values-hidden="valuesHidden" />
@@ -513,6 +531,7 @@ function weightTitle(plan, id) {
               <StockDividendCard
                 v-if="section.id === 'finance' && dividendQuote"
                 :quote="dividendQuote"
+                :section-rating="sectionObservation('dividend')?.sectionRating"
                 :plan="plan"
                 :values-hidden="valuesHidden"
               />
@@ -520,6 +539,7 @@ function weightTitle(plan, id) {
           </article>
         </div>
       </div>
+      <SectionExit v-if="openSections.rating" title="Stock rating" label="Collapse section" :sticky="!compact" @close="closeSubsection('rating',$event)"/>
     </section>
 
     <!-- 3. Visual Price Zones Map -->
@@ -612,6 +632,7 @@ function weightTitle(plan, id) {
           No buy, hold, or sell bands. Price history only.
         </p>
       </div>
+      <SectionExit v-if="openSections.zones" title="Price zones" label="Collapse section" :sticky="!compact" @close="closeSubsection('zones',$event)"/>
     </section>
 
     <!-- 3b. Staggered Buy & Profit-Booking Plan -->
@@ -755,6 +776,7 @@ function weightTitle(plan, id) {
           </li>
         </ol>
       </div>
+      <SectionExit v-if="openSections.staggered" title="Staggered strategy" label="Collapse section" :sticky="!compact" @close="closeSubsection('staggered',$event)"/>
     </section>
 
     <!-- 4. Exact Step-by-Step Next Actions -->
@@ -834,6 +856,7 @@ function weightTitle(plan, id) {
           </div>
         </li>
       </ol>
+      <SectionExit v-if="openSections.steps" title="Next actions" label="Collapse section" :sticky="!compact" @close="closeSubsection('steps',$event)"/>
     </section>
 
     <!-- 6. Before You Place Any Order: Tax, Safety & Change-My-Mind Checklist -->
@@ -872,6 +895,7 @@ function weightTitle(plan, id) {
         </ul>
         <p v-else class="deep-disclosure">No checks triggered for this stock.</p>
       </div>
+      <SectionExit v-if="openSections.guardrails" title="Safety and tax checks" label="Collapse section" :sticky="!compact" @close="closeSubsection('guardrails',$event)"/>
     </section>
 
     <AppDrawer
@@ -915,7 +939,7 @@ function weightTitle(plan, id) {
               Applicable checks: {{ plan.overallRating.coverageUsed }} / {{ plan.overallRating.coverageApplicable }} checks.
             </span>
             <span v-if="plan.overallRating?.score == null && plan.overallRating?.missingCheckTitles?.length" class="overall-rating__basis">
-            Still unscored: {{ plan.overallRating.missingCheckTitles.join(', ') }}.
+            Evidence still needed: {{ plan.overallRating.missingCheckTitles.join(', ') }}.
           </span>
         </div>
       </aside>
@@ -927,7 +951,7 @@ function weightTitle(plan, id) {
         <article v-for="check in plan.healthChecks" :key="check.id" class="check-card" :class="{ 'check-card--standing': check.id === 'peerRank' }">
           <div class="check-card__top">
             <strong>{{ check.title }}</strong>
-            <AnalysisStatus :status="checkBadgeStatus(check)" :label="check.statusLabel || (isScored(check)?check.score+'/100':'Unscored')" :provisional="check.provisional"/>
+            <AnalysisStatus :status="checkBadgeStatus(check)" :label="check.statusLabel || (isScored(check)?check.score+'/100':(check.hasData?'Reported figure':'Evidence needed'))" :provisional="check.provisional"/>
           </div>
 
           <div v-if="isScored(check)" class="score-bar-row">
@@ -936,7 +960,7 @@ function weightTitle(plan, id) {
             </div>
             <span class="score-num">{{ check.score }}/100</span>
           </div>
-          <p v-else-if="check.hasData && check.status === 'ok'" class="score-unscored">Reported figure, unscored</p>
+          <p v-else-if="check.hasData && check.status === 'ok'" class="score-unscored">Reported figure · rating basis incomplete</p>
 
           <p v-if="check.headlineValue !== check.statusLabel" class="check-card__headline">{{ check.headlineValue }}</p>
           <p class="check-card__meaning">{{ check.plainMeaning }}</p>

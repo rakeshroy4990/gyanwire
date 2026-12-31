@@ -22,12 +22,18 @@ export function historicalRiskWarning({stock, availability, plan, row}) {
   };
 }
 
+// Missing and inapplicable sections contain no usable section evidence. Keep
+// partial evidence and actionable failures; loading can resolve in place.
+export function analysisRowsForDisplay(rows=[]) {
+  return rows.filter(row=>!['missing','unsupported'].includes(row.state));
+}
+
 export function buildAnalysisAttention(rows=[], {warnings=[],positionRisk}={}) {
-  const counts={positive:0,concern:0,critical:0,gaps:0,informational:0,provisional:0};
+  const counts={positive:0,concern:0,critical:0,informational:0,provisional:0};
   const observations=[];
   const byTarget=new Map(warnings.map(w=>[w.target,w]));
-  for (const row of rows) {
-    if (row.provisional) counts.provisional++;
+  for (const row of analysisRowsForDisplay(rows)) {
+    if (row.provisional && row.status!=='unknown') counts.provisional++;
     const warning=byTarget.get(row.id);
     if (warning) {
       counts.critical++;
@@ -38,20 +44,21 @@ export function buildAnalysisAttention(rows=[], {warnings=[],positionRisk}={}) {
     if (status==='positive') counts.positive++;
     else if (status==='weak'||status==='mixed') counts.concern++;
     else if (status==='critical') counts.critical++;
-    else if (status==='unknown') counts.gaps++;
+    // Unknown means no defensible conclusion, not a problem the investor can fix.
+    else if (status==='unknown') continue;
     else {counts.informational++;continue;}
     observations.push({id:row.id,target:row.id,status,title:row.title,
       reason:[row.label,row.reason].filter(Boolean).join(' · '),provisional:row.provisional});
   }
   if (positionRisk && !positionRisk.hidden) {
     const {status,label,weight,cap,excess}=positionRisk;
-    if (status==='critical'||status==='mixed'||status==='unknown') {
-      counts[status==='critical'?'critical':status==='mixed'?'concern':'gaps']++;
+    if (status==='critical'||status==='mixed') {
+      counts[status==='critical'?'critical':'concern']++;
       observations.unshift({id:'portfolio-exposure',target:'portfolio-risk',status,title:'Portfolio exposure',
         reason:weight==null?label:`${weight} of portfolio · ${cap} configured limit${status==='critical'?' · Excess '+excess:''}`});
-    } else counts.informational++;
+    } else if (status!=='unknown') counts.informational++;
   }
-  const order={critical:0,weak:1,mixed:2,unknown:3,positive:4};
+  const order={critical:0,weak:1,mixed:2,positive:3};
   observations.sort((a,b)=>(order[a.status]??5)-(order[b.status]??5));
   return {counts,observations};
 }

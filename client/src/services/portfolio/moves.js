@@ -152,10 +152,10 @@ export const MOVES = [
     text(ctx) {
       const gap = gapToCap(ctx);
       const names = Math.max(1, gap.names || 1);
-      return `Your book has ${ctx.holdings} stocks, so ${list(this.symbols(ctx))} carry large weights. Adding about ${names} positions, or directing new money elsewhere, brings them toward 7% without selling. About ${rupeeWhole(gap.newMoney)} of new money.`;
+      return `Your book has ${ctx.holdings} stocks, so ${list(this.symbols(ctx))} carry large weights. Illustration: directing ${rupeeWhole(gap.newMoney)} of additional capital elsewhere could dilute these weights without selling. ${names} slots are hypothetical, not assessed companies.`;
     },
     reason(ctx) {
-      return `A book with ${ctx.holdings} names cannot keep every holding at 7%.`;
+      return `Current weights exceed the configured concentration guideline.`;
     },
     researchPrompt(ctx) {
       return `This book has ${ctx.holdings} holdings, so ${list(this.symbols(ctx))} look large. Which other names or funds would you consider before changing the size of the winners?`;

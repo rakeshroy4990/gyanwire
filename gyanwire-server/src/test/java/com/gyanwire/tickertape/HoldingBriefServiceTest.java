@@ -157,6 +157,7 @@ class HoldingBriefServiceTest {
         assertThat(row.get("name")).isEqualTo("Infosys Limited");
         assertThat(row.get("target")).isEqualTo("1193");
         assertThat(row.get("median")).isEqualTo("1100");
+        assertThat(row).containsEntry("targetSource", "Moneycontrol").containsEntry("medianSource", "Stock Analysis");
         assertThat(row.get("consensus")).isEqualTo("Outperform");
         assertThat(row.get("analysts")).isEqualTo("41");
         @SuppressWarnings("unchecked")

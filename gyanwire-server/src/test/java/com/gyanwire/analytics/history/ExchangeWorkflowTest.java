@@ -46,6 +46,8 @@ class ExchangeWorkflowTest {
                 var base=Path.of("src/main/resources/db/migration");
                 jdbc.execute(Files.readString(base.resolve("V61__duckdb_analytics_catalog.sql")).split("CREATE TABLE IF NOT EXISTS feature_catalog")[0]);
                 jdbc.execute(Files.readString(base.resolve("V68__exchange_history.sql")));
+                jdbc.execute(Files.readString(base.resolve("V70__issuer_industry_master.sql")));
+                jdbc.execute(Files.readString(base.resolve("V71__issuer_peer_benchmarks.sql")));
                 jdbc.execute(Files.readString(base.resolve("V66__lake_dataset_origin.sql")));
                 var storage=new LocalLakeStorage(props);
                 var lake=new HistoryLake(db,storage);

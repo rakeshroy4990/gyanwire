@@ -19,7 +19,7 @@ function withReference(holdings, reference, resolveSector) {
   return (holdings || []).map((row) => {
     const symbol = String(row?.symbol || row?.tradingsymbol || '').trim();
     const sector = String(
-      row?.sector || lookup(reference?.sectors, symbol) || resolveSector(symbol) || '',
+      row?.sectorDirectoryOnly ? (row.sector || '') : (row?.sector || lookup(reference?.sectors, symbol) || resolveSector(symbol) || ''),
     ).trim();
     const name = String(row?.name || lookup(reference?.names, symbol) || '').trim();
     const beta = row?.beta != null && row.beta !== '' ? row.beta : lookup(reference?.betas, symbol);
@@ -286,6 +286,7 @@ export function portfolioInsights({
       value: row.value,
       pnl: row.pnl,
       sector: row.sector,
+      ...(row.sectorDirectoryOnly ? { sectorDirectoryOnly: true } : {}),
     })),
   };
 }

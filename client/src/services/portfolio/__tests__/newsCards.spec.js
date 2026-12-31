@@ -37,6 +37,7 @@ describe('newsCards', () => {
       [{ title: 'INFY dividend record date set', source: 'Tickertape' }],
       facts,
       [{ symbol: 'INFY', kind: 'ex-dividend', date: '2026-12-20', label: 'Ex-dividend' }],
+      '2026-12-01',
     );
     expect(card).toMatchObject({
       kind: 'dividend',

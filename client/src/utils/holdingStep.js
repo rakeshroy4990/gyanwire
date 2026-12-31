@@ -17,7 +17,7 @@ export function holdingStepTo(row, { book, routes } = {}) {
   if (book === 'funds') {
     return { name: routes.learn, query: { fund: row.id } };
   }
-  return { name: routes.analyst, params: { symbol: row.symbol } };
+  return { name: routes.analyst, params: { symbol: row.symbol }, ...(row.exchange ? {query:{exchange:row.exchange, ...(row.isin ? {isin:row.isin} : {})}} : {}) };
 }
 
 /** Share Step copy. Funds keep the book-fact verb. */

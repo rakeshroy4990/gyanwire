@@ -25,6 +25,8 @@ public class QuantJobCliRunner implements ApplicationRunner {
     private com.gyanwire.analytics.history.ExchangeSync exchangeSync;
     @org.springframework.beans.factory.annotation.Autowired
     private com.gyanwire.analytics.history.MarketReferenceImport referenceImport;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.gyanwire.analytics.history.IndustryClassificationSync industrySync;
     private final AnalyticsProperties props;
     private final QuantJobDispatcher dispatcher;
 
@@ -51,6 +53,15 @@ public class QuantJobCliRunner implements ApplicationRunner {
             }
         }
         log.info("QuantJobCliRunner starting job={} mode={}", jobName, props.getRuntimeMode());
+        if ("exchange-industry-sync".equals(jobName)) {
+            if(!"true".equals(params.get("allow_nse_quotes")))throw new IllegalArgumentException("Confirm authorized use of the NSE quote source with allow_nse_quotes:true");
+            log.info("Exchange industry sync: {}",industrySync.sync(params.containsKey("taxonomy")?java.nio.file.Path.of(params.get("taxonomy")):null,Integer.parseInt(params.getOrDefault("limit","50"))));
+            return;
+        }
+        if ("exchange-industry-audit".equals(jobName)) {
+            log.info("Exchange industry coverage: {}",referenceImport.industryCoverage());
+            return;
+        }
         if ("exchange-reference".equals(jobName)) {
             referenceImport.load(java.nio.file.Path.of(java.util.Objects.requireNonNull(params.get("directory"))));
             return;

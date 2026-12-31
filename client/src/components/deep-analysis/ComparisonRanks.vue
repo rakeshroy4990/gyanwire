@@ -1,4 +1,6 @@
 <script setup>
+import DisclosureEnd from './DisclosureEnd.vue';
+import SectionExit from './SectionExit.vue';
 import { nextTick, computed, ref, watch } from 'vue';
 import AnalysisStatus from './AnalysisStatus.vue';
 import { ratingStatus } from '../../utils/deepAnalysisStatus.js';
@@ -20,13 +22,22 @@ watch(pair,async values=>{
   }
 });
 const sheet=ref(null);
+const rankRoot=ref(null);
+async function closePair() {
+  const selectedSymbols = [...pair.value];
+  pair.value=[];
+  await nextTick();
+  const checkbox = Array.from(rankRoot.value?.querySelectorAll('input[type=checkbox]') || []).find(el=>selectedSymbols.includes(el.value));
+  checkbox?.focus({preventScroll:true});
+  checkbox?.scrollIntoView({block:'center'});
+}
 const selected=computed(()=>pair.value.map(s=>props.rows.find(r=>r.symbol===s)).filter(Boolean));
 const groups=computed(()=>{
   const buckets=new Map();
   for(const row of props.rows){
     const key=row.rank?'verified':row.researchGroup || 'unranked';
     if(!buckets.has(key)) buckets.set(key,{key,title:row.rank?'Verified ranking':
-      row.researchGroup ? row.researchLabel+' · comparable checks' : 'Unranked research',members:[]});
+      row.researchGroup ? row.researchLabel+' · comparable checks' : 'No common rating basis',members:[]});
     buckets.get(key).members.push(row);
   }
   return [...buckets.values()].map(g=>{
@@ -55,7 +66,7 @@ const metricRows=computed(()=>{
 });
 </script>
 <template>
-<div v-if="rows.length" class="ranks">
+<div v-if="rows.length" ref="rankRoot" class="ranks">
   <div class="bar">
     <strong v-if="complete && rows[0].rank" class="leader">Highest rated · {{ rows.filter(r=>r.rank===1).map(r=>r.symbol).join(' and ') }} · {{ rows[0].score }}/100</strong>
     <strong v-else>{{ complete?'Research only':'Waiting for results' }}</strong>
@@ -81,7 +92,7 @@ const metricRows=computed(()=>{
         <div><small>Weight / exposure</small><AnalysisStatus :status="metricCell(r,'exposure').status" :label="metricCell(r,'exposure').label"/><small v-if="!hiddenValues">{{ metricCell(r,'exposure').detail }}</small></div>
       </div>
       <div v-if="r.breakdown" class="score-explanation">
-        <div class="basis-title"><strong>What makes up {{ displayScore(r) }}/100?</strong><small v-if="r.researchScore!=null">{{ r.breakdown.kind==='market'?'Price history & risk only':r.breakdown.kind==='core'?'Market + common financial metrics':'Includes provisional provider data' }}</small></div>
+        <div class="basis-title"><strong>What makes up {{ displayScore(r) }}/100?</strong><small v-if="r.researchScore!=null">{{ r.breakdown.kind==='market'?'Price history & risk only':r.breakdown.kind==='core'?'Market + common financial metrics':r.breakdown.kind==='limited_metric'?'Single financial metric only':r.breakdown.kind==='limited_growth'?'Business growth only':r.breakdown.kind==='limited_market'?'Available market checks only':'Includes provisional provider data' }}</small></div>
         <div v-for="stage in r.breakdown.stages" :key="stage.label" class="stage">
           <div class="stage-title">{{ stage.label }} · <AnalysisStatus :status="ratingStatus(stage.score)" :label="stage.score+'/100'" :provisional="r.researchScore!=null"/> <span v-if="r.breakdown.stages.length>1"> · {{ stage.share }}% of rating</span><span v-if="r.breakdown.kind==='market' || r.breakdown.kind==='core'"> · {{ stage.factors.length }}/{{ stage.label==='Market checks'?5:3 }} scored</span></div>
           <div class="factors">
@@ -98,7 +109,8 @@ const metricRows=computed(()=>{
           <p v-if="r.breakdown.stages.length>1">{{ r.breakdown.stages.map(s=>s.score+' × '+s.share+'%').join(' + ') }} → {{ r.breakdown.score }}/100</p>
           <p>Weights are normalized over scored factors in each group. Points are score × weight, displayed rounded.</p>
           <p v-if="r.breakdown.missing?.length">Excluded checks: {{ r.breakdown.missing.join(', ') }}.</p>
-        </details>
+        <DisclosureEnd/>
+      </details>
       </div>
       <p v-if="r.researchScore!=null || !r.rank" class="caveat">{{ r.plan?.overallRating?.summary }} <template v-if="r.breakdown?.kind==='market'">Company financials and valuation are excluded from this research score.</template></p>
       <div class="bar">
@@ -115,13 +127,14 @@ const metricRows=computed(()=>{
         <p>One-year trend only · {{ pct(r.trend?.pct) }} · Low confidence</p>
         <p v-if="r.targets?.status==='ready' && !r.targets.historicalOnly">Analyst estimates · {{ r.targets.asOf }} · {{ r.targets.figures.map(f=>f.label+' '+f.value).join(' · ') }}</p>
         <p v-else>No eligible dated analyst range</p>
-        <p v-for="c in r.plan?.healthChecks" :key="c.id">{{ c.title }} · {{ c.headlineValue || c.statusLabel || 'Missing' }} · {{ c.score==null?'Unscored':c.score+'/100' }} {{ c.period }}</p>
+        <p v-for="c in r.plan?.healthChecks" :key="c.id">{{ c.title }} · {{ c.headlineValue || c.statusLabel || 'Missing' }} · {{ c.score==null?(c.hasData?'Reported figure':'Evidence needed'):c.score+'/100' }} {{ c.period }}</p>
         <p v-for="m in r.fact?.snapshot" :key="m.label">{{ m.label }} {{ m.value }} · {{ m.observation }} · {{ m.source }}</p>
+      <DisclosureEnd/>
       </details>
     </article>
   </template>
-  <section v-if="selected.length===2" @keydown.esc="pair=[]" ref="sheet" class="pair" aria-label="Head to head">
-    <div class="bar"><strong>Head to head</strong><button @click="pair=[]">Close details</button></div>
+  <section v-if="selected.length===2" @keydown.esc="closePair" ref="sheet" class="pair" aria-label="Head to head">
+    <div class="bar"><strong>Head to head</strong><button @click="closePair">Close details</button></div>
     <div class="duo"><strong v-for="r in selected" :key="r.symbol">{{ r.symbol }} · {{ r.stock.end_date }}</strong></div>
     <div class="duo" v-for="(checks,i) in metricRows" :key="i">
       <div v-for="(c,j) in checks" :key="j"><template v-if="c">
@@ -132,6 +145,7 @@ const metricRows=computed(()=>{
     </div>
     <div v-if="!metricRows.length" class="duo"><div v-for="r in selected" :key="r.symbol">{{ r.available.history }} · {{ r.stock.source }}
       <p v-for="m in r.fact?.snapshot" :key="m.label">{{ m.label }} {{ m.value }} · {{ m.observation }} · {{ m.source }}</p></div></div>
+    <SectionExit title="Head to head" label="Close head to head" @close="closePair"/>
   </section>
 </div>
 </template>

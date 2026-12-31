@@ -5,7 +5,7 @@ import { usePortfolioReference } from '../../composables/usePortfolioReference.j
 import { useRupeePrivacy } from '../../composables/useRupeePrivacy.js';
 import { useTickertapeBook } from '../../composables/useTickertapeBook.js';
 import { downloadExDividendCalendar } from '../../services/portfolio/exDividendCalendar.js';
-import { bookDividendTotal, savedDividendEstimate } from '../../services/portfolio/reference.js';
+import { bookDividendCoverage, bookDividendTotal, savedDividendEstimate } from '../../services/portfolio/reference.js';
 import { rupeeWhole } from '../../services/portfolio/metrics.js';
 import { pickOverviewStep } from '../../services/portfolio/overviewStep.js';
 import { buildNextStepCards } from '../../services/portfolio/summaryCopy.js';
@@ -58,6 +58,23 @@ const bookHoldings = computed(() => {
 
 const savedTotal = computed(() => bookDividendTotal(reference.value, bookHoldings.value));
 
+const coverage = computed(() => bookDividendCoverage(reference.value, bookHoldings.value));
+
+const dividendIssues = computed(() => {
+  if (showingSaved.value) {
+    return [
+      ...coverage.value.missing.map((row) => ({ ...row, dividendStatus: 'unavailable' })),
+      ...coverage.value.noPayout.map((row) => ({ ...row, dividendStatus: 'no-payout' })),
+    ];
+  }
+  const live = liveDividend.value || {};
+  return [
+    ...(live.missing || []).map((row) => ({ ...row, dividendStatus: 'unavailable' })),
+    ...(live.payers || []).filter((row) => Number(row.yearly) === 0)
+      .map((row) => ({ ...row, dividendStatus: 'no-payout' })),
+  ];
+});
+
 const showingSaved = computed(() => savedTotal.value != null);
 
 const dividend = computed(() => {
@@ -73,32 +90,34 @@ const dividendText = computed(() => {
   if (showingSaved.value) return rupees(rupeeWhole(savedTotal.value));
   const live = Number(liveDividend.value?.yearly);
   if (Number.isFinite(live) && live > 0) return rupees(rupeeWhole(live));
-  return 'No dividend yet';
+  return 'Dividend data unavailable';
 });
 
 const dividendNote = computed(() => {
-  // Skip notes come from the live pass; hide them while the strip still shows the last save.
-  if (showingSaved.value) return '';
-  const skipped = liveDividend.value?.skipped;
-  if (!skipped) return '';
-  const noun = skipped === 1 ? 'holding' : 'holdings';
-  return `We could not find a dividend for ${skipped} ${noun}.`;
+  const count = dividendIssues.value.length;
+  if (!count) return '';
+  const noun = count === 1 ? 'holding' : 'holdings';
+  return `No payout or dividend data for ${count} ${noun}.`;
 });
 
-const missingYield = computed(() => (showingSaved.value ? [] : (liveDividend.value?.missing || [])));
+const missingYield = computed(() => dividendIssues.value);
 
 const events = computed(() => props.view?.extras?.events || []);
 
 const facts = computed(() => [
   dayText.value ? { key: 'day', label: 'Today', value: dayText.value } : null,
   investedText.value ? { key: 'invested', label: 'Total invested', value: investedText.value } : null,
-  dividendText.value ? { key: 'dividend', label: 'Dividends / year', value: dividendText.value, note: dividendNote.value } : null,
+  dividendText.value ? { key: 'dividend', label: 'Estimated dividends / year', value: dividendText.value, note: dividendNote.value } : null,
 ].filter(Boolean));
 
 function openDividend() {
   const saved = savedTotal.value;
   if (saved != null && saved > 0) {
     dividendOpen.value = true;
+    return;
+  }
+  if (dividendIssues.value.length) {
+    yieldOpen.value = true;
     return;
   }
   if (showingSaved.value) return;

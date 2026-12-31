@@ -150,3 +150,45 @@ test('10 changing stocks clears a delayed assistant answer',async()=>{
   await pending;
   expect(a.ragAnswer.value).toBeNull();
 });
+
+test('peer background updates preserve available rows, retry failed polls and stop after completion', async () => {
+  vi.useFakeTimers();
+  try {
+    const cached = {symbol:'A',found:true,fundamentals:{pe:12},peerRefreshStatus:'complete'};
+    const missing = {symbol:'B',found:true,peerRefreshStatus:'queued'};
+    const enriched = {...missing,peerRefreshStatus:'complete',fundamentals:{pb:2}};
+    fetchSavedStockPeers.mockReset().mockResolvedValueOnce([cached,missing])
+      .mockRejectedValueOnce(new Error('temporary failure')).mockResolvedValueOnce([cached,enriched]);
+    const analytics=useQuantAnalytics();
+    await analytics.loadPeerStocks([],10,{symbol:'SELF',listingId:1});
+    expect(analytics.peerStocks.value).toEqual([cached,missing]);
+    expect(analytics.loading.value).toBe(false);
+    expect(analytics.peerState.value).toBe('ready');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(analytics.peerStocks.value).toEqual([cached,missing]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(analytics.peerStocks.value).toEqual([cached,enriched]);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fetchSavedStockPeers).toHaveBeenCalledTimes(3);
+    analytics.clearStockSelection();
+  } finally { vi.useRealTimers(); }
+});
+
+test('switching stocks cancels background peer updates',async()=>{
+  vi.useFakeTimers();
+  try {
+    const old=deferred();
+    const analytics=useQuantAnalytics();
+    fetchSavedStockPeers.mockReset().mockResolvedValueOnce([{symbol:'A',found:true,peerRefreshStatus:'queued'}])
+      .mockReturnValueOnce(old.promise).mockResolvedValueOnce([{symbol:'B',found:true}]);
+    await analytics.loadPeerStocks(['A']);
+    await vi.advanceTimersByTimeAsync(3000);
+    await analytics.loadPeerStocks(['B']);
+    old.resolve([{symbol:'A',found:true,peerRefreshStatus:'complete'}]);
+    await Promise.resolve();
+    expect(analytics.peerStocks.value).toEqual([{symbol:'B',found:true}]);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fetchSavedStockPeers).toHaveBeenCalledTimes(3);
+    analytics.clearStockSelection();
+  } finally { vi.useRealTimers(); }
+});

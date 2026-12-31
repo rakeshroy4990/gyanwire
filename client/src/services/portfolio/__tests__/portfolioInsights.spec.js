@@ -9,6 +9,7 @@ import {
 import { kiteAccount } from '../../../utils/kiteView.js';
 import { buildBookFacts } from '../bookFacts.js';
 import { portfolioInsights } from '../insights.js';
+import { buildSummaryViewModel } from '../summaryViewModel.js';
 import { measurePortfolio, rupeeWhole, xirr } from '../metrics.js';
 import { pickPersonality } from '../personality.js';
 import { presentStats, visibleMargins } from '../present.js';
@@ -374,6 +375,46 @@ describe('fixtures', () => {
     });
     expect(view.extras.unpriced).toBe(1);
     expect(view.rows.map((row) => row.symbol)).toEqual(['TCS']);
+  });
+});
+
+describe('directory-backed sector coverage', () => {
+  it('does not fill a missing listing match from cached or hardcoded ticker classifications', () => {
+    const view = run({
+      holdings: [
+        holding('HDFCBANK', 100, 90, { sectorDirectoryOnly: true, sector: '' }),
+        holding('TCS', 100, 90, { sectorDirectoryOnly: true, sector: '' }),
+      ],
+      reference: { sectors: { HDFCBANK: 'Private banks', TCS: 'Information technology' } },
+      resolveSector: () => 'Guessed sector',
+    });
+    expect(view.visuals.sectorCoverage).toBe(0);
+    expect(view.score.confidence.level).toBe('Low');
+    expect(view.rows.every(row => !row.sector)).toBe(true);
+    expect(buildSummaryViewModel(view).spread.mappedSectorWeights).toEqual({});
+  });
+
+  it('counts the directory-mapped market value, not the number of tickers', () => {
+    const view = run({
+      holdings: [
+        holding('HDFCBANK', 300, 90, { sectorDirectoryOnly: true, sector: 'Private banks' }),
+        holding('TCS', 100, 90, { sectorDirectoryOnly: true, sector: '' }),
+      ],
+    });
+    expect(view.visuals.sectorCoverage).toBe(0.75);
+    expect(buildSummaryViewModel(view).coveragePct).toBe(75);
+    expect(view.rows.find(row => row.symbol === 'TCS').sector).toBe('');
+  });
+
+  it('does not classify a merged ticker when one of its directory matches is missing', () => {
+    const view = run({
+      holdings: [
+        holding('HDFCBANK', 100, 90, { sectorDirectoryOnly: true, sector: 'Private banks' }),
+        holding('HDFCBANK', 100, 90, { sectorDirectoryOnly: true, sector: '' }),
+      ],
+    });
+    expect(view.visuals.sectorCoverage).toBe(0);
+    expect(view.rows[0].sector).toBe('');
   });
 });
 

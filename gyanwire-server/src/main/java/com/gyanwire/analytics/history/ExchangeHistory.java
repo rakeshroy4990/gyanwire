@@ -13,12 +13,35 @@ public class ExchangeHistory {
     private final JdbcTemplate jdbc;
     private final HistoryLake lake;
     private final MarketAnalyticsService analytics;
+    private final PeerFundamentalsRefresh peerRefresh;
+    @org.springframework.beans.factory.annotation.Autowired
+    public ExchangeHistory(JdbcTemplate jdbc,HistoryLake lake,MarketAnalyticsService analytics,PeerFundamentalsRefresh peerRefresh) {
+        this.jdbc=jdbc; this.lake=lake; this.analytics=analytics; this.peerRefresh=peerRefresh;
+    }
     public ExchangeHistory(JdbcTemplate jdbc,HistoryLake lake,MarketAnalyticsService analytics) {
-        this.jdbc=jdbc; this.lake=lake; this.analytics=analytics;
+        this(jdbc,lake,analytics,new PeerFundamentalsRefresh(analytics));
     }
 
     public List<String> symbols() {
         return jdbc.queryForList("SELECT distinct symbol FROM market_listing ORDER BY symbol",String.class);
+    }
+
+    /** Compact, DB-only directory lookup for an entire portfolio; never calls a market provider. */
+    public List<Map<String,Object>> portfolioDirectory(List<String> symbols) {
+        if (symbols == null) return List.of();
+        var keys = symbols.stream().filter(Objects::nonNull).map(v -> v.trim().toUpperCase(Locale.ROOT))
+                .filter(v -> !v.isBlank() && v.length() <= 80).distinct().limit(100).toList();
+        if (keys.isEmpty()) return List.of();
+        String placeholders = String.join(",", Collections.nCopies(keys.size(), "?"));
+        return jdbc.queryForList("""
+            SELECT m.id AS "listingId", m.symbol, m.venue AS exchange, m.isin, m.company AS "companyName",
+                   m.sector, COALESCE(c.basic_industry,m.industry) AS industry,
+                   c.industry_group AS "industryGroup", c.source_url AS "classificationSource",
+                   c.observed_on AS "classificationDate"
+            FROM market_directory m LEFT JOIN issuer_industry_master c ON c.isin=m.isin
+            WHERE m.delisted_on IS NULL AND m.symbol IN (%s)
+            ORDER BY m.symbol,m.venue,m.id
+            """.formatted(placeholders), keys.toArray());
     }
 
     // Keep expensive archive scans out of the keystroke path. Search only the compact directory.
@@ -89,6 +112,165 @@ public class ExchangeHistory {
         return result;
     }
 
+    /** An imported basic-industry classification is independent of the provider's taxonomy. */
+    private Map<String,Object> industryClassification(Object isin) {
+        if (!(isin instanceof String key) || key.isBlank()) return Map.of();
+        var rows=jdbc.queryForList("""
+            SELECT basic_industry_code AS "industryCode",industry_group AS "group",basic_industry AS industry,
+                   source_url AS "sourceUrl",observed_on AS "observedOn"
+            FROM issuer_industry_master WHERE isin=?
+            """,key);
+        return rows.size()==1 ? rows.get(0) : Map.of();
+    }
+
+    /** One active listing per issuer, preferring regular NSE equity over BSE.
+     * Classification is joined by ISIN, not by provider symbol or availability of figures. */
+    static final String INDUSTRY_PEERS_SQL = """
+        SELECT DISTINCT ON (p.isin) p.*, c.basic_industry_code AS "industryCode",
+          c.industry_group AS "group", c.basic_industry AS "basicIndustry",
+          c.source_url AS "industrySourceUrl", c.observed_on AS "industryObservedOn"
+        FROM issuer_industry_master c JOIN market_directory p ON p.isin=c.isin
+        WHERE c.basic_industry_code=? AND c.isin<>?
+          AND p.delisted_on IS NULL AND p.status NOT IN ('SUSPENDED','DELISTED')
+          AND (p.venue='BSE' OR (p.venue='NSE' AND p.series='EQ'))
+        ORDER BY p.isin, CASE WHEN p.venue='NSE' THEN 0 ELSE 1 END, p.last_seen DESC,p.id
+        """;
+
+    // Explicit contextual relationships are symmetric and exchange-independent.
+    static final String BENCHMARK_PEERS_SQL = """
+        SELECT DISTINCT ON (p.isin) p.*, b.source_url AS "benchmarkSourceUrl",
+            b.observed_on AS "benchmarkObservedOn"
+        FROM issuer_peer_benchmarks b JOIN market_directory p
+          ON p.isin=CASE WHEN b.isin_a=? THEN b.isin_b ELSE b.isin_a END
+        WHERE (b.isin_a=? OR b.isin_b=?) AND p.delisted_on IS NULL
+          AND p.status NOT IN ('SUSPENDED','DELISTED')
+          AND (p.venue='BSE' OR (p.venue='NSE' AND p.series='EQ'))
+        ORDER BY p.isin, CASE WHEN p.venue='NSE' THEN 0 ELSE 1 END,p.last_seen DESC,p.id
+        """;
+
+    // When the imported industry master is incomplete, retain additional
+    // exact directory matches as candidates, without assigning an unsourced code.
+    static final String INDUSTRY_CANDIDATES_SQL = """
+        SELECT DISTINCT ON (p.isin) p.* FROM market_directory p
+        LEFT JOIN issuer_industry_master c ON c.isin=p.isin
+        WHERE p.isin<>? AND c.isin IS NULL AND p.delisted_on IS NULL
+          AND p.status NOT IN ('SUSPENDED','DELISTED')
+          AND (p.venue='BSE' OR (p.venue='NSE' AND p.series='EQ'))
+          AND lower(trim(p.industry))=lower(trim(CAST(? AS varchar)))
+          AND lower(trim(p.sector))=lower(trim(CAST(? AS varchar)))
+        ORDER BY p.isin, CASE WHEN p.venue='NSE' THEN 0 ELSE 1 END,p.last_seen DESC,p.id
+        """;
+
+    private void appendContextPeers(Map<String,Object> selected, List<Map<String,Object>> result,
+                                    List<PeerRefreshEntry> refreshes, LocalDate today) {
+        Object isin=selected.get("isin");
+        if(!(isin instanceof String key)||key.isBlank()) return;
+        for(var candidate:jdbc.queryForList(BENCHMARK_PEERS_SQL,key,key,key)) {
+            // An explicit business-model benchmark overrides direct scoring,
+            // even if the official classification places both in the same category.
+            var existing=result.stream().filter(r->Objects.equals(r.get("isin"),candidate.get("isin"))).findFirst();
+            var peer=existing.orElseGet(()->cachedPeer(candidate,today));
+            peer.put("relatedPeer",true);
+            peer.put("industryMember",false);
+            peer.put("benchmarkPeer",true);
+            peer.put("benchmarkSourceUrl",candidate.get("benchmarkSourceUrl"));
+            peer.put("benchmarkObservedOn",candidate.get("benchmarkObservedOn"));
+            var peerClass=industryClassification(candidate.get("isin"));
+            if(!peerClass.isEmpty()) peer.put("peerClassification",peerClass);
+            if(existing.isEmpty()) {
+                result.add(peer);
+                refreshes.add(new PeerRefreshEntry(candidate,peer));
+            }
+        }
+    }
+
+    private List<Map<String,Object>> industryPeers(Map<String,Object> selected,Map<String,Object> classification) {
+        var candidates=jdbc.queryForList(INDUSTRY_PEERS_SQL,classification.get("industryCode"),selected.get("isin"));
+        var result=new ArrayList<Map<String,Object>>();
+        LocalDate today=LocalDate.now(com.gyanwire.analytics.jobs.TradingCalendarService.IST);
+        var refreshes=new ArrayList<PeerRefreshEntry>();
+        for (var candidate:candidates) {
+            var peer=cachedPeer(candidate,today);
+            peer.put("peerClassification",Map.of("industryCode",candidate.get("industryCode"),
+                    "group",candidate.get("group"),"industry",candidate.get("basicIndustry"),
+                    "sourceUrl",candidate.get("industrySourceUrl"),"observedOn",candidate.get("industryObservedOn")));
+            peer.put("relatedPeer",false);
+            peer.put("industryMember",true);
+            result.add(peer);
+            refreshes.add(new PeerRefreshEntry(candidate,peer));
+        }
+        appendContextPeers(selected,result,refreshes,today);
+        // Exact directory matches not yet imported are useful context rather
+        // than evidence of direct membership. Never silently hide them.
+        var seen=new HashSet<Object>();
+        result.forEach(row->seen.add(row.get("isin")));
+        for(var candidate:jdbc.queryForList(INDUSTRY_CANDIDATES_SQL,selected.get("isin"),classification.get("industry"),classification.get("group"))) {
+            if(!seen.add(candidate.get("isin"))) continue;
+            var peer=cachedPeer(candidate,today);
+            peer.put("relatedPeer",true);
+            peer.put("candidatePeer",true);
+            result.add(peer);
+            refreshes.add(new PeerRefreshEntry(candidate,peer));
+        }
+        // Provider-exact cached peers absent from a partial industry import are
+        // candidates too. Do not accept a conflicting official code or a guessed venue.
+        for(var reference:analytics.cachedTaxonomyCandidates(selected,issuerSymbol(selected))) {
+            var listings="BSE".equals(reference.get("exchange"))?jdbc.queryForList("""
+                SELECT p.* FROM market_directory p LEFT JOIN issuer_industry_master c ON c.isin=p.isin
+                WHERE p.venue='BSE' AND p.symbol=? AND p.isin=? AND c.isin IS NULL
+                  AND p.delisted_on IS NULL AND p.status NOT IN ('SUSPENDED','DELISTED') LIMIT 2
+                """,reference.get("symbol"),reference.get("isin")):jdbc.queryForList("""
+                SELECT p.* FROM market_directory p LEFT JOIN issuer_industry_master c ON c.isin=p.isin
+                WHERE p.venue='NSE' AND p.series='EQ' AND p.symbol=? AND c.isin IS NULL
+                  AND p.delisted_on IS NULL AND p.status NOT IN ('SUSPENDED','DELISTED') LIMIT 2
+                """,reference.get("symbol"));
+            if(listings.size()!=1)continue;
+            var candidate=listings.get(0);
+            if(candidate.get("isin")==null||Objects.equals(candidate.get("isin"),selected.get("isin"))||!seen.add(candidate.get("isin")))continue;
+            var peer=cachedPeer(candidate,today);
+            peer.put("relatedPeer",true);
+            peer.put("candidatePeer",true);
+            result.add(peer);
+            refreshes.add(new PeerRefreshEntry(candidate,peer));
+        }
+        queueRefreshes(refreshes,today);
+        return result;
+    }
+
+    private record PeerRefreshEntry(Map<String,Object> listing,Map<String,Object> row) {}
+    private void queueRefreshes(List<PeerRefreshEntry> entries,LocalDate today) {
+        // Enqueue cache misses before stale-but-populated peers; no issuer is skipped.
+        entries.sort(Comparator.comparing(entry -> !Boolean.TRUE.equals(entry.row().get("referenceOnly"))));
+        for(var entry:entries) {
+            var row=entry.row();
+            row.put("peerRefreshStatus",Boolean.TRUE.equals(row.get("peerRefreshNeeded"))
+                    ?peerRefresh.request(entry.listing(),today):"complete");
+        }
+    }
+
+    private Map<String,Object> cachedPeer(Map<String,Object> candidate,LocalDate today) {
+        var peer=new LinkedHashMap<String,Object>();
+        peer.put("symbol",candidate.get("symbol"));peer.put("isin",candidate.get("isin"));
+        peer.put("exchange",candidate.get("venue"));peer.put("listingId",candidate.get("id"));
+        peer.put("companyName",candidate.get("company"));peer.put("found",true);peer.put("referenceOnly",true);
+        boolean needed=true;
+        try {
+            peer.putAll(analytics.classifiedPeer(candidate,today,false));
+            needed=Boolean.TRUE.equals(peer.getOrDefault("peerRefreshNeeded",peer.get("referenceOnly")));
+        } catch(RuntimeException ignored) { /* membership survives cache failures */ }
+        peer.put("peerRefreshNeeded",needed);
+        return peer;
+    }
+
+    /** Legacy NSE symbol callers also use the directory when the identity is unambiguous. */
+    public Long peerListingId(String symbol) {
+        var rows=jdbc.queryForList("""
+            SELECT id FROM market_directory WHERE symbol=? AND venue='NSE' AND series='EQ'
+              AND delisted_on IS NULL AND status NOT IN ('DELISTED','SUSPENDED') LIMIT 2
+            """,Long.class,symbol.trim().toUpperCase(Locale.ROOT));
+        return rows.size()==1?rows.get(0):null;
+    }
+
     public List<Map<String,Object>> peers(long id) {
         return peers(id, null);
     }
@@ -101,6 +283,8 @@ public class ExchangeHistory {
             if(!classification.isEmpty()) {
                 // Use exact issuer membership, never the provider's conflicting sector.
                 var verified=new ArrayList<Map<String,Object>>();
+                var refreshes=new ArrayList<PeerRefreshEntry>();
+                LocalDate today=LocalDate.now(com.gyanwire.analytics.jobs.TradingCalendarService.IST);
                 for(String isin:IssuerPeerGroups.peerIsins(selectedListing.get("isin"))) {
                     var listings=jdbc.queryForList("""
                         SELECT * FROM market_directory WHERE isin=? AND delisted_on IS NULL
@@ -111,14 +295,19 @@ public class ExchangeHistory {
                     if(listings.isEmpty()) continue;
                     var candidate=listings.get(0);
                     if(listings.stream().filter(l->Objects.equals(l.get("venue"),candidate.get("venue"))).count()!=1) continue;
-                    var peer=analytics.classifiedPeer(candidate,LocalDate.now(com.gyanwire.analytics.jobs.TradingCalendarService.IST));
+                    var peer=cachedPeer(candidate,today);
                     var peerClass=IssuerPeerGroups.classification(isin);
                     peer.put("peerClassification",peerClass);
                     peer.put("relatedPeer",!Objects.equals(classification.get("industry"),peerClass.get("industry")));
                     verified.add(peer);
+                    refreshes.add(new PeerRefreshEntry(candidate,peer));
                 }
+                appendContextPeers(selectedListing,verified,refreshes,today);
+                queueRefreshes(refreshes,today);
                 return verified;
             }
+            var imported=industryClassification(selectedListing.get("isin"));
+            if(!imported.isEmpty()) return industryPeers(selectedListing,imported);
             String issuer = issuerSymbol(selected.get(0));
             if (issuer != null) {
                 // Seed discovery from the exchange directory's exact industry,
@@ -135,26 +324,100 @@ public class ExchangeHistory {
                       AND lower(trim(m.industry)) NOT IN ('','unknown','nse/bse','n/a','na','unclassified','other','-')
                     ORDER BY p.isin,p.last_seen DESC LIMIT 12
                     """,String.class,id);
-                var discovered = analytics.discoverStandingPeers(issuer, sector, references);
-                if (!discovered.isEmpty()) return discovered;
+                var discovered = analytics.discoverCachedStandingPeers(issuer, sector, references);
+                if (!discovered.isEmpty()) return supplementDirectoryPeers(id,discovered,selectedListing);
             } else if ("BSE".equals(selected.get(0).get("venue"))) {
                 var m=selected.get(0);
-                var discovered=analytics.discoverBseStandingPeers(Objects.toString(m.get("symbol"),""),
+                var discovered=analytics.discoverCachedBseStandingPeers(Objects.toString(m.get("symbol"),""),
                         Objects.toString(m.get("bse_code"),""),Objects.toString(m.get("isin"),""));
-                if (!discovered.isEmpty()) return discovered;
+                if (!discovered.isEmpty()) return supplementDirectoryPeers(id,discovered,selectedListing);
             }
         }
+        return supplementDirectoryPeers(id,List.of(),selected.size()==1?selected.get(0):Map.of());
+    }
+
+    private List<Map<String,Object>> supplementDirectoryPeers(long id,List<Map<String,Object>> discovered,Map<String,Object> selected) {
+        // Directory facts are references only unless a complete exact pair is known. No provider availability cap.
         var candidates=jdbc.queryForList("""
-            SELECT DISTINCT ON (p.symbol) p.symbol,p.company AS "companyName",p.venue AS exchange,p.sector,p.industry,
-            p.id AS "listingId",true AS found,true AS "referenceOnly"
+            SELECT DISTINCT ON (p.isin) p.symbol,p.company AS "companyName",p.venue AS exchange,p.sector,p.industry,p.isin,
+            p.id AS "listingId",p.bse_code AS "bseCode",p.status,true AS found,true AS "referenceOnly",true AS "directoryPeer"
             FROM market_directory p JOIN market_directory m ON m.id=?
-            WHERE p.venue=m.venue AND p.symbol<>m.symbol AND p.sector=m.sector
-              AND (m.industry IS NULL OR p.industry=m.industry) AND p.delisted_on IS NULL
-              AND p.sector<>'' AND (p.isin IS NULL OR m.isin IS NULL OR p.isin<>m.isin)
-            ORDER BY p.symbol,p.last_seen DESC LIMIT 12
+            WHERE p.isin IS NOT NULL AND p.isin<>m.isin AND p.delisted_on IS NULL
+              AND p.status NOT IN ('DELISTED','SUSPENDED')
+              AND (p.venue='BSE' OR (p.venue='NSE' AND p.series='EQ'))
+              AND lower(trim(p.sector))=lower(trim(m.sector)) AND lower(trim(p.industry))=lower(trim(m.industry))
+              AND lower(trim(m.industry)) NOT IN ('','unknown','nse/bse','n/a','na','unclassified','other','-')
+              AND lower(trim(m.sector)) NOT IN ('','unknown','nse/bse','n/a','na','unclassified','other','-')
+            ORDER BY p.isin, CASE WHEN p.venue=m.venue THEN 0 ELSE 1 END,p.last_seen DESC,p.id
             """,id);
         LocalDate today=LocalDate.now(com.gyanwire.analytics.jobs.TradingCalendarService.IST);
-        return candidates.stream().map(row->analytics.attachLocalExchangeFacts(row,today)).toList();
+        var result=new ArrayList<Map<String,Object>>(discovered.stream().map(LinkedHashMap::new).toList());
+        var seenIsins=new HashSet<Object>();
+        var seenSymbols=new HashSet<Object>();
+        for(var peer:discovered) {
+            if(peer.get("isin")!=null)seenIsins.add(peer.get("isin"));
+            seenSymbols.add(peer.get("symbol"));
+        }
+        var refreshes=new ArrayList<PeerRefreshEntry>();
+        for(var candidate:candidates) {
+            var existing=result.stream().filter(p->Objects.equals(p.get("isin"),candidate.get("isin"))
+                    || (p.get("isin")==null && "NSE".equals(candidate.get("exchange")) && Objects.equals(p.get("symbol"),candidate.get("symbol")))).findFirst();
+            if(existing.isPresent()) {
+                existing.get().put("directoryPeer",true);
+                var listing=directoryListing(candidate);
+                var enriched=cacheDirectoryPeer(candidate,listing,today);
+                if (enriched.get("fundamentals") instanceof Map<?,?> && !Boolean.TRUE.equals(enriched.get("referenceOnly"))) existing.get().putAll(enriched);
+                else existing.get().put("peerRefreshNeeded",enriched.get("peerRefreshNeeded"));
+                refreshes.add(new PeerRefreshEntry(listing,existing.get()));
+                continue;
+            }
+            if(seenIsins.contains(candidate.get("isin"))||seenSymbols.contains(candidate.get("symbol")))continue;
+            var listing=directoryListing(candidate);
+            var row=cacheDirectoryPeer(candidate,listing,today);
+            result.add(row);
+            refreshes.add(new PeerRefreshEntry(listing,row));
+            seenIsins.add(candidate.get("isin"));seenSymbols.add(candidate.get("symbol"));
+        }
+        appendContextPeers(selected,result,refreshes,today);
+        queueRefreshes(refreshes,today);
+        queueDiscoveredPeers(result,today);
+        return result;
+    }
+
+    /** Provider-taxonomy fallback refreshes only exact, directory-resolved issuers. */
+    private void queueDiscoveredPeers(List<Map<String,Object>> rows,LocalDate today) {
+        for(var row:rows) {
+            if(row.containsKey("peerRefreshStatus") || !Boolean.TRUE.equals(row.get("peerRefreshNeeded"))) continue;
+            try {
+                var listings="BSE".equals(row.get("exchange"))?jdbc.queryForList("""
+                    SELECT * FROM market_directory WHERE symbol=? AND venue='BSE' AND isin=? AND bse_code=?
+                      AND delisted_on IS NULL AND status NOT IN ('SUSPENDED','DELISTED') LIMIT 2
+                    """,row.get("symbol"),row.get("isin"),row.get("bseCode")):jdbc.queryForList("""
+                    SELECT * FROM market_directory WHERE symbol=? AND venue='NSE' AND series='EQ'
+                      AND delisted_on IS NULL AND status NOT IN ('SUSPENDED','DELISTED') LIMIT 2
+                    """,row.get("symbol"));
+                if(listings.size()==1) row.put("peerRefreshStatus",peerRefresh.request(listings.get(0),today));
+            } catch(RuntimeException ignored) { /* cache remains usable */ }
+        }
+    }
+
+    public List<Map<String,Object>> cachedPeersForSymbol(String symbol,String sector) {
+        var rows=new ArrayList<Map<String,Object>>(analytics.discoverCachedStandingPeers(symbol,sector,List.of()).stream().map(LinkedHashMap::new).toList());
+        queueDiscoveredPeers(rows,LocalDate.now(com.gyanwire.analytics.jobs.TradingCalendarService.IST));
+        return rows;
+    }
+
+    private Map<String,Object> directoryListing(Map<String,Object> candidate) {
+        var listing=new LinkedHashMap<>(candidate);
+        listing.put("venue",candidate.get("exchange"));listing.put("id",candidate.get("listingId"));
+        listing.put("company",candidate.get("companyName"));listing.put("bse_code",candidate.get("bseCode"));
+        return listing;
+    }
+
+    private Map<String,Object> cacheDirectoryPeer(Map<String,Object> candidate,Map<String,Object> listing,LocalDate today) {
+        var row=new LinkedHashMap<>(candidate);
+        row.putAll(cachedPeer(listing,today));
+        return row;
     }
 
     public Map<String,Object> analyze(String symbol,Long id,String exchange,int years,LocalDate end) {
@@ -247,6 +510,7 @@ public class ExchangeHistory {
         var restored=analytics.restoreListingAnalysis(archive, Objects.toString(m.get("series"),""),
                 Objects.toString(m.get("bse_code"),""), issuerSymbol(m), span, stop);
         var classification=IssuerPeerGroups.classification(m.get("isin"));
+        if(classification.isEmpty()) classification=industryClassification(m.get("isin"));
         if(classification.isEmpty())return restored;
         var enriched=new LinkedHashMap<>(restored);
         enriched.put("peerClassification",classification);

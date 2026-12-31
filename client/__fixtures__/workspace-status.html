@@ -28,7 +28,15 @@ window.fetch=async (url,options={})=>{
   if(path.endsWith('/resolve'))data={matches:stocks};
   if(path.endsWith('/peers'))data=[];
   if(path.endsWith('/tax-lots'))data={lots:[]};
-  if(path.endsWith('/brief'))data={holdings:stocks.map(s=>({symbol:s.symbol,median:700}))};
+  if(path.endsWith('/brief')) {
+    // Valid current consensus for the privacy/forecast test. The alternate
+    // fixture deliberately omits analyst dates and counts to exercise rejection.
+    const invalidBrief = new URLSearchParams(location.search).get('brief') === 'invalid';
+    data={holdings:stocks.map(s=>({
+      symbol:s.symbol, exchange:s.exchange, isin:s.isin, median:700,
+      ...(invalidBrief ? {} : {asOf:'2026-12-24', analysts:5})
+    }))};
+  }
   if(path.endsWith('/aggregations/sectors'))data={buckets:[
     {sector:'Synthetic positive',cap_tier:'LARGE',stock_count:3,avg_total_return_pct:20,avg_ann_vol_pct:40,total_adv20_cr:0,top_stocks:[{symbol:'CAMS',total_return_pct:15,ann_vol_pct:null,adv20_cr:0}]},
     {sector:'Synthetic decline',cap_tier:'MID',stock_count:4,avg_total_return_pct:-20,avg_ann_vol_pct:20,total_adv20_cr:10},

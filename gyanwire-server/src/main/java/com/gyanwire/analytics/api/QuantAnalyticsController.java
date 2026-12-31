@@ -244,6 +244,16 @@ public class QuantAnalyticsController {
                 .body(StandardApiResponse.success("OK", quote));
     }
 
+    public record PortfolioDirectoryRequest(List<String> symbols) {}
+
+    @PostMapping("/portfolio/directory")
+    public ResponseEntity<StandardApiResponse<List<Map<String,Object>>>> portfolioDirectory(
+            @RequestBody PortfolioDirectoryRequest request) {
+        requireAuthenticatedUser();
+        return ResponseEntity.ok(StandardApiResponse.success("OK",
+                history == null ? List.of() : history.portfolioDirectory(request.symbols())));
+    }
+
     @GetMapping("/aggregations/sectors")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> sectorAggregation() {
         requireAuthenticatedUser();
@@ -255,8 +265,11 @@ public class QuantAnalyticsController {
             @RequestParam(required = false) List<String> symbols, @RequestParam(defaultValue = "10") int years,
             @RequestParam(required=false) Long listingId, @RequestParam(required = false) String selectedSymbol, @RequestParam(required = false) String sector) {
         requireAuthenticatedUser();
-        if (listingId!=null) return ResponseEntity.ok(StandardApiResponse.success("OK",history.peers(listingId,sector)));
+        if (listingId!=null) return ResponseEntity.ok().header("Cache-Control", "no-store").body(StandardApiResponse.success("OK",history.peers(listingId,sector)));
         if (selectedSymbol != null && !selectedSymbol.isBlank()) {
+            Long resolved=history==null?null:history.peerListingId(selectedSymbol);
+            if(resolved!=null) return ResponseEntity.ok().header("Cache-Control", "no-store").body(StandardApiResponse.success("OK",history.peers(resolved,sector)));
+            if(history!=null) return ResponseEntity.ok().header("Cache-Control", "no-store").body(StandardApiResponse.success("OK",history.cachedPeersForSymbol(selectedSymbol,sector)));
             return ResponseEntity.ok(StandardApiResponse.success("OK",
                     marketAnalytics.discoverStandingPeers(selectedSymbol, sector, symbols == null ? List.of() : symbols)));
         }
@@ -279,9 +292,17 @@ public class QuantAnalyticsController {
 
     @GetMapping("/recommendations")
     public ResponseEntity<StandardApiResponse<Map<String, Object>>> recommendations(
-            @RequestParam(required = false) String riskStyle) {
+            @RequestParam(required = false) String riskStyle,
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) List<String> exclude) {
         requireAuthenticatedUser();
-        return ResponseEntity.ok(StandardApiResponse.success("OK", recommendations.recommendVerified(riskStyle)));
+        return ResponseEntity.ok(StandardApiResponse.success("OK", limit == null && exclude == null
+                ? recommendations.recommendVerified(riskStyle)
+                : recommendations.recommendVerified(riskStyle, limit == null ? 10 : limit, exclude)));
+    }
+
+    public ResponseEntity<StandardApiResponse<Map<String, Object>>> recommendations(String riskStyle) {
+        return recommendations(riskStyle, null, null);
     }
 
     @GetMapping("/reports/daily")

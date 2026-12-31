@@ -1,12 +1,22 @@
 <script setup>
+import DisclosureEnd from './DisclosureEnd.vue';
 import AnalysisStatus from './AnalysisStatus.vue';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
+import SectionExit from './SectionExit.vue';
 
 const props = defineProps({
   view: { type: Object, default: null },
 });
 
 const open = ref(true);
+const card = ref(null);
+async function closeTargets() {
+  open.value = false;
+  await nextTick();
+  const trigger = card.value?.querySelector('.section-head__trigger');
+  trigger?.focus({preventScroll:true});
+  trigger?.scrollIntoView({block:'start'});
+}
 
 const heading = computed(() => {
   const symbol = props.view?.symbol || '';
@@ -22,7 +32,7 @@ const analystsLabel = computed(() => {
 </script>
 
 <template>
-  <section v-if="view" class="card analyst-targets" :aria-label="heading">
+  <section v-if="view" ref="card" class="card analyst-targets" :aria-label="heading">
     <div class="section-head">
       <button
         type="button"
@@ -120,7 +130,9 @@ const analystsLabel = computed(() => {
             <p class="analyst-targets__meta">{{ link.date }}<template v-if="link.source"> · {{ link.source }}</template></p>
           </div>
         </template>
+      <DisclosureEnd/>
       </details>
+      <SectionExit :title="heading" label="Collapse targets" :sticky="false" @close="closeTargets"/>
     </div>
   </section>
 </template>

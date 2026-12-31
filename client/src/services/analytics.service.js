@@ -50,7 +50,7 @@ export function fetchSavedStockPeers(symbols, years, selectedSymbol = null, sect
   if (selectedSymbol) q.set('selectedSymbol', selectedSymbol);
   if (listingId) q.set('listingId', listingId);
   if (sector) q.set('sector', sector);
-  return send(`/api/analytics/stocks/peers?${q}`, { signal });
+  return send(`/api/analytics/stocks/peers?${q}`, { signal, cache: 'no-store' });
 }
 
 export function fetchSectorAggregation() {
@@ -64,9 +64,11 @@ export function runStockScreener(criteria = {}) {
   });
 }
 
-export function fetchGyanwireRecommendations(riskStyle = 'balanced') {
-  const style = encodeURIComponent(riskStyle || 'balanced');
-  return send(`/api/analytics/recommendations?riskStyle=${style}`);
+export function fetchGyanwireRecommendations(riskStyle = 'balanced', options = {}) {
+  const q = new URLSearchParams({riskStyle: riskStyle || 'balanced'});
+  if (options.limit) q.set('limit', String(options.limit));
+  if (options.exclude?.length) q.set('exclude', options.exclude.join(','));
+  return send(`/api/analytics/recommendations?${q}`);
 }
 
 export function fetchDailyQuantReport(date = '') {
@@ -128,4 +130,11 @@ export function updatePrivacyConsent(analyticsConsent, llmHoldingsConsent) {
 
 export function requestDpdpErasure() {
   return send('/api/analytics/privacy/erase', { method: 'DELETE' });
+}
+
+
+export function fetchPortfolioDirectory(symbols) {
+  return send('/api/analytics/portfolio/directory', {
+    method: 'POST', body: JSON.stringify({ symbols }),
+  });
 }

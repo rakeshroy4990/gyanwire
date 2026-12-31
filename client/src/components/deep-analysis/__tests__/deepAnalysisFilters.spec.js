@@ -31,7 +31,7 @@ describe('Deep Analysis history and taste filters', () => {
     expect(plan).toContain('rating-section__score');
     expect(plan).toContain("openSections.rating ? 'Hide' : 'Show'");
     expect(plan).toContain('Area ratings could not be loaded');
-    expect(plan).toContain('Reported figure, unscored');
+    expect(plan).toContain('Reported figure · rating basis incomplete');
     expect(plan).not.toContain('Not scored — excluded from the overall rating');
     const ratingBlock = plan.slice(
       plan.indexOf('class="rating-sections"'),

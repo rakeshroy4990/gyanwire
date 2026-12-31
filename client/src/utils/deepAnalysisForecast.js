@@ -1,49 +1,42 @@
 import { summarizePortfolioHoldings } from './deepAnalysisHoldings.js';
+import { evaluateAnalystTargets } from './deepAnalysisZones.js';
 
-function numberOf(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value !== 'string') return null;
-  const amount = Number(value.replace(/,/g, '').replace(/[^\d.-]/g, ''));
-  return Number.isFinite(amount) && value.trim() !== '' ? amount : null;
-}
-
-function forecastPrice(brief) {
-  const median = numberOf(brief?.median);
-  if (median != null && median > 0) return median;
-  const mean = numberOf(brief?.target);
-  return mean != null && mean > 0 ? mean : null;
-}
+const norm = value => String(value || '').trim().toUpperCase();
 
 /**
- * 1-year portfolio forecast from published median targets, or the mean when no median exists.
- * Holdings without a target stay at today’s value so the current total still matches the book.
+ * Dated consensus scenario, using the same eligibility rules as single-stock Deep Analysis.
+ * Uncovered or ambiguous listings are carried forward unchanged, not predicted to be flat.
  */
-export function portfolioForecast({ holdings, briefsBySymbol } = {}) {
+export function portfolioForecast({ holdings, briefsBySymbol, asOf } = {}) {
   const summary = summarizePortfolioHoldings(holdings || []);
   const rows = Object.values(summary.bySymbol || {});
-  let forecastValue = 0;
+  let changeValue = 0;
   let coveredValue = 0;
   let coveredCount = 0;
-
   for (const row of rows) {
-    const target = forecastPrice(briefsBySymbol?.[row.symbol]);
-    if (target != null && row.quantity > 0) {
-      forecastValue += row.quantity * target;
+    const brief = briefsBySymbol?.[row.symbol];
+    // Saved batches use canonical NSE research. Never apply it to a different exchange or issuer.
+    if (!brief || (brief.symbol && norm(brief.symbol) !== row.symbol)
+      || (row.isin && brief.isin && norm(row.isin) !== norm(brief.isin))
+      || (row.exchange === 'BSE' && norm(brief.exchange) !== 'BSE')
+      || (row.exchange && brief.exchange && norm(brief.exchange) !== row.exchange)
+      || row.multiVenue) continue;
+    const estimate = evaluateAnalystTargets({brief, asOf});
+    if (estimate.eligible && row.quantity > 0 && row.value > 0) {
+      changeValue += row.quantity * estimate.anchor - row.value;
       coveredValue += row.value;
-      coveredCount += 1;
-    } else {
-      forecastValue += row.value;
+      coveredCount++;
     }
   }
-
   const currentValue = summary.totalValue;
+  const forecastValue = currentValue + changeValue;
   return {
     ready: coveredCount > 0 && currentValue > 0,
     currentValue,
     forecastValue: Math.round(forecastValue),
-    changePct: currentValue > 0 ? ((forecastValue / currentValue) - 1) * 100 : null,
+    changePct: coveredCount > 0 && currentValue > 0 ? (changeValue/currentValue)*100 : null,
     coveredCount,
-    totalCount: rows.length,
-    coveredWeightPct: currentValue > 0 ? (coveredValue / currentValue) * 100 : 0,
+    totalCount: rows.length + (summary.identityConflicts?.length || 0),
+    coveredWeightPct: currentValue > 0 ? (coveredValue/currentValue)*100 : 0,
   };
 }

@@ -15,7 +15,7 @@ describe('usePortfolioForecast', () => {
   it('reads saved targets for the whole small portfolio in one request', async () => {
     fetchHoldingBrief.mockImplementation(async (symbols) => ({
       holdings: symbols.map((symbol) => ({
-        symbol,
+        symbol, asOf: new Date().toISOString().slice(0,10), analysts: 4,
         median: symbol === 'HDFCBANK' ? '955' : '110',
         target: symbol === 'HDFCBANK' ? '973' : '120',
       })),

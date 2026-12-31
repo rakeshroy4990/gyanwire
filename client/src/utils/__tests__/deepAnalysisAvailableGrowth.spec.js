@@ -22,7 +22,7 @@ describe('stock-agnostic available growth', () => {
       end_date:'2026-12-24',trading_days:18,sma50:null,sma252:null,annualizedVolPct:15,maxDrawdownPct:-3};
     const plan=buildDeepAnalysisPlan({stock});
     expect(plan.healthChecks.find(check=>check.id==='trend')).toMatchObject({score:null,hasData:false});
-    expect(plan.healthChecks.find(check=>check.id==='safety')).toMatchObject({score:null,hasData:true,statusLabel:'Short-window observation — unscored'});
+    expect(plan.healthChecks.find(check=>check.id==='safety')).toMatchObject({score:null,hasData:true,statusLabel:'Short-window observation — longer history needed'});
     expect(plan.healthChecks.find(check=>check.id==='reward').score).toBeNull();
     const summary=buildAnalysisSummary({stock,plan,availability:analysisAvailability(stock),forecast:{status:'unavailable',analystReason:'stale'}});
     expect(summary.rows.find(r=>r.id==='price')).toMatchObject({label:'Limited history',state:'partial'});

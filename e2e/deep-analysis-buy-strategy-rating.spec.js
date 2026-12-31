@@ -273,7 +273,7 @@ test('Standing shows the selected bank plus its top three scored sector peers', 
 
 test('Standing keeps the selected bank visible when the peer service is unavailable', async ({ page }) => {
   await openSearchedPlan(page, '/share-market/kite/deep-analysis?layout=classic', 'HDFCBANK', HDFC_10Y, 'error');
-  await expect(page.getByText('HDFCBANK · No verified comparable companies available yet. Check the reporting periods.'))
+  await expect(page.getByText('HDFCBANK · No common peer scoring panel yet. Company observations are not a relative rank.'))
     .toBeVisible();
   await expect(page.locator('.standing-table')).toHaveCount(0);
 });
@@ -299,8 +299,10 @@ test('Standing displays actual dated Q2 FY27 bank metrics and three numerical sc
   const comparison = page.getByRole('table').filter({ hasText: 'Quality score' });
   await expect(comparison.getByRole('row')).toHaveCount(5);
   await expect(comparison.getByRole('row', { name: /HDFCBANK/ })).toContainText('79/100');
-  await expect(comparison.getByRole('row', { name: /ICICIBANK/ })).toContainText('4.18%');
-  await expect(comparison.getByRole('row', { name: /KOTAKBANK/ })).toContainText('4.31%');
-  await expect(comparison.getByRole('row', { name: /AXISBANK/ })).toContainText('3.36%');
-  await expect(comparison.getByRole('link', { name: 'Source for ICICIBANK NIM' })).toBeVisible();
+  const evidence = page.locator('.standing-details');
+  await evidence.getByText('Reported metrics and sources', { exact: true }).click();
+  await expect(evidence.locator('.standing-evidence').filter({ hasText: 'ICICIBANK' })).toContainText('NIM: 4.18%');
+  await expect(evidence.locator('.standing-evidence').filter({ hasText: 'KOTAKBANK' })).toContainText('NIM: 4.31%');
+  await expect(evidence.locator('.standing-evidence').filter({ hasText: 'AXISBANK' })).toContainText('NIM: 3.36%');
+  await expect(evidence.getByRole('link', { name: 'Source for ICICIBANK NIM' })).toBeVisible();
 });

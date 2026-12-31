@@ -31,6 +31,7 @@ async function mockConnectedKite(page) {
   await page.route('**/api/integrations/tickertape/**', (route) => route.fulfill(ok({ connected: false })));
   await page.route('**/api/stocks/**', (route) => route.fulfill(ok({})));
   await page.route('**/api/analytics/**', (route) => route.fulfill(ok({})));
+  await page.route('**/api/analytics/portfolio/directory', (route) => route.fulfill(ok([])));
   await page.route('**/api/integrations/kite/status', (route) =>
     route.fulfill(ok({ connected: true, server: 'https://mcp.kite.trade/mcp' })),
   );
@@ -68,8 +69,11 @@ test.describe('mobile share-market menus', () => {
     await page.goto('/share-market/kite');
     await expect(page.getByRole('heading', { name: 'Kite' })).toBeVisible();
 
+    const primary = page.getByRole('navigation', { name: 'Primary' });
     for (const name of HEADER_LINKS) {
-      await expectFullyOnScreen(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }), name);
+      const link = primary.getByRole('link', { name });
+      await link.scrollIntoViewIfNeeded();
+      await expectFullyOnScreen(link, name);
     }
 
     await expectFullyOnScreen(page.getByRole('tab', { name: 'Shares' }), 'Shares');
@@ -129,8 +133,11 @@ test.describe('mobile share-market menus at 360', () => {
     await page.goto('/share-market/kite');
     await expect(page.getByRole('heading', { name: 'Kite' })).toBeVisible();
 
+    const primary = page.getByRole('navigation', { name: 'Primary' });
     for (const name of HEADER_LINKS) {
-      await expectFullyOnScreen(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name }), name);
+      const link = primary.getByRole('link', { name });
+      await link.scrollIntoViewIfNeeded();
+      await expectFullyOnScreen(link, name);
     }
     for (const name of SECTION_TABS) {
       await expectFullyOnScreen(page.getByRole('tab', { name }), name);
@@ -138,7 +145,14 @@ test.describe('mobile share-market menus at 360', () => {
     await expectFullyOnScreen(page.locator('.health-summary'), 'health summary');
     await expectFullyOnScreen(page.getByText('Today', { exact: true }), 'Today');
     await expectFullyOnScreen(page.getByRole('button', { name: 'How is this calculated?' }), 'score calculation');
-    await expectFullyOnScreen(page.getByRole('button', { name: 'See my 3 next steps' }), 'next steps');
+    const nextSteps = page.getByRole('button', { name: 'See review steps', exact: true });
+    await expectFullyOnScreen(nextSteps, 'next steps');
+    await nextSteps.click();
+    const review = page.getByRole('region', { name: /^Your next (?:\d+ steps|step)$/ });
+    await expect(review).toBeVisible();
+    await expect(review.getByRole('button', { name: /See the position-size scenario/ })).toBeVisible();
+    await expect(review.getByText('Map your remaining holdings', { exact: true })).toBeVisible();
+    await expect(page.getByText('Low confidence', { exact: true })).toBeVisible();
   });
 });
 
